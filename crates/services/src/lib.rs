@@ -23,11 +23,47 @@ pub struct AccountSnapshot {
     pub label: String,
     pub balance: Option<Balance>,
     pub cached: bool,
+    pub updated_at: Option<i64>,
     pub hidden: bool,
     pub error: Option<&'static str>,
 }
 
+#[derive(Debug, PartialEq, Eq)]
+pub enum ConnectionStatus {
+    Checking,
+    Connected,
+    Reconnect,
+    Error,
+}
+
 impl Connection {
+    pub fn status(&self) -> ConnectionStatus {
+        if self.busy {
+            return ConnectionStatus::Checking;
+        }
+        if self.handles.iter().any(|h| h.account.expired())
+            || self
+                .message
+                .into_iter()
+                .chain(self.accounts.iter().filter_map(|a| a.error))
+                .any(|e| {
+                    matches!(
+                        e,
+                        momoni_integrations::CONSENT_EXPIRED | momoni_integrations::CONSENT_ENDED
+                    )
+                })
+        {
+            return ConnectionStatus::Reconnect;
+        }
+        if self.message.is_some() || self.accounts.iter().any(|a| a.error.is_some()) {
+            return ConnectionStatus::Error;
+        }
+        if self.accounts.iter().any(|a| a.cached) {
+            return ConnectionStatus::Checking;
+        }
+        ConnectionStatus::Connected
+    }
+
     pub fn choices(&self) -> &[Choice] {
         &self.choices
     }
@@ -144,9 +180,14 @@ impl Finance {
                 .into_iter()
                 .enumerate()
             {
+                let (balance, updated_at) = store
+                    .latest_observation(bank.id, slot as u32)
+                    .map_err(|_| error)?
+                    .unzip();
                 link.accounts.push(AccountSnapshot {
                     label,
-                    balance: store.latest(bank.id, slot as u32).map_err(|_| error)?,
+                    balance,
+                    updated_at,
                     error: None,
                     cached: true,
                     hidden,
@@ -159,6 +200,24 @@ impl Finance {
             store,
             persistent: true,
         })
+    }
+
+    /// Only check restored accounts. Startup must never start a consent flow.
+    pub fn startup_checks(&mut self) -> Vec<Job> {
+        let mut jobs = Vec::new();
+        for index in 0..self.links.len() {
+            let link = &self.links[index];
+            if link.linked()
+                && link.handles.is_empty()
+                && !link.pending()
+                && link.accounts.iter().all(|a| a.cached)
+            {
+                if let Some(job) = self.prepare(index, None) {
+                    jobs.push(job)
+                }
+            }
+        }
+        jobs
     }
 
     pub fn connections(&self) -> &[Connection] {
@@ -315,12 +374,14 @@ impl Finance {
         let mut updated = false;
         for (slot, (snapshot, result)) in link.accounts.iter_mut().zip(results).enumerate() {
             match result.and_then(|balance| {
-                self.store
+                let observed_at = self
+                    .store
                     .record(self.banks[index].id, slot as u32, &balance)
                     .map_err(|_| "Could not save balance.")?;
-                Ok(balance)
+                Ok((balance, observed_at))
             }) {
-                Ok(balance) => {
+                Ok((balance, observed_at)) => {
+                    snapshot.updated_at = Some(observed_at);
                     snapshot.balance = Some(balance);
                     snapshot.cached = false;
                     snapshot.error = None;
@@ -369,12 +430,21 @@ mod tests {
         session.links[1].accounts.push(AccountSnapshot::default());
         session.update_balances(0, vec![balance(300)]);
         session.update_balances(1, vec![balance(-100)]);
+        let stamp = session.links[0].accounts[0].updated_at;
+        assert!(stamp.is_some());
         session.update_balances(0, vec![Err("Offline")]);
+        assert_eq!(session.links[0].status(), ConnectionStatus::Error);
+        assert_eq!(session.links[0].accounts[0].updated_at, stamp);
         assert_eq!(session.total_cents(), Some(200));
         assert_eq!(session.connections()[0].message, Some("Offline"));
+        session.update_balances(0, vec![Err(momoni_integrations::CONSENT_EXPIRED)]);
+        assert_eq!(session.links[0].status(), ConnectionStatus::Reconnect);
         session.clear(0);
         assert_eq!(session.total_cents(), Some(-100));
-        assert_eq!(session.store.latest(BANKS[0].id, 0).unwrap(), None);
+        assert_eq!(
+            session.store.latest_observation(BANKS[0].id, 0).unwrap(),
+            None
+        );
         session.links[0].accounts.push(AccountSnapshot::default());
         session.update_balances(0, vec![balance(i64::MIN)]);
         assert_eq!(session.total_cents(), None);
@@ -485,7 +555,11 @@ mod tests {
         assert_eq!(session.links[0].accounts[1].error, None);
         for (slot, value) in [(0, 45), (1, 12)] {
             assert_eq!(
-                session.store.latest(BANKS[0].id, slot).unwrap(),
+                session
+                    .store
+                    .latest_observation(BANKS[0].id, slot)
+                    .unwrap()
+                    .map(|(b, _)| b),
                 Some(balance(value).unwrap())
             );
         }
@@ -494,7 +568,10 @@ mod tests {
         assert_eq!(session.total_cents(), Some(165));
         session.clear(0);
         assert_eq!(session.total_cents(), None);
-        assert_eq!(session.store.latest(BANKS[0].id, 1).unwrap(), None);
+        assert_eq!(
+            session.store.latest_observation(BANKS[0].id, 1).unwrap(),
+            None
+        );
     }
 
     #[test]
@@ -551,7 +628,17 @@ mod tests {
         service.set_hidden(0, &[false, false]).unwrap();
         assert_eq!(service.total_cents(), Some(144));
         assert!(service.connections()[0].accounts.iter().all(|a| a.cached));
-        let refresh = service.prepare(0, None).unwrap();
+        assert!(
+            service.links[0]
+                .accounts
+                .iter()
+                .all(|a| a.updated_at.is_some())
+        );
+        let mut checks = service.startup_checks();
+        assert_eq!(checks.len(), 1);
+        assert!(service.startup_checks().is_empty());
+        assert_eq!(service.links[0].status(), ConnectionStatus::Checking);
+        let refresh = checks.pop().unwrap();
         assert!(!refresh.needs_key());
         assert!(matches!(
             service.finish(refresh.run(None)),
@@ -559,6 +646,7 @@ mod tests {
         ));
         assert!(!service.connections()[0].accounts.iter().any(|a| a.cached));
         assert_eq!(service.total_cents(), Some(144));
+        assert_eq!(service.links[0].status(), ConnectionStatus::Connected);
         service.clear(0);
         drop(service);
         assert!(momoni_storage::keychain::load(BANK[0].id).is_err());

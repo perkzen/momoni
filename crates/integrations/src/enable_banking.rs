@@ -48,13 +48,27 @@ impl Api {
             .bearer_auth(token)
             .send()
             .map_err(|_| "Enable Banking could not be reached.")?;
-        match res.status().as_u16() {
-            200..=299 => res.json().map_err(|_| "Invalid provider response."),
-            401 => Err("Check your app key and system time."),
-            403 => Err("Access denied. Check activation and consent."),
-            429 => Err("Request limit reached. Try later."),
-            _ => Err("Request failed. Check your application settings."),
+        let status = res.status().as_u16();
+        if res.status().is_success() {
+            return res.json().map_err(|_| "Invalid provider response.");
         }
+        let body = res.json::<Value>().unwrap_or_default();
+        Err(request_error(status, body["error"].as_str()))
+    }
+}
+
+fn request_error(status: u16, code: Option<&str>) -> &'static str {
+    match code {
+        Some("EXPIRED_SESSION") => crate::CONSENT_EXPIRED,
+        Some("CLOSED_SESSION" | "REVOKED_SESSION" | "SESSION_DOES_NOT_EXIST") => {
+            crate::CONSENT_ENDED
+        }
+        _ => match status {
+            401 => "Check your app key and system time.",
+            403 => "Access denied. Check activation and consent.",
+            429 => "Request limit reached. Try later.",
+            _ => "Request failed. Check your application settings.",
+        },
     }
 }
 
@@ -258,7 +272,7 @@ impl CashAccount for Account {
     }
     fn read(&self) -> Result<Balance> {
         if self.expired() {
-            return Err("Consent expired. Disconnect and reconnect.");
+            return Err(crate::CONSENT_EXPIRED);
         }
         let api = client(&self.path)?;
         balance(&api.request(&format!("accounts/{}/balances", self.uid), None)?)
@@ -294,6 +308,23 @@ fn balance(response: &Value) -> Result<Balance> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn session_errors_are_distinct_from_failed_requests() {
+        assert_eq!(
+            request_error(400, Some("EXPIRED_SESSION")),
+            crate::CONSENT_EXPIRED
+        );
+        assert_eq!(
+            request_error(403, Some("REVOKED_SESSION")),
+            crate::CONSENT_ENDED
+        );
+        for status in [401, 403, 429, 500] {
+            assert!(!matches!(
+                request_error(status, None),
+                crate::CONSENT_EXPIRED | crate::CONSENT_ENDED
+            ));
+        }
+    }
     #[test]
     fn read_only() {
         for bank in crate::BANKS {

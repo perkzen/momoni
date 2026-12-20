@@ -76,19 +76,25 @@ impl Store {
         Ok(Self(db))
     }
 
-    pub fn record(&self, bank: &str, slot: u32, balance: &Balance) -> Result<()> {
-        self.0.execute(
-            "INSERT INTO balance_history(integration_id, account_slot, cents, kind) VALUES (?, ?, ?, ?)",
-            params![bank, slot, balance.cents, balance.kind],
-        )?;
-        Ok(())
+    pub fn record(&self, bank: &str, slot: u32, balance: &Balance) -> Result<i64> {
+        self.0.query_row(
+            "INSERT INTO balance_history(integration_id, account_slot, cents, kind) VALUES (?, ?, ?, ?) RETURNING observed_at",
+            params![bank, slot, balance.cents, balance.kind], |row|row.get(0)
+        )
     }
 
-    pub fn latest(&self, bank: &str, slot: u32) -> Result<Option<Balance>> {
+    #[cfg(test)]
+    fn latest(&self, bank: &str, slot: u32) -> Result<Option<Balance>> {
+        Ok(self
+            .latest_observation(bank, slot)?
+            .map(|(amount, _)| amount))
+    }
+
+    pub fn latest_observation(&self, bank: &str, slot: u32) -> Result<Option<(Balance, i64)>> {
         self.0.query_row(
-            "SELECT cents, kind FROM balance_history WHERE integration_id = ? AND account_slot = ? ORDER BY id DESC LIMIT 1",
+            "SELECT cents, kind, observed_at FROM balance_history WHERE integration_id = ? AND account_slot = ? ORDER BY id DESC LIMIT 1",
             params![bank,slot],
-            |row| Ok(Balance { cents: row.get(0)?, kind: row.get(1)? }),
+            |row| Ok((Balance { cents: row.get(0)?, kind: row.get(1)? },row.get(2)?)),
         ).optional()
     }
 

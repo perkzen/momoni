@@ -23,7 +23,7 @@ pub(super) fn restore(bank: &Integration, labels: &[String]) -> Result<Vec<Choic
         .map(|(label, data)| {
             let account = (bank.provider.restore)(&data)?;
             if account.expired() {
-                return Err("Consent expired. Disconnect and reconnect.");
+                return Err(momoni_integrations::CONSENT_EXPIRED);
             }
             Ok(Choice { label, account })
         })

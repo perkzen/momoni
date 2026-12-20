@@ -2,6 +2,9 @@ mod enable_banking;
 use momoni_core::Balance;
 use std::path::Path;
 
+pub const CONSENT_EXPIRED: &str = "Consent expired. Disconnect and reconnect.";
+pub const CONSENT_ENDED: &str = "Bank access ended. Disconnect and reconnect.";
+
 pub type Result<T> = std::result::Result<T, &'static str>;
 
 pub trait Authorization: Send {

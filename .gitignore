@@ -1,0 +1,10 @@
+/target/
+.DS_Store
+
+# Keep local banking credentials and exports out of Git
+.env
+.env.*
+*.pem
+*.p12
+*.key
+/private/

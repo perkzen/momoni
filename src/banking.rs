@@ -1,0 +1,232 @@
+use chrono::Utc;
+use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
+use reqwest::{Url, blocking::Client};
+use serde_json::{Value, json};
+use std::{path::Path, time::Duration};
+use uuid::Uuid;
+
+const CALLBACK: &str = "https://127.0.0.1:28787/otp";
+type Result<T> = std::result::Result<T, &'static str>;
+
+pub struct Api {
+    client: Client,
+    kid: String,
+    key: EncodingKey,
+}
+pub struct Pending {
+    api: Api,
+    state: String,
+}
+pub struct Account {
+    api: Api,
+    uid: Uuid,
+}
+pub struct Balance {
+    pub cents: i64,
+    pub kind: &'static str,
+}
+
+impl Api {
+    fn request(&self, path: &str, body: Option<Value>) -> Result<Value> {
+        let mut header = Header::new(Algorithm::RS256);
+        header.kid = Some(self.kid.clone());
+        let now = Utc::now().timestamp();
+        let token=encode(&header,&json!({"iss":"enablebanking.com","aud":"api.enablebanking.com","iat":now,"exp":now+300}),&self.key).map_err(|_|"Could not sign request. Check the key.")?;
+        let url = format!("https://api.enablebanking.com/{path}");
+        let req = match body {
+            Some(payload) => self.client.post(url).json(&payload),
+            None => self.client.get(url),
+        };
+        let res = req
+            .bearer_auth(token)
+            .send()
+            .map_err(|_| "Enable Banking could not be reached.")?;
+        match res.status().as_u16() {
+            200..=299 => res.json().map_err(|_| "Invalid provider response."),
+            401 => Err("Check your app key and system time."),
+            403 => Err("Access denied. Check activation and consent."),
+            429 => Err("Request limit reached. Try later."),
+            _ => Err("Request failed. Check your application settings."),
+        }
+    }
+}
+
+pub fn start(path: &Path, provider: &str) -> Result<(Pending, String)> {
+    let kid = path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .and_then(|s| Uuid::parse_str(s).ok())
+        .ok_or("Select the original UUID-named PEM file.")?;
+    let pem = std::fs::read(path).map_err(|_| "Cannot read the selected key.")?;
+    let api = Api {
+        kid: kid.to_string(),
+        key: EncodingKey::from_rsa_pem(&pem)
+            .map_err(|_| "Select the Enable Banking RSA private key.")?,
+        client: Client::builder()
+            .timeout(Duration::from_secs(25))
+            .redirect(reqwest::redirect::Policy::none())
+            .build()
+            .map_err(|_| "Could not start HTTPS client.")?,
+    };
+    let app = api.request("application", None)?;
+    if app["environment"] != "PRODUCTION" || app["active"] != true {
+        return Err("Link your account in Enable Banking, then connect again.");
+    }
+    if !app["redirect_urls"]
+        .as_array()
+        .is_some_and(|urls| urls.iter().any(|url| url == CALLBACK))
+    {
+        return Err("Register the Momoni redirect URL first.");
+    }
+    let banks = api.request("aspsps?country=SI", None)?;
+    let bank = banks["aspsps"]
+        .as_array()
+        .and_then(|list| {
+            list.iter().find(|b| {
+                b["country"] == "SI"
+                    && b["name"]
+                        .as_str()
+                        .is_some_and(|s| s.eq_ignore_ascii_case(provider))
+            })
+        })
+        .ok_or("Personal banking unavailable for this provider in Slovenia.")?;
+    let state = Uuid::new_v4().to_string();
+    let auth = api.request("auth", Some(consent(&state, &bank["name"])))?;
+    let url = Url::parse(auth["url"].as_str().unwrap_or_default())
+        .map_err(|_| "Missing bank redirect.")?;
+    if url.scheme() != "https" {
+        return Err("Unsecured bank redirect rejected.");
+    }
+    Ok((Pending { api, state }, url.to_string()))
+}
+
+fn consent(state: &str, name: &Value) -> Value {
+    json!({"access":{"balances":true,"transactions":false,"valid_until":(Utc::now()+chrono::Duration::hours(1)).to_rfc3339_opts(chrono::SecondsFormat::Secs,true)},
+ "aspsp":{"country":"SI","name":name},"psu_type":"personal","state":state,"redirect_url":CALLBACK})
+}
+
+pub fn callback(raw: &str, state: &str) -> Result<String> {
+    let bad = "Copy the full Momoni return URL and retry.";
+    let mut url = Url::parse(raw.trim()).map_err(|_| bad)?;
+    let query = url.query().ok_or(bad)?.to_owned();
+    url.set_query(None);
+    if url.as_str() != CALLBACK {
+        return Err(bad);
+    }
+    let mut code = None;
+    let mut matched = false;
+    for (key, value) in reqwest::Url::parse(&format!("{CALLBACK}?{query}"))
+        .map_err(|_| bad)?
+        .query_pairs()
+    {
+        match key.as_ref() {
+            "state" if !matched && value == state => matched = true,
+            "code" if code.is_none() && !value.is_empty() => code = Some(value.into_owned()),
+            "error" | "code" | "state" => return Err(bad),
+            _ => (),
+        }
+    }
+    if !matched {
+        return Err(bad);
+    }
+    code.ok_or(bad)
+}
+impl Pending {
+    pub fn code(&self, raw: &str) -> Result<String> {
+        callback(raw, &self.state)
+    }
+    pub fn exchange(self, code: String) -> Result<Account> {
+        let session = self.api.request("sessions", Some(json!({"code":code})))?;
+        let uid = single_account(&session)?;
+        Ok(Account { api: self.api, uid })
+    }
+}
+fn single_account(session: &Value) -> Result<Uuid> {
+    let [account] = session["accounts"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or_default()
+    else {
+        return Err("Reconnect and select only one EUR account.");
+    };
+    Uuid::parse_str(account["uid"].as_str().unwrap_or_default())
+        .map_err(|_| "Missing account identifier.")
+}
+impl Account {
+    pub fn read(&self) -> Result<Balance> {
+        balance(
+            &self
+                .api
+                .request(&format!("accounts/{}/balances", self.uid), None)?,
+        )
+    }
+}
+fn balance(response: &Value) -> Result<Balance> {
+    let rows = response["balances"].as_array().ok_or("Missing balances.")?;
+    for (code, kind) in [
+        ("ITBD", "Booked"),
+        ("CLBD", "Closing booked"),
+        ("ITAV", "Available"),
+        ("CLAV", "Closing available"),
+    ] {
+        let mut matches = rows
+            .iter()
+            .filter(|r| r["balance_type"] == code && r["balance_amount"]["currency"] == "EUR");
+        if let Some(row) = matches.next() {
+            if matches.next().is_some() {
+                return Err("Multiple matching balances.");
+            }
+            let cents = row["balance_amount"]["amount"]
+                .as_str()
+                .and_then(crate::model::parse_eur)
+                .ok_or("Invalid EUR amount.")?;
+            return Ok(Balance { cents, kind });
+        }
+    }
+    Err("No supported EUR balance returned.")
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn read_only() {
+        for bank in crate::BANKS {
+            let body = consent("test", &json!(bank));
+            assert_eq!(body["aspsp"]["name"], bank);
+            assert_eq!(body["psu_type"], "personal");
+            assert_eq!(body["redirect_url"], CALLBACK);
+            assert_eq!(body["access"]["transactions"], false);
+            assert_eq!(body["access"]["balances"], true);
+            assert_eq!(body["aspsp"]["country"], "SI");
+        }
+    }
+    #[test]
+    fn validate_return() {
+        let good = format!("{CALLBACK}?state=test&code=ok");
+        assert_eq!(callback(&good, "test").unwrap(), "ok");
+        for bad in [
+            good.replace("test", "other"),
+            good.replace("127.0.0.1", "example.org"),
+            format!("{good}&code=x"),
+            format!("{good}&error=denied"),
+        ] {
+            assert!(callback(&bad, "test").is_err());
+        }
+    }
+    #[test]
+    fn one_account() {
+        let uid = Uuid::new_v4();
+        assert_eq!(
+            single_account(&json!({"accounts":[{"uid":uid.to_string()}]})).unwrap(),
+            uid
+        );
+        assert!(single_account(&json!({"accounts":[{},{}]})).is_err());
+    }
+    #[test]
+    fn prefer_booked() {
+        let row = |kind: &str, currency: &str, amount: &str| json!({"balance_type":kind,"balance_amount":{"amount":amount,"currency":currency}});
+        let data = json!({"balances":[row("ITBD","USD","90"),row("ITAV","EUR","11"),row("ITBD","EUR","-12.31")]});
+        assert_eq!(balance(&data).unwrap().cents, -1231);
+        assert!(balance(&json!({"balances":[row("ITBD","USD","90")]})).is_err());
+    }
+}

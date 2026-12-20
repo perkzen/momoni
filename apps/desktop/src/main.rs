@@ -8,6 +8,7 @@ use std::path::PathBuf;
 struct Dashboard {
     icons: ui::ProviderIcons,
     finance: Finance,
+    startup_error: Option<&'static str>,
     receiver: Option<Task<()>>,
     overview: bool,
     selected_accounts: std::collections::BTreeSet<usize>,
@@ -122,12 +123,30 @@ fn main() {
                 ..Default::default()
             },
             |_, cx| {
-                let dashboard = cx.new(|_| Dashboard {
-                    reduced: std::process::Command::new("/usr/bin/defaults")
-                        .args(["read", "com.apple.universalaccess", "reduceMotion"])
-                        .output()
-                        .is_ok_and(|out| out.stdout.starts_with(b"1")),
-                    ..Default::default()
+                let dashboard = cx.new(|_| {
+                    let result = std::env::var_os("HOME")
+                        .ok_or("Home directory unavailable.")
+                        .and_then(|home| {
+                            Finance::open(
+                                &PathBuf::from(home).join("Library/Application Support/Momoni"),
+                            )
+                        });
+                    let startup_error = result.as_ref().err().copied();
+                    let finance = result.unwrap_or_default();
+                    let restored = finance.connections().iter().any(|link| link.linked());
+                    let mut dashboard = Dashboard {
+                        finance,
+                        startup_error,
+                        reduced: std::process::Command::new("/usr/bin/defaults")
+                            .args(["read", "com.apple.universalaccess", "reduceMotion"])
+                            .output()
+                            .is_ok_and(|out| out.stdout.starts_with(b"1")),
+                        ..Default::default()
+                    };
+                    if restored {
+                        dashboard.navigate(true);
+                    }
+                    dashboard
                 });
                 let weak = dashboard.downgrade();
                 cx.on_action(move |_: &ToggleSidebar, cx| {

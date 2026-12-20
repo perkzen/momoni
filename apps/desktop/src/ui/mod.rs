@@ -46,7 +46,9 @@ impl Render for Dashboard {
         {
             window.request_animation_frame();
         }
-        let content = if self.overview {
+        let content = if let Some(reason) = self.startup_error {
+            t.caption(reason)
+        } else if self.overview {
             self.overview(t, cx)
         } else {
             self.integrations(t, cx)

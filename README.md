@@ -1,6 +1,6 @@
 # Momoni
 
-A macOS wealth dashboard prototype in Rust and GPUI. It starts on Integrations with no sample data. Connect a personal Revolut, OTP banka or Trade Republic account through Enable Banking in Slovenia for a read-only EUR balance check.
+A macOS wealth dashboard prototype in Rust and GPUI. It opens Integrations on first use and Overview when saved accounts exist. Connect a personal Revolut, OTP banka or Trade Republic account through Enable Banking in Slovenia for a read-only EUR balance check.
 
 ## Run locally
 
@@ -28,9 +28,9 @@ To remove trust, run `security remove-trusted-cert "$HOME/.config/momoni/loopbac
 2. Keep the original UUID-named PEM file private and outside the repo. Use **Activate by linking accounts**, choose Revolut, OTP banka or Trade Republic in Slovenia and link the EUR accounts you want to use. [Account linking](https://enablebanking.com/docs/api/linked-accounts/) activates restricted access. The app needs separate consent.
 3. Select the same bank and click **Continue**. If there is exactly one PEM in `~/.config/momoni/`, Momoni uses it automatically. Otherwise select the key when prompted. The app signs requests locally. Verify the provider and bank pages and review the actual consent scope before approving. Momoni requests the maximum balance access period advertised by your bank with transactions disabled. It never requests payments.
 4. Approve in your browser. With local HTTPS configured, Momoni comes back to the foreground automatically. If several accessible EUR accounts are shared, check one or more in Momoni and click **Import**. Never share a return URL or bypass a certificate warning.
-5. On Integrations, **Refresh** updates all selected accounts for that bank while the session is valid. **Clear locally** or quitting discards the in-memory connection. This does not revoke provider consent or remove the original PEM file. Reconnect after expiry.
+5. On Integrations, **Refresh** updates all selected accounts for that bank while the session is valid. **Clear locally** deletes the selected bank’s saved session and balance history on this Mac after confirmation. It leaves provider consent and the original PEM file intact. To replace an expired session, clear it locally and reconnect.
 
-The app prefers booked EUR balances and labels available balances separately. Balance history lives in an in-memory SQLite database and disappears on quit. No background refresh or investment access is included.
+The app prefers booked EUR balances and labels available balances separately. On restart, Overview shows last known balances from `~/Library/Application Support/Momoni/balances.sqlite3`. This is a private, unencrypted SQLite file. Refresh retrieves the saved session from macOS Keychain. Keep the original PEM in place. macOS may ask for Keychain access after a rebuild. No background refresh or investment access is included.
 
 [Privacy notice](privacy.md) · [Terms of use](terms.md)
 

@@ -49,6 +49,7 @@ impl Dashboard {
         }
         let status = match link.accounts.len() {
             0 => None,
+            1 if link.accounts[0].cached => Some("Saved · EUR".to_owned()),
             1 => Some("Connected · EUR".to_owned()),
             count => Some(format!("{count} accounts · EUR")),
         };
@@ -68,9 +69,19 @@ impl Dashboard {
                                 .id(("clear", i))
                                 .cursor_pointer()
                                 .hover(|h| h.text_color(rgb(t.ink)))
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.finance.clear(i);
-                                    cx.notify()
+                                .on_click(cx.listener(move |_, _, window, cx| {
+                                    let answer=window.prompt(PromptLevel::Warning,
+                                        &format!("Remove {} from Momoni?",BANKS[i].name),
+                                        Some("This deletes the saved session and balance history on this Mac. Bank consent stays active until revoked or expired."),
+                                        &["Cancel","Remove"],cx);
+                                    cx.spawn(async move |this,cx|{
+                                        if let Ok(1)=answer.await {
+                                            let _=this.update(cx,|this,cx|{
+                                                this.finance.clear(i);
+                                                cx.notify();
+                                            });
+                                        }
+                                    }).detach();
                                 })),
                         )
                     })

@@ -60,7 +60,7 @@ impl Dashboard {
                 let (amount, status) = match &account.balance {
                     Some(balance) => (
                         euro(balance.cents),
-                        if account.error.is_some() {
+                        if account.cached || account.error.is_some() {
                             "Last known balance"
                         } else {
                             balance.kind.as_str()

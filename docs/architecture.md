@@ -20,15 +20,15 @@ For another browser-based provider using a local key, define a `Provider` and im
 
 1. The desktop asks `Finance::prepare` for a job. Each bank can have only one job in flight.
 2. The desktop runs the job on a worker and sends its completion back to `Finance::finish`. The service returns an effect for the client to handle.
-3. A successful read appends a balance observation to SQLite and updates the UI snapshot. Each selected account has its own session-local slot, assigned in provider order and reused for every refresh. A failed refresh retains the last known amount for that account. The total is unavailable if an account has never returned a balance. Clearing a bank removes its observations and session state.
-4. Closing the app drops the in-memory database. The PEM stays outside the database. Session identifiers, private keys and authorization codes are never stored in SQLite.
+3. A successful read appends a balance observation to SQLite and updates the UI snapshot. Each selected account has its own persistent slot, assigned in provider order and reused for every refresh. A failed refresh retains the last known amount for that account. The total is unavailable if an account has never returned a balance. Clearing a bank removes its observations and session state.
+4. The desktop opens SQLite in the user's Application Support directory and restores masked labels and the last known amounts offline. Refresh reads selected account credentials from Keychain on a worker and verifies the saved order and expiry. The PEM stays in its original location. Session identifiers, private keys and authorization codes are never stored in SQLite.
 
 Append numbered SQL migrations to `crates/storage/migrations` and register them in order in `MIGRATIONS`. Schema changes and the SQLite user version are committed together.
 
 ## Future MCP access
 
-A read-only client can reuse the services crate without GPUI. A separate process would get a separate in-memory database. To share live balances, expose a limited snapshot from the running app through authenticated local IPC or explicitly design persistent storage first. Keep signing keys and bank authorization inside the desktop session.
+A read-only client can reuse the services crate without GPUI. To share balances, expose a limited snapshot through authenticated local IPC or use a read-only database connection. Keep signing keys and bank authorization inside the desktop session.
 
 ## Checks
 
-Run `cargo fmt --all --check`, `cargo test --workspace --locked` and `./scripts/macos-app.sh --build-only`. The simulated provider test uses no external account or key.
+Run `cargo fmt --all --check`, `cargo test --workspace --locked` and `./scripts/macos-app.sh --build-only`. Use `cargo test --workspace --locked -- --include-ignored` on a configured Mac to include local HTTPS and temporary Keychain tests. The restart test simulates a bank without real credentials.

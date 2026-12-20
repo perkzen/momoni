@@ -278,6 +278,8 @@ impl Dashboard {
             "Connected · EUR"
         } else if link.pending.is_some() {
             "Waiting for approval"
+        } else if i == 2 {
+            "Cash account"
         } else if i == 0 {
             "Personal account"
         } else {
@@ -327,9 +329,7 @@ impl Dashboard {
         row()
             .id(("provider", i))
             .when(i == 0, |r| r.rounded_t(px(17.)))
-            .when(i == BANKS.len() + BROKERS.len() - 1, |r| {
-                r.rounded_b(px(17.))
-            })
+            .when(i == BANKS.len() - 1, |r| r.rounded_b(px(17.)))
             .px_5()
             .gap_4()
             .h(px(82.))
@@ -343,45 +343,18 @@ impl Dashboard {
     }
 
     fn integrations(&self, t: Theme, cx: &mut Context<Self>) -> Div {
-        let empty = self.connections.iter().all(|l| l.balance.is_none())
-            && self.balances.iter().all(Option::is_none);
+        let empty = self.connections.iter().all(|l| l.balance.is_none());
         let providers = div()
             .rounded(px(18.))
             .overflow_hidden()
             .border_1()
             .border_color(rgb(t.rule))
             .bg(rgb(t.rail))
-            .children((0..BANKS.len()).map(|i| self.integration(i, t, cx)))
-            .children(BROKERS.into_iter().enumerate().map(|(i, name)| {
-                let status = match self.balances[i] {
-                    Some([a, b]) => format!("Manual · {}", euro(a + b)),
-                    None => "Cash and investments".to_string(),
-                };
-                self.provider_row(i + BANKS.len(), t, cx)
-                    .child(
-                        div()
-                            .flex_1()
-                            .child(div().font_weight(FontWeight::SEMIBOLD).child(name))
-                            .child(t.caption(status).mt_1()),
-                    )
-                    .child(
-                        t.button(false)
-                            .id(("broker", i))
-                            .active(|h| h.opacity(0.62))
-                            .child(if self.balances[i].is_some() {
-                                "Edit balance"
-                            } else {
-                                "Add manually"
-                            })
-                            .on_click(
-                                cx.listener(move |this, _, w, cx| this.open_editor(i, w, cx)),
-                            ),
-                    )
-            }));
+            .children((0..BANKS.len()).map(|i| self.integration(i, t, cx)));
         let subtitle = if empty {
-            "Connect a bank or add a balance to get started."
+            "Connect an account to see your cash balance."
         } else {
-            "Manage your bank connections and manual balances."
+            "Manage your connected cash accounts."
         };
         let setup = t
             .caption("Link a bank ↗")
@@ -402,9 +375,7 @@ impl Dashboard {
             )
             .child(cards());
         let note = t
-            .caption(
-                "Bank access is read-only via Enable Banking. Manual balances last until you quit.",
-            )
+            .caption("Read-only access via Enable Banking. Only EUR cash balances are included.")
             .text_size(px(13.));
         div()
             .child(header)
@@ -437,8 +408,7 @@ impl Dashboard {
         let mut balances = self
             .connections
             .iter()
-            .filter_map(|l| l.balance.as_ref().map(|b| b.cents))
-            .chain(self.balances.iter().flatten().map(|[a, b]| a + b));
+            .filter_map(|l| l.balance.as_ref().map(|b| b.cents));
         if balances.clone().next().is_none() {
             return page.child(
                 div()
@@ -464,7 +434,7 @@ impl Dashboard {
         }
         let total = balances.try_fold(0i64, i64::checked_add);
         page = page
-            .child(t.caption("Total balance").mt_9())
+            .child(t.caption("Total cash").mt_9())
             .child(
                 div()
                     .text_size(px(44.))
@@ -489,22 +459,6 @@ impl Dashboard {
                         )))
                         .child(euro(b.cents)),
                 )
-            }
-        }
-        for (i, pair) in self.balances.iter().enumerate() {
-            if let Some([a, b]) = pair {
-                page = page.child(
-                    row()
-                        .gap_4()
-                        .h(px(84.))
-                        .child(bank_icon(i + BANKS.len(), t))
-                        .child(div().flex_1().child(BROKERS[i]).child(t.caption(format!(
-                            "Manual · {} cash · {} invested",
-                            euro(*a),
-                            euro(*b)
-                        ))))
-                        .child(euro(a + b)),
-                );
             }
         }
         page.child(row().mt_5().child(manage.child("Manage accounts")))
@@ -535,15 +489,8 @@ impl Render for Dashboard {
             .transition
             .map_or(1., |start| (start.elapsed().as_secs_f32() / 0.18).min(1.));
         let offset = (1. - p).powi(3);
-        if p < 1.
-            || self.sheet.running()
-            || self.highlight.running()
-            || self.hover.iter().any(Motion::running)
-        {
+        if p < 1. || self.highlight.running() || self.hover.iter().any(Motion::running) {
             window.request_animation_frame();
-        }
-        if self.sheet.to == 0. && !self.sheet.running() {
-            self.entry = None;
         }
         let content = if self.overview {
             self.overview(t, cx)
@@ -580,11 +527,9 @@ impl Render for Dashboard {
                         ),
                     ),
             )
-            .when_some(self.entry.as_ref(), |d, e| d.child(self.editor(e, t, cx)))
     }
 }
 
-use crate::manual::{BROKERS, Entry, amounts};
 use std::time::Instant;
 
 // Retarget from the current value when a pointer reverses direction.
@@ -624,190 +569,5 @@ impl Dashboard {
         self.highlight
             .set(overview, if self.reduced { 0. } else { 0.18 });
         self.hover = Default::default();
-    }
-    fn open_editor(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
-        let focus = cx.focus_handle();
-        focus.focus(window, cx);
-        self.entry = Some(Entry::new(i, self.balances[i], focus));
-        self.sheet.set(true, 0.19);
-        cx.notify();
-    }
-    fn close_editor(&mut self, keyboard: bool, cx: &mut Context<Self>) {
-        self.sheet.set(false, if keyboard { 0. } else { 0.13 });
-        cx.notify();
-    }
-    fn save(&mut self, keyboard: bool, cx: &mut Context<Self>) {
-        let Some(entry) = self.entry.as_mut() else {
-            return;
-        };
-        if let Some(pair) = amounts(&entry.fields) {
-            self.balances[entry.broker] = Some(pair);
-            self.close_editor(keyboard, cx);
-        } else {
-            entry.invalid = true;
-            cx.notify()
-        }
-    }
-    fn editor(&self, e: &Entry, t: Theme, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = self.sheet.value();
-        let broker = e.broker;
-        let editing = self.balances[broker].is_some();
-        let panel = div()
-            .id("entry")
-            .track_focus(&e.focus)
-            .occlude()
-            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
-                match event.keystroke.key.as_str() {
-                    "escape" => this.close_editor(true, cx),
-                    "enter" => this.save(true, cx),
-                    _ => {
-                        if let Some(e) = this.entry.as_mut() {
-                            e.type_key(&event.keystroke);
-                            cx.notify()
-                        }
-                    }
-                }
-            }))
-            .on_mouse_down_out(cx.listener(|this, _, _, cx| this.close_editor(false, cx)))
-            .relative()
-            .top(px(if self.reduced { 0. } else { (1. - p) * 10. }))
-            .w(px(440.))
-            .p_6()
-            .rounded(px(20.))
-            .shadow_xl()
-            .bg(rgb(t.paper))
-            .border_1()
-            .border_color(rgb(t.rule))
-            .child(
-                row()
-                    .gap_3()
-                    .child(bank_icon(broker + BANKS.len(), t))
-                    .child(
-                        div()
-                            .child(
-                                div()
-                                    .text_size(px(19.))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .child(BROKERS[broker]),
-                            )
-                            .child(t.caption("Manual balance · EUR")),
-                    ),
-            )
-            .child(
-                t.caption(
-                    "Enter the two amounts separately. These values clear when you quit Momoni.",
-                )
-                .my_5(),
-            )
-            .children(
-                ["Cash", "Investments, excluding cash"]
-                    .into_iter()
-                    .enumerate()
-                    .map(|(i, name)| {
-                        let active = e.active == i;
-                        let value = &e.fields[i];
-                        row()
-                            .id(("amount", i))
-                            .cursor_text()
-                            .h(px(48.))
-                            .mb_2()
-                            .px_3()
-                            .rounded_lg()
-                            .border_1()
-                            .border_color(rgb(if active { t.ink } else { t.rule }))
-                            .justify_between()
-                            .child(div().text_size(px(13.)).child(name))
-                            .child(
-                                row()
-                                    .gap_1()
-                                    .child(t.caption("€"))
-                                    .child(
-                                        div()
-                                            .text_size(px(15.))
-                                            .when(active && e.selected && !value.is_empty(), |d| {
-                                                d.bg(rgb(t.active))
-                                            })
-                                            .when(value.is_empty(), |d| d.text_color(rgb(t.muted)))
-                                            .child(if value.is_empty() {
-                                                "0.00".to_owned()
-                                            } else {
-                                                value.clone()
-                                            }),
-                                    )
-                                    .child(
-                                        div()
-                                            .w(px(1.))
-                                            .h(px(17.))
-                                            .when(active, |d| d.bg(rgb(t.ink))),
-                                    ),
-                            )
-                            .on_click(cx.listener(move |this, _, w, cx| {
-                                if let Some(e) = this.entry.as_mut() {
-                                    e.activate(i);
-                                    e.focus.focus(w, cx);
-                                    cx.notify()
-                                }
-                            }))
-                    }),
-            )
-            .child(
-                row()
-                    .mt_2()
-                    .justify_between()
-                    .child(t.caption(if e.invalid {
-                        "Enter a valid amount"
-                    } else {
-                        "Total"
-                    }))
-                    .child(
-                        amounts(&e.fields)
-                            .map(|[a, b]| euro(a + b))
-                            .unwrap_or_else(|| "—".into()),
-                    ),
-            )
-            .child(
-                row()
-                    .mt_6()
-                    .gap_2()
-                    .when(editing, |d| {
-                        d.child(
-                            t.caption("Remove")
-                                .id("remove")
-                                .cursor_pointer()
-                                .hover(|h| h.text_color(rgb(t.ink)))
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.balances[broker] = None;
-                                    this.close_editor(false, cx)
-                                })),
-                        )
-                    })
-                    .child(div().flex_1())
-                    .child(
-                        t.button(false)
-                            .id("cancel")
-                            .child("Cancel")
-                            .on_click(cx.listener(|this, _, _, cx| this.close_editor(false, cx))),
-                    )
-                    .child(
-                        t.button(true)
-                            .id("save")
-                            .active(|h| h.opacity(0.62))
-                            .child(if editing {
-                                "Save changes"
-                            } else {
-                                "Add balance"
-                            })
-                            .on_click(cx.listener(|this, _, _, cx| this.save(false, cx))),
-                    ),
-            );
-        row()
-            .absolute()
-            .inset_0()
-            .id("backdrop")
-            .occlude()
-            .justify_center()
-            .bg(rgba(0x00000088))
-            .opacity(p)
-            .child(panel)
     }
 }

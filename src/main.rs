@@ -1,5 +1,4 @@
 mod banking;
-mod manual;
 mod model;
 mod ui;
 use gpui::{prelude::*, *};
@@ -9,15 +8,12 @@ use std::path::PathBuf;
 struct Dashboard {
     connections: [Connection; BANKS.len()],
     overview: bool,
-    balances: [Option<[i64; 2]>; manual::BROKERS.len()],
-    entry: Option<manual::Entry>,
     transition: Option<std::time::Instant>,
-    sheet: ui::Motion,
     highlight: ui::Motion,
-    hover: [ui::Motion; BANKS.len() + manual::BROKERS.len()],
+    hover: [ui::Motion; BANKS.len()],
     reduced: bool,
 }
-const BANKS: [&str; 2] = ["Revolut", "OTP banka"];
+const BANKS: [&str; 3] = ["Revolut", "OTP banka", "Trade Republic"];
 
 #[derive(Default)]
 struct Connection {
@@ -110,9 +106,7 @@ impl Dashboard {
                         match result {
                             Ok(balance) => {
                                 link.balance = Some(balance);
-                                if this.entry.is_none() {
-                                    this.navigate(true);
-                                }
+                                this.navigate(true);
                             }
                             Err(message) => link.message = Some(message),
                         }

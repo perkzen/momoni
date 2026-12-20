@@ -6,6 +6,7 @@ use std::path::PathBuf;
 
 #[derive(Default)]
 struct Dashboard {
+    icons: ui::ProviderIcons,
     connections: [Connection; BANKS.len()],
     overview: bool,
     transition: Option<std::time::Instant>,

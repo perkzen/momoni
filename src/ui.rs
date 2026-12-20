@@ -102,39 +102,52 @@ fn icon(overview: bool, color: u32) -> Div {
             .child(line(8.5, 13., 1., 4.))
     }
 }
-fn bank_icon(i: usize, t: Theme) -> Div {
-    use std::sync::{Arc, LazyLock};
-    static REVOLUT: LazyLock<Arc<Image>> = LazyLock::new(|| {
-        Arc::new(Image::from_bytes(
-            ImageFormat::Png,
-            include_bytes!("../assets/revolut.png").to_vec(),
-        ))
-    });
-    static OTP: LazyLock<Arc<Image>> = LazyLock::new(|| {
-        Arc::new(Image::from_bytes(
-            ImageFormat::Png,
-            include_bytes!("../assets/otp.png").to_vec(),
-        ))
-    });
-    static TRADE_REPUBLIC: LazyLock<Arc<Image>> = LazyLock::new(|| {
-        Arc::new(Image::from_bytes(
-            ImageFormat::Png,
-            include_bytes!("../assets/trade-republic.png").to_vec(),
-        ))
-    });
-    let tile = row()
-        .justify_center()
-        .size(px(42.))
-        .flex_shrink_0()
-        .rounded(px(11.))
-        .border_1()
-        .border_color(rgb(t.rule))
-        .bg(rgb(0xffffff));
-    match i {
-        0 => tile.child(img(REVOLUT.clone()).size(px(40.)).rounded(px(10.))),
-        1 => tile.child(img(OTP.clone()).size(px(32.))),
-        2 => tile.child(img(TRADE_REPUBLIC.clone()).size(px(40.)).rounded(px(10.))),
-        _ => unreachable!("unknown provider"),
+const MARK_SIZE: f32 = 32.;
+const MARKS: [&[u8]; BANKS.len()] = [
+    include_bytes!("../assets/revolut.svg"),
+    include_bytes!("../assets/otp.svg"),
+    include_bytes!("../assets/trade-republic.svg"),
+];
+
+#[derive(Default)]
+pub(crate) struct ProviderIcons {
+    pixels: i32,
+    images: Vec<std::sync::Arc<RenderImage>>,
+}
+
+impl ProviderIcons {
+    // Rasterize once at the display's physical resolution, including after a monitor change.
+    fn prepare(&mut self, scale: f32, cx: &App) {
+        let pixels = (MARK_SIZE * scale).round() as i32;
+        if pixels == self.pixels {
+            return;
+        }
+        let edge = DevicePixels(pixels);
+        let renderer = cx.svg_renderer();
+        self.images = MARKS
+            .iter()
+            .map(|bytes| {
+                let mark = renderer
+                    .parse_svg(bytes)
+                    .expect("valid embedded provider mark");
+                renderer
+                    .render_parsed(&mark, SvgSize::ExactSize(size(edge, edge)))
+                    .expect("render provider mark")
+            })
+            .collect();
+        self.pixels = pixels;
+    }
+
+    fn tile(&self, index: usize) -> Div {
+        row()
+            .justify_center()
+            .size(px(42.))
+            .flex_shrink_0()
+            .rounded(px(11.))
+            .bg(rgb(0xffffff))
+            .border_1()
+            .border_color(rgba(0x00000014))
+            .child(img(self.images[index].clone()).size(px(MARK_SIZE)))
     }
 }
 fn cards() -> Div {
@@ -339,7 +352,7 @@ impl Dashboard {
                 this.hover[i].set(*inside, 0.12);
                 cx.notify()
             }))
-            .child(bank_icon(i, t))
+            .child(self.icons.tile(i))
     }
 
     fn integrations(&self, t: Theme, cx: &mut Context<Self>) -> Div {
@@ -449,7 +462,7 @@ impl Dashboard {
                     row()
                         .gap_4()
                         .h(px(84.))
-                        .child(bank_icon(i, t))
+                        .child(self.icons.tile(i))
                         .child(div().flex_1().child(BANKS[i]).child(t.caption(
                             if link.message.is_some() {
                                 "Last known balance"
@@ -481,6 +494,7 @@ fn section(s: &'static str, t: Theme) -> Div {
 }
 impl Render for Dashboard {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.icons.prepare(window.scale_factor(), cx);
         let t = Theme::new(matches!(
             window.appearance(),
             WindowAppearance::Dark | WindowAppearance::VibrantDark

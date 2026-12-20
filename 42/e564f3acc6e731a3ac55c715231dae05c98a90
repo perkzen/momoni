@@ -1,0 +1,23 @@
+README.md
+  s_db419be0620daf::t_09f48cca851eb7 3,13
+src/main.rs
+  s_db419be0620daf::t_a78b6985e7c52a 3-5,8,10-18,20,22-32,34-37,39-42,45-46,50-52,54,56-64,66,71-75,78-83,93,97,104
+src/model.rs
+  s_db419be0620daf::t_a194808fcfea95 1-5,7-9,11,25-28,30-34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "42e564f3acc6e731a3ac55c715231dae05c98a90",
+  "prompts": {},
+  "sessions": {
+    "s_db419be0620daf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29418-19f7-72a1-b3f4-cc41756ed1d1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "perkzen <perko.domen@gmail.com>"
+    }
+  }
+}

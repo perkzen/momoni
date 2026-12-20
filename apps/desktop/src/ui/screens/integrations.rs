@@ -4,6 +4,7 @@ use crate::ui::{
 };
 use crate::{BANKS, Dashboard};
 use gpui::{prelude::*, *};
+use momoni_services::ConnectionStatus;
 use std::time::Instant;
 impl Dashboard {
     fn integration(&self, i: usize, t: Theme, cx: &mut Context<Self>) -> Div {
@@ -48,20 +49,14 @@ impl Dashboard {
                 });
         }
         let count = link.accounts.len();
-        let cached = link.accounts.iter().any(|a| a.cached);
-        let (status, color) = if link.message.is_some() {
-            ("Check connection", t.muted)
-        } else if cached {
-            ("Saved", t.muted)
-        } else {
-            (
-                "Connected",
-                if t.paper == 0xffffff {
-                    0x16814c
-                } else {
-                    0x50c88a
-                },
-            )
+        let light = t.paper == 0xffffff;
+        let (status, color) = match link.status() {
+            ConnectionStatus::Checking => ("Checking…", t.muted),
+            ConnectionStatus::Connected => ("Connected", if light { 0x16814c } else { 0x50c88a }),
+            ConnectionStatus::Reconnect => ("Reconnect", if light { 0xb85806 } else { 0xffb454 }),
+            ConnectionStatus::Error => {
+                ("Connection error", if light { 0xbd3535 } else { 0xff8585 })
+            }
         };
         let detail = format!(
             "·  {count} {}  ·  EUR",
@@ -73,12 +68,16 @@ impl Dashboard {
             .justify_center()
             .gap(px(3.))
             .rounded(px(9.))
-            .cursor_pointer()
+            .when(!link.busy, |s| s.cursor_pointer())
+            .when(link.busy, |s| s.opacity(0.35))
             .aria_label(format!("{} options", BANKS[i].name))
             .hover(|s| s.bg(rgb(t.active)))
             .active(|s| s.opacity(0.65))
             .children((0..3).map(|_| div().size(px(4.)).rounded_full().bg(rgb(t.muted))))
             .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
+                if this.finance.connections()[i].busy {
+                    return;
+                }
                 this.overlay = Some(crate::ui::BankOverlay::Menu(i, event.position()));
                 cx.notify();
             }));

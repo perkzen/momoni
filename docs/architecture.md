@@ -21,7 +21,7 @@ For another browser-based provider using a local key, define a `Provider` and im
 1. The desktop asks `Finance::prepare` for a job. Each bank can have only one job in flight.
 2. The desktop runs the job on a worker and sends its completion back to `Finance::finish`. The service returns an effect for the client to handle.
 3. A successful read appends a balance observation to SQLite and updates the UI snapshot. Each selected account has its own persistent slot, assigned in provider order and reused for every refresh. A failed refresh retains the last known amount for that account. The total is unavailable if an account has never returned a balance. Clearing a bank removes its observations and session state.
-4. The desktop opens SQLite in the user's Application Support directory and restores masked labels and the last known amounts offline. Refresh reads selected account credentials from Keychain on a worker and verifies the saved order and expiry. The PEM stays in its original location. Session identifiers, private keys and authorization codes are never stored in SQLite.
+4. The desktop opens SQLite in the user's Application Support directory and restores masked labels and the last known amounts offline. A background refresh runs once for each restored bank without opening an authorization flow or changing screens. Refresh reads selected account credentials from Keychain on a worker and verifies the saved order and expiry. The PEM stays in its original location. Session identifiers, private keys and authorization codes are never stored in SQLite.
 
 Append numbered SQL migrations to `crates/storage/migrations` and register them in order in `MIGRATIONS`. Schema changes and the SQLite user version are committed together.
 

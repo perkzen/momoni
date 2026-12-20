@@ -3,8 +3,21 @@ use crate::ui::{
     theme::Theme,
 };
 use crate::{BANKS, Dashboard};
+use chrono::{DateTime, Local};
 use gpui::{prelude::*, *};
 use momoni_core::euro;
+
+fn updated_at(timestamp: i64) -> Option<String> {
+    let time = DateTime::from_timestamp(timestamp, 0)?.with_timezone(&Local);
+    let now = Local::now();
+    let format = if time.date_naive() == now.date_naive() {
+        "Updated %H:%M"
+    } else {
+        "Updated %d %b %Y, %H:%M"
+    };
+    Some(time.format(format).to_string())
+}
+
 impl Dashboard {
     pub(in crate::ui) fn overview(&self, t: Theme, cx: &mut Context<Self>) -> Div {
         let mut page = div().child(heading("Overview"));
@@ -74,7 +87,9 @@ impl Dashboard {
                 let (amount, status) = match &account.balance {
                     Some(balance) => (
                         euro(balance.cents),
-                        if account.cached || account.error.is_some() {
+                        if link.busy {
+                            "Updating…"
+                        } else if account.cached || account.error.is_some() {
                             "Last known balance"
                         } else {
                             balance.kind.as_str()
@@ -82,19 +97,25 @@ impl Dashboard {
                     ),
                     None => ("—".to_string(), "Balance unavailable"),
                 };
-                page = page.child(
-                    row()
-                        .gap_4()
-                        .h(px(84.))
-                        .child(self.icons.tile(i))
-                        .child(
-                            div()
-                                .flex_1()
-                                .child(BANKS[i].name)
-                                .child(t.caption(format!("{} · {status}", account.label))),
-                        )
-                        .child(amount),
-                )
+                page =
+                    page.child(
+                        row()
+                            .gap_4()
+                            .h(px(84.))
+                            .child(self.icons.tile(i))
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .child(BANKS[i].name)
+                                    .child(t.caption(format!("{} · {status}", account.label))),
+                            )
+                            .child(
+                                div().flex().flex_col().items_end().child(amount).when_some(
+                                    account.updated_at.and_then(updated_at),
+                                    |d, stamp| d.child(t.caption(stamp).text_size(px(12.))),
+                                ),
+                            ),
+                    )
             }
         }
         page.child(row().mt_5().child(manage.child("Manage accounts")))

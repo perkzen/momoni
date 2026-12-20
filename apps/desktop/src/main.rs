@@ -23,6 +23,21 @@ struct Dashboard {
     reduced: bool,
 }
 impl Dashboard {
+    fn check_connections(&mut self, cx: &mut Context<Self>) {
+        for job in self.finance.startup_checks() {
+            let work = cx.background_spawn(async move { job.run(None) });
+            cx.spawn(async move |this, cx| {
+                let result = work.await;
+                let _ = this.update(cx, |this, cx| {
+                    // Background checks must not navigate away from the current screen.
+                    this.finance.finish(result);
+                    cx.notify();
+                });
+            })
+            .detach();
+        }
+    }
+
     fn connect(&mut self, index: usize, cx: &mut Context<Self>) {
         let callback = self.finance.connections()[index].pending().then(|| {
             cx.read_from_clipboard()
@@ -150,6 +165,7 @@ fn main() {
                     }
                     dashboard
                 });
+                dashboard.update(cx, |this, cx| this.check_connections(cx));
                 let weak = dashboard.downgrade();
                 cx.on_action(move |_: &DismissOverlay, cx| {
                     let _ = weak.update(cx, |this, cx| {

@@ -1,8 +1,8 @@
 //! Session state and bank workflows shared by clients. No UI or clipboard access.
 mod session;
 use momoni_core::Balance;
-pub use momoni_integrations::BANKS;
 use momoni_integrations::{Authorization, Choice, Integration};
+pub use momoni_integrations::{BANKS, trade_republic::Login as TradeLogin};
 use momoni_storage::Store;
 use std::path::PathBuf;
 
@@ -21,6 +21,7 @@ pub struct Connection {
 #[derive(Default)]
 pub struct AccountSnapshot {
     pub label: String,
+    pub activity: Vec<momoni_core::Activity>,
     pub balance: Option<Balance>,
     pub cached: bool,
     pub updated_at: Option<i64>,
@@ -89,6 +90,7 @@ pub enum Effect {
 }
 
 enum Request {
+    Direct(TradeLogin),
     Start(&'static Integration),
     Exchange(Box<dyn Authorization>, String),
     Restore(&'static Integration, Vec<String>),
@@ -111,6 +113,9 @@ enum Step {
 }
 
 impl Job {
+    pub fn direct_login(&self) -> bool {
+        matches!(self.request, Request::Direct(_))
+    }
     pub fn needs_key(&self) -> bool {
         matches!(self.request, Request::Start(_))
     }
@@ -123,7 +128,8 @@ impl Job {
     }
 
     fn execute(self, key: Option<PathBuf>) -> Result<Step> {
-        let accounts = match self.request {
+        let mut accounts = match self.request {
+            Request::Direct(login) => vec![login.authorize()?],
             Request::Start(bank) => {
                 let Some(path) = key else {
                     return Ok(Step::Cancel);
@@ -145,7 +151,7 @@ impl Job {
             Request::Refresh(account) => account,
         };
         let results = accounts
-            .iter()
+            .iter_mut()
             .map(|choice| choice.account.read())
             .collect();
         Ok(Step::Read(accounts, results))
@@ -186,6 +192,7 @@ impl Finance {
                     .unzip();
                 link.accounts.push(AccountSnapshot {
                     label,
+                    activity: store.activity(bank.id, slot as u32).map_err(|_| error)?,
                     balance,
                     updated_at,
                     error: None,
@@ -218,6 +225,17 @@ impl Finance {
             }
         }
         jobs
+    }
+
+    /// Only opted-in activity accounts refresh periodically. A failed check
+    /// pauses the timer until a successful manual check.
+    pub fn scheduled_activity(&mut self) -> Option<Job> {
+        let index = self.links.iter().position(|link| {
+            !link.busy
+                && link.status() == ConnectionStatus::Connected
+                && link.handles.iter().any(|h| h.account.activity().is_some())
+        })?;
+        self.prepare(index, None)
     }
 
     pub fn connections(&self) -> &[Connection] {
@@ -296,6 +314,32 @@ impl Finance {
         self.prepare(index, None)
     }
 
+    pub fn trade_login(&mut self, index: usize, login: Result<TradeLogin>) -> Option<Job> {
+        let link = self.links.get_mut(index)?;
+        if self.banks[index].id != "trade-republic"
+            || link.busy
+            || link.linked()
+            || link.pending()
+            || !link.choices.is_empty()
+        {
+            return None;
+        }
+        match login {
+            Err(e) => {
+                link.message = Some(e);
+                None
+            }
+            Ok(login) => {
+                link.busy = true;
+                link.message = None;
+                Some(Job {
+                    index,
+                    request: Request::Direct(login),
+                })
+            }
+        }
+    }
+
     pub fn prepare(&mut self, index: usize, callback: Option<&str>) -> Option<Job> {
         let link = self.links.get_mut(index)?;
         if link.busy || !link.choices.is_empty() {
@@ -336,6 +380,19 @@ impl Finance {
                 return Effect::OpenBrowser(url);
             }
             Ok(Step::Read(handles, results)) => {
+                let direct = handles.iter().any(|h| h.account.activity().is_some());
+                if direct {
+                    if let Some(error) = results.iter().find_map(|r| r.as_ref().err()) {
+                        link.message = Some(*error);
+                        return Effect::None;
+                    }
+                    if self.persistent && !link.accounts.is_empty() {
+                        if let Err(e) = session::save(self.banks[index].id, &handles) {
+                            link.message = Some(e);
+                            return Effect::None;
+                        }
+                    }
+                }
                 if link.accounts.is_empty() {
                     if self.persistent {
                         let bank = self.banks[index].id;
@@ -374,6 +431,12 @@ impl Finance {
         let mut updated = false;
         for (slot, (snapshot, result)) in link.accounts.iter_mut().zip(results).enumerate() {
             match result.and_then(|balance| {
+                if let Some(rows) = link.handles.get(slot).and_then(|h| h.account.activity()) {
+                    self.store
+                        .replace_activity(self.banks[index].id, slot as u32, rows)
+                        .map_err(|_| "Could not save recent activity.")?;
+                    snapshot.activity = rows.to_vec();
+                }
                 let observed_at = self
                     .store
                     .record(self.banks[index].id, slot as u32, &balance)
@@ -410,6 +473,45 @@ mod tests {
             cents,
             kind: "Booked".into(),
         })
+    }
+
+    #[test]
+    fn scheduled_activity_preserves_snapshot_and_pauses_on_error() {
+        struct Source(Vec<momoni_core::Activity>);
+        impl CashAccount for Source {
+            fn activity(&self) -> Option<&[momoni_core::Activity]> {
+                Some(&self.0)
+            }
+            fn read(&mut self) -> Result<Balance> {
+                Err("Offline")
+            }
+        }
+        let mut finance = Finance::default();
+        assert!(finance.scheduled_activity().is_none());
+        let index = BANKS.iter().position(|b| b.id == "trade-republic").unwrap();
+        let activity = momoni_core::Activity {
+            id: "1".into(),
+            timestamp: 1,
+            title: "Coffee".into(),
+            kind: "Purchase".into(),
+            cents: -120,
+            settled: true,
+        };
+        let choice = Choice {
+            label: "Personal".into(),
+            account: Box::new(Source(vec![activity.clone()])),
+        };
+        finance.finish(Completion {
+            index,
+            result: Ok(Step::Read(vec![choice], vec![balance(50)])),
+        });
+        let job = finance.scheduled_activity().unwrap();
+        assert!(finance.scheduled_activity().is_none());
+        finance.finish(job.run(None));
+        assert_eq!(finance.total_cents(), Some(50));
+        assert_eq!(finance.links[index].accounts[0].activity, vec![activity]);
+        assert_eq!(finance.links[index].status(), ConnectionStatus::Error);
+        assert!(finance.scheduled_activity().is_none());
     }
 
     #[test]
@@ -470,7 +572,7 @@ mod tests {
             }
         }
         impl CashAccount for Fake {
-            fn read(&self) -> Result<Balance> {
+            fn read(&mut self) -> Result<Balance> {
                 balance(123)
             }
         }
@@ -512,7 +614,7 @@ mod tests {
     fn with_choices() -> Finance {
         struct TestAccount(i64);
         impl CashAccount for TestAccount {
-            fn read(&self) -> Result<Balance> {
+            fn read(&mut self) -> Result<Balance> {
                 balance(self.0)
             }
         }
@@ -579,7 +681,7 @@ mod tests {
     fn saved_selection_reopens_and_refreshes_without_authorizing() {
         struct Fake(u8);
         impl CashAccount for Fake {
-            fn read(&self) -> Result<Balance> {
+            fn read(&mut self) -> Result<Balance> {
                 balance(self.0.into())
             }
             fn credentials(&self) -> Result<Vec<u8>> {

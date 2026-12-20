@@ -211,6 +211,8 @@ impl Dashboard {
         let choosing = !link.choices().is_empty();
         let title = if choosing {
             "Choose accounts".to_string()
+        } else if self.direct_login && link.busy {
+            "Check your Trade Republic app".to_string()
         } else if link.pending() {
             "Waiting for approval".to_string()
         } else if link.linked() {
@@ -361,6 +363,32 @@ impl Dashboard {
                         this.connect(i, cx);
                     })),
             )
+            .when(BANKS[i].id == "trade-republic", |d| {
+                d.child(
+                    t.caption("Unofficial sync · Experimental")
+                        .id("tr-unofficial")
+                        .mt_3()
+                        .py_2()
+                        .cursor_pointer()
+                        .hover(|s| s.text_color(rgb(t.ink)))
+                        .on_click(cx.listener(move |_, _, _, cx| {
+                            // Run the native modal outside GPUI's current view update.
+                            cx.spawn(async move |this, cx| {
+                                let Some(login) = crate::trade_login::prompt() else {
+                                    return;
+                                };
+                                let _ = this.update(cx, |this, cx| {
+                                    this.selection = None;
+                                    if let Some(job) = this.finance.trade_login(i, login) {
+                                        this.run_job(i, job, cx)
+                                    }
+                                    cx.notify()
+                                });
+                            })
+                            .detach();
+                        })),
+                )
+            })
             .child(
                 t.caption("Back")
                     .id("back")

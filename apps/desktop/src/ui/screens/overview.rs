@@ -89,7 +89,10 @@ impl Dashboard {
                         euro(balance.cents),
                         if link.busy {
                             "Updating…"
-                        } else if account.cached || account.error.is_some() {
+                        } else if account.cached
+                            || account.error.is_some()
+                            || link.message.is_some()
+                        {
                             "Last known balance"
                         } else {
                             balance.kind.as_str()
@@ -118,6 +121,47 @@ impl Dashboard {
                     )
             }
         }
-        page.child(row().mt_5().child(manage.child("Manage accounts")))
+        page = page.child(row().mt_5().child(manage.child("Manage accounts")));
+        for account in self
+            .finance
+            .connections()
+            .iter()
+            .flat_map(|l| &l.accounts)
+            .filter(|a| !a.hidden && !a.activity.is_empty())
+        {
+            let spent = account.activity.iter().map(|a| a.spending()).sum::<i128>();
+            page = page.child(
+                row()
+                    .mt_9()
+                    .justify_between()
+                    .child(section("Trade Republic · Recent activity", t))
+                    .child(t.caption(format!(
+                            "Net card spend  {}",
+                            i64::try_from(spent)
+                                .map(euro)
+                                .unwrap_or_else(|_| "—".into())
+                        ))),
+            );
+            for item in &account.activity {
+                let date = DateTime::from_timestamp(item.timestamp, 0)
+                    .map(|d| d.with_timezone(&Local).format("%d %b %Y").to_string())
+                    .unwrap_or_default();
+                let state = if item.settled { "" } else { " · Unconfirmed" };
+                page = page.child(
+                    row()
+                        .h(px(60.))
+                        .gap_4()
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .child(div().truncate().child(item.title.clone()))
+                                .child(t.caption(format!("{} · {date}{state}", item.kind))),
+                        )
+                        .child(euro(item.cents)),
+                );
+            }
+        }
+        page
     }
 }

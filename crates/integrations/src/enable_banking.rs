@@ -270,7 +270,7 @@ impl CashAccount for Account {
     fn expired(&self) -> bool {
         Utc::now().timestamp() >= self.valid_until
     }
-    fn read(&self) -> Result<Balance> {
+    fn read(&mut self) -> Result<Balance> {
         if self.expired() {
             return Err(crate::CONSENT_EXPIRED);
         }
@@ -357,7 +357,7 @@ mod tests {
             uid: Uuid::new_v4(),
             valid_until: 0,
         };
-        let saved = restore(&account.credentials().unwrap()).unwrap();
+        let mut saved = restore(&account.credentials().unwrap()).unwrap();
         assert!(saved.expired());
         assert!(saved.read().unwrap_err().contains("expired"));
     }

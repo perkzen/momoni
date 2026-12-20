@@ -190,7 +190,7 @@ impl Dashboard {
     fn confirm_disconnect(&self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
         let answer=window.prompt(PromptLevel::Warning,
             &format!("Disconnect {} from Momoni?", BANKS[i].name),
-            Some("This removes the saved session and balance history from this Mac. To revoke access, use your bank or Enable Banking."),
+            Some("This removes the saved session, activity and balance history from this Mac. To revoke access, use your bank or Enable Banking."),
             &["Cancel","Disconnect"],cx);
         cx.spawn(async move |this, cx| {
             if let Ok(1) = answer.await {

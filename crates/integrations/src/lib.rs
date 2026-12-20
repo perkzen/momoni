@@ -1,4 +1,5 @@
 mod enable_banking;
+pub mod trade_republic;
 use momoni_core::Balance;
 use std::path::Path;
 
@@ -18,8 +19,10 @@ pub struct Choice {
 }
 
 pub trait CashAccount: Send {
-    fn read(&self) -> Result<Balance>;
-    /// Opaque provider credentials for the OS credential store only.
+    fn read(&mut self) -> Result<Balance>;
+    fn activity(&self) -> Option<&[momoni_core::Activity]> {
+        None
+    }
     fn credentials(&self) -> Result<Vec<u8>> {
         Err("This provider cannot save sessions.")
     }
@@ -41,6 +44,11 @@ const ENABLE_BANKING: Provider = Provider {
     setup_url: "https://enablebanking.com/cp/applications",
     start: enable_banking::start,
     restore: enable_banking::restore,
+};
+
+const TRADE_REPUBLIC: Provider = Provider {
+    restore: trade_republic::restore,
+    ..ENABLE_BANKING
 };
 
 pub struct Integration {
@@ -67,7 +75,7 @@ pub const BANKS: &[Integration] = &[
         icon: include_bytes!("../../../assets/otp.svg"),
     },
     Integration {
-        provider: &ENABLE_BANKING,
+        provider: &TRADE_REPUBLIC,
         id: "trade-republic",
         name: "Trade Republic",
         country: "SI",

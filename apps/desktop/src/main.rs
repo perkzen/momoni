@@ -1,4 +1,5 @@
 mod callback;
+mod trade_login;
 use momoni_services::{BANKS, Effect, Finance};
 mod ui;
 use gpui::{prelude::*, *};
@@ -12,6 +13,7 @@ struct Dashboard {
     startup_error: Option<&'static str>,
     receiver: Option<Task<()>>,
     overview: bool,
+    direct_login: bool,
     selected_accounts: std::collections::BTreeSet<usize>,
     connecting: Option<(usize, std::time::Instant)>,
     selection: Option<(usize, std::time::Instant)>,
@@ -24,6 +26,38 @@ struct Dashboard {
 }
 impl Dashboard {
     fn check_connections(&mut self, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_secs(1800))
+                    .await;
+                let Ok(job) = this.update(cx, |this, cx| {
+                    let job = this.finance.scheduled_activity();
+                    if job.is_some() {
+                        cx.notify()
+                    }
+                    job
+                }) else {
+                    break;
+                };
+                if let Some(job) = job {
+                    let result = cx
+                        .background_executor()
+                        .spawn(async move { job.run(None) })
+                        .await;
+                    if this
+                        .update(cx, |this, cx| {
+                            this.finance.finish(result);
+                            cx.notify();
+                        })
+                        .is_err()
+                    {
+                        break;
+                    }
+                }
+            }
+        })
+        .detach();
         for job in self.finance.startup_checks() {
             let work = cx.background_spawn(async move { job.run(None) });
             cx.spawn(async move |this, cx| {
@@ -55,6 +89,7 @@ impl Dashboard {
     }
 
     fn run_job(&mut self, index: usize, job: momoni_services::Job, cx: &mut Context<Self>) {
+        self.direct_login = job.direct_login();
         self.receiver = None;
         self.selected_accounts.clear();
         self.connecting = Some((index, std::time::Instant::now()));
@@ -84,6 +119,7 @@ impl Dashboard {
         cx.spawn(async move |this, cx| {
             let completion = work.await;
             this.update(cx, |this, cx| {
+                this.direct_login=false;
                 match this.finance.finish(completion) {
                     Effect::OpenBrowser(url) => {
                         match this.listen(index, cx) {

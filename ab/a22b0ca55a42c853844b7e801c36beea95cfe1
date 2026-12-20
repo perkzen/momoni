@@ -1,0 +1,43 @@
+scripts/setup-callback.sh
+  s_db419be0620daf::t_11417399b0cdd4 30
+  s_db419be0620daf::t_743bae3c0c4493 1-29,31
+apps/desktop/src/main.rs
+  s_db419be0620daf::t_ae32902f2441e3 70-74
+  s_db419be0620daf::t_fd444cec1bd1a3 1,11,40,69,75
+apps/desktop/src/callback.rs
+  s_db419be0620daf::t_9c8cc13c2688bf 23-26,28,85,89,92,172-184,187-195,202-211
+  s_db419be0620daf::t_fd444cec1bd1a3 1-2,4-22,34-84,86-88,90-91,93-102,104-110,114-171,212-213
+  s_db419be0620daf::t_ae32902f2441e3 103,185-186,196-201
+  s_db419be0620daf::t_ed665cea8cf62f 3,27,29-33,111-113
+crates/services/src/lib.rs
+  s_db419be0620daf::t_ae32902f2441e3 135-142,312-339
+apps/desktop/Cargo.toml
+  s_db419be0620daf::t_9c8cc13c2688bf 7
+apps/desktop/src/ui/screens/integrations.rs
+  s_db419be0620daf::t_fd444cec1bd1a3 233-240,242-247,270
+crates/integrations/src/enable_banking.rs
+  s_db419be0620daf::t_ae32902f2441e3 128,137,145,153-154
+  s_db419be0620daf::t_c5cc6b1b6974d4 155
+Cargo.lock
+  s_db419be0620daf::t_9f630bbf574033 3082,4487-4500,4593-4606,4616-4626,5627-5632,6399-6407
+README.md
+  s_db419be0620daf::t_82da296dbaa2fa 19-24,30
+privacy.md
+  s_db419be0620daf::t_a6d71cd246b6cf 3,7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "aba22b0ca55a42c853844b7e801c36beea95cfe1",
+  "prompts": {},
+  "sessions": {
+    "s_db419be0620daf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29418-19f7-72a1-b3f4-cc41756ed1d1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

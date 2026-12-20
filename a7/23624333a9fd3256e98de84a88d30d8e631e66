@@ -1,0 +1,30 @@
+apps/desktop/src/main.rs
+  s_db419be0620daf::t_1f784e2e9c61aa 11,34-38,70-72
+  s_db419be0620daf::t_37ccd0bbe28c54 73
+crates/integrations/src/lib.rs
+  s_db419be0620daf::t_df72216d3c3e90 9-14
+crates/integrations/src/enable_banking.rs
+  s_db419be0620daf::t_df72216d3c3e90 1,22,157,159-169,172-174,176-203,270-273,275-279,281-283
+crates/services/src/lib.rs
+  s_db419be0620daf::t_df72216d3c3e90 4,12,21-23,58,85-91,135-144,147,174,257,259-262
+apps/desktop/src/ui/mod.rs
+  s_db419be0620daf::t_1f784e2e9c61aa 32-37
+apps/desktop/src/ui/screens/integrations.rs
+  s_db419be0620daf::t_1f784e2e9c61aa 50-51,61,63-67,70,74,77,101-103,140,146-151,161-165,185-230,232-267
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a723624333a9fd3256e98de84a88d30d8e631e66",
+  "prompts": {},
+  "sessions": {
+    "s_db419be0620daf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29418-19f7-72a1-b3f4-cc41756ed1d1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

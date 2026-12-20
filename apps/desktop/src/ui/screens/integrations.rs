@@ -47,26 +47,8 @@ impl Dashboard {
                     )
                 });
         }
-        let action = if link.busy {
-            "Connecting…"
-        } else if link.pending() {
-            "Paste return URL"
-        } else {
-            "Refresh"
-        };
-        let status = if link.balance.is_some() {
-            Some("Connected · EUR")
-        } else if link.pending() {
-            Some("Waiting for approval")
-        } else {
-            None
-        };
-        let cancel = link.pending() || link.linked();
-        let message = link.message.or_else(|| {
-            link.pending().then_some(
-                "After approval, copy the full 127.0.0.1 address, even if the page fails to load. Paste it here only."
-            )
-        });
+        let status = link.balance.as_ref().map(|_| "Connected · EUR");
+        let message = link.message;
         div()
             .child(
                 self.provider_row(i, t, cx)
@@ -76,29 +58,23 @@ impl Dashboard {
                             .child(div().font_weight(FontWeight::SEMIBOLD).child(BANKS[i].name))
                             .when_some(status, |d, label| d.child(t.caption(label).mt_1())),
                     )
-                    .when(cancel && !link.busy, |r| {
+                    .when(link.linked(), |r| {
                         r.child(
-                            t.caption(if link.pending() {
-                                "Cancel"
-                            } else {
-                                "Clear locally"
-                            })
-                            .id(("clear", i))
-                            .cursor_pointer()
-                            .hover(|h| h.text_color(rgb(t.ink)))
-                            .on_click(cx.listener(
-                                move |this, _, _, cx| {
+                            t.caption("Clear locally")
+                                .id(("clear", i))
+                                .cursor_pointer()
+                                .hover(|h| h.text_color(rgb(t.ink)))
+                                .on_click(cx.listener(move |this, _, _, cx| {
                                     this.finance.clear(i);
                                     cx.notify()
-                                },
-                            )),
+                                })),
                         )
                     })
                     .child(
-                        t.button(link.pending())
+                        t.button(false)
                             .id(("connect", i))
                             .active(|h| h.opacity(0.62))
-                            .child(action)
+                            .child("Refresh")
                             .on_click(cx.listener(move |this, _, _, cx| this.connect(i, cx))),
                     ),
             )
@@ -122,6 +98,9 @@ impl Dashboard {
     }
 
     pub(in crate::ui) fn integrations(&self, t: Theme, cx: &mut Context<Self>) -> Div {
+        if let Some((i, start)) = self.connecting {
+            return self.progress(i, start, t, cx);
+        }
         let Some((i, start)) = self.selection else {
             return self.bank_list(t, cx);
         };
@@ -158,14 +137,18 @@ impl Dashboard {
             .child(div().absolute().inset_0().occlude())
     }
 
-    fn confirmation(&self, i: usize, start: Instant, t: Theme, cx: &mut Context<Self>) -> Div {
+    fn logos(&self, i: usize, start: Instant, t: Theme, active: bool) -> Div {
         let time = if self.reduced {
             1.
         } else {
             start.elapsed().as_secs_f32()
         };
-        let shift = 28. * (1. - (time / 0.38).min(1.)).powi(3);
-        let logos = row()
+        let shift = if active {
+            0.
+        } else {
+            28. * (1. - (time / 0.38).min(1.)).powi(3)
+        };
+        row()
             .justify_center()
             .gap(px(6.))
             .child(
@@ -175,6 +158,11 @@ impl Dashboard {
                     .child(self.icons.tile_size(i, 56.)),
             )
             .children((0..5).map(|j| {
+                let time = if active && !self.reduced {
+                    time % 1.35
+                } else {
+                    time
+                };
                 let phase = ((time - 0.2 - j as f32 * 0.075) / 0.5).clamp(0., 1.);
                 let pulse = (std::f32::consts::PI * phase).sin();
                 div()
@@ -194,7 +182,89 @@ impl Dashboard {
                     .border_1()
                     .border_color(rgb(0x39393c))
                     .child(mark()),
+            )
+    }
+
+    fn progress(&self, i: usize, start: Instant, t: Theme, cx: &mut Context<Self>) -> Div {
+        let link = &self.finance.connections()[i];
+        let choosing = !link.choices().is_empty();
+        let title = if choosing {
+            "Choose an account".to_string()
+        } else if link.pending() {
+            "Waiting for approval".to_string()
+        } else if link.balance.is_some() {
+            "Refreshing balance".to_string()
+        } else {
+            format!("Connecting to {}", BANKS[i].name)
+        };
+        let mut page = div()
+            .flex()
+            .flex_col()
+            .items_center()
+            .child(self.logos(i, start, t, !choosing))
+            .child(
+                div()
+                    .mt_5()
+                    .text_size(px(25.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(title),
             );
+        for (n, choice) in link.choices().iter().enumerate() {
+            page = page.child(
+                row()
+                    .id(("choice", n))
+                    .mt_3()
+                    .w(px(288.))
+                    .justify_between()
+                    .bg(rgb(t.rail))
+                    .rounded(px(12.))
+                    .p_4()
+                    .cursor_pointer()
+                    .hover(|s| s.bg(rgb(t.active)))
+                    .child(choice.label.clone())
+                    .child("›")
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if let Some(job) = this.finance.choose(i, n) {
+                            this.run_job(i, job, cx);
+                        }
+                    })),
+            );
+        }
+        if link.pending() {
+            page = page
+                .child(t.caption("Finish in your browser.").mt_2())
+                .child(
+                    t.button(true)
+                        .id("paste")
+                        .mt_6()
+                        .child("Paste return URL")
+                        .on_click(cx.listener(move |this, _, _, cx| this.connect(i, cx))),
+                );
+        }
+        if let Some(message) = link.message {
+            page = page.child(t.caption(message).mt_2().text_center());
+        }
+        if !link.busy {
+            page = page.child(
+                t.caption("Cancel")
+                    .id("cancel")
+                    .px_4()
+                    .py_2()
+                    .mt_3()
+                    .cursor_pointer()
+                    .hover(|s| s.text_color(rgb(t.ink)))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.finance.clear(i);
+                        this.connecting = None;
+                        cx.notify();
+                    })),
+            );
+        }
+        page
+    }
+
+    fn confirmation(&self, i: usize, start: Instant, t: Theme, cx: &mut Context<Self>) -> Div {
+        let logos = self.logos(i, start, t, false);
         div()
             .flex()
             .flex_col()

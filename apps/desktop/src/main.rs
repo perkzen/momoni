@@ -8,6 +8,7 @@ struct Dashboard {
     icons: ui::ProviderIcons,
     finance: Finance,
     overview: bool,
+    connecting: Option<(usize, std::time::Instant)>,
     selection: Option<(usize, std::time::Instant)>,
     returning: Option<std::time::Instant>,
     transition: Option<std::time::Instant>,
@@ -30,6 +31,11 @@ impl Dashboard {
         if callback.is_some() {
             cx.write_to_clipboard(ClipboardItem::new_string(String::new()));
         }
+        self.run_job(index, job, cx);
+    }
+
+    fn run_job(&mut self, index: usize, job: momoni_services::Job, cx: &mut Context<Self>) {
+        self.connecting = Some((index, std::time::Instant::now()));
         let existing = job.needs_key().then(configured_key).flatten();
         let picker = (job.needs_key() && existing.is_none()).then(|| {
             cx.prompt_for_paths(PathPromptOptions {
@@ -60,6 +66,10 @@ impl Dashboard {
                     Effect::OpenBrowser(url) => cx.open_url(&url),
                     Effect::BalanceUpdated => this.navigate(true),
                     Effect::None => (),
+                }
+                let link = &this.finance.connections()[index];
+                if !link.pending() && link.choices().is_empty() {
+                    this.connecting = None;
                 }
                 cx.notify()
             })

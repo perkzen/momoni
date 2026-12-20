@@ -1,4 +1,4 @@
-use crate::{Authorization, CashAccount, Result};
+use crate::{Authorization, CashAccount, Choice, Result};
 use chrono::Utc;
 use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
 use momoni_core::Balance;
@@ -19,7 +19,7 @@ struct Pending {
     state: String,
 }
 struct Account {
-    api: Api,
+    api: std::sync::Arc<Api>,
     uid: Uuid,
 }
 impl Api {
@@ -154,22 +154,53 @@ impl Authorization for Pending {
     fn code(&self, raw: &str) -> Result<String> {
         callback(raw, &self.state)
     }
-    fn exchange(self: Box<Self>, code: String) -> Result<Box<dyn CashAccount>> {
+    fn exchange(self: Box<Self>, code: String) -> Result<Vec<Choice>> {
         let session = self.api.request("sessions", Some(json!({"code":code})))?;
-        let uid = single_account(&session)?;
-        Ok(Box::new(Account { api: self.api, uid }))
+        let api = std::sync::Arc::new(self.api);
+        Ok(eur_accounts(&session)?
+            .into_iter()
+            .map(|(uid, label)| Choice {
+                label,
+                account: Box::new(Account {
+                    api: api.clone(),
+                    uid,
+                }),
+            })
+            .collect())
     }
 }
-fn single_account(session: &Value) -> Result<Uuid> {
-    let [account] = session["accounts"]
+
+fn eur_accounts(session: &Value) -> Result<Vec<(Uuid, String)>> {
+    let rows = session["accounts"]
         .as_array()
-        .map(Vec::as_slice)
-        .unwrap_or_default()
-    else {
-        return Err("Reconnect and select only one EUR account.");
-    };
-    Uuid::parse_str(account["uid"].as_str().unwrap_or_default())
-        .map_err(|_| "Missing account identifier.")
+        .ok_or("Missing account list.")?;
+    let mut accounts = Vec::new();
+    for row in rows {
+        if row["currency"] != "EUR" {
+            continue;
+        }
+        let Ok(uid) = Uuid::parse_str(row["uid"].as_str().unwrap_or_default()) else {
+            continue;
+        };
+        if accounts.iter().any(|(id, _)| *id == uid) {
+            continue;
+        }
+        let kind = match row["cash_account_type"].as_str() {
+            Some("CACC") => "Current",
+            Some("SVGS") => "Savings",
+            _ => "Account",
+        };
+        let suffix = row["account_id"]["iban"]
+            .as_str()
+            .filter(|s| s.len() > 4 && s.is_ascii())
+            .map(|s| format!("•••• {}", &s[s.len() - 4..]))
+            .unwrap_or_else(|| format!("#{}", accounts.len() + 1));
+        accounts.push((uid, format!("{kind} · EUR · {suffix}")));
+    }
+    if accounts.is_empty() {
+        return Err("No accessible EUR account was shared. Check your bank permissions.");
+    }
+    Ok(accounts)
 }
 impl CashAccount for Account {
     fn read(&self) -> Result<Balance> {
@@ -236,13 +267,20 @@ mod tests {
         }
     }
     #[test]
-    fn one_account() {
-        let uid = Uuid::new_v4();
+    fn only_accessible_eur_accounts_are_offered() {
+        let uid = Uuid::new_v4().to_string();
+        let other = Uuid::new_v4().to_string();
+        let mut data = json!({"accounts":[{"uid":other,"currency":"USD"},{"currency":"EUR"},{"uid":uid,"currency":"EUR","account_id":{"iban":"TEST98765432"}},{"uid":uid,"currency":"EUR"}]});
         assert_eq!(
-            single_account(&json!({"accounts":[{"uid":uid.to_string()}]})).unwrap(),
-            uid
+            eur_accounts(&data).unwrap(),
+            vec![(
+                Uuid::parse_str(&uid).unwrap(),
+                "Account · EUR · •••• 5432".into()
+            )]
         );
-        assert!(single_account(&json!({"accounts":[{},{}]})).is_err());
+        data["accounts"][0]["currency"] = json!("EUR");
+        assert_eq!(eur_accounts(&data).unwrap().len(), 2);
+        assert!(eur_accounts(&json!({"accounts":[]})).is_err());
     }
     #[test]
     fn prefer_booked() {

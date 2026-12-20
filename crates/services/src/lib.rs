@@ -1,7 +1,7 @@
 //! Session state and bank workflows shared by clients. No UI or clipboard access.
 use momoni_core::Balance;
 pub use momoni_integrations::BANKS;
-use momoni_integrations::{Authorization, CashAccount, Integration};
+use momoni_integrations::{Authorization, CashAccount, Choice, Integration};
 use momoni_storage::Store;
 use std::path::PathBuf;
 
@@ -9,6 +9,7 @@ type Result<T> = std::result::Result<T, &'static str>;
 
 #[derive(Default)]
 pub struct Connection {
+    choices: Vec<Choice>,
     pending: Option<Box<dyn Authorization>>,
     account: Option<Box<dyn CashAccount>>,
     pub balance: Option<Balance>,
@@ -17,6 +18,9 @@ pub struct Connection {
 }
 
 impl Connection {
+    pub fn choices(&self) -> &[Choice] {
+        &self.choices
+    }
     pub fn pending(&self) -> bool {
         self.pending.is_some()
     }
@@ -51,6 +55,7 @@ pub struct Completion {
     result: Result<Step>,
 }
 enum Step {
+    Choose(Vec<Choice>),
     Open(Box<dyn Authorization>, String),
     Read(Box<dyn CashAccount>, Result<Balance>),
     Cancel,
@@ -77,7 +82,13 @@ impl Job {
                 let (pending, url) = (bank.provider.start)(&path, bank)?;
                 return Ok(Step::Open(pending, url));
             }
-            Request::Exchange(pending, code) => pending.exchange(code)?,
+            Request::Exchange(pending, code) => {
+                let mut choices = pending.exchange(code)?;
+                if choices.len() > 1 {
+                    return Ok(Step::Choose(choices));
+                }
+                choices.pop().ok_or("No accounts shared.")?.account
+            }
             Request::Refresh(account) => account,
         };
         let balance = account.read();
@@ -121,9 +132,19 @@ impl Finance {
         }
     }
 
+    pub fn choose(&mut self, index: usize, choice: usize) -> Option<Job> {
+        let link = self.links.get_mut(index)?;
+        if link.busy || choice >= link.choices.len() {
+            return None;
+        }
+        link.account = Some(link.choices.swap_remove(choice).account);
+        link.choices.clear();
+        self.prepare(index, None)
+    }
+
     pub fn prepare(&mut self, index: usize, callback: Option<&str>) -> Option<Job> {
         let link = self.links.get_mut(index)?;
-        if link.busy {
+        if link.busy || !link.choices.is_empty() {
             return None;
         }
         link.message = None;
@@ -150,6 +171,7 @@ impl Finance {
         let link = &mut self.links[index];
         link.busy = false;
         match completion.result {
+            Ok(Step::Choose(choices)) => link.choices = choices,
             Ok(Step::Open(pending, url)) => {
                 link.pending = Some(pending);
                 return Effect::OpenBrowser(url);
@@ -232,9 +254,12 @@ mod tests {
                     Err("invalid")
                 }
             }
-            fn exchange(self: Box<Self>, code: String) -> Result<Box<dyn CashAccount>> {
+            fn exchange(self: Box<Self>, code: String) -> Result<Vec<Choice>> {
                 assert_eq!(code, "code");
-                Ok(self)
+                Ok(vec![Choice {
+                    label: "EUR".into(),
+                    account: self,
+                }])
             }
         }
         impl CashAccount for Fake {

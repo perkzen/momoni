@@ -29,7 +29,12 @@ impl Render for Dashboard {
             self.selection = None;
             self.returning = None;
         }
-        if self.returning.is_some()
+        if (!self.reduced
+            && !self.overview
+            && self
+                .connecting
+                .is_some_and(|(i, _)| self.finance.connections()[i].choices().is_empty()))
+            || self.returning.is_some()
             || (!self.reduced
                 && self
                     .selection

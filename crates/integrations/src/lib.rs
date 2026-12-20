@@ -6,7 +6,12 @@ pub type Result<T> = std::result::Result<T, &'static str>;
 
 pub trait Authorization: Send {
     fn code(&self, callback: &str) -> Result<String>;
-    fn exchange(self: Box<Self>, code: String) -> Result<Box<dyn CashAccount>>;
+    fn exchange(self: Box<Self>, code: String) -> Result<Vec<Choice>>;
+}
+
+pub struct Choice {
+    pub label: String,
+    pub account: Box<dyn CashAccount>,
 }
 
 pub trait CashAccount: Send {

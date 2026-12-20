@@ -1,0 +1,33 @@
+apps/desktop/Cargo.toml
+  s_db419be0620daf::t_26d42926266020 7
+apps/desktop/src/main.rs
+  s_db419be0620daf::t_26d42926266020 26-40,168
+privacy.md
+  s_db419be0620daf::t_26d42926266020 5
+apps/desktop/src/ui/screens/integrations.rs
+  s_db419be0620daf::t_26d42926266020 7,52-59,71-72,78-80
+docs/architecture.md
+  s_db419be0620daf::t_26d42926266020 24
+README.md
+  s_db419be0620daf::t_26d42926266020 33
+apps/desktop/src/ui/screens/overview.rs
+  s_db419be0620daf::t_26d42926266020 6,9-20,90-92,100-118
+Cargo.lock
+  s_db419be0620daf::t_f4612bc1415425 3078
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "af3ba08be288726e09b394c922f333d914abcaa3",
+  "prompts": {},
+  "sessions": {
+    "s_db419be0620daf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29418-19f7-72a1-b3f4-cc41756ed1d1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

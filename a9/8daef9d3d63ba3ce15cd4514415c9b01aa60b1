@@ -1,0 +1,23 @@
+crates/core/src/lib.rs
+  s_db419be0620daf::t_edc8c3c614d0a8 66-84
+crates/storage/migrations/005_activity.sql
+  s_db419be0620daf::t_573b77f5883a08 1-11
+crates/storage/src/lib.rs
+  s_db419be0620daf::t_19312f2561ee1f 4,12,102-141,144,231-254
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a98daef9d3d63ba3ce15cd4514415c9b01aa60b1",
+  "prompts": {},
+  "sessions": {
+    "s_db419be0620daf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29418-19f7-72a1-b3f4-cc41756ed1d1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

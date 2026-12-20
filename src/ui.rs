@@ -84,8 +84,22 @@ fn icon(overview: bool, color: u32) -> Div {
             [(1., 1.), (10., 1.), (1., 10.), (10., 10.)].map(|(x, y)| block(x, y, 7., 7.)),
         )
     } else {
-        base.child(block(1., 5., 12., 12.))
-            .child(block(5., 1., 12., 12.))
+        // Two pins, a rounded socket and a short cable.
+        let line = |x: f32, y: f32, w: f32, h: f32| {
+            div()
+                .absolute()
+                .left(px(x))
+                .top(px(y))
+                .w(px(w))
+                .h(px(h))
+                .rounded_full()
+                .bg(rgb(color))
+        };
+        base.child(line(6., 1., 1., 5.))
+            .child(line(11., 1., 1., 5.))
+            .child(line(2., 5., 14., 1.))
+            .child(block(3.5, 5., 11., 9.).rounded_t(px(0.)).rounded_b(px(4.)))
+            .child(line(8.5, 13., 1., 4.))
     }
 }
 fn bank_icon(i: usize, t: Theme) -> Div {

@@ -1,0 +1,27 @@
+src/otp.rs
+  s_db419be0620daf::t_9ddd50c1c2f6f1 79,109
+src/main.rs
+  s_db419be0620daf::t_9ddd50c1c2f6f1 256,268
+Cargo.toml
+  s_db419be0620daf::t_9ddd50c1c2f6f1 2,17-20
+README.md
+  s_db419be0620daf::t_9ddd50c1c2f6f1 1,19,21-22
+Cargo.lock
+  s_db419be0620daf::t_33e09d65981095 3041-3053
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8dc4cbd10c9f7fe0d3c36bd8524593e804f4761f",
+  "prompts": {},
+  "sessions": {
+    "s_db419be0620daf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29418-19f7-72a1-b3f4-cc41756ed1d1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "perkzen <perko.domen@gmail.com>"
+    }
+  }
+}

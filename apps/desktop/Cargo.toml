@@ -4,6 +4,7 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+rustls = { version = "0.23", default-features = false, features = ["std", "ring", "tls12"] }
 momoni-core.workspace = true
 momoni-services.workspace = true
 gpui = "=0.3.0"

@@ -125,7 +125,7 @@ fn consent(state: &str, country: &str, name: &Value) -> Value {
 }
 
 pub fn callback(raw: &str, state: &str) -> Result<String> {
-    let bad = "Copy the full Momoni return URL and retry.";
+    let bad = "This return link does not match the current request.";
     let mut url = Url::parse(raw.trim()).map_err(|_| bad)?;
     let query = url.query().ok_or(bad)?.to_owned();
     url.set_query(None);
@@ -134,6 +134,7 @@ pub fn callback(raw: &str, state: &str) -> Result<String> {
     }
     let mut code = None;
     let mut matched = false;
+    let mut denied = false;
     for (key, value) in reqwest::Url::parse(&format!("{CALLBACK}?{query}"))
         .map_err(|_| bad)?
         .query_pairs()
@@ -141,12 +142,16 @@ pub fn callback(raw: &str, state: &str) -> Result<String> {
         match key.as_ref() {
             "state" if !matched && value == state => matched = true,
             "code" if code.is_none() && !value.is_empty() => code = Some(value.into_owned()),
+            "error" if !denied => denied = true,
             "error" | "code" | "state" => return Err(bad),
             _ => (),
         }
     }
     if !matched {
         return Err(bad);
+    }
+    if denied {
+        return Err("Authorization was not completed. Cancel and try again.");
     }
     code.ok_or(bad)
 }

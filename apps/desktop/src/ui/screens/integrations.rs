@@ -230,9 +230,21 @@ impl Dashboard {
                     })),
             );
         }
-        if link.pending() {
+        if link.pending() && self.receiver.is_some() {
+            page = page.child(
+                t.caption("Approve in your browser. Momoni will reopen automatically.")
+                    .mt_2()
+                    .max_w(px(280.))
+                    .text_center(),
+            );
+        } else if link.pending() {
             page = page
-                .child(t.caption("Finish in your browser.").mt_2())
+                .child(
+                    t.caption(
+                        "Automatic return unavailable. Copy the full return URL after approval.",
+                    )
+                    .mt_2(),
+                )
                 .child(
                     t.button(true)
                         .id("paste")
@@ -255,6 +267,7 @@ impl Dashboard {
                     .hover(|s| s.text_color(rgb(t.ink)))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.finance.clear(i);
+                        this.receiver = None;
                         this.connecting = None;
                         cx.notify();
                     })),

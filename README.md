@@ -16,12 +16,18 @@ The sidebar switches between Integrations and Overview. The first successful bal
 
 Run the checks with `cargo test --workspace --locked` and `cargo fmt --all --check`. See [the architecture guide](docs/architecture.md) for workspace boundaries, SQLite migrations and adding banks. See [the build plan](BUILD_PLAN.md) for future integrations.
 
+## Automatic return on macOS
+
+Run `./scripts/setup-callback.sh` once before connecting. It generates a non-CA TLS certificate valid for 365 days for 127.0.0.1 and asks macOS to trust it for SSL in the login keychain. The local key stays in `~/.config/momoni/loopback`, separate from the bank signing key. The listener binds only to 127.0.0.1:28787 while approval is pending, for up to five minutes. Run `cargo test -p momoni trusted_loopback -- --ignored` with that port free to check the local setup.
+
+To remove trust, run `security remove-trusted-cert "$HOME/.config/momoni/loopback/server.der"` before removing the loopback directory. To renew, remove trust and move the old directory aside, then run setup again. Without setup or after timeout, **Paste return URL** remains available. Only paste the current redirect in Momoni. Clipboard history may retain copies.
+
 ## Connect Revolut, OTP banka or Trade Republic
 
 1. Use [Enable Banking's control panel](https://enablebanking.com/cp/applications) to register Momoni for **Production**, with a browser-generated key. Register this exact redirect URL `https://127.0.0.1:28787/otp`. The provider may require contact information and hosted privacy and terms URLs. Follow its [registration requirements](https://enablebanking.com/docs/api/control-panel/).
 2. Keep the original UUID-named PEM file private and outside the repo. Use **Activate by linking accounts**, choose Revolut, OTP banka or Trade Republic in Slovenia and link just one EUR current account. [Account linking](https://enablebanking.com/docs/api/linked-accounts/) activates restricted access. The app needs separate consent.
 3. Select the same bank and click **Continue**. If there is exactly one PEM in `~/.config/momoni/`, Momoni uses it automatically. Otherwise select the key when prompted. The app signs requests locally. Verify the provider and bank pages and review the actual consent scope before approving. Momoni requests an hour of balance access with transactions disabled. It never requests payments.
-4. When the browser returns to 127.0.0.1, a connection error is expected because this prototype runs no web server. Copy the full address from the address bar and immediately click **Paste return URL** in Momoni. Do not bypass browser security warnings or share this URL. It contains a short-lived authorization code. The app clears a matching URL from the clipboard, but clipboard history and browser history may retain it.
+4. Approve in your browser. With local HTTPS configured, Momoni comes back to the foreground automatically. If several accessible EUR accounts are shared, choose one in Momoni. Never share a return URL or bypass a certificate warning.
 5. On Integrations, **Refresh** requests another balance while the session is valid. **Clear locally** or quitting discards the in-memory connection. This does not revoke provider consent or remove the original PEM file. Reconnect after expiry.
 
 The app prefers booked EUR balances and labels available balances separately. Balance history lives in an in-memory SQLite database and disappears on quit. No background refresh or investment access is included.

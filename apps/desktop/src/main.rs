@@ -1,3 +1,4 @@
+mod callback;
 use momoni_services::{BANKS, Effect, Finance};
 mod ui;
 use gpui::{prelude::*, *};
@@ -7,6 +8,7 @@ use std::path::PathBuf;
 struct Dashboard {
     icons: ui::ProviderIcons,
     finance: Finance,
+    receiver: Option<Task<()>>,
     overview: bool,
     connecting: Option<(usize, std::time::Instant)>,
     selection: Option<(usize, std::time::Instant)>,
@@ -35,6 +37,7 @@ impl Dashboard {
     }
 
     fn run_job(&mut self, index: usize, job: momoni_services::Job, cx: &mut Context<Self>) {
+        self.receiver = None;
         self.connecting = Some((index, std::time::Instant::now()));
         let existing = job.needs_key().then(configured_key).flatten();
         let picker = (job.needs_key() && existing.is_none()).then(|| {
@@ -63,7 +66,13 @@ impl Dashboard {
             let completion = work.await;
             this.update(cx, |this, cx| {
                 match this.finance.finish(completion) {
-                    Effect::OpenBrowser(url) => cx.open_url(&url),
+                    Effect::OpenBrowser(url) => {
+                        match this.listen(index, cx) {
+                            Ok(()) => cx.open_url(&url),
+                            Err(e) if e.kind()==std::io::ErrorKind::NotFound => cx.open_url(&url),
+                            Err(_) => this.finance.stop_pending(index,"Could not start the secure local return. Check port 28787 and the local certificate."),
+                        }
+                    }
                     Effect::BalanceUpdated => this.navigate(true),
                     Effect::None => (),
                 }

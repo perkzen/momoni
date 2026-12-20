@@ -132,6 +132,14 @@ impl Finance {
         }
     }
 
+    pub fn stop_pending(&mut self, index: usize, reason: &'static str) {
+        if let Some(link) = self.links.get_mut(index) {
+            if link.pending.take().is_some() {
+                link.message = Some(reason);
+            }
+        }
+    }
+
     pub fn choose(&mut self, index: usize, choice: usize) -> Option<Job> {
         let link = self.links.get_mut(index)?;
         if link.busy || choice >= link.choices.len() {
@@ -300,5 +308,33 @@ mod tests {
         assert_eq!(session.total_cents(), Some(123));
         session.clear(0);
         assert_eq!(session.total_cents(), None);
+    }
+    #[test]
+    fn reads_only_the_selected_account() {
+        struct TestAccount(i64);
+        impl CashAccount for TestAccount {
+            fn read(&self) -> Result<Balance> {
+                balance(self.0)
+            }
+        }
+        let mut session = Finance::default();
+        let choices = [45, 120]
+            .into_iter()
+            .map(|value| Choice {
+                label: "EUR".into(),
+                account: Box::new(TestAccount(value)),
+            })
+            .collect();
+        session.finish(Completion {
+            index: 0,
+            result: Ok(Step::Choose(choices)),
+        });
+        assert!(session.prepare(0, None).is_none());
+        assert_eq!(session.total_cents(), None);
+        assert!(session.choose(0, 2).is_none());
+        let job = session.choose(0, 1).unwrap();
+        session.finish(job.run(None));
+        assert_eq!(session.total_cents(), Some(120));
+        assert!(session.connections()[0].choices().is_empty());
     }
 }

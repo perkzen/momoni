@@ -1,0 +1,29 @@
+README.md
+  s_db419be0620daf::t_8f482de526ed01 29
+assets/otp.svg
+  s_db419be0620daf::t_26de7a7663f9e5 1-6
+assets/revolut.svg
+  s_db419be0620daf::t_ca0f7a7f49b48b 1
+assets/trade-republic.svg
+  s_db419be0620daf::t_97085a9c78a8eb 1-7
+src/main.rs
+  s_db419be0620daf::t_639897f9edd0ec 9
+src/ui.rs
+  s_db419be0620daf::t_757946607048aa 105-150,355,465,497
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0813ec04eabc917814bbeae8b8fed56569179f61",
+  "prompts": {},
+  "sessions": {
+    "s_db419be0620daf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29418-19f7-72a1-b3f4-cc41756ed1d1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

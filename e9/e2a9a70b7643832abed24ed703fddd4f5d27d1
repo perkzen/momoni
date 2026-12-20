@@ -1,0 +1,31 @@
+src/model.rs
+  s_db419be0620daf::t_59e174671eda79 36-75
+src/otp.rs
+  s_db419be0620daf::t_832e9c3828523a 2-5,8-9,11-27,29-51,54-100,103-104,108-132,134-142,144-153,155-162,164-186,189-226
+  s_db419be0620daf::t_fca364db398c30 1,6-7,10,28,52-53,101-102,105-107,133,143,154,163,187-188,227
+.gitignore
+  s_db419be0620daf::t_59e174671eda79 3-10
+src/main.rs
+  s_db419be0620daf::t_832e9c3828523a 2,6-99,106-121,140-187,202-213,221,229,250,262,266,273
+  s_db419be0620daf::t_1914102dce5f43 251-252
+Cargo.toml
+  s_db419be0620daf::t_a7aca934da4f2e 7-11
+README.md
+  s_db419be0620daf::t_c347f50a3d57c3 3,16-25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e9e2a9a70b7643832abed24ed703fddd4f5d27d1",
+  "prompts": {},
+  "sessions": {
+    "s_db419be0620daf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29418-19f7-72a1-b3f4-cc41756ed1d1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "perkzen <perko.domen@gmail.com>"
+    }
+  }
+}

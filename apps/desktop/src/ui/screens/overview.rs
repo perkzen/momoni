@@ -44,6 +44,20 @@ impl Dashboard {
                     .child(manage.child("Go to integrations")),
             );
         }
+        if self
+            .finance
+            .connections()
+            .iter()
+            .flat_map(|c| &c.accounts)
+            .all(|a| a.hidden)
+        {
+            return page.child(
+                div()
+                    .mt_9()
+                    .child(t.caption("All accounts are hidden."))
+                    .child(manage.mt_4().child("Manage accounts")),
+            );
+        }
         let total = self.finance.total_cents();
         page = page
             .child(t.caption("Total cash").mt_9())
@@ -56,7 +70,7 @@ impl Dashboard {
             )
             .child(section("Accounts", t));
         for (i, link) in self.finance.connections().iter().enumerate() {
-            for account in &link.accounts {
+            for account in link.accounts.iter().filter(|a| !a.hidden) {
                 let (amount, status) = match &account.balance {
                     Some(balance) => (
                         euro(balance.cents),

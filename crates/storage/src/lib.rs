@@ -8,6 +8,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/001_balances.sql"),
     include_str!("../migrations/002_accounts.sql"),
     include_str!("../migrations/003_selections.sql"),
+    include_str!("../migrations/004_visibility.sql"),
 ];
 
 pub struct Store(Connection);
@@ -47,11 +48,26 @@ impl Store {
         tx.commit()
     }
 
-    pub fn labels(&self, bank: &str) -> Result<Vec<String>> {
-        let mut q = self
-            .0
-            .prepare("SELECT label FROM selections WHERE integration_id=? ORDER BY account_slot")?;
-        q.query_map([bank], |row| row.get(0))?.collect()
+    pub fn selections(&self, bank: &str) -> Result<Vec<(String, bool)>> {
+        let mut q = self.0.prepare(
+            "SELECT label, hidden FROM selections WHERE integration_id=? ORDER BY account_slot",
+        )?;
+        q.query_map([bank], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .collect()
+    }
+
+    pub fn set_hidden(&mut self, bank: &str, hidden: &[bool]) -> Result<()> {
+        let tx = self.0.transaction()?;
+        for (slot, value) in hidden.iter().enumerate() {
+            let count = tx.execute(
+                "UPDATE selections SET hidden = ? WHERE integration_id = ? AND account_slot = ?",
+                params![value, bank, slot as u32],
+            )?;
+            if count != 1 {
+                return Err(rusqlite::Error::QueryReturnedNoRows);
+            }
+        }
+        tx.commit()
     }
 
     pub fn session() -> Result<Self> {
@@ -148,13 +164,16 @@ mod tests {
         }
         drop(db);
         let mut db = Store::open(&dir)?;
-        assert_eq!(db.labels("test")?, labels);
+        assert_eq!(
+            db.selections("test")?,
+            vec![("Personal".into(), false), ("Pro".into(), false)]
+        );
         assert_eq!(db.latest("test", 0)?.unwrap().cents, -2);
         assert_eq!(db.latest("test", 1)?.unwrap().cents, 500);
         db.clear("test")?;
         drop(db);
         let db = Store::open(&dir)?;
-        assert!(db.labels("test")?.is_empty());
+        assert!(db.selections("test")?.is_empty());
         assert!(db.latest("test", 1)?.is_none());
         drop(db);
         std::fs::remove_dir_all(dir).unwrap();

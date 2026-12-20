@@ -23,6 +23,7 @@ pub struct AccountSnapshot {
     pub label: String,
     pub balance: Option<Balance>,
     pub cached: bool,
+    pub hidden: bool,
     pub error: Option<&'static str>,
 }
 
@@ -137,8 +138,8 @@ impl Finance {
         let store = Store::open(dir).map_err(|_| error)?;
         let mut links: Vec<_> = banks.iter().map(|_| Connection::default()).collect();
         for (link, bank) in links.iter_mut().zip(banks) {
-            for (slot, label) in store
-                .labels(bank.id)
+            for (slot, (label, hidden)) in store
+                .selections(bank.id)
                 .map_err(|_| error)?
                 .into_iter()
                 .enumerate()
@@ -148,6 +149,7 @@ impl Finance {
                     balance: store.latest(bank.id, slot as u32).map_err(|_| error)?,
                     error: None,
                     cached: true,
+                    hidden,
                 });
             }
         }
@@ -163,11 +165,28 @@ impl Finance {
         &self.links
     }
 
+    pub fn set_hidden(&mut self, index: usize, hidden: &[bool]) -> Result<()> {
+        let link = self.links.get_mut(index).ok_or("Bank unavailable.")?;
+        if link.busy || !link.linked() || link.accounts.len() != hidden.len() {
+            return Err("Reopen account settings and try again.");
+        }
+        if self.persistent {
+            self.store
+                .set_hidden(self.banks[index].id, hidden)
+                .map_err(|_| "Could not save your changes.")?;
+        }
+        for (account, &value) in link.accounts.iter_mut().zip(hidden) {
+            account.hidden = value;
+        }
+        Ok(())
+    }
+
     pub fn total_cents(&self) -> Option<i64> {
         let mut amounts = self
             .links
             .iter()
             .flat_map(|link| &link.accounts)
+            .filter(|a| !a.hidden)
             .map(|account| account.balance.as_ref().map(|b| b.cents));
         let first = amounts.next()??;
         amounts.try_fold(first, |sum, cents| sum.checked_add(cents?))
@@ -525,8 +544,11 @@ mod tests {
         let job = service.choose(0, &[0, 2].into()).unwrap();
         service.finish(job.run(None));
         assert_eq!(service.total_cents(), Some(144));
+        service.set_hidden(0, &[false, true]).unwrap();
         drop(service);
         let mut service = Finance::open_with(&dir, BANK).unwrap();
+        assert_eq!(service.total_cents(), Some(45));
+        service.set_hidden(0, &[false, false]).unwrap();
         assert_eq!(service.total_cents(), Some(144));
         assert!(service.connections()[0].accounts.iter().all(|a| a.cached));
         let refresh = service.prepare(0, None).unwrap();

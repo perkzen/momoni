@@ -1,0 +1,39 @@
+src/chart.rs
+  s_db419be0620daf::t_50b6d038063b4c 1-6,8-33,35-56,59-67,69-74,76,78-79,81-83
+  s_db419be0620daf::t_9ed394e157586d 7,34,57-58,68,75,77,80
+Cargo.toml
+  s_db419be0620daf::t_774c6c7fddb695 1-6
+  s_db419be0620daf::t_c68af1da6d0283 7
+  s_db419be0620daf::t_04fc9e712f5bf5 8-12
+src/main.rs
+  s_db419be0620daf::t_774c6c7fddb695 15,18,26,32,38,50,60,302,369,371,392
+  s_db419be0620daf::t_13a79f7394d2fb 1-14,16-17,19-25,27-31,33-37,39-49,51-59,61-301,303-368,370,372-391
+README.md
+  s_db419be0620daf::t_ebbbeb78f9e7e4 1-15
+.gitignore
+  s_db419be0620daf::t_963da46f4e897a 1-2
+BUILD_PLAN.md
+  s_db419be0620daf::t_500b3f4b228296 1-84
+Cargo.lock
+  s_db419be0620daf::t_5be9650e89a76e 1-6001
+rust-toolchain.toml
+  s_db419be0620daf::t_20010bd8e666b1 1-4
+src/model.rs
+  s_db419be0620daf::t_7e4cdda28c6808 1-89
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2c9f8b517e9b6371a3b2f134664807ef2b991a9b",
+  "prompts": {},
+  "sessions": {
+    "s_db419be0620daf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29418-19f7-72a1-b3f4-cc41756ed1d1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "perkzen <perko.domen@gmail.com>"
+    }
+  }
+}

@@ -37,15 +37,13 @@ impl Dashboard {
                 )
                 .when_some(link.message, |d, m| {
                     d.child(t.caption(m).px_3()).child(
-                        t.caption("Enable Banking setup ↗")
+                        t.caption(format!("{} setup ↗", BANKS[i].provider.name))
                             .id(("setup", i))
                             .px_3()
                             .py_2()
                             .cursor_pointer()
                             .hover(|s| s.text_color(rgb(t.ink)))
-                            .on_click(|_, _, cx| {
-                                cx.open_url("https://enablebanking.com/cp/applications")
-                            }),
+                            .on_click(move |_, _, cx| cx.open_url(BANKS[i].provider.setup_url)),
                     )
                 });
         }
@@ -210,10 +208,13 @@ impl Dashboard {
                     .child(format!("Connect {}", BANKS[i].name)),
             )
             .child(
-                t.caption("Read-only access to your EUR cash balance via Enable Banking.")
-                    .mt_2()
-                    .max_w(px(275.))
-                    .text_center(),
+                t.caption(format!(
+                    "Read-only access to your EUR cash balance via {}.",
+                    BANKS[i].provider.name
+                ))
+                .mt_2()
+                .max_w(px(275.))
+                .text_center(),
             )
             .child(
                 t.button(true)

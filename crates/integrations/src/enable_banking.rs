@@ -1,3 +1,4 @@
+use crate::{Authorization, CashAccount, Result};
 use chrono::Utc;
 use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
 use momoni_core::Balance;
@@ -7,18 +8,17 @@ use std::{path::Path, time::Duration};
 use uuid::Uuid;
 
 const CALLBACK: &str = "https://127.0.0.1:28787/otp";
-type Result<T> = std::result::Result<T, &'static str>;
 
-pub struct Api {
+struct Api {
     client: Client,
     kid: String,
     key: EncodingKey,
 }
-pub struct Pending {
+struct Pending {
     api: Api,
     state: String,
 }
-pub struct Account {
+struct Account {
     api: Api,
     uid: Uuid,
 }
@@ -27,7 +27,14 @@ impl Api {
         let mut header = Header::new(Algorithm::RS256);
         header.kid = Some(self.kid.clone());
         let now = Utc::now().timestamp();
-        let token=encode(&header,&json!({"iss":"enablebanking.com","aud":"api.enablebanking.com","iat":now,"exp":now+300}),&self.key).map_err(|_|"Could not sign request. Check the key.")?;
+        let claims = json!({
+            "iss": "enablebanking.com",
+            "aud": "api.enablebanking.com",
+            "iat": now,
+            "exp": now + 300
+        });
+        let token = encode(&header, &claims, &self.key)
+            .map_err(|_| "Could not sign request. Check the key.")?;
         let url = format!("https://api.enablebanking.com/{path}");
         let req = match body {
             Some(payload) => self.client.post(url).json(&payload),
@@ -47,7 +54,10 @@ impl Api {
     }
 }
 
-pub fn start(path: &Path, provider: &crate::Integration) -> Result<(Pending, String)> {
+pub fn start(
+    path: &Path,
+    provider: &crate::Integration,
+) -> Result<(Box<dyn Authorization>, String)> {
     let kid = path
         .file_stem()
         .and_then(|s| s.to_str())
@@ -96,12 +106,22 @@ pub fn start(path: &Path, provider: &crate::Integration) -> Result<(Pending, Str
     if url.scheme() != "https" {
         return Err("Unsecured bank redirect rejected.");
     }
-    Ok((Pending { api, state }, url.to_string()))
+    Ok((Box::new(Pending { api, state }), url.to_string()))
 }
 
 fn consent(state: &str, country: &str, name: &Value) -> Value {
-    json!({"access":{"balances":true,"transactions":false,"valid_until":(Utc::now()+chrono::Duration::hours(1)).to_rfc3339_opts(chrono::SecondsFormat::Secs,true)},
- "aspsp":{"country":country,"name":name},"psu_type":"personal","state":state,"redirect_url":CALLBACK})
+    let until = Utc::now() + chrono::Duration::hours(1);
+    json!({
+        "access": {
+            "balances": true,
+            "transactions": false,
+            "valid_until": until.to_rfc3339_opts(chrono::SecondsFormat::Secs,true)
+        },
+        "aspsp": {"country": country, "name": name},
+        "psu_type": "personal",
+        "state": state,
+        "redirect_url": CALLBACK
+    })
 }
 
 pub fn callback(raw: &str, state: &str) -> Result<String> {
@@ -130,14 +150,14 @@ pub fn callback(raw: &str, state: &str) -> Result<String> {
     }
     code.ok_or(bad)
 }
-impl Pending {
-    pub fn code(&self, raw: &str) -> Result<String> {
+impl Authorization for Pending {
+    fn code(&self, raw: &str) -> Result<String> {
         callback(raw, &self.state)
     }
-    pub fn exchange(self, code: String) -> Result<Account> {
+    fn exchange(self: Box<Self>, code: String) -> Result<Box<dyn CashAccount>> {
         let session = self.api.request("sessions", Some(json!({"code":code})))?;
         let uid = single_account(&session)?;
-        Ok(Account { api: self.api, uid })
+        Ok(Box::new(Account { api: self.api, uid }))
     }
 }
 fn single_account(session: &Value) -> Result<Uuid> {
@@ -151,8 +171,8 @@ fn single_account(session: &Value) -> Result<Uuid> {
     Uuid::parse_str(account["uid"].as_str().unwrap_or_default())
         .map_err(|_| "Missing account identifier.")
 }
-impl Account {
-    pub fn read(&self) -> Result<Balance> {
+impl CashAccount for Account {
+    fn read(&self) -> Result<Balance> {
         balance(
             &self
                 .api

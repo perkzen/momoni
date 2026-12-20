@@ -1,6 +1,33 @@
-pub mod enable_banking;
+mod enable_banking;
+use momoni_core::Balance;
+use std::path::Path;
+
+pub type Result<T> = std::result::Result<T, &'static str>;
+
+pub trait Authorization: Send {
+    fn code(&self, callback: &str) -> Result<String>;
+    fn exchange(self: Box<Self>, code: String) -> Result<Box<dyn CashAccount>>;
+}
+
+pub trait CashAccount: Send {
+    fn read(&self) -> Result<Balance>;
+}
+
+/// Browser-based, read-only providers that sign requests with a local key.
+pub struct Provider {
+    pub name: &'static str,
+    pub setup_url: &'static str,
+    pub start: fn(&Path, &Integration) -> Result<(Box<dyn Authorization>, String)>,
+}
+
+const ENABLE_BANKING: Provider = Provider {
+    name: "Enable Banking",
+    setup_url: "https://enablebanking.com/cp/applications",
+    start: enable_banking::start,
+};
 
 pub struct Integration {
+    pub provider: &'static Provider,
     pub id: &'static str,
     pub name: &'static str,
     pub country: &'static str,
@@ -9,18 +36,21 @@ pub struct Integration {
 
 pub const BANKS: &[Integration] = &[
     Integration {
+        provider: &ENABLE_BANKING,
         id: "revolut",
         name: "Revolut",
         country: "SI",
         icon: include_bytes!("../../../assets/revolut.svg"),
     },
     Integration {
+        provider: &ENABLE_BANKING,
         id: "otp",
         name: "OTP banka",
         country: "SI",
         icon: include_bytes!("../../../assets/otp.svg"),
     },
     Integration {
+        provider: &ENABLE_BANKING,
         id: "trade-republic",
         name: "Trade Republic",
         country: "SI",

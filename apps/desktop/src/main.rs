@@ -36,7 +36,7 @@ impl Dashboard {
                 files: true,
                 directories: false,
                 multiple: false,
-                prompt: Some("Choose Enable Banking PEM".into()),
+                prompt: Some(format!("Choose {} PEM", BANKS[index].provider.name).into()),
             })
         });
         cx.notify();

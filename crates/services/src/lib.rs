@@ -1,7 +1,7 @@
 //! Session state and bank workflows shared by clients. No UI or clipboard access.
 use momoni_core::Balance;
 pub use momoni_integrations::BANKS;
-use momoni_integrations::enable_banking as banking;
+use momoni_integrations::{Authorization, CashAccount, Integration};
 use momoni_storage::Store;
 use std::path::PathBuf;
 
@@ -9,8 +9,8 @@ type Result<T> = std::result::Result<T, &'static str>;
 
 #[derive(Default)]
 pub struct Connection {
-    pending: Option<banking::Pending>,
-    account: Option<banking::Account>,
+    pending: Option<Box<dyn Authorization>>,
+    account: Option<Box<dyn CashAccount>>,
     pub balance: Option<Balance>,
     pub busy: bool,
     pub message: Option<&'static str>,
@@ -37,9 +37,9 @@ pub enum Effect {
 }
 
 enum Request {
-    Start,
-    Exchange(banking::Pending, String),
-    Refresh(banking::Account),
+    Start(&'static Integration),
+    Exchange(Box<dyn Authorization>, String),
+    Refresh(Box<dyn CashAccount>),
 }
 
 pub struct Job {
@@ -51,14 +51,14 @@ pub struct Completion {
     result: Result<Step>,
 }
 enum Step {
-    Open(banking::Pending, String),
-    Read(banking::Account, Result<Balance>),
+    Open(Box<dyn Authorization>, String),
+    Read(Box<dyn CashAccount>, Result<Balance>),
     Cancel,
 }
 
 impl Job {
     pub fn needs_key(&self) -> bool {
-        matches!(self.request, Request::Start)
+        matches!(self.request, Request::Start(_))
     }
 
     /// Run on a worker thread. A cancelled key picker passes None.
@@ -70,11 +70,11 @@ impl Job {
 
     fn execute(self, key: Option<PathBuf>) -> Result<Step> {
         let account = match self.request {
-            Request::Start => {
+            Request::Start(bank) => {
                 let Some(path) = key else {
                     return Ok(Step::Cancel);
                 };
-                let (pending, url) = banking::start(&path, &BANKS[self.index])?;
+                let (pending, url) = (bank.provider.start)(&path, bank)?;
                 return Ok(Step::Open(pending, url));
             }
             Request::Exchange(pending, code) => pending.exchange(code)?,
@@ -109,7 +109,9 @@ impl Finance {
     }
 
     pub fn clear(&mut self, index: usize) {
-        let link = &mut self.links[index];
+        let Some(link) = self.links.get_mut(index) else {
+            return;
+        };
         if link.busy {
             return;
         }
@@ -120,7 +122,7 @@ impl Finance {
     }
 
     pub fn prepare(&mut self, index: usize, callback: Option<&str>) -> Option<Job> {
-        let link = &mut self.links[index];
+        let link = self.links.get_mut(index)?;
         if link.busy {
             return None;
         }
@@ -137,7 +139,7 @@ impl Finance {
         } else if let Some(account) = link.account.take() {
             Request::Refresh(account)
         } else {
-            Request::Start
+            Request::Start(&BANKS[index])
         };
         link.busy = true;
         Some(Job { index, request })
@@ -216,6 +218,62 @@ mod tests {
         assert_eq!(session.total_cents(), Some(-100));
         assert_eq!(session.store.latest(BANKS[0].id).unwrap(), None);
         session.update_balance(0, balance(i64::MIN));
+        assert_eq!(session.total_cents(), None);
+    }
+
+    #[test]
+    fn provider_round_trip_without_network() {
+        struct Fake;
+        impl Authorization for Fake {
+            fn code(&self, callback: &str) -> Result<String> {
+                if callback == "valid" {
+                    Ok("code".into())
+                } else {
+                    Err("invalid")
+                }
+            }
+            fn exchange(self: Box<Self>, code: String) -> Result<Box<dyn CashAccount>> {
+                assert_eq!(code, "code");
+                Ok(self)
+            }
+        }
+        impl CashAccount for Fake {
+            fn read(&self) -> Result<Balance> {
+                balance(123)
+            }
+        }
+        static BANK: Integration = Integration {
+            id: "test",
+            name: "Test",
+            country: "SI",
+            icon: &[],
+            provider: &momoni_integrations::Provider {
+                name: "Test",
+                setup_url: "https://example.invalid",
+                start: |_, _| Ok((Box::new(Fake), "https://example.invalid/auth".into())),
+            },
+        };
+        let mut session = Finance::default();
+        let job = Job {
+            index: 0,
+            request: Request::Start(&BANK),
+        };
+        assert!(matches!(
+            session.finish(job.run(Some("fake".into()))),
+            Effect::OpenBrowser(_)
+        ));
+        assert!(session.prepare(0, Some("wrong")).is_none());
+        assert!(session.connections()[0].pending());
+        let job = session.prepare(0, Some("valid")).unwrap();
+        assert!(matches!(
+            session.finish(job.run(None)),
+            Effect::BalanceUpdated
+        ));
+        let refresh = session.prepare(0, None).unwrap();
+        assert!(!refresh.needs_key());
+        session.finish(refresh.run(None));
+        assert_eq!(session.total_cents(), Some(123));
+        session.clear(0);
         assert_eq!(session.total_cents(), None);
     }
 }

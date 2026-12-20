@@ -1,0 +1,35 @@
+apps/desktop/src/ui/sidebar.rs
+  s_db419be0620daf::t_2df3b83ae15520 1-161
+  s_db419be0620daf::t_a59c5a44a1ca7c 162-164
+apps/desktop/src/ui/screens/integrations.rs
+  s_db419be0620daf::t_2df3b83ae15520 1-266
+apps/desktop/src/ui/screens/overview.rs
+  s_db419be0620daf::t_2df3b83ae15520 1-73
+  s_db419be0620daf::t_3b086d4e8affa6 74-78
+apps/desktop/src/ui/mod.rs
+  s_db419be0620daf::t_2df3b83ae15520 1-101
+apps/desktop/src/ui/components.rs
+  s_db419be0620daf::t_2df3b83ae15520 1-148
+apps/desktop/src/ui/screens/mod.rs
+  s_db419be0620daf::t_2df3b83ae15520 1-2
+apps/desktop/src/ui/motion.rs
+  s_db419be0620daf::t_2df3b83ae15520 1-29
+apps/desktop/src/ui/theme.rs
+  s_db419be0620daf::t_2df3b83ae15520 1-51
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f45b5cfdba37a914420724eb1a1d50b9559a1d94",
+  "prompts": {},
+  "sessions": {
+    "s_db419be0620daf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29418-19f7-72a1-b3f4-cc41756ed1d1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

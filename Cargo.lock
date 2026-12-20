@@ -3094,6 +3094,7 @@ dependencies = [
  "jsonwebtoken",
  "momoni-core",
  "reqwest",
+ "serde",
  "serde_json",
  "uuid",
 ]

@@ -326,6 +326,7 @@ mod tests {
             provider: &momoni_integrations::Provider {
                 name: "Test",
                 setup_url: "https://example.invalid",
+                restore: |_| Ok(Box::new(Fake)),
                 start: |_, _| Ok((Box::new(Fake), "https://example.invalid/auth".into())),
             },
         };

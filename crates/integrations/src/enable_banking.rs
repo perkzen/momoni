@@ -17,9 +17,13 @@ struct Api {
 struct Pending {
     api: Api,
     state: String,
+    path: std::path::PathBuf,
 }
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Account {
-    api: std::sync::Arc<Api>,
+    path: std::path::PathBuf,
+    session_id: Uuid,
+    valid_until: i64,
     uid: Uuid,
 }
 impl Api {
@@ -54,10 +58,7 @@ impl Api {
     }
 }
 
-pub fn start(
-    path: &Path,
-    provider: &crate::Integration,
-) -> Result<(Box<dyn Authorization>, String)> {
+fn client(path: &Path) -> Result<Api> {
     let kid = path
         .file_stem()
         .and_then(|s| s.to_str())
@@ -74,6 +75,19 @@ pub fn start(
             .build()
             .map_err(|_| "Could not start HTTPS client.")?,
     };
+    Ok(api)
+}
+
+pub fn restore(bytes: &[u8]) -> Result<Box<dyn CashAccount>> {
+    let account: Account = serde_json::from_slice(bytes).map_err(|_| "Invalid saved session.")?;
+    Ok(Box::new(account))
+}
+
+pub fn start(
+    path: &Path,
+    provider: &crate::Integration,
+) -> Result<(Box<dyn Authorization>, String)> {
+    let api = client(path)?;
     let app = api.request("application", None)?;
     if app["environment"] != "PRODUCTION" || app["active"] != true {
         return Err("Link your account in Enable Banking, then connect again.");
@@ -97,31 +111,40 @@ pub fn start(
         })
         .ok_or("Personal banking unavailable for this provider in Slovenia.")?;
     let state = Uuid::new_v4().to_string();
-    let auth = api.request(
-        "auth",
-        Some(consent(&state, provider.country, &bank["name"])),
-    )?;
+    let auth = api.request("auth", Some(consent(&state, provider.country, bank)?))?;
     let url = Url::parse(auth["url"].as_str().unwrap_or_default())
         .map_err(|_| "Missing bank redirect.")?;
     if url.scheme() != "https" {
         return Err("Unsecured bank redirect rejected.");
     }
-    Ok((Box::new(Pending { api, state }), url.to_string()))
+    Ok((
+        Box::new(Pending {
+            api,
+            state,
+            path: path.to_owned(),
+        }),
+        url.to_string(),
+    ))
 }
 
-fn consent(state: &str, country: &str, name: &Value) -> Value {
-    let until = Utc::now() + chrono::Duration::hours(1);
-    json!({
+fn consent(state: &str, country: &str, bank: &Value) -> Result<Value> {
+    let until = bank["maximum_consent_validity"]
+        .as_i64()
+        .filter(|v| *v > 0)
+        .and_then(chrono::Duration::try_seconds)
+        .and_then(|duration| Utc::now().checked_add_signed(duration))
+        .ok_or("Bank did not provide a valid consent period.")?;
+    Ok(json!({
         "access": {
             "balances": true,
             "transactions": false,
             "valid_until": until.to_rfc3339_opts(chrono::SecondsFormat::Secs,true)
         },
-        "aspsp": {"country": country, "name": name},
+        "aspsp": {"country": country, "name": bank["name"]},
         "psu_type": "personal",
         "state": state,
         "redirect_url": CALLBACK
-    })
+    }))
 }
 
 pub fn callback(raw: &str, state: &str) -> Result<String> {
@@ -161,13 +184,23 @@ impl Authorization for Pending {
     }
     fn exchange(self: Box<Self>, code: String) -> Result<Vec<Choice>> {
         let session = self.api.request("sessions", Some(json!({"code":code})))?;
-        let api = std::sync::Arc::new(self.api);
+        let session_id = Uuid::parse_str(session["session_id"].as_str().unwrap_or_default())
+            .map_err(|_| "Missing bank session ID.")?;
+        let valid_until = chrono::DateTime::parse_from_rfc3339(
+            session["access"]["valid_until"]
+                .as_str()
+                .unwrap_or_default(),
+        )
+        .map_err(|_| "Missing consent expiry.")?
+        .timestamp();
         Ok(eur_accounts(&session)?
             .into_iter()
             .map(|(uid, label)| Choice {
                 label,
                 account: Box::new(Account {
-                    api: api.clone(),
+                    path: self.path.clone(),
+                    session_id,
+                    valid_until,
                     uid,
                 }),
             })
@@ -217,12 +250,18 @@ fn eur_accounts(session: &Value) -> Result<Vec<(Uuid, String)>> {
     Ok(accounts)
 }
 impl CashAccount for Account {
+    fn credentials(&self) -> Result<Vec<u8>> {
+        serde_json::to_vec(self).map_err(|_| "Cannot encode session.")
+    }
+    fn expired(&self) -> bool {
+        Utc::now().timestamp() >= self.valid_until
+    }
     fn read(&self) -> Result<Balance> {
-        balance(
-            &self
-                .api
-                .request(&format!("accounts/{}/balances", self.uid), None)?,
-        )
+        if self.expired() {
+            return Err("Consent expired. Clear locally and reconnect.");
+        }
+        let api = client(&self.path)?;
+        balance(&api.request(&format!("accounts/{}/balances", self.uid), None)?)
     }
 }
 fn balance(response: &Value) -> Result<Balance> {
@@ -258,7 +297,19 @@ mod tests {
     #[test]
     fn read_only() {
         for bank in crate::BANKS {
-            let body = consent("test", bank.country, &json!(bank.name));
+            let before = Utc::now().timestamp();
+            let body = consent(
+                "test",
+                bank.country,
+                &json!({"name":bank.name,"maximum_consent_validity":15552000}),
+            )
+            .unwrap();
+            let end = chrono::DateTime::parse_from_rfc3339(
+                body["access"]["valid_until"].as_str().unwrap(),
+            )
+            .unwrap()
+            .timestamp();
+            assert!((before + 15552000..=Utc::now().timestamp() + 15552000).contains(&end));
             assert_eq!(body["aspsp"]["name"], bank.name);
             assert_eq!(body["psu_type"], "personal");
             assert_eq!(body["redirect_url"], CALLBACK);
@@ -266,6 +317,18 @@ mod tests {
             assert_eq!(body["access"]["balances"], true);
             assert_eq!(body["aspsp"]["country"], "SI");
         }
+    }
+    #[test]
+    fn expired_credentials_do_not_send_requests() {
+        let account = Account {
+            path: "missing.pem".into(),
+            session_id: Uuid::new_v4(),
+            uid: Uuid::new_v4(),
+            valid_until: 0,
+        };
+        let saved = restore(&account.credentials().unwrap()).unwrap();
+        assert!(saved.expired());
+        assert!(saved.read().unwrap_err().contains("expired"));
     }
     #[test]
     fn validate_return() {

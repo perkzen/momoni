@@ -16,12 +16,20 @@ pub struct Choice {
 
 pub trait CashAccount: Send {
     fn read(&self) -> Result<Balance>;
+    /// Opaque provider credentials for the OS credential store only.
+    fn credentials(&self) -> Result<Vec<u8>> {
+        Err("This provider cannot save sessions.")
+    }
+    fn expired(&self) -> bool {
+        false
+    }
 }
 
 /// Browser-based, read-only providers that sign requests with a local key.
 pub struct Provider {
     pub name: &'static str,
     pub setup_url: &'static str,
+    pub restore: fn(&[u8]) -> Result<Box<dyn CashAccount>>,
     pub start: fn(&Path, &Integration) -> Result<(Box<dyn Authorization>, String)>,
 }
 
@@ -29,6 +37,7 @@ const ENABLE_BANKING: Provider = Provider {
     name: "Enable Banking",
     setup_url: "https://enablebanking.com/cp/applications",
     start: enable_banking::start,
+    restore: enable_banking::restore,
 };
 
 pub struct Integration {

@@ -1,4 +1,4 @@
-use crate::{BANKS, Connection, Dashboard};
+use crate::{BANKS, Dashboard};
 use gpui::{prelude::*, *};
 use momoni_core::euro;
 
@@ -340,8 +340,8 @@ impl Dashboard {
             )
     }
     fn integration(&self, i: usize, t: Theme, cx: &mut Context<Self>) -> Div {
-        let link = &self.connections[i];
-        if !link.busy && link.account.is_none() && link.pending.is_none() {
+        let link = &self.finance.connections()[i];
+        if !link.busy && !link.linked() && !link.pending() {
             return div()
                 .child(
                     self.provider_row(i, t, cx)
@@ -384,20 +384,20 @@ impl Dashboard {
         }
         let action = if link.busy {
             "Connecting…"
-        } else if link.pending.is_some() {
+        } else if link.pending() {
             "Paste return URL"
         } else {
             "Refresh"
         };
         let status = if link.balance.is_some() {
             Some("Connected · EUR")
-        } else if link.pending.is_some() {
+        } else if link.pending() {
             Some("Waiting for approval")
         } else {
             None
         };
-        let cancel = link.pending.is_some() || link.account.is_some();
-        let message=link.message.or_else(||link.pending.as_ref().map(|_|"After approval, copy the full 127.0.0.1 address, even if the page fails to load. Paste it here only."));
+        let cancel = link.pending() || link.linked();
+        let message=link.message.or_else(||link.pending().then_some("After approval, copy the full 127.0.0.1 address, even if the page fails to load. Paste it here only."));
         div()
             .child(
                 self.provider_row(i, t, cx)
@@ -409,7 +409,7 @@ impl Dashboard {
                     )
                     .when(cancel && !link.busy, |r| {
                         r.child(
-                            t.caption(if link.pending.is_some() {
+                            t.caption(if link.pending() {
                                 "Cancel"
                             } else {
                                 "Clear locally"
@@ -419,14 +419,14 @@ impl Dashboard {
                             .hover(|h| h.text_color(rgb(t.ink)))
                             .on_click(cx.listener(
                                 move |this, _, _, cx| {
-                                    this.connections[i] = Connection::default();
+                                    this.finance.clear(i);
                                     cx.notify()
                                 },
                             )),
                         )
                     })
                     .child(
-                        t.button(link.pending.is_some())
+                        t.button(link.pending())
                             .id(("connect", i))
                             .active(|h| h.opacity(0.62))
                             .child(action)
@@ -578,9 +578,10 @@ impl Dashboard {
 
     fn bank_list(&self, t: Theme, cx: &mut Context<Self>) -> Div {
         let connected = self
-            .connections
+            .finance
+            .connections()
             .iter()
-            .any(|c| c.account.is_some() || c.balance.is_some());
+            .any(|c| c.linked() || c.balance.is_some());
         div()
             .child(
                 div()
@@ -605,11 +606,12 @@ impl Dashboard {
                 this.navigate(false);
                 cx.notify()
             }));
-        let mut balances = self
-            .connections
+        if self
+            .finance
+            .connections()
             .iter()
-            .filter_map(|l| l.balance.as_ref().map(|b| b.cents));
-        if balances.clone().next().is_none() {
+            .all(|c| c.balance.is_none())
+        {
             return page.child(
                 div()
                     .mt(px(90.))
@@ -632,7 +634,7 @@ impl Dashboard {
                     .child(manage.child("Go to integrations")),
             );
         }
-        let total = balances.try_fold(0i64, i64::checked_add);
+        let total = self.finance.total_cents();
         page = page
             .child(t.caption("Total cash").mt_9())
             .child(
@@ -643,7 +645,7 @@ impl Dashboard {
                     .child(total.map(euro).unwrap_or_else(|| "Unavailable".into())),
             )
             .child(section("Accounts", t));
-        for (i, link) in self.connections.iter().enumerate() {
+        for (i, link) in self.finance.connections().iter().enumerate() {
             if let Some(b) = &link.balance {
                 page = page.child(
                     row()

@@ -3078,7 +3078,7 @@ dependencies = [
  "gpui",
  "gpui_platform",
  "momoni-core",
- "momoni-integrations",
+ "momoni-services",
 ]
 
 [[package]]
@@ -3095,6 +3095,15 @@ dependencies = [
  "reqwest",
  "serde_json",
  "uuid",
+]
+
+[[package]]
+name = "momoni-services"
+version = "0.1.0"
+dependencies = [
+ "momoni-core",
+ "momoni-integrations",
+ "momoni-storage",
 ]
 
 [[package]]

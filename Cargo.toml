@@ -8,6 +8,7 @@ edition = "2024"
 
 [workspace.dependencies]
 momoni-core = { path = "crates/core" }
+momoni-services = { path = "crates/services" }
 momoni-storage = { path = "crates/storage" }
 momoni-integrations = { path = "crates/integrations" }
 

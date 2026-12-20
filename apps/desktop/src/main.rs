@@ -1,5 +1,4 @@
-use momoni_core::Balance;
-use momoni_integrations::{BANKS, enable_banking as banking};
+use momoni_services::{BANKS, Effect, Finance};
 mod ui;
 use gpui::{prelude::*, *};
 use std::path::PathBuf;
@@ -7,7 +6,7 @@ use std::path::PathBuf;
 #[derive(Default)]
 struct Dashboard {
     icons: ui::ProviderIcons,
-    connections: [Connection; BANKS.len()],
+    finance: Finance,
     overview: bool,
     selection: Option<(usize, std::time::Instant)>,
     returning: Option<std::time::Instant>,
@@ -17,104 +16,50 @@ struct Dashboard {
     hover: [ui::Motion; BANKS.len()],
     reduced: bool,
 }
-#[derive(Default)]
-struct Connection {
-    pending: Option<banking::Pending>,
-    account: Option<banking::Account>,
-    balance: Option<Balance>,
-    busy: bool,
-    message: Option<&'static str>,
-}
-
-enum Step {
-    Open(banking::Pending, String),
-    Read(banking::Account, Result<Balance, &'static str>),
-    Cancel,
-}
 impl Dashboard {
     fn connect(&mut self, index: usize, cx: &mut Context<Self>) {
-        let link = &mut self.connections[index];
-        if link.busy {
-            return;
-        }
-        link.message = None;
-        let job = if let Some(pending) = link.pending.as_ref() {
-            let raw = cx
-                .read_from_clipboard()
+        let callback = self.finance.connections()[index].pending().then(|| {
+            cx.read_from_clipboard()
                 .and_then(|item| item.text())
-                .unwrap_or_default();
-            let code = match pending.code(&raw) {
-                Ok(code) => code,
-                Err(message) => {
-                    link.message = Some(message);
-                    cx.notify();
-                    return;
-                }
-            };
-            cx.write_to_clipboard(ClipboardItem::new_string(String::new()));
-            let pending = link.pending.take().unwrap();
-            cx.background_spawn(async move {
-                let account = pending.exchange(code)?;
-                let result = account.read();
-                Ok(Step::Read(account, result))
-            })
-        } else if let Some(account) = link.account.take() {
-            cx.background_spawn(async move {
-                let result = account.read();
-                Ok(Step::Read(account, result))
-            })
-        } else {
-            let existing = configured_key();
-            let picker = existing.is_none().then(|| {
-                cx.prompt_for_paths(PathPromptOptions {
-                    files: true,
-                    directories: false,
-                    multiple: false,
-                    prompt: Some("Choose Enable Banking PEM".into()),
-                })
-            });
-            cx.background_spawn(async move {
-                let path = if let Some(picker) = picker {
-                    picker
-                        .await
-                        .ok()
-                        .and_then(Result::ok)
-                        .flatten()
-                        .and_then(|mut paths| paths.pop())
-                } else {
-                    existing
-                };
-                let Some(path) = path else {
-                    return Ok(Step::Cancel);
-                };
-                let (pending, url) = banking::start(&path, &BANKS[index])?;
-                Ok(Step::Open(pending, url))
-            })
+                .unwrap_or_default()
+        });
+        let Some(job) = self.finance.prepare(index, callback.as_deref()) else {
+            cx.notify();
+            return;
         };
-        link.busy = true;
+        if callback.is_some() {
+            cx.write_to_clipboard(ClipboardItem::new_string(String::new()));
+        }
+        let existing = job.needs_key().then(configured_key).flatten();
+        let picker = (job.needs_key() && existing.is_none()).then(|| {
+            cx.prompt_for_paths(PathPromptOptions {
+                files: true,
+                directories: false,
+                multiple: false,
+                prompt: Some("Choose Enable Banking PEM".into()),
+            })
+        });
         cx.notify();
+        let work = cx.background_spawn(async move {
+            let key = if let Some(picker) = picker {
+                picker
+                    .await
+                    .ok()
+                    .and_then(Result::ok)
+                    .flatten()
+                    .and_then(|mut paths| paths.pop())
+            } else {
+                existing
+            };
+            job.run(key)
+        });
         cx.spawn(async move |this, cx| {
-            let result: Result<Step, &'static str> = job.await;
+            let completion = work.await;
             this.update(cx, |this, cx| {
-                let link = &mut this.connections[index];
-                link.busy = false;
-                match result {
-                    Ok(Step::Open(pending, url)) => {
-                        link.pending = Some(pending);
-                        cx.open_url(&url);
-                    }
-                    Ok(Step::Read(account, result)) => {
-                        link.account = Some(account);
-                        match result {
-                            Ok(balance) => {
-                                link.balance = Some(balance);
-                                this.navigate(true);
-                            }
-                            Err(message) => link.message = Some(message),
-                        }
-                    }
-                    Ok(Step::Cancel) => (),
-                    Err(message) => link.message = Some(message),
+                match this.finance.finish(completion) {
+                    Effect::OpenBrowser(url) => cx.open_url(&url),
+                    Effect::BalanceUpdated => this.navigate(true),
+                    Effect::None => (),
                 }
                 cx.notify()
             })

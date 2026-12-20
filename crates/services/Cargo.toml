@@ -1,0 +1,9 @@
+[package]
+name = "momoni-services"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+momoni-core.workspace = true
+momoni-storage.workspace = true
+momoni-integrations.workspace = true

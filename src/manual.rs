@@ -1,7 +1,7 @@
 use crate::model::parse_eur;
 use gpui::{FocusHandle, Keystroke};
 
-pub const BROKERS: [&str; 2] = ["Trade Republic", "OTP INR"];
+pub const BROKERS: [&str; 1] = ["Trade Republic"];
 
 pub struct Entry {
     pub broker: usize,

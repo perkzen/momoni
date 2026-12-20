@@ -7,14 +7,14 @@ use std::path::PathBuf;
 
 #[derive(Default)]
 struct Dashboard {
-    connections: [Connection; 2],
+    connections: [Connection; BANKS.len()],
     overview: bool,
-    balances: [Option<[i64; 2]>; 2],
+    balances: [Option<[i64; 2]>; manual::BROKERS.len()],
     entry: Option<manual::Entry>,
     transition: Option<std::time::Instant>,
     sheet: ui::Motion,
     highlight: ui::Motion,
-    hover: [ui::Motion; 4],
+    hover: [ui::Motion; BANKS.len() + manual::BROKERS.len()],
     reduced: bool,
 }
 const BANKS: [&str; 2] = ["Revolut", "OTP banka"];

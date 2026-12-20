@@ -89,56 +89,36 @@ fn icon(overview: bool, color: u32) -> Div {
     }
 }
 fn bank_icon(i: usize, t: Theme) -> Div {
+    use std::sync::{Arc, LazyLock};
+    static OTP: LazyLock<Arc<Image>> = LazyLock::new(|| {
+        Arc::new(Image::from_bytes(
+            ImageFormat::Png,
+            include_bytes!("../assets/otp.png").to_vec(),
+        ))
+    });
+    static TRADE_REPUBLIC: LazyLock<Arc<Image>> = LazyLock::new(|| {
+        Arc::new(Image::from_bytes(
+            ImageFormat::Png,
+            include_bytes!("../assets/trade-republic.png").to_vec(),
+        ))
+    });
     let tile = row()
         .justify_center()
         .size(px(42.))
+        .flex_shrink_0()
+        .rounded(px(11.))
         .border_1()
         .border_color(rgb(t.rule))
-        .rounded(px(13.))
-        .bg(rgb(t.active))
-        .font_weight(FontWeight::BOLD);
+        .bg(rgb(0xffffff));
     match i {
         0 => tile
-            .bg(rgb(0xfafafa))
             .text_color(rgb(0x121214))
-            .border_1()
-            .border_color(rgb(0xdcdcdf))
             .text_size(px(25.))
+            .font_weight(FontWeight::BOLD)
             .child("R"),
-        1 => tile.text_size(px(18.)).child("otp"),
-        2 => tile
-            .bg(rgb(0x080809))
-            .text_color(rgb(0xffffff))
-            .border_1()
-            .border_color(rgb(0x39393b))
-            .child(
-                div()
-                    .w(px(23.))
-                    .h(px(23.))
-                    .relative()
-                    .child(
-                        div()
-                            .absolute()
-                            .left_0()
-                            .top_0()
-                            .w(px(16.))
-                            .h(px(15.))
-                            .border_2()
-                            .rounded(px(3.))
-                            .border_color(rgb(0xffffff)),
-                    )
-                    .child(
-                        div()
-                            .absolute()
-                            .right_0()
-                            .bottom_0()
-                            .w(px(16.))
-                            .h(px(15.))
-                            .rounded(px(3.))
-                            .bg(rgb(0xffffff)),
-                    ),
-            ),
-        _ => tile.text_size(px(16.)).child("INR"),
+        1 => tile.child(img(OTP.clone()).size(px(32.))),
+        2 => tile.child(img(TRADE_REPUBLIC.clone()).size(px(40.)).rounded(px(10.))),
+        _ => unreachable!("unknown provider"),
     }
 }
 fn cards() -> Div {
@@ -361,7 +341,7 @@ impl Dashboard {
                     Some([a, b]) => format!("Manual · {}", euro(a + b)),
                     None => "Cash and investments".to_string(),
                 };
-                self.provider_row(i + 2, t, cx)
+                self.provider_row(i + BANKS.len(), t, cx)
                     .child(
                         div()
                             .flex_1()
@@ -501,7 +481,7 @@ impl Dashboard {
                     row()
                         .gap_4()
                         .h(px(84.))
-                        .child(bank_icon(i + 2, t))
+                        .child(bank_icon(i + BANKS.len(), t))
                         .child(div().flex_1().child(BROKERS[i]).child(t.caption(format!(
                             "Manual · {} cash · {} invested",
                             euro(*a),
@@ -683,16 +663,19 @@ impl Dashboard {
             .border_1()
             .border_color(rgb(t.rule))
             .child(
-                row().gap_3().child(bank_icon(broker + 2, t)).child(
-                    div()
-                        .child(
-                            div()
-                                .text_size(px(19.))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .child(BROKERS[broker]),
-                        )
-                        .child(t.caption("Manual balance · EUR")),
-                ),
+                row()
+                    .gap_3()
+                    .child(bank_icon(broker + BANKS.len(), t))
+                    .child(
+                        div()
+                            .child(
+                                div()
+                                    .text_size(px(19.))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child(BROKERS[broker]),
+                            )
+                            .child(t.caption("Manual balance · EUR")),
+                    ),
             )
             .child(
                 t.caption(

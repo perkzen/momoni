@@ -1,0 +1,21 @@
+README.md
+  s_db419be0620daf::t_a92f56da7d67aa 17,23,27
+docs/architecture.md
+  s_db419be0620daf::t_80a7eeff4dbaba 1-34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e2978b1dd827e2c52df09aec47d34fb5633455f6",
+  "prompts": {},
+  "sessions": {
+    "s_db419be0620daf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29418-19f7-72a1-b3f4-cc41756ed1d1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

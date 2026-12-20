@@ -104,6 +104,12 @@ fn icon(overview: bool, color: u32) -> Div {
 }
 fn bank_icon(i: usize, t: Theme) -> Div {
     use std::sync::{Arc, LazyLock};
+    static REVOLUT: LazyLock<Arc<Image>> = LazyLock::new(|| {
+        Arc::new(Image::from_bytes(
+            ImageFormat::Png,
+            include_bytes!("../assets/revolut.png").to_vec(),
+        ))
+    });
     static OTP: LazyLock<Arc<Image>> = LazyLock::new(|| {
         Arc::new(Image::from_bytes(
             ImageFormat::Png,
@@ -125,11 +131,7 @@ fn bank_icon(i: usize, t: Theme) -> Div {
         .border_color(rgb(t.rule))
         .bg(rgb(0xffffff));
     match i {
-        0 => tile
-            .text_color(rgb(0x121214))
-            .text_size(px(25.))
-            .font_weight(FontWeight::BOLD)
-            .child("R"),
+        0 => tile.child(img(REVOLUT.clone()).size(px(40.)).rounded(px(10.))),
         1 => tile.child(img(OTP.clone()).size(px(32.))),
         2 => tile.child(img(TRADE_REPUBLIC.clone()).size(px(40.)).rounded(px(10.))),
         _ => unreachable!("unknown provider"),

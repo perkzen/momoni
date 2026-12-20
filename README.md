@@ -26,4 +26,4 @@ The app prefers booked EUR balances and labels available balances separately. No
 
 [Privacy notice](privacy.md) · [Terms of use](terms.md)
 
-Provider icons come from [OTP banka](https://www.otpbanka.si/favicon.ico) and [Trade Republic](https://traderepublic.com/favicon.ico).
+Provider icons come from [Revolut](https://apps.apple.com/si/app/id932493382), [OTP banka](https://www.otpbanka.si/favicon.ico) and [Trade Republic](https://traderepublic.com/favicon.ico).

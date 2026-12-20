@@ -1,0 +1,205 @@
+use super::{
+    components::{checkbox, row},
+    theme::Theme,
+};
+use crate::{BANKS, Dashboard};
+use gpui::{prelude::*, *};
+
+pub(crate) enum BankOverlay {
+    Menu(usize, Point<Pixels>),
+    Manage {
+        bank: usize,
+        hidden: Vec<bool>,
+        error: Option<&'static str>,
+    },
+}
+
+impl Dashboard {
+    pub(super) fn bank_overlay(
+        &self,
+        overlay: &BankOverlay,
+        t: Theme,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let backdrop = div()
+            .size_full()
+            .absolute()
+            .inset_0()
+            .id("dismiss-overlay")
+            .occlude()
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.overlay = None;
+                cx.notify();
+            }));
+        let panel = div()
+            .occlude()
+            .bg(rgb(t.rail))
+            .border_1()
+            .border_color(rgb(t.rule))
+            .rounded(px(14.))
+            .shadow_lg();
+        let root = div()
+            .size_full()
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center();
+        match overlay {
+            BankOverlay::Menu(index, point) => {
+                let i = *index;
+                let viewport = window.viewport_size();
+                let top = if point.y + px(150.) > viewport.height {
+                    point.y - px(144.)
+                } else {
+                    point.y + px(18.)
+                };
+                let left = (point.x - px(168.)).clamp(px(8.), viewport.width - px(192.));
+                let menu = panel
+                    .absolute()
+                    .top(top.max(px(8.)))
+                    .left(left)
+                    .w(px(184.))
+                    .p(px(5.))
+                    .children(
+                        ["Manage accounts", "Refresh", "Disconnect"]
+                            .into_iter()
+                            .enumerate()
+                            .map(|(index, name)| {
+                                div()
+                                    .id(("bank-action", index))
+                                    .cursor_pointer()
+                                    .rounded(px(8.))
+                                    .text_size(px(14.))
+                                    .px_3()
+                                    .py_2()
+                                    .hover(|s| s.bg(rgb(t.active)))
+                                    .when(index == 2, |d| {
+                                        d.text_color(rgb(if t.paper == 0xffffff {
+                                            0xbd3535
+                                        } else {
+                                            0xff8585
+                                        }))
+                                    })
+                                    .child(name)
+                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                        this.overlay = None;
+                                        match index {
+                                            0 => {
+                                                this.overlay = Some(BankOverlay::Manage {
+                                                    bank: i,
+                                                    hidden: this.finance.connections()[i]
+                                                        .accounts
+                                                        .iter()
+                                                        .map(|a| a.hidden)
+                                                        .collect(),
+                                                    error: None,
+                                                })
+                                            }
+                                            1 => this.connect(i, cx),
+                                            _ => this.confirm_disconnect(i, window, cx),
+                                        }
+                                        cx.notify();
+                                    }))
+                            }),
+                    );
+                root.child(backdrop).child(menu)
+            }
+            BankOverlay::Manage {
+                bank,
+                hidden,
+                error,
+            } => {
+                let i = *bank;
+                let accounts = &self.finance.connections()[i].accounts;
+                let list = div()
+                    .id("account-visibility")
+                    .max_h(px(212.))
+                    .overflow_y_scroll()
+                    .children(accounts.iter().enumerate().map(|(slot, account)| {
+                        row()
+                            .id(("visible", slot))
+                            .h(px(50.))
+                            .px_2()
+                            .rounded(px(8.))
+                            .cursor_pointer()
+                            .hover(|s| s.bg(rgb(t.active)))
+                            .justify_between()
+                            .child(account.label.clone())
+                            .child(checkbox(t, !hidden[slot]))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                if let Some(BankOverlay::Manage { hidden, .. }) = &mut this.overlay
+                                {
+                                    hidden[slot] = !hidden[slot];
+                                    cx.notify();
+                                }
+                            }))
+                    }));
+                let dialog = panel
+                    .w(px(386.))
+                    .p_6()
+                    .child(
+                        row().gap_3().child(self.icons.tile(i)).child(
+                            div()
+                                .text_size(px(20.))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(BANKS[i].name),
+                        ),
+                    )
+                    .child(
+                        t.caption("Include in Overview and total cash")
+                            .mt_5()
+                            .mb_2(),
+                    )
+                    .child(list)
+                    .when_some(*error, |d, message| d.child(t.caption(message).mt_2()))
+                    .child(
+                        row()
+                            .justify_end()
+                            .gap_2()
+                            .mt_5()
+                            .child(
+                                t.button(false)
+                                    .id("cancel-management")
+                                    .child("Cancel")
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.overlay = None;
+                                        cx.notify();
+                                    })),
+                            )
+                            .child(t.button(true).id("save-management").child("Save").on_click(
+                                cx.listener(move |this, _, _, cx| {
+                                    if let Some(BankOverlay::Manage { hidden, error, .. }) =
+                                        &mut this.overlay
+                                    {
+                                        match this.finance.set_hidden(i, hidden) {
+                                            Ok(()) => this.overlay = None,
+                                            Err(message) => *error = Some(message),
+                                        }
+                                        cx.notify();
+                                    }
+                                }),
+                            )),
+                    );
+                root.child(backdrop.bg(rgba(0x00000080))).child(dialog)
+            }
+        }
+    }
+
+    fn confirm_disconnect(&self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let answer=window.prompt(PromptLevel::Warning,
+            &format!("Disconnect {} from Momoni?", BANKS[i].name),
+            Some("This removes the saved session and balance history from this Mac. To revoke access, use your bank or Enable Banking."),
+            &["Cancel","Disconnect"],cx);
+        cx.spawn(async move |this, cx| {
+            if let Ok(1) = answer.await {
+                let _ = this.update(cx, |this, cx| {
+                    this.finance.clear(i);
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
+    }
+}

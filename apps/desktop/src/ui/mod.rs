@@ -1,5 +1,7 @@
 use gpui::{prelude::*, *};
 mod components;
+mod management;
+pub(crate) use management::BankOverlay;
 mod motion;
 mod screens;
 mod sidebar;
@@ -55,6 +57,7 @@ impl Render for Dashboard {
         };
         div()
             .size_full()
+            .relative()
             .flex()
             .bg(rgb(t.paper))
             .text_color(rgb(t.ink))
@@ -89,11 +92,15 @@ impl Render for Dashboard {
                         ),
                     ),
             )
+            .when_some(self.overlay.as_ref(), |root, overlay| {
+                root.child(self.bank_overlay(overlay, t, window, cx))
+            })
     }
 }
 
 impl Dashboard {
     pub fn navigate(&mut self, overview: bool) {
+        self.overlay = None;
         self.selection = None;
         self.returning = None;
         if self.overview == overview {

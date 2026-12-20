@@ -47,13 +47,41 @@ impl Dashboard {
                     )
                 });
         }
-        let status = match link.accounts.len() {
-            0 => None,
-            1 if link.accounts[0].cached => Some("Saved · EUR".to_owned()),
-            1 => Some("Connected · EUR".to_owned()),
-            count => Some(format!("{count} accounts · EUR")),
+        let count = link.accounts.len();
+        let cached = link.accounts.iter().any(|a| a.cached);
+        let (status, color) = if link.message.is_some() {
+            ("Check connection", t.muted)
+        } else if cached {
+            ("Saved", t.muted)
+        } else {
+            (
+                "Connected",
+                if t.paper == 0xffffff {
+                    0x16814c
+                } else {
+                    0x50c88a
+                },
+            )
         };
-        let message = link.message;
+        let detail = format!(
+            "·  {count} {}  ·  EUR",
+            if count == 1 { "account" } else { "accounts" }
+        );
+        let trigger = row()
+            .id(("bank-options", i))
+            .size(px(34.))
+            .justify_center()
+            .gap(px(3.))
+            .rounded(px(9.))
+            .cursor_pointer()
+            .aria_label(format!("{} options", BANKS[i].name))
+            .hover(|s| s.bg(rgb(t.active)))
+            .active(|s| s.opacity(0.65))
+            .children((0..3).map(|_| div().size(px(4.)).rounded_full().bg(rgb(t.muted))))
+            .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
+                this.overlay = Some(crate::ui::BankOverlay::Menu(i, event.position()));
+                cx.notify();
+            }));
         div()
             .child(
                 self.provider_row(i, t, cx)
@@ -61,39 +89,18 @@ impl Dashboard {
                         div()
                             .flex_1()
                             .child(div().font_weight(FontWeight::SEMIBOLD).child(BANKS[i].name))
-                            .when_some(status, |d, label| d.child(t.caption(label).mt_1())),
+                            .child(
+                                row()
+                                    .mt_1()
+                                    .gap(px(7.))
+                                    .child(div().size(px(7.)).rounded_full().bg(rgb(color)))
+                                    .child(t.caption(status).text_size(px(13.)))
+                                    .child(t.caption(detail).text_size(px(13.))),
+                            ),
                     )
-                    .when(link.linked(), |r| {
-                        r.child(
-                            t.caption("Clear locally")
-                                .id(("clear", i))
-                                .cursor_pointer()
-                                .hover(|h| h.text_color(rgb(t.ink)))
-                                .on_click(cx.listener(move |_, _, window, cx| {
-                                    let answer=window.prompt(PromptLevel::Warning,
-                                        &format!("Remove {} from Momoni?",BANKS[i].name),
-                                        Some("This deletes the saved session and balance history on this Mac. Bank consent stays active until revoked or expired."),
-                                        &["Cancel","Remove"],cx);
-                                    cx.spawn(async move |this,cx|{
-                                        if let Ok(1)=answer.await {
-                                            let _=this.update(cx,|this,cx|{
-                                                this.finance.clear(i);
-                                                cx.notify();
-                                            });
-                                        }
-                                    }).detach();
-                                })),
-                        )
-                    })
-                    .child(
-                        t.button(false)
-                            .id(("connect", i))
-                            .active(|h| h.opacity(0.62))
-                            .child("Refresh")
-                            .on_click(cx.listener(move |this, _, _, cx| this.connect(i, cx))),
-                    ),
+                    .child(trigger),
             )
-            .when_some(message, |d, m| d.child(t.caption(m).px_3().pb_3()))
+            .when_some(link.message, |d, m| d.child(t.caption(m).px_3().pb_3()))
     }
     fn provider_row(&self, i: usize, t: Theme, cx: &mut Context<Self>) -> Stateful<Div> {
         let p = self.hover[i].value();
@@ -226,18 +233,7 @@ impl Dashboard {
             );
         for (n, choice) in link.choices().iter().enumerate() {
             let checked = self.selected_accounts.contains(&n);
-            let checkbox = row()
-                .justify_center()
-                .size(px(20.))
-                .rounded(px(6.))
-                .border_1()
-                .border_color(rgb(if checked { t.ink } else { t.muted }))
-                .when(checked, |d| {
-                    d.bg(rgb(t.ink))
-                        .text_color(rgb(t.paper))
-                        .font_weight(FontWeight::BOLD)
-                        .child("✓")
-                });
+            let checkbox = crate::ui::components::checkbox(t, checked);
             page = page.child(
                 row()
                     .id(("choice", n))

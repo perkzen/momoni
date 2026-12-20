@@ -146,3 +146,18 @@ pub(super) fn section(s: &'static str, t: Theme) -> Div {
         .pb_3()
         .child(s)
 }
+
+pub(super) fn checkbox(t: Theme, checked: bool) -> Div {
+    row()
+        .justify_center()
+        .size(px(20.))
+        .rounded(px(6.))
+        .border_1()
+        .border_color(rgb(if checked { t.ink } else { t.muted }))
+        .when(checked, |d| {
+            d.bg(rgb(t.ink))
+                .text_color(rgb(t.paper))
+                .font_weight(FontWeight::BOLD)
+                .child("✓")
+        })
+}

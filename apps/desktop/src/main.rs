@@ -8,6 +8,7 @@ use std::path::PathBuf;
 struct Dashboard {
     icons: ui::ProviderIcons,
     finance: Finance,
+    overlay: Option<ui::BankOverlay>,
     startup_error: Option<&'static str>,
     receiver: Option<Task<()>>,
     overview: bool,
@@ -102,10 +103,11 @@ fn configured_key() -> Option<PathBuf> {
     keys.next().is_none().then_some(first)
 }
 
-actions!(momoni, [Quit, ToggleSidebar]);
+actions!(momoni, [Quit, ToggleSidebar, DismissOverlay]);
 fn main() {
     gpui_platform::application().run(|cx| {
         cx.bind_keys([
+            KeyBinding::new("escape", DismissOverlay, None),
             KeyBinding::new("cmd-q", Quit, None),
             KeyBinding::new("cmd-b", ToggleSidebar, None),
         ]);
@@ -147,6 +149,13 @@ fn main() {
                         dashboard.navigate(true);
                     }
                     dashboard
+                });
+                let weak = dashboard.downgrade();
+                cx.on_action(move |_: &DismissOverlay, cx| {
+                    let _ = weak.update(cx, |this, cx| {
+                        this.overlay = None;
+                        cx.notify();
+                    });
                 });
                 let weak = dashboard.downgrade();
                 cx.on_action(move |_: &ToggleSidebar, cx| {

@@ -13,7 +13,7 @@ pub(super) fn save(bank: &str, handles: &[Choice]) -> Result<()> {
 
 pub(super) fn restore(bank: &Integration, labels: &[String]) -> Result<Vec<Choice>> {
     let data = keychain::load(bank.id)?;
-    let invalid = "Saved accounts do not match. Clear locally and reconnect.";
+    let invalid = "Saved accounts do not match. Disconnect and reconnect.";
     let accounts: Vec<(String, Vec<u8>)> = serde_json::from_slice(&data).map_err(|_| invalid)?;
     if accounts.is_empty() || !accounts.iter().map(|a| &a.0).eq(labels) {
         return Err(invalid);
@@ -23,7 +23,7 @@ pub(super) fn restore(bank: &Integration, labels: &[String]) -> Result<Vec<Choic
         .map(|(label, data)| {
             let account = (bank.provider.restore)(&data)?;
             if account.expired() {
-                return Err("Consent expired. Clear locally and reconnect.");
+                return Err("Consent expired. Disconnect and reconnect.");
             }
             Ok(Choice { label, account })
         })

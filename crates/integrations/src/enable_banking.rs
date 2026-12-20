@@ -258,7 +258,7 @@ impl CashAccount for Account {
     }
     fn read(&self) -> Result<Balance> {
         if self.expired() {
-            return Err("Consent expired. Clear locally and reconnect.");
+            return Err("Consent expired. Disconnect and reconnect.");
         }
         let api = client(&self.path)?;
         balance(&api.request(&format!("accounts/{}/balances", self.uid), None)?)

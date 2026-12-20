@@ -14,7 +14,7 @@ pub fn save(bank: &str, data: &[u8]) -> Result<(), &'static str> {
 pub fn load(bank: &str) -> Result<Vec<u8>, &'static str> {
     get_generic_password(SERVICE, bank).map_err(|e| {
         if e.code() == ITEM_NOT_FOUND {
-            "Session missing. Clear locally and reconnect."
+            "Session missing. Disconnect and reconnect."
         } else {
             "Allow Keychain access and reopen Momoni."
         }

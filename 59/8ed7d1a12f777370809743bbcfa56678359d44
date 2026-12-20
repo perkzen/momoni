@@ -1,0 +1,31 @@
+crates/services/Cargo.toml
+  s_db419be0620daf::t_8b94ce504f966e 1-9
+apps/desktop/src/ui.rs
+  s_db419be0620daf::t_8b94ce504f966e 1,343-344,387,394,399-400,412,422,429,581-582,584,609-611,613-614,637,648
+apps/desktop/Cargo.toml
+  s_db419be0620daf::t_8b94ce504f966e 8
+crates/services/src/lib.rs
+  s_db419be0620daf::t_8b94ce504f966e 1-221
+Cargo.toml
+  s_db419be0620daf::t_8b94ce504f966e 11
+apps/desktop/src/main.rs
+  s_db419be0620daf::t_8b94ce504f966e 1,9,21-22,24-30,32-39,41,43-55,57,59-62
+Cargo.lock
+  s_db419be0620daf::t_fb79c92cbccfb3 3081,3100-3108
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "598ed7d1a12f777370809743bbcfa56678359d44",
+  "prompts": {},
+  "sessions": {
+    "s_db419be0620daf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29418-19f7-72a1-b3f4-cc41756ed1d1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

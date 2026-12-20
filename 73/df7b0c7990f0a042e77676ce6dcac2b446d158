@@ -1,0 +1,51 @@
+Cargo.lock
+  s_db419be0620daf::t_79885fb2d8532c 708-736,963-968,3118-3120,3132,3134,3140,3142,4152-4167,4914-4924,5635-5652,5764-5769
+README.md
+  s_db419be0620daf::t_f0f35d4f10effd 33,38-45
+apps/desktop/Cargo.toml
+  s_db419be0620daf::t_684a88b07a67fb 18-26
+apps/desktop/src/main.rs
+  s_db419be0620daf::t_ef2ddebb14182d 2,16,29-60,92,122
+apps/desktop/src/trade_login.rs
+  s_db419be0620daf::t_e5ccd2314824a4 1-45
+apps/desktop/src/ui/management.rs
+  s_db419be0620daf::t_fa04182b76f5a0 193
+apps/desktop/src/ui/screens/integrations.rs
+  s_db419be0620daf::t_89445c92f08583 214-215,366-391
+apps/desktop/src/ui/screens/overview.rs
+  s_db419be0620daf::t_c165ebc0b8b1b2 92-95,124-165
+crates/integrations/Cargo.toml
+  s_db419be0620daf::t_9af4be0be7fe4e 14-17
+crates/integrations/src/enable_banking.rs
+  s_db419be0620daf::t_1ad01ce1d47568 273,360
+crates/integrations/src/lib.rs
+  s_db419be0620daf::t_4e5e16d6f427cb 2,22-25,49-53,78
+crates/integrations/src/trade_republic/LICENSE-pytr
+  s_db419be0620daf::t_e1d13498cd056e 1-21
+crates/integrations/src/trade_republic/activity.rs
+  s_db419be0620daf::t_c344d84900c744 1-146
+crates/integrations/src/trade_republic/mod.rs
+  s_db419be0620daf::t_4ed1a6e98d9e3b 1-199
+crates/integrations/src/trade_republic/socket.rs
+  s_db419be0620daf::t_00a2b2a96ca9f6 1-120
+crates/services/src/lib.rs
+  s_db419be0620daf::t_ad41c0ae18f93f 5,24,93,116-118,131-132,154,195,230-240,317-342,383-395,434-439,478-516,575,617,684
+privacy.md
+  s_db419be0620daf::t_6e649355b5d4f9 5,7-9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "73df7b0c7990f0a042e77676ce6dcac2b446d158",
+  "prompts": {},
+  "sessions": {
+    "s_db419be0620daf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29418-19f7-72a1-b3f4-cc41756ed1d1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

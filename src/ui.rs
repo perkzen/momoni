@@ -48,7 +48,7 @@ impl Theme {
             .bg(rgb(if primary { self.ink } else { self.active }))
             .text_color(rgb(if primary { self.paper } else { self.ink }))
             .cursor_pointer()
-            .hover(|h| h.opacity(0.78))
+            .hover(|h| h.opacity(0.86))
     }
 }
 fn row() -> Div {
@@ -91,7 +91,9 @@ fn icon(overview: bool, color: u32) -> Div {
 fn bank_icon(i: usize, t: Theme) -> Div {
     let tile = row()
         .justify_center()
-        .size(px(44.))
+        .size(px(42.))
+        .border_1()
+        .border_color(rgb(t.rule))
         .rounded(px(13.))
         .bg(rgb(t.active))
         .font_weight(FontWeight::BOLD);
@@ -104,8 +106,39 @@ fn bank_icon(i: usize, t: Theme) -> Div {
             .text_size(px(25.))
             .child("R"),
         1 => tile.text_size(px(18.)).child("otp"),
-        2 => tile.text_size(px(15.)).child("INR"),
-        _ => tile.text_size(px(16.)).child("TR"),
+        2 => tile
+            .bg(rgb(0x080809))
+            .text_color(rgb(0xffffff))
+            .border_1()
+            .border_color(rgb(0x39393b))
+            .child(
+                div()
+                    .w(px(23.))
+                    .h(px(23.))
+                    .relative()
+                    .child(
+                        div()
+                            .absolute()
+                            .left_0()
+                            .top_0()
+                            .w(px(16.))
+                            .h(px(15.))
+                            .border_2()
+                            .rounded(px(3.))
+                            .border_color(rgb(0xffffff)),
+                    )
+                    .child(
+                        div()
+                            .absolute()
+                            .right_0()
+                            .bottom_0()
+                            .w(px(16.))
+                            .h(px(15.))
+                            .rounded(px(3.))
+                            .bg(rgb(0xffffff)),
+                    ),
+            ),
+        _ => tile.text_size(px(16.)).child("INR"),
     }
 }
 fn cards() -> Div {
@@ -187,29 +220,43 @@ impl Dashboard {
                         .child("momoni"),
                 ),
             )
-            .children(
-                [(true, "Overview"), (false, "Integrations")].map(|(overview, name)| {
-                    let active = self.overview == overview;
-                    let color = if active { t.ink } else { t.muted };
-                    row()
-                        .id(name)
-                        .gap_3()
-                        .mb_1()
-                        .px_3()
-                        .h(px(41.))
-                        .rounded_lg()
-                        .text_color(rgb(color))
-                        .font_weight(FontWeight::MEDIUM)
-                        .when(active, |r| r.bg(rgb(t.active)))
-                        .hover(|h| h.bg(rgb(t.active)))
-                        .cursor_pointer()
-                        .child(icon(overview, color))
-                        .child(name)
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.overview = overview;
-                            cx.notify()
-                        }))
-                }),
+            .child(
+                div()
+                    .relative()
+                    .child(
+                        div()
+                            .absolute()
+                            .left_0()
+                            .right_0()
+                            .top(px(45. * (1. - self.highlight.value())))
+                            .h(px(41.))
+                            .rounded_lg()
+                            .bg(rgb(t.active)),
+                    )
+                    .children([(true, "Overview"), (false, "Integrations")].map(
+                        |(overview, name)| {
+                            let active = self.overview == overview;
+                            let color = if active { t.ink } else { t.muted };
+                            row()
+                                .id(name)
+                                .gap_3()
+                                .mb_1()
+                                .px_3()
+                                .h(px(41.))
+                                .rounded_lg()
+                                .text_color(rgb(color))
+                                .font_weight(FontWeight::MEDIUM)
+                                .when(!active, |r| r.hover(|h| h.bg(rgba((t.ink << 8) | 11))))
+                                .active(|h| h.opacity(0.7))
+                                .cursor_pointer()
+                                .child(icon(overview, color))
+                                .child(name)
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.navigate(overview);
+                                    cx.notify()
+                                }))
+                        },
+                    )),
             )
             .child(div().flex_1())
             .child(
@@ -243,13 +290,8 @@ impl Dashboard {
         let cancel = link.pending.is_some() || link.account.is_some();
         let message=link.message.or_else(||link.pending.as_ref().map(|_|"After approval, copy the full 127.0.0.1 address, even if the page fails to load. Paste it here only."));
         div()
-            .border_b_1()
-            .border_color(rgb(t.rule))
             .child(
-                row()
-                    .h(px(84.))
-                    .gap_4()
-                    .child(bank_icon(i, t))
+                self.provider_row(i, t, cx)
                     .child(
                         div()
                             .flex_1()
@@ -275,67 +317,115 @@ impl Dashboard {
                         )
                     })
                     .child(
-                        t.button(i == 0 || link.pending.is_some())
+                        t.button(link.pending.is_some())
                             .id(("connect", i))
+                            .active(|h| h.opacity(0.62))
                             .child(action)
                             .on_click(cx.listener(move |this, _, _, cx| this.connect(i, cx))),
                     ),
             )
-            .when_some(message, |d, m| d.child(t.caption(m).pb_3()))
+            .when_some(message, |d, m| d.child(t.caption(m).px_5().pb_3()))
     }
+    fn provider_row(&self, i: usize, t: Theme, cx: &mut Context<Self>) -> Stateful<Div> {
+        let p = self.hover[i].value();
+        row()
+            .id(("provider", i))
+            .when(i == 0, |r| r.rounded_t(px(17.)))
+            .when(i == BANKS.len() + BROKERS.len() - 1, |r| {
+                r.rounded_b(px(17.))
+            })
+            .px_5()
+            .gap_4()
+            .h(px(82.))
+            .when(i > 0, |r| r.border_t_1().border_color(rgb(t.rule)))
+            .bg(rgba((t.ink << 8) | (p * 11.) as u32))
+            .on_hover(cx.listener(move |this, inside: &bool, _, cx| {
+                this.hover[i].set(*inside, 0.12);
+                cx.notify()
+            }))
+            .child(bank_icon(i, t))
+    }
+
     fn integrations(&self, t: Theme, cx: &mut Context<Self>) -> Div {
-        let empty = self.connections.iter().all(|l| l.balance.is_none());
+        let empty = self.connections.iter().all(|l| l.balance.is_none())
+            && self.balances.iter().all(Option::is_none);
+        let providers = div()
+            .rounded(px(18.))
+            .overflow_hidden()
+            .border_1()
+            .border_color(rgb(t.rule))
+            .bg(rgb(t.rail))
+            .children((0..BANKS.len()).map(|i| self.integration(i, t, cx)))
+            .children(BROKERS.into_iter().enumerate().map(|(i, name)| {
+                let status = match self.balances[i] {
+                    Some([a, b]) => format!("Manual · {}", euro(a + b)),
+                    None => "Cash and investments".to_string(),
+                };
+                self.provider_row(i + 2, t, cx)
+                    .child(
+                        div()
+                            .flex_1()
+                            .child(div().font_weight(FontWeight::SEMIBOLD).child(name))
+                            .child(t.caption(status).mt_1()),
+                    )
+                    .child(
+                        t.button(false)
+                            .id(("broker", i))
+                            .active(|h| h.opacity(0.62))
+                            .child(if self.balances[i].is_some() {
+                                "Edit balance"
+                            } else {
+                                "Add manually"
+                            })
+                            .on_click(
+                                cx.listener(move |this, _, w, cx| this.open_editor(i, w, cx)),
+                            ),
+                    )
+            }));
+        let subtitle = if empty {
+            "Connect a bank or add a balance to get started."
+        } else {
+            "Manage your bank connections and manual balances."
+        };
+        let setup = t
+            .caption("Link a bank ↗")
+            .id("setup")
+            .text_size(px(13.))
+            .cursor_pointer()
+            .hover(|h| h.text_color(rgb(t.ink)))
+            .on_click(|_, _, cx| cx.open_url("https://enablebanking.com/cp/applications"));
+        let header = row()
+            .justify_between()
+            .mb_8()
+            .child(
+                div()
+                    .flex_1()
+                    .mr_5()
+                    .child(heading("Integrations"))
+                    .child(t.caption(subtitle).mt_2()),
+            )
+            .child(cards());
+        let note = t
+            .caption(
+                "Bank access is read-only via Enable Banking. Manual balances last until you quit.",
+            )
+            .text_size(px(13.));
         div()
+            .child(header)
             .child(
                 row()
                     .justify_between()
-                    .mb_7()
-                    .child(
-                        div().flex_1().mr_5().child(heading("Integrations")).child(
-                            t.caption(if empty {
-                                "Connect your first account to see your balance."
-                            } else {
-                                "Manage your connected accounts."
-                            })
-                            .mt_2(),
-                        ),
-                    )
-                    .child(cards()),
+                    .mb_3()
+                    .child(div().font_weight(FontWeight::SEMIBOLD).child("Accounts"))
+                    .child(setup),
             )
-            .child(section("Bank accounts", t))
-            .children((0..BANKS.len()).map(|i| self.integration(i, t, cx)))
+            .child(providers)
             .child(
                 row()
                     .mt_4()
-                    .justify_between()
-                    .child(
-                        t.caption("Read-only access via Enable Banking")
-                            .text_size(px(13.)),
-                    )
-                    .child(
-                        t.caption("Account linking ↗")
-                            .id("setup")
-                            .text_size(px(13.))
-                            .cursor_pointer()
-                            .hover(|h| h.text_color(rgb(t.ink)))
-                            .on_click(|_, _, cx| {
-                                cx.open_url("https://enablebanking.com/cp/applications")
-                            }),
-                    ),
-            )
-            .child(div().mt_9().child(section("Investments", t)))
-            .children(
-                ["OTP INR", "Trade Republic"]
-                    .into_iter()
-                    .enumerate()
-                    .map(|(i, name)| {
-                        row()
-                            .gap_4()
-                            .h(px(68.))
-                            .child(bank_icon(i + 2, t))
-                            .child(div().flex_1().child(name))
-                            .child(t.caption("Not available yet"))
-                    }),
+                    .gap_2()
+                    .child(div().text_color(rgb(t.muted)).child("ⓘ"))
+                    .child(note),
             )
     }
     fn overview(&self, t: Theme, cx: &mut Context<Self>) -> Div {
@@ -345,10 +435,14 @@ impl Dashboard {
             .id("manage")
             .cursor_pointer()
             .on_click(cx.listener(|this, _, _, cx| {
-                this.overview = false;
+                this.navigate(false);
                 cx.notify()
             }));
-        let balances = self.connections.iter().filter_map(|l| l.balance.as_ref());
+        let mut balances = self
+            .connections
+            .iter()
+            .filter_map(|l| l.balance.as_ref().map(|b| b.cents))
+            .chain(self.balances.iter().flatten().map(|[a, b]| a + b));
         if balances.clone().next().is_none() {
             return page.child(
                 div()
@@ -372,7 +466,7 @@ impl Dashboard {
                     .child(manage.child("Go to integrations")),
             );
         }
-        let total = balances.map(|b| b.cents).try_fold(0i64, i64::checked_add);
+        let total = balances.try_fold(0i64, i64::checked_add);
         page = page
             .child(t.caption("Total balance").mt_9())
             .child(
@@ -401,6 +495,22 @@ impl Dashboard {
                 )
             }
         }
+        for (i, pair) in self.balances.iter().enumerate() {
+            if let Some([a, b]) = pair {
+                page = page.child(
+                    row()
+                        .gap_4()
+                        .h(px(84.))
+                        .child(bank_icon(i + 2, t))
+                        .child(div().flex_1().child(BROKERS[i]).child(t.caption(format!(
+                            "Manual · {} cash · {} invested",
+                            euro(*a),
+                            euro(*b)
+                        ))))
+                        .child(euro(a + b)),
+                );
+            }
+        }
         page.child(row().mt_5().child(manage.child("Manage accounts")))
     }
 }
@@ -425,6 +535,20 @@ impl Render for Dashboard {
             window.appearance(),
             WindowAppearance::Dark | WindowAppearance::VibrantDark
         ));
+        let p = self
+            .transition
+            .map_or(1., |start| (start.elapsed().as_secs_f32() / 0.18).min(1.));
+        let offset = (1. - p).powi(3);
+        if p < 1.
+            || self.sheet.running()
+            || self.highlight.running()
+            || self.hover.iter().any(Motion::running)
+        {
+            window.request_animation_frame();
+        }
+        if self.sheet.to == 0. && !self.sheet.running() {
+            self.entry = None;
+        }
         let content = if self.overview {
             self.overview(t, cx)
         } else {
@@ -449,12 +573,242 @@ impl Render for Dashboard {
                     })
                     .overflow_y_scroll()
                     .child(
-                        div()
-                            .flex()
-                            .justify_center()
-                            .p(px(42.))
-                            .child(div().w_full().max_w(px(760.)).child(content)),
+                        div().flex().justify_center().p(px(42.)).child(
+                            div()
+                                .w_full()
+                                .max_w(px(740.))
+                                .relative()
+                                .top(px(if self.reduced { 0. } else { offset * 5. }))
+                                .opacity(1. - offset * 0.55)
+                                .child(content),
+                        ),
                     ),
             )
+            .when_some(self.entry.as_ref(), |d, e| d.child(self.editor(e, t, cx)))
+    }
+}
+
+use crate::manual::{BROKERS, Entry, amounts};
+use std::time::Instant;
+
+// Retarget from the current value when a pointer reverses direction.
+#[derive(Default)]
+pub(crate) struct Motion {
+    from: f32,
+    to: f32,
+    started: Option<Instant>,
+    duration: f32,
+}
+impl Motion {
+    fn value(&self) -> f32 {
+        let Some(start) = self.started else {
+            return self.to;
+        };
+        let p = (start.elapsed().as_secs_f32() / self.duration).min(1.);
+        self.to + (self.from - self.to) * (1. - p).powi(3)
+    }
+    fn set(&mut self, on: bool, duration: f32) {
+        self.from = self.value();
+        self.to = if on { 1. } else { 0. };
+        self.started = (duration > 0.).then(Instant::now);
+        self.duration = duration;
+    }
+    fn running(&self) -> bool {
+        self.started
+            .is_some_and(|s| s.elapsed().as_secs_f32() < self.duration)
+    }
+}
+impl Dashboard {
+    pub fn navigate(&mut self, overview: bool) {
+        if self.overview == overview {
+            return;
+        }
+        self.overview = overview;
+        self.transition = Some(Instant::now());
+        self.highlight
+            .set(overview, if self.reduced { 0. } else { 0.18 });
+        self.hover = Default::default();
+    }
+    fn open_editor(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let focus = cx.focus_handle();
+        focus.focus(window, cx);
+        self.entry = Some(Entry::new(i, self.balances[i], focus));
+        self.sheet.set(true, 0.19);
+        cx.notify();
+    }
+    fn close_editor(&mut self, keyboard: bool, cx: &mut Context<Self>) {
+        self.sheet.set(false, if keyboard { 0. } else { 0.13 });
+        cx.notify();
+    }
+    fn save(&mut self, keyboard: bool, cx: &mut Context<Self>) {
+        let Some(entry) = self.entry.as_mut() else {
+            return;
+        };
+        if let Some(pair) = amounts(&entry.fields) {
+            self.balances[entry.broker] = Some(pair);
+            self.close_editor(keyboard, cx);
+        } else {
+            entry.invalid = true;
+            cx.notify()
+        }
+    }
+    fn editor(&self, e: &Entry, t: Theme, cx: &mut Context<Self>) -> impl IntoElement {
+        let p = self.sheet.value();
+        let broker = e.broker;
+        let editing = self.balances[broker].is_some();
+        let panel = div()
+            .id("entry")
+            .track_focus(&e.focus)
+            .occlude()
+            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+                match event.keystroke.key.as_str() {
+                    "escape" => this.close_editor(true, cx),
+                    "enter" => this.save(true, cx),
+                    _ => {
+                        if let Some(e) = this.entry.as_mut() {
+                            e.type_key(&event.keystroke);
+                            cx.notify()
+                        }
+                    }
+                }
+            }))
+            .on_mouse_down_out(cx.listener(|this, _, _, cx| this.close_editor(false, cx)))
+            .relative()
+            .top(px(if self.reduced { 0. } else { (1. - p) * 10. }))
+            .w(px(440.))
+            .p_6()
+            .rounded(px(20.))
+            .shadow_xl()
+            .bg(rgb(t.paper))
+            .border_1()
+            .border_color(rgb(t.rule))
+            .child(
+                row().gap_3().child(bank_icon(broker + 2, t)).child(
+                    div()
+                        .child(
+                            div()
+                                .text_size(px(19.))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(BROKERS[broker]),
+                        )
+                        .child(t.caption("Manual balance · EUR")),
+                ),
+            )
+            .child(
+                t.caption(
+                    "Enter the two amounts separately. These values clear when you quit Momoni.",
+                )
+                .my_5(),
+            )
+            .children(
+                ["Cash", "Investments, excluding cash"]
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, name)| {
+                        let active = e.active == i;
+                        let value = &e.fields[i];
+                        row()
+                            .id(("amount", i))
+                            .cursor_text()
+                            .h(px(48.))
+                            .mb_2()
+                            .px_3()
+                            .rounded_lg()
+                            .border_1()
+                            .border_color(rgb(if active { t.ink } else { t.rule }))
+                            .justify_between()
+                            .child(div().text_size(px(13.)).child(name))
+                            .child(
+                                row()
+                                    .gap_1()
+                                    .child(t.caption("€"))
+                                    .child(
+                                        div()
+                                            .text_size(px(15.))
+                                            .when(active && e.selected && !value.is_empty(), |d| {
+                                                d.bg(rgb(t.active))
+                                            })
+                                            .when(value.is_empty(), |d| d.text_color(rgb(t.muted)))
+                                            .child(if value.is_empty() {
+                                                "0.00".to_owned()
+                                            } else {
+                                                value.clone()
+                                            }),
+                                    )
+                                    .child(
+                                        div()
+                                            .w(px(1.))
+                                            .h(px(17.))
+                                            .when(active, |d| d.bg(rgb(t.ink))),
+                                    ),
+                            )
+                            .on_click(cx.listener(move |this, _, w, cx| {
+                                if let Some(e) = this.entry.as_mut() {
+                                    e.activate(i);
+                                    e.focus.focus(w, cx);
+                                    cx.notify()
+                                }
+                            }))
+                    }),
+            )
+            .child(
+                row()
+                    .mt_2()
+                    .justify_between()
+                    .child(t.caption(if e.invalid {
+                        "Enter a valid amount"
+                    } else {
+                        "Total"
+                    }))
+                    .child(
+                        amounts(&e.fields)
+                            .map(|[a, b]| euro(a + b))
+                            .unwrap_or_else(|| "—".into()),
+                    ),
+            )
+            .child(
+                row()
+                    .mt_6()
+                    .gap_2()
+                    .when(editing, |d| {
+                        d.child(
+                            t.caption("Remove")
+                                .id("remove")
+                                .cursor_pointer()
+                                .hover(|h| h.text_color(rgb(t.ink)))
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.balances[broker] = None;
+                                    this.close_editor(false, cx)
+                                })),
+                        )
+                    })
+                    .child(div().flex_1())
+                    .child(
+                        t.button(false)
+                            .id("cancel")
+                            .child("Cancel")
+                            .on_click(cx.listener(|this, _, _, cx| this.close_editor(false, cx))),
+                    )
+                    .child(
+                        t.button(true)
+                            .id("save")
+                            .active(|h| h.opacity(0.62))
+                            .child(if editing {
+                                "Save changes"
+                            } else {
+                                "Add balance"
+                            })
+                            .on_click(cx.listener(|this, _, _, cx| this.save(false, cx))),
+                    ),
+            );
+        row()
+            .absolute()
+            .inset_0()
+            .id("backdrop")
+            .occlude()
+            .justify_center()
+            .bg(rgba(0x00000088))
+            .opacity(p)
+            .child(panel)
     }
 }

@@ -1,4 +1,5 @@
 mod banking;
+mod manual;
 mod model;
 mod ui;
 use gpui::{prelude::*, *};
@@ -8,6 +9,13 @@ use std::path::PathBuf;
 struct Dashboard {
     connections: [Connection; 2],
     overview: bool,
+    balances: [Option<[i64; 2]>; 2],
+    entry: Option<manual::Entry>,
+    transition: Option<std::time::Instant>,
+    sheet: ui::Motion,
+    highlight: ui::Motion,
+    hover: [ui::Motion; 4],
+    reduced: bool,
 }
 const BANKS: [&str; 2] = ["Revolut", "OTP banka"];
 
@@ -102,7 +110,9 @@ impl Dashboard {
                         match result {
                             Ok(balance) => {
                                 link.balance = Some(balance);
-                                this.overview = true;
+                                if this.entry.is_none() {
+                                    this.navigate(true);
+                                }
                             }
                             Err(message) => link.message = Some(message),
                         }
@@ -146,7 +156,15 @@ fn main() {
                 }),
                 ..Default::default()
             },
-            |_, cx| cx.new(|_| Dashboard::default()),
+            |_, cx| {
+                cx.new(|_| Dashboard {
+                    reduced: std::process::Command::new("/usr/bin/defaults")
+                        .args(["read", "com.apple.universalaccess", "reduceMotion"])
+                        .output()
+                        .is_ok_and(|out| out.stdout.starts_with(b"1")),
+                    ..Default::default()
+                })
+            },
         )
         .detach_and_log_err(cx);
         cx.activate(true);

@@ -10,7 +10,7 @@ Install Xcode with its command-line tools and Rust via rustup. The project pins 
 cargo run --locked
 ```
 
-The sidebar switches between Integrations and Overview. The first successful balance fetch opens Overview. Totals include one EUR balance per connected bank. Investment integrations are unavailable.
+The sidebar switches between Integrations and Overview. The first successful balance fetch opens Overview. Totals include one EUR balance per connected bank. Trade Republic and OTP INR support manual EUR entries. Choose Add manually and enter cash and invested value separately, excluding cash from the latter. Tab switches fields, Enter saves and Escape cancels. Edit balance lets you update or remove an entry. Manual balances stay in memory until the app quits.
 
 Run the checks with `cargo test --locked` and `cargo fmt --check`. See [the build plan](BUILD_PLAN.md) for future integrations.
 

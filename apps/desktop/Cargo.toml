@@ -1,0 +1,15 @@
+[package]
+name = "momoni"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+momoni-core.workspace = true
+momoni-integrations.workspace = true
+gpui = "=0.3.0"
+gpui_platform = { version = "=0.3.0", features = ["runtime_shaders", "font-kit"] }
+
+[package.metadata.bundle]
+name = "Momoni"
+identifier = "com.domen.momoni"
+icon = ["../../assets/Momoni.png"]

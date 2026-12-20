@@ -1,5 +1,6 @@
-use crate::{BANKS, Connection, Dashboard, model::euro};
+use crate::{BANKS, Connection, Dashboard};
 use gpui::{prelude::*, *};
+use momoni_core::euro;
 
 #[derive(Clone, Copy)]
 struct Theme {
@@ -103,12 +104,6 @@ fn icon(overview: bool, color: u32) -> Div {
     }
 }
 const MARK_SIZE: f32 = 32.;
-const MARKS: [&[u8]; BANKS.len()] = [
-    include_bytes!("../assets/revolut.svg"),
-    include_bytes!("../assets/otp.svg"),
-    include_bytes!("../assets/trade-republic.svg"),
-];
-
 #[derive(Default)]
 pub(crate) struct ProviderIcons {
     pixels: i32,
@@ -125,11 +120,11 @@ impl ProviderIcons {
         }
         let edge = DevicePixels(pixels);
         let renderer = cx.svg_renderer();
-        self.images = MARKS
+        self.images = BANKS
             .iter()
-            .map(|bytes| {
+            .map(|bank| {
                 let mark = renderer
-                    .parse_svg(bytes)
+                    .parse_svg(bank.icon)
                     .expect("valid embedded provider mark");
                 renderer
                     .render_parsed(&mark, SvgSize::ExactSize(size(edge, edge)))
@@ -137,7 +132,7 @@ impl ProviderIcons {
             })
             .collect();
         let wires = renderer
-            .parse_svg(include_bytes!("../assets/connections.svg"))
+            .parse_svg(include_bytes!("../../../assets/connections.svg"))
             .expect("valid connection illustration");
         self.wires = Some(
             renderer
@@ -351,13 +346,13 @@ impl Dashboard {
                 .child(
                     self.provider_row(i, t, cx)
                         .cursor_pointer()
-                        .aria_label(format!("Connect {}", BANKS[i]))
+                        .aria_label(format!("Connect {}", BANKS[i].name))
                         .active(|s| s.opacity(0.65))
                         .child(
                             div()
                                 .flex_1()
                                 .font_weight(FontWeight::MEDIUM)
-                                .child(BANKS[i]),
+                                .child(BANKS[i].name),
                         )
                         .child(
                             div()
@@ -409,7 +404,7 @@ impl Dashboard {
                     .child(
                         div()
                             .flex_1()
-                            .child(div().font_weight(FontWeight::SEMIBOLD).child(BANKS[i]))
+                            .child(div().font_weight(FontWeight::SEMIBOLD).child(BANKS[i].name))
                             .when_some(status, |d, label| d.child(t.caption(label).mt_1())),
                     )
                     .when(cancel && !link.busy, |r| {
@@ -541,7 +536,7 @@ impl Dashboard {
                     .mt_5()
                     .text_size(px(25.))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child(format!("Connect {}", BANKS[i])),
+                    .child(format!("Connect {}", BANKS[i].name)),
             )
             .child(
                 t.caption("Read-only access to your EUR cash balance via Enable Banking.")
@@ -655,7 +650,7 @@ impl Dashboard {
                         .gap_4()
                         .h(px(84.))
                         .child(self.icons.tile(i))
-                        .child(div().flex_1().child(BANKS[i]).child(t.caption(
+                        .child(div().flex_1().child(BANKS[i].name).child(t.caption(
                             if link.message.is_some() {
                                 "Last known balance"
                             } else {

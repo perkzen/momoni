@@ -1,5 +1,6 @@
 use chrono::Utc;
 use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
+use momoni_core::Balance;
 use reqwest::{Url, blocking::Client};
 use serde_json::{Value, json};
 use std::{path::Path, time::Duration};
@@ -21,11 +22,6 @@ pub struct Account {
     api: Api,
     uid: Uuid,
 }
-pub struct Balance {
-    pub cents: i64,
-    pub kind: &'static str,
-}
-
 impl Api {
     fn request(&self, path: &str, body: Option<Value>) -> Result<Value> {
         let mut header = Header::new(Algorithm::RS256);
@@ -51,7 +47,7 @@ impl Api {
     }
 }
 
-pub fn start(path: &Path, provider: &str) -> Result<(Pending, String)> {
+pub fn start(path: &Path, provider: &crate::Integration) -> Result<(Pending, String)> {
     let kid = path
         .file_stem()
         .and_then(|s| s.to_str())
@@ -78,20 +74,23 @@ pub fn start(path: &Path, provider: &str) -> Result<(Pending, String)> {
     {
         return Err("Register the Momoni redirect URL first.");
     }
-    let banks = api.request("aspsps?country=SI", None)?;
+    let banks = api.request(&format!("aspsps?country={}", provider.country), None)?;
     let bank = banks["aspsps"]
         .as_array()
         .and_then(|list| {
             list.iter().find(|b| {
-                b["country"] == "SI"
+                b["country"] == provider.country
                     && b["name"]
                         .as_str()
-                        .is_some_and(|s| s.eq_ignore_ascii_case(provider))
+                        .is_some_and(|s| s.eq_ignore_ascii_case(provider.name))
             })
         })
         .ok_or("Personal banking unavailable for this provider in Slovenia.")?;
     let state = Uuid::new_v4().to_string();
-    let auth = api.request("auth", Some(consent(&state, &bank["name"])))?;
+    let auth = api.request(
+        "auth",
+        Some(consent(&state, provider.country, &bank["name"])),
+    )?;
     let url = Url::parse(auth["url"].as_str().unwrap_or_default())
         .map_err(|_| "Missing bank redirect.")?;
     if url.scheme() != "https" {
@@ -100,9 +99,9 @@ pub fn start(path: &Path, provider: &str) -> Result<(Pending, String)> {
     Ok((Pending { api, state }, url.to_string()))
 }
 
-fn consent(state: &str, name: &Value) -> Value {
+fn consent(state: &str, country: &str, name: &Value) -> Value {
     json!({"access":{"balances":true,"transactions":false,"valid_until":(Utc::now()+chrono::Duration::hours(1)).to_rfc3339_opts(chrono::SecondsFormat::Secs,true)},
- "aspsp":{"country":"SI","name":name},"psu_type":"personal","state":state,"redirect_url":CALLBACK})
+ "aspsp":{"country":country,"name":name},"psu_type":"personal","state":state,"redirect_url":CALLBACK})
 }
 
 pub fn callback(raw: &str, state: &str) -> Result<String> {
@@ -178,7 +177,7 @@ fn balance(response: &Value) -> Result<Balance> {
             }
             let cents = row["balance_amount"]["amount"]
                 .as_str()
-                .and_then(crate::model::parse_eur)
+                .and_then(momoni_core::parse_eur)
                 .ok_or("Invalid EUR amount.")?;
             return Ok(Balance { cents, kind });
         }
@@ -191,8 +190,8 @@ mod tests {
     #[test]
     fn read_only() {
         for bank in crate::BANKS {
-            let body = consent("test", &json!(bank));
-            assert_eq!(body["aspsp"]["name"], bank);
+            let body = consent("test", bank.country, &json!(bank.name));
+            assert_eq!(body["aspsp"]["name"], bank.name);
             assert_eq!(body["psu_type"], "personal");
             assert_eq!(body["redirect_url"], CALLBACK);
             assert_eq!(body["access"]["transactions"], false);

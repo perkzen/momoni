@@ -3042,10 +3042,23 @@ dependencies = [
 name = "momoni"
 version = "0.1.0"
 dependencies = [
- "chrono",
  "gpui",
  "gpui_platform",
+ "momoni-core",
+ "momoni-integrations",
+]
+
+[[package]]
+name = "momoni-core"
+version = "0.1.0"
+
+[[package]]
+name = "momoni-integrations"
+version = "0.1.0"
+dependencies = [
+ "chrono",
  "jsonwebtoken",
+ "momoni-core",
  "reqwest",
  "serde_json",
  "uuid",

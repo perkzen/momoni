@@ -1,5 +1,5 @@
-mod banking;
-mod model;
+use momoni_core::Balance;
+use momoni_integrations::{BANKS, enable_banking as banking};
 mod ui;
 use gpui::{prelude::*, *};
 use std::path::PathBuf;
@@ -17,20 +17,18 @@ struct Dashboard {
     hover: [ui::Motion; BANKS.len()],
     reduced: bool,
 }
-const BANKS: [&str; 3] = ["Revolut", "OTP banka", "Trade Republic"];
-
 #[derive(Default)]
 struct Connection {
     pending: Option<banking::Pending>,
     account: Option<banking::Account>,
-    balance: Option<banking::Balance>,
+    balance: Option<Balance>,
     busy: bool,
     message: Option<&'static str>,
 }
 
 enum Step {
     Open(banking::Pending, String),
-    Read(banking::Account, Result<banking::Balance, &'static str>),
+    Read(banking::Account, Result<Balance, &'static str>),
     Cancel,
 }
 impl Dashboard {
@@ -89,7 +87,7 @@ impl Dashboard {
                 let Some(path) = path else {
                     return Ok(Step::Cancel);
                 };
-                let (pending, url) = banking::start(&path, BANKS[index])?;
+                let (pending, url) = banking::start(&path, &BANKS[index])?;
                 Ok(Step::Open(pending, url))
             })
         };

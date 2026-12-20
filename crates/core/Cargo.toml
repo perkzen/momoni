@@ -1,0 +1,4 @@
+[package]
+name = "momoni-core"
+version.workspace = true
+edition.workspace = true

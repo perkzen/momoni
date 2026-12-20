@@ -57,3 +57,9 @@ fn exact_bank_amounts() {
         assert_eq!(parse_eur(raw), None);
     }
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Balance {
+    pub cents: i64,
+    pub kind: &'static str,
+}

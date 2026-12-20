@@ -1,0 +1,24 @@
+README.md
+  s_db419be0620daf::t_b48ef2a1cca91b 10,13
+  s_db419be0620daf::t_bdd2e1ddbf0302 14
+scripts/macos-app.sh
+  s_db419be0620daf::t_b48ef2a1cca91b 1-42
+Cargo.toml
+  s_db419be0620daf::t_b48ef2a1cca91b 21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4963c348523abc20738f34ffdc4a13672e0b4e75",
+  "prompts": {},
+  "sessions": {
+    "s_db419be0620daf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29418-19f7-72a1-b3f4-cc41756ed1d1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

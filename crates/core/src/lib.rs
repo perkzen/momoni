@@ -63,3 +63,22 @@ pub struct Balance {
     pub cents: i64,
     pub kind: String,
 }
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Activity {
+    pub id: String,
+    pub timestamp: i64,
+    pub title: String,
+    pub kind: String,
+    pub cents: i64,
+    pub settled: bool,
+}
+
+impl Activity {
+    pub fn spending(&self) -> i128 {
+        match (self.kind.as_str(), self.settled) {
+            ("Purchase" | "Refund", true) => -i128::from(self.cents),
+            _ => 0,
+        }
+    }
+}

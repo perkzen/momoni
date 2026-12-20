@@ -1,7 +1,7 @@
 //! SQLite storage for balance observations. Credentials never enter the database.
 #[cfg(target_os = "macos")]
 pub mod keychain;
-use momoni_core::Balance;
+use momoni_core::{Activity, Balance};
 use rusqlite::{Connection, OptionalExtension, Result, params};
 
 const MIGRATIONS: &[&str] = &[
@@ -9,6 +9,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/002_accounts.sql"),
     include_str!("../migrations/003_selections.sql"),
     include_str!("../migrations/004_visibility.sql"),
+    include_str!("../migrations/005_activity.sql"),
 ];
 
 pub struct Store(Connection);
@@ -98,8 +99,49 @@ impl Store {
         ).optional()
     }
 
+    pub fn activity(&self, bank: &str, slot: u32) -> Result<Vec<Activity>> {
+        let mut q=self.0.prepare("SELECT event_id, occurred_at, title, kind, cents, settled FROM activity WHERE integration_id=? AND account_slot=? ORDER BY occurred_at DESC, event_id")?;
+        q.query_map(params![bank, slot], |r| {
+            Ok(Activity {
+                id: r.get(0)?,
+                timestamp: r.get(1)?,
+                title: r.get(2)?,
+                kind: r.get(3)?,
+                cents: r.get(4)?,
+                settled: r.get(5)?,
+            })
+        })?
+        .collect()
+    }
+
+    // Replace a complete recent snapshot so pending or reversed events cannot linger.
+    pub fn replace_activity(&mut self, bank: &str, slot: u32, rows: &[Activity]) -> Result<()> {
+        let tx = self.0.transaction()?;
+        tx.execute(
+            "DELETE FROM activity WHERE integration_id=? AND account_slot=?",
+            params![bank, slot],
+        )?;
+        for a in rows {
+            tx.execute(
+                "INSERT INTO activity VALUES (?,?,?,?,?,?,?,?)",
+                params![
+                    bank,
+                    slot,
+                    a.id,
+                    a.timestamp,
+                    a.title,
+                    a.kind,
+                    a.cents,
+                    a.settled
+                ],
+            )?;
+        }
+        tx.commit()
+    }
+
     pub fn clear(&mut self, bank: &str) -> Result<()> {
         let tx = self.0.transaction()?;
+        tx.execute("DELETE FROM activity WHERE integration_id = ?", [bank])?;
         tx.execute("DELETE FROM selections WHERE integration_id = ?", [bank])?;
         tx.execute(
             "DELETE FROM balance_history WHERE integration_id = ?",
@@ -185,4 +227,28 @@ mod tests {
         std::fs::remove_dir_all(dir).unwrap();
         Ok(())
     }
+}
+
+#[test]
+fn cached_activity_replaces_atomically_and_clears() -> Result<()> {
+    let mut store = Store::session()?;
+    let row = Activity {
+        id: "a".into(),
+        timestamp: 1,
+        title: "Coffee".into(),
+        kind: "Purchase".into(),
+        cents: -100,
+        settled: false,
+    };
+    store.replace_activity("tr", 0, std::slice::from_ref(&row))?;
+    assert!(
+        store
+            .replace_activity("tr", 0, &[row.clone(), row.clone()])
+            .is_err()
+    );
+    store.clear("other")?;
+    assert_eq!(store.activity("tr", 0)?, vec![row]);
+    store.clear("tr")?;
+    assert!(store.activity("tr", 0)?.is_empty());
+    Ok(())
 }

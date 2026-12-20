@@ -7,8 +7,10 @@ A macOS wealth dashboard prototype in Rust and GPUI. It starts on Integrations w
 Install Xcode with its command-line tools and Rust via rustup. The project pins the compiler and dependencies. GPUI compiles Metal shaders at runtime.
 
 ```sh
-cargo run --locked
+./scripts/macos-app.sh
 ```
+
+The script builds and ad-hoc signs `target/Momoni.app` with its Dock icon. Opening it again focuses the running instance. Quit and reopen to load a rebuilt binary. Use `--build-only` to package without launching.
 
 The sidebar switches between Integrations and Overview. The first successful balance fetch opens Overview. Totals include one EUR balance per connected bank. Only connected EUR cash balances are included. No investment holdings or manual entries are used.
 

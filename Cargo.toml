@@ -18,3 +18,4 @@ debug = 0
 [package.metadata.bundle]
 name = "Momoni"
 identifier = "com.domen.momoni"
+icon = ["assets/Momoni.png"]

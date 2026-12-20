@@ -3114,6 +3114,7 @@ version = "0.1.0"
 dependencies = [
  "momoni-core",
  "rusqlite",
+ "security-framework",
 ]
 
 [[package]]

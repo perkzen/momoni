@@ -1,15 +1,59 @@
 //! SQLite storage for balance observations. Credentials never enter the database.
+#[cfg(target_os = "macos")]
+pub mod keychain;
 use momoni_core::Balance;
 use rusqlite::{Connection, OptionalExtension, Result, params};
 
 const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/001_balances.sql"),
     include_str!("../migrations/002_accounts.sql"),
+    include_str!("../migrations/003_selections.sql"),
 ];
 
 pub struct Store(Connection);
 
 impl Store {
+    pub fn open(dir: &std::path::Path) -> Result<Self> {
+        use std::fs;
+        use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
+        let io_error = |_: std::io::Error| rusqlite::Error::InvalidPath(dir.to_owned());
+        fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(dir)
+            .map_err(io_error)?;
+        fs::set_permissions(dir, fs::Permissions::from_mode(0o700)).map_err(io_error)?;
+        let file = dir.join("balances.sqlite3");
+        fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .mode(0o600)
+            .open(&file)
+            .map_err(io_error)?;
+        let mut db = Connection::open(file)?;
+        db.pragma_update(None, "secure_delete", true)?;
+        migrate(&mut db)?;
+        Ok(Self(db))
+    }
+
+    pub fn select(&mut self, bank: &str, labels: &[String]) -> Result<()> {
+        let tx = self.0.transaction()?;
+        for (slot, label) in labels.iter().enumerate() {
+            tx.execute(
+                "INSERT INTO selections(integration_id,account_slot,label) VALUES (?,?,?)",
+                params![bank, slot as u32, label],
+            )?;
+        }
+        tx.commit()
+    }
+
+    pub fn labels(&self, bank: &str) -> Result<Vec<String>> {
+        let mut q = self
+            .0
+            .prepare("SELECT label FROM selections WHERE integration_id=? ORDER BY account_slot")?;
+        q.query_map([bank], |row| row.get(0))?.collect()
+    }
+
     pub fn session() -> Result<Self> {
         let mut db = Connection::open_in_memory()?;
         migrate(&mut db)?;
@@ -32,12 +76,14 @@ impl Store {
         ).optional()
     }
 
-    pub fn clear(&self, bank: &str) -> Result<()> {
-        self.0.execute(
+    pub fn clear(&mut self, bank: &str) -> Result<()> {
+        let tx = self.0.transaction()?;
+        tx.execute("DELETE FROM selections WHERE integration_id = ?", [bank])?;
+        tx.execute(
             "DELETE FROM balance_history WHERE integration_id = ?",
             [bank],
         )?;
-        Ok(())
+        tx.commit()
     }
 }
 
@@ -74,6 +120,44 @@ mod tests {
         assert_eq!(store.latest("a", 0)?, None);
         assert_eq!(store.latest("b", 0)?, Some(amount(42)));
         assert_eq!(Store::session()?.latest("b", 0)?, None);
+        Ok(())
+    }
+
+    #[test]
+    fn disk_restores_selected_order_and_history() -> Result<()> {
+        let dir = std::env::temp_dir().join(format!(
+            "momoni-fixture-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let mut db = Store::open(&dir)?;
+        let labels = vec!["Personal".into(), "Pro".into()];
+        db.select("test", &labels)?;
+        for (slot, cents) in [(0, 1), (1, 500), (0, -2)] {
+            db.record(
+                "test",
+                slot,
+                &Balance {
+                    cents,
+                    kind: "Booked".into(),
+                },
+            )?;
+        }
+        drop(db);
+        let mut db = Store::open(&dir)?;
+        assert_eq!(db.labels("test")?, labels);
+        assert_eq!(db.latest("test", 0)?.unwrap().cents, -2);
+        assert_eq!(db.latest("test", 1)?.unwrap().cents, 500);
+        db.clear("test")?;
+        drop(db);
+        let db = Store::open(&dir)?;
+        assert!(db.labels("test")?.is_empty());
+        assert!(db.latest("test", 1)?.is_none());
+        drop(db);
+        std::fs::remove_dir_all(dir).unwrap();
         Ok(())
     }
 }

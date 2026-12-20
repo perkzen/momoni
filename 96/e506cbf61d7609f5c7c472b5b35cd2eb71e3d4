@@ -1,0 +1,29 @@
+assets/connections.svg
+  s_db419be0620daf::t_d7742a3b43bacf 1-16
+src/main.rs
+  s_db419be0620daf::t_311efa612337a3 13
+  s_db419be0620daf::t_3f0445d9e5e3dd 16,140,143-146,161,167-175
+  s_db419be0620daf::t_5b3ac2e731bf66 12
+src/ui.rs
+  s_db419be0620daf::t_d7742a3b43bacf 115,139-149,167-188,624
+  s_db419be0620daf::t_311efa612337a3 461-499,501,503-506,509-511,513-521,524-544,547-574,576-580,583-584,602,698-709,793
+  s_db419be0620daf::t_767dbba60f29a9 398,400,402,413
+  s_db419be0620daf::t_3f0445d9e5e3dd 190-192,194-204,206-211,214-219,221-299,303,309-310,313-337,340-344,711-714
+  s_db419be0620daf::t_5b3ac2e731bf66 154-156,159,161,349-389,395,441,447,449-451,454,575,585-601,710,744-750,792
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "96e506cbf61d7609f5c7c472b5b35cd2eb71e3d4",
+  "prompts": {},
+  "sessions": {
+    "s_db419be0620daf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29418-19f7-72a1-b3f4-cc41756ed1d1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

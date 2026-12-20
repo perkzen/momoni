@@ -1,0 +1,37 @@
+Cargo.lock
+  s_db419be0620daf::t_386ef25bd123f4 3047-3059,3061
+Cargo.toml
+  s_db419be0620daf::t_a16cf1f56dd324 1-5,9-11
+apps/desktop/Cargo.toml
+  s_db419be0620daf::t_9f66f24ac06154 1-15
+apps/desktop/src/main.rs
+  s_db419be0620daf::t_f8df7125a1833d 1-2,24,31,90
+apps/desktop/src/ui.rs
+  s_db419be0620daf::t_b0bc9837e483fb 1,3,123,125,127,135,349,355,407,539,653
+crates/core/Cargo.toml
+  s_db419be0620daf::t_9a55048c4f2741 1-4
+crates/core/src/lib.rs
+  s_db419be0620daf::t_83b773e2900500 60-65
+crates/integrations/Cargo.toml
+  s_db419be0620daf::t_3c149433d363ac 1-12
+crates/integrations/src/enable_banking.rs
+  s_db419be0620daf::t_fff2328294c867 3,50,77,82,85,90-93,102,104,180,193-194
+crates/integrations/src/lib.rs
+  s_db419be0620daf::t_7f14df0cc2c3b3 1-36
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "17d56d2d4534036791d07197b4380c4dbfc5017a",
+  "prompts": {},
+  "sessions": {
+    "s_db419be0620daf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29418-19f7-72a1-b3f4-cc41756ed1d1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

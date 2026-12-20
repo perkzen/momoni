@@ -47,7 +47,11 @@ impl Dashboard {
                     )
                 });
         }
-        let status = link.balance.as_ref().map(|_| "Connected · EUR");
+        let status = match link.accounts.len() {
+            0 => None,
+            1 => Some("Connected · EUR".to_owned()),
+            count => Some(format!("{count} accounts · EUR")),
+        };
         let message = link.message;
         div()
             .child(
@@ -189,11 +193,11 @@ impl Dashboard {
         let link = &self.finance.connections()[i];
         let choosing = !link.choices().is_empty();
         let title = if choosing {
-            "Choose an account".to_string()
+            "Choose accounts".to_string()
         } else if link.pending() {
             "Waiting for approval".to_string()
-        } else if link.balance.is_some() {
-            "Refreshing balance".to_string()
+        } else if link.linked() {
+            "Refreshing balances".to_string()
         } else {
             format!("Connecting to {}", BANKS[i].name)
         };
@@ -210,6 +214,19 @@ impl Dashboard {
                     .child(title),
             );
         for (n, choice) in link.choices().iter().enumerate() {
+            let checked = self.selected_accounts.contains(&n);
+            let checkbox = row()
+                .justify_center()
+                .size(px(20.))
+                .rounded(px(6.))
+                .border_1()
+                .border_color(rgb(if checked { t.ink } else { t.muted }))
+                .when(checked, |d| {
+                    d.bg(rgb(t.ink))
+                        .text_color(rgb(t.paper))
+                        .font_weight(FontWeight::BOLD)
+                        .child("✓")
+                });
             page = page.child(
                 row()
                     .id(("choice", n))
@@ -222,12 +239,37 @@ impl Dashboard {
                     .cursor_pointer()
                     .hover(|s| s.bg(rgb(t.active)))
                     .child(choice.label.clone())
-                    .child("›")
+                    .child(checkbox)
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        if let Some(job) = this.finance.choose(i, n) {
-                            this.run_job(i, job, cx);
+                        if !this.selected_accounts.insert(n) {
+                            this.selected_accounts.remove(&n);
                         }
+                        cx.notify();
                     })),
+            );
+        }
+        if choosing {
+            let count = self.selected_accounts.len();
+            let text = match count {
+                0 => "Import accounts".to_owned(),
+                1 => "Import 1 account".to_owned(),
+                n => format!("Import {n} accounts"),
+            };
+            page = page.child(
+                t.button(true)
+                    .id("import-accounts")
+                    .mt_6()
+                    .px_6()
+                    .py_3()
+                    .child(text)
+                    .when(count == 0, |button| button.opacity(0.35).cursor_default())
+                    .when(count > 0, |button| {
+                        button.on_click(cx.listener(move |this, _, _, cx| {
+                            if let Some(job) = this.finance.choose(i, &this.selected_accounts) {
+                                this.run_job(i, job, cx);
+                            }
+                        }))
+                    }),
             );
         }
         if link.pending() && self.receiver.is_some() {
@@ -267,6 +309,7 @@ impl Dashboard {
                     .hover(|s| s.text_color(rgb(t.ink)))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.finance.clear(i);
+                        this.selected_accounts.clear();
                         this.receiver = None;
                         this.connecting = None;
                         cx.notify();
@@ -292,7 +335,7 @@ impl Dashboard {
             )
             .child(
                 t.caption(format!(
-                    "Read-only access to your EUR cash balance via {}.",
+                    "Read-only access to your EUR cash balances via {}.",
                     BANKS[i].provider.name
                 ))
                 .mt_2()
@@ -332,11 +375,7 @@ impl Dashboard {
     }
 
     fn bank_list(&self, t: Theme, cx: &mut Context<Self>) -> Div {
-        let connected = self
-            .finance
-            .connections()
-            .iter()
-            .any(|c| c.linked() || c.balance.is_some());
+        let connected = self.finance.connections().iter().any(|c| c.linked());
         div()
             .child(
                 div()

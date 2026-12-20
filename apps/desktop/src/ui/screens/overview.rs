@@ -20,7 +20,7 @@ impl Dashboard {
             .finance
             .connections()
             .iter()
-            .all(|c| c.balance.is_none())
+            .all(|c| c.accounts.is_empty())
         {
             return page.child(
                 div()
@@ -56,20 +56,30 @@ impl Dashboard {
             )
             .child(section("Accounts", t));
         for (i, link) in self.finance.connections().iter().enumerate() {
-            if let Some(b) = &link.balance {
+            for account in &link.accounts {
+                let (amount, status) = match &account.balance {
+                    Some(balance) => (
+                        euro(balance.cents),
+                        if account.error.is_some() {
+                            "Last known balance"
+                        } else {
+                            balance.kind.as_str()
+                        },
+                    ),
+                    None => ("—".to_string(), "Balance unavailable"),
+                };
                 page = page.child(
                     row()
                         .gap_4()
                         .h(px(84.))
                         .child(self.icons.tile(i))
-                        .child(div().flex_1().child(BANKS[i].name).child(t.caption(
-                            if link.message.is_some() {
-                                "Last known balance".to_owned()
-                            } else {
-                                b.kind.clone()
-                            },
-                        )))
-                        .child(euro(b.cents)),
+                        .child(
+                            div()
+                                .flex_1()
+                                .child(BANKS[i].name)
+                                .child(t.caption(format!("{} · {status}", account.label))),
+                        )
+                        .child(amount),
                 )
             }
         }

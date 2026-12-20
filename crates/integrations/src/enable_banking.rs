@@ -205,6 +205,15 @@ fn eur_accounts(session: &Value) -> Result<Vec<(Uuid, String)>> {
     if accounts.is_empty() {
         return Err("No accessible EUR account was shared. Check your bank permissions.");
     }
+    // Masked IBAN suffixes can collide. Keep the labels distinct in the picker and overview.
+    let mut labels = std::collections::HashMap::new();
+    for (_, label) in &mut accounts {
+        let count = labels.entry(label.clone()).or_insert(0);
+        *count += 1;
+        if *count > 1 {
+            label.push_str(&format!(" (#{count})"));
+        }
+    }
     Ok(accounts)
 }
 impl CashAccount for Account {

@@ -2,7 +2,10 @@
 use momoni_core::Balance;
 use rusqlite::{Connection, OptionalExtension, Result, params};
 
-const MIGRATIONS: &[&str] = &[include_str!("../migrations/001_balances.sql")];
+const MIGRATIONS: &[&str] = &[
+    include_str!("../migrations/001_balances.sql"),
+    include_str!("../migrations/002_accounts.sql"),
+];
 
 pub struct Store(Connection);
 
@@ -13,18 +16,18 @@ impl Store {
         Ok(Self(db))
     }
 
-    pub fn record(&self, bank: &str, balance: &Balance) -> Result<()> {
+    pub fn record(&self, bank: &str, slot: u32, balance: &Balance) -> Result<()> {
         self.0.execute(
-            "INSERT INTO balance_history(integration_id, cents, kind) VALUES (?, ?, ?)",
-            params![bank, balance.cents, balance.kind],
+            "INSERT INTO balance_history(integration_id, account_slot, cents, kind) VALUES (?, ?, ?, ?)",
+            params![bank, slot, balance.cents, balance.kind],
         )?;
         Ok(())
     }
 
-    pub fn latest(&self, bank: &str) -> Result<Option<Balance>> {
+    pub fn latest(&self, bank: &str, slot: u32) -> Result<Option<Balance>> {
         self.0.query_row(
-            "SELECT cents, kind FROM balance_history WHERE integration_id = ? ORDER BY id DESC LIMIT 1",
-            [bank],
+            "SELECT cents, kind FROM balance_history WHERE integration_id = ? AND account_slot = ? ORDER BY id DESC LIMIT 1",
+            params![bank,slot],
             |row| Ok(Balance { cents: row.get(0)?, kind: row.get(1)? }),
         ).optional()
     }
@@ -62,15 +65,15 @@ mod tests {
             cents,
             kind: "Booked".into(),
         };
-        store.record("a", &amount(1))?;
-        store.record("b", &amount(42))?;
-        store.record("a", &amount(-13))?;
+        store.record("a", 0, &amount(1))?;
+        store.record("b", 0, &amount(42))?;
+        store.record("a", 0, &amount(-13))?;
         migrate(&mut store.0)?;
-        assert_eq!(store.latest("a")?, Some(amount(-13)));
+        assert_eq!(store.latest("a", 0)?, Some(amount(-13)));
         store.clear("a")?;
-        assert_eq!(store.latest("a")?, None);
-        assert_eq!(store.latest("b")?, Some(amount(42)));
-        assert_eq!(Store::session()?.latest("b")?, None);
+        assert_eq!(store.latest("a", 0)?, None);
+        assert_eq!(store.latest("b", 0)?, Some(amount(42)));
+        assert_eq!(Store::session()?.latest("b", 0)?, None);
         Ok(())
     }
 }

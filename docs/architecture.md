@@ -14,13 +14,13 @@ The Cargo workspace has one executable and four libraries. Only the desktop app 
 
 For a personal EUR cash account supported by Enable Banking, add its SVG to `assets` and one entry to `BANKS` in `crates/integrations/src/lib.rs`. Use a unique stable ID, the provider's exact institution name, the country code, the SVG bytes and the shared provider. The picker, icons, overview and session slots follow registry order. The database uses the stable ID. Keep the ID unchanged if the display name changes.
 
-For another browser-based provider using a local key, define a `Provider` and implement `Authorization` and `CashAccount`. Validate the callback against the pending request before exchanging the code. The current contract supports one EUR cash account per bank. A provider with a different credential flow will need an extension to key selection.
+For another browser-based provider using a local key, define a `Provider` and implement `Authorization` and `CashAccount`. Validate the callback against the pending request before exchanging the code. Return one choice per accessible EUR account. A single choice connects directly. With multiple choices, the user selects which balances to read. A provider with a different credential flow will need an extension to key selection.
 
 ## Session flow
 
 1. The desktop asks `Finance::prepare` for a job. Each bank can have only one job in flight.
 2. The desktop runs the job on a worker and sends its completion back to `Finance::finish`. The service returns an effect for the client to handle.
-3. A successful read appends a balance observation to SQLite and updates the UI snapshot. A failed refresh retains the last known amount. Clearing a bank removes its observations and session state.
+3. A successful read appends a balance observation to SQLite and updates the UI snapshot. Each selected account has its own session-local slot, assigned in provider order and reused for every refresh. A failed refresh retains the last known amount for that account. The total is unavailable if an account has never returned a balance. Clearing a bank removes its observations and session state.
 4. Closing the app drops the in-memory database. The PEM stays outside the database. Session identifiers, private keys and authorization codes are never stored in SQLite.
 
 Append numbered SQL migrations to `crates/storage/migrations` and register them in order in `MIGRATIONS`. Schema changes and the SQLite user version are committed together.

@@ -10,6 +10,7 @@ struct Dashboard {
     finance: Finance,
     receiver: Option<Task<()>>,
     overview: bool,
+    selected_accounts: std::collections::BTreeSet<usize>,
     connecting: Option<(usize, std::time::Instant)>,
     selection: Option<(usize, std::time::Instant)>,
     returning: Option<std::time::Instant>,
@@ -38,6 +39,7 @@ impl Dashboard {
 
     fn run_job(&mut self, index: usize, job: momoni_services::Job, cx: &mut Context<Self>) {
         self.receiver = None;
+        self.selected_accounts.clear();
         self.connecting = Some((index, std::time::Instant::now()));
         let existing = job.needs_key().then(configured_key).flatten();
         let picker = (job.needs_key() && existing.is_none()).then(|| {

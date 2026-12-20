@@ -1,0 +1,78 @@
+use crate::ui::{
+    components::{heading, row, section},
+    theme::Theme,
+};
+use crate::{BANKS, Dashboard};
+use gpui::{prelude::*, *};
+use momoni_core::euro;
+impl Dashboard {
+    pub(in crate::ui) fn overview(&self, t: Theme, cx: &mut Context<Self>) -> Div {
+        let mut page = div().child(heading("Overview"));
+        let manage = t
+            .button(true)
+            .id("manage")
+            .cursor_pointer()
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.navigate(false);
+                cx.notify()
+            }));
+        if self
+            .finance
+            .connections()
+            .iter()
+            .all(|c| c.balance.is_none())
+        {
+            return page.child(
+                div()
+                    .mt(px(90.))
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .child(self.icons.connections(t))
+                    .child(
+                        div()
+                            .mt_6()
+                            .text_size(px(23.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child("No accounts connected"),
+                    )
+                    .child(
+                        t.caption("Your balances will appear here once you connect a bank.")
+                            .mt_2()
+                            .mb_5(),
+                    )
+                    .child(manage.child("Go to integrations")),
+            );
+        }
+        let total = self.finance.total_cents();
+        page = page
+            .child(t.caption("Total cash").mt_9())
+            .child(
+                div()
+                    .text_size(px(44.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .mb_8()
+                    .child(total.map(euro).unwrap_or_else(|| "Unavailable".into())),
+            )
+            .child(section("Accounts", t));
+        for (i, link) in self.finance.connections().iter().enumerate() {
+            if let Some(b) = &link.balance {
+                page = page.child(
+                    row()
+                        .gap_4()
+                        .h(px(84.))
+                        .child(self.icons.tile(i))
+                        .child(div().flex_1().child(BANKS[i].name).child(t.caption(
+                            if link.message.is_some() {
+                                "Last known balance".to_owned()
+                            } else {
+                                b.kind.clone()
+                            },
+                        )))
+                        .child(euro(b.cents)),
+                )
+            }
+        }
+        page.child(row().mt_5().child(manage.child("Manage accounts")))
+    }
+}

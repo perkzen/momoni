@@ -1,0 +1,270 @@
+use crate::ui::{
+    components::{mark, row},
+    theme::Theme,
+};
+use crate::{BANKS, Dashboard};
+use gpui::{prelude::*, *};
+use std::time::Instant;
+impl Dashboard {
+    fn integration(&self, i: usize, t: Theme, cx: &mut Context<Self>) -> Div {
+        let link = &self.finance.connections()[i];
+        if !link.busy && !link.linked() && !link.pending() {
+            return div()
+                .child(
+                    self.provider_row(i, t, cx)
+                        .cursor_pointer()
+                        .aria_label(format!("Connect {}", BANKS[i].name))
+                        .active(|s| s.opacity(0.65))
+                        .child(
+                            div()
+                                .flex_1()
+                                .font_weight(FontWeight::MEDIUM)
+                                .child(BANKS[i].name),
+                        )
+                        .child(
+                            div()
+                                .relative()
+                                .left(px(3. * self.hover[i].value()))
+                                .text_size(px(23.))
+                                .text_color(rgb(t.muted))
+                                .child("›"),
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.selection = Some((i, Instant::now()));
+                            this.hover = Default::default();
+                            cx.notify();
+                        })),
+                )
+                .when_some(link.message, |d, m| {
+                    d.child(t.caption(m).px_3()).child(
+                        t.caption("Enable Banking setup ↗")
+                            .id(("setup", i))
+                            .px_3()
+                            .py_2()
+                            .cursor_pointer()
+                            .hover(|s| s.text_color(rgb(t.ink)))
+                            .on_click(|_, _, cx| {
+                                cx.open_url("https://enablebanking.com/cp/applications")
+                            }),
+                    )
+                });
+        }
+        let action = if link.busy {
+            "Connecting…"
+        } else if link.pending() {
+            "Paste return URL"
+        } else {
+            "Refresh"
+        };
+        let status = if link.balance.is_some() {
+            Some("Connected · EUR")
+        } else if link.pending() {
+            Some("Waiting for approval")
+        } else {
+            None
+        };
+        let cancel = link.pending() || link.linked();
+        let message = link.message.or_else(|| {
+            link.pending().then_some(
+                "After approval, copy the full 127.0.0.1 address, even if the page fails to load. Paste it here only."
+            )
+        });
+        div()
+            .child(
+                self.provider_row(i, t, cx)
+                    .child(
+                        div()
+                            .flex_1()
+                            .child(div().font_weight(FontWeight::SEMIBOLD).child(BANKS[i].name))
+                            .when_some(status, |d, label| d.child(t.caption(label).mt_1())),
+                    )
+                    .when(cancel && !link.busy, |r| {
+                        r.child(
+                            t.caption(if link.pending() {
+                                "Cancel"
+                            } else {
+                                "Clear locally"
+                            })
+                            .id(("clear", i))
+                            .cursor_pointer()
+                            .hover(|h| h.text_color(rgb(t.ink)))
+                            .on_click(cx.listener(
+                                move |this, _, _, cx| {
+                                    this.finance.clear(i);
+                                    cx.notify()
+                                },
+                            )),
+                        )
+                    })
+                    .child(
+                        t.button(link.pending())
+                            .id(("connect", i))
+                            .active(|h| h.opacity(0.62))
+                            .child(action)
+                            .on_click(cx.listener(move |this, _, _, cx| this.connect(i, cx))),
+                    ),
+            )
+            .when_some(message, |d, m| d.child(t.caption(m).px_3().pb_3()))
+    }
+    fn provider_row(&self, i: usize, t: Theme, cx: &mut Context<Self>) -> Stateful<Div> {
+        let p = self.hover[i].value();
+        row()
+            .id(("provider", i))
+            .px_3()
+            .gap_4()
+            .h(px(74.))
+            .border_t_1()
+            .border_color(rgb(t.rule))
+            .bg(rgba((t.ink << 8) | (p * 11.) as u32))
+            .on_hover(cx.listener(move |this, inside: &bool, _, cx| {
+                this.hover[i].set(*inside, if this.reduced { 0. } else { 0.12 });
+                cx.notify()
+            }))
+            .child(self.icons.tile(i))
+    }
+
+    pub(in crate::ui) fn integrations(&self, t: Theme, cx: &mut Context<Self>) -> Div {
+        let Some((i, start)) = self.selection else {
+            return self.bank_list(t, cx);
+        };
+        let confirmation = self.confirmation(i, start, t, cx);
+        let Some(back) = self.returning else {
+            return confirmation;
+        };
+        // Keep both views centered independently while their heights differ.
+        let elapsed = back.elapsed().as_secs_f32();
+        let exit = (elapsed / 0.125).min(1.);
+        let enter = ((elapsed - 0.045) / 0.175).clamp(0., 1.);
+        div()
+            .relative()
+            .child(
+                self.bank_list(t, cx)
+                    .relative()
+                    .left(px(-16. * (1. - enter).powi(3)))
+                    .opacity(1. - (1. - enter).powi(2)),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .flex_col()
+                    .justify_center()
+                    .child(
+                        confirmation
+                            .relative()
+                            .left(px(14. * exit * exit))
+                            .opacity(1. - exit),
+                    ),
+            )
+            .child(div().absolute().inset_0().occlude())
+    }
+
+    fn confirmation(&self, i: usize, start: Instant, t: Theme, cx: &mut Context<Self>) -> Div {
+        let time = if self.reduced {
+            1.
+        } else {
+            start.elapsed().as_secs_f32()
+        };
+        let shift = 28. * (1. - (time / 0.38).min(1.)).powi(3);
+        let logos = row()
+            .justify_center()
+            .gap(px(6.))
+            .child(
+                div()
+                    .relative()
+                    .left(px(-shift))
+                    .child(self.icons.tile_size(i, 56.)),
+            )
+            .children((0..5).map(|j| {
+                let phase = ((time - 0.2 - j as f32 * 0.075) / 0.5).clamp(0., 1.);
+                let pulse = (std::f32::consts::PI * phase).sin();
+                div()
+                    .size(px(4.))
+                    .rounded_full()
+                    .bg(rgb(t.ink))
+                    .opacity(0.34 + 0.65 * pulse)
+            }))
+            .child(
+                row()
+                    .relative()
+                    .left(px(shift))
+                    .size(px(56.))
+                    .justify_center()
+                    .rounded(px(17.))
+                    .bg(rgb(0x202023))
+                    .border_1()
+                    .border_color(rgb(0x39393c))
+                    .child(mark()),
+            );
+        div()
+            .flex()
+            .flex_col()
+            .items_center()
+            .child(logos)
+            .child(
+                div()
+                    .mt_5()
+                    .text_size(px(25.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(format!("Connect {}", BANKS[i].name)),
+            )
+            .child(
+                t.caption("Read-only access to your EUR cash balance via Enable Banking.")
+                    .mt_2()
+                    .max_w(px(275.))
+                    .text_center(),
+            )
+            .child(
+                t.button(true)
+                    .id("continue")
+                    .mt_6()
+                    .px_6()
+                    .py_3()
+                    .child("Continue ↗")
+                    .active(|s| s.opacity(0.7))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.selection = None;
+                        this.connect(i, cx);
+                    })),
+            )
+            .child(
+                t.caption("Back")
+                    .id("back")
+                    .cursor_pointer()
+                    .px_4()
+                    .py_2()
+                    .mt_1()
+                    .hover(|s| s.text_color(rgb(t.ink)))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        if this.reduced {
+                            this.selection = None;
+                        } else {
+                            this.returning = Some(Instant::now());
+                        }
+                        cx.notify();
+                    })),
+            )
+    }
+
+    fn bank_list(&self, t: Theme, cx: &mut Context<Self>) -> Div {
+        let connected = self
+            .finance
+            .connections()
+            .iter()
+            .any(|c| c.linked() || c.balance.is_some());
+        div()
+            .child(
+                div()
+                    .text_size(px(25.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .mb_5()
+                    .child(if connected {
+                        "Integrations"
+                    } else {
+                        "Connect a bank"
+                    }),
+            )
+            .children((0..BANKS.len()).map(|i| self.integration(i, t, cx)))
+    }
+}

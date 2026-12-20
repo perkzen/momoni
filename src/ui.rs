@@ -112,6 +112,7 @@ const MARKS: [&[u8]; BANKS.len()] = [
 #[derive(Default)]
 pub(crate) struct ProviderIcons {
     pixels: i32,
+    wires: Option<std::sync::Arc<RenderImage>>,
     images: Vec<std::sync::Arc<RenderImage>>,
 }
 
@@ -135,168 +136,270 @@ impl ProviderIcons {
                     .expect("render provider mark")
             })
             .collect();
+        let wires = renderer
+            .parse_svg(include_bytes!("../assets/connections.svg"))
+            .expect("valid connection illustration");
+        self.wires = Some(
+            renderer
+                .render_parsed(
+                    &wires,
+                    SvgSize::ExactSize(size(DevicePixels(pixels * 5), DevicePixels(pixels * 3))),
+                )
+                .expect("render connections"),
+        );
         self.pixels = pixels;
     }
 
     fn tile(&self, index: usize) -> Div {
+        self.tile_size(index, 42.)
+    }
+    fn tile_size(&self, index: usize, edge: f32) -> Div {
         row()
             .justify_center()
-            .size(px(42.))
+            .size(px(edge))
             .flex_shrink_0()
-            .rounded(px(11.))
+            .rounded(px(edge * 0.28))
             .bg(rgb(0xffffff))
             .border_1()
             .border_color(rgba(0x00000014))
             .child(img(self.images[index].clone()).size(px(MARK_SIZE)))
     }
+
+    fn connections(&self, t: Theme) -> Div {
+        row()
+            .relative()
+            .w(px(160.))
+            .h(px(96.))
+            .justify_end()
+            .when_some(self.wires.clone(), |d, image| {
+                d.child(img(image).absolute().inset_0().size_full())
+            })
+            .child(
+                row()
+                    .size(px(56.))
+                    .justify_center()
+                    .rounded(px(16.))
+                    .bg(rgb(t.rail))
+                    .border_1()
+                    .border_color(rgb(t.rule))
+                    .shadow_sm()
+                    .child(mark()),
+            )
+    }
 }
-fn cards() -> Div {
-    let card = |x: f32, y: f32| {
+struct SidebarHint(&'static str, Theme);
+impl Render for SidebarHint {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         div()
-            .absolute()
-            .left(px(x))
-            .top(px(y))
-            .w(px(124.))
-            .h(px(78.))
-            .rounded(px(11.))
-            .border_1()
-            .border_color(rgba(0xffffff33))
-    };
+            .rounded_md()
+            .shadow_sm()
+            .px_2()
+            .py_1()
+            .bg(rgb(self.1.ink))
+            .text_color(rgb(self.1.paper))
+            .text_size(px(12.))
+            .child(self.0)
+    }
+}
+fn panel_icon(color: u32) -> Div {
     div()
-        .relative()
-        .w(px(168.))
-        .h(px(108.))
-        .child(card(42., 0.).bg(linear_gradient(
-            120.,
-            linear_color_stop(rgb(0x646469), 0.),
-            linear_color_stop(rgb(0x202023), 1.),
-        )))
-        .child(card(21., 14.).bg(linear_gradient(
-            145.,
-            linear_color_stop(rgb(0x939397), 0.),
-            linear_color_stop(rgb(0x414145), 1.),
-        )))
-        .child(
-            card(0., 28.)
-                .bg(silver())
-                .shadow_md()
-                .p_3()
-                .flex()
-                .flex_col()
-                .justify_between()
-                .child(
-                    div()
-                        .w(px(20.))
-                        .h(px(14.))
-                        .rounded(px(4.))
-                        .border_1()
-                        .border_color(rgba(0x30303344))
-                        .bg(rgba(0xffffff55)),
-                )
-                .child(
-                    row()
-                        .justify_between()
-                        .child(row().gap_1().children(
-                            (0..4).map(|_| div().size(px(4.)).rounded_full().bg(rgb(0x535356))),
-                        ))
-                        .child(
-                            div()
-                                .text_size(px(11.))
-                                .font_weight(FontWeight::BOLD)
-                                .text_color(rgb(0x38383c))
-                                .child("momoni"),
-                        ),
-                ),
-        )
+        .w(px(18.))
+        .h(px(15.))
+        .border_1()
+        .border_color(rgb(color))
+        .rounded(px(3.))
+        .child(div().ml(px(5.)).w(px(1.)).h_full().bg(rgb(color)))
 }
 impl Dashboard {
+    pub fn toggle_sidebar(&mut self, keyboard: bool) {
+        self.sidebar_width.set(
+            self.sidebar_width.to == 0.,
+            if self.reduced || keyboard { 0. } else { 0.18 },
+        );
+    }
     fn sidebar(&self, t: Theme, cx: &mut Context<Self>) -> Div {
+        let progress = self.sidebar_width.value();
+        let collapsed = self.sidebar_width.to == 0.;
+        let label = |text: &'static str| {
+            div()
+                .whitespace_nowrap()
+                .opacity((progress * 2. - 1.).max(0.))
+                .child(text)
+        };
+        let slot = |child: Div| {
+            row()
+                .justify_center()
+                .w(px(38.))
+                .flex_shrink_0()
+                .child(child)
+        };
+        let hint = if collapsed {
+            "Expand sidebar  ⌘B"
+        } else {
+            "Collapse sidebar  ⌘B"
+        };
+        let toggle = row()
+            .id("toggle-sidebar")
+            .h(px(38.))
+            .gap_2()
+            .rounded_md()
+            .cursor_pointer()
+            .aria_label(hint)
+            .tooltip(move |_, cx| cx.new(|_| SidebarHint(hint, t)).into())
+            .text_color(rgb(t.muted))
+            .hover(|h| h.bg(rgb(t.active)).text_color(rgb(t.ink)))
+            .active(|h| h.opacity(0.65))
+            .child(slot(panel_icon(t.muted)))
+            .when(progress > 0., |r| {
+                r.child(label("Collapse sidebar").text_size(px(13.)))
+            })
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.toggle_sidebar(false);
+                cx.notify()
+            }));
+        let menu = div()
+            .relative()
+            .child(
+                div()
+                    .absolute()
+                    .left_0()
+                    .right_0()
+                    .top(px(42. * (1. - self.highlight.value())))
+                    .h(px(38.))
+                    .rounded_md()
+                    .bg(rgb(t.active)),
+            )
+            .children(
+                [(true, "Overview"), (false, "Integrations")].map(|(overview, name)| {
+                    let active = self.overview == overview;
+                    let color = if active { t.ink } else { t.muted };
+                    row()
+                        .id(name)
+                        .aria_label(name)
+                        .gap_2()
+                        .mb(px(4.))
+                        .h(px(38.))
+                        .rounded_md()
+                        .text_color(rgb(color))
+                        .text_size(px(14.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .when(collapsed, |r| {
+                            r.tooltip(move |_, cx| cx.new(|_| SidebarHint(name, t)).into())
+                        })
+                        .when(!active, |r| r.hover(|h| h.bg(rgba((t.ink << 8) | 13))))
+                        .active(|h| h.opacity(0.7))
+                        .cursor_pointer()
+                        .child(slot(icon(overview, color)))
+                        .when(progress > 0., |r| r.child(label(name)))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.navigate(overview);
+                            cx.notify()
+                        }))
+                }),
+            );
         div()
             .flex()
             .flex_col()
-            .w(px(214.))
+            .w(px(59. + (155. * progress).round()))
             .flex_shrink_0()
             .h_full()
             .bg(rgb(t.rail))
             .border_r_1()
             .border_color(rgb(t.rule))
-            .p_4()
-            .child(
-                row().px_3().pt_3().mb_8().gap_3().child(mark()).child(
-                    div()
-                        .text_size(px(22.))
-                        .font_weight(FontWeight::BOLD)
-                        .child("momoni"),
-                ),
-            )
+            .px(px(10.))
+            .py_3()
             .child(
                 div()
-                    .relative()
+                    .flex()
+                    .flex_col()
+                    .size_full()
+                    .overflow_hidden()
+                    .child(row().gap_2().h(px(44.)).mb_5().child(slot(mark())).when(
+                        progress > 0.,
+                        |r| {
+                            r.child(
+                                label("momoni")
+                                    .text_size(px(21.))
+                                    .font_weight(FontWeight::BOLD),
+                            )
+                        },
+                    ))
+                    .child(menu)
+                    .child(div().flex_1())
+                    .when(progress > 0., |d| {
+                        d.child(
+                            label("Personal · EUR")
+                                .pl(px(10.))
+                                .mb_3()
+                                .text_size(px(12.))
+                                .text_color(rgb(t.muted)),
+                        )
+                    })
                     .child(
                         div()
-                            .absolute()
-                            .left_0()
-                            .right_0()
-                            .top(px(45. * (1. - self.highlight.value())))
-                            .h(px(41.))
-                            .rounded_lg()
-                            .bg(rgb(t.active)),
-                    )
-                    .children([(true, "Overview"), (false, "Integrations")].map(
-                        |(overview, name)| {
-                            let active = self.overview == overview;
-                            let color = if active { t.ink } else { t.muted };
-                            row()
-                                .id(name)
-                                .gap_3()
-                                .mb_1()
-                                .px_3()
-                                .h(px(41.))
-                                .rounded_lg()
-                                .text_color(rgb(color))
-                                .font_weight(FontWeight::MEDIUM)
-                                .when(!active, |r| r.hover(|h| h.bg(rgba((t.ink << 8) | 11))))
-                                .active(|h| h.opacity(0.7))
-                                .cursor_pointer()
-                                .child(icon(overview, color))
-                                .child(name)
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.navigate(overview);
-                                    cx.notify()
-                                }))
-                        },
-                    )),
-            )
-            .child(div().flex_1())
-            .child(
-                div()
-                    .px_3()
-                    .pb_2()
-                    .child(t.caption("Personal workspace"))
-                    .child(t.caption("EUR").mt_1().text_size(px(12.))),
+                            .border_t_1()
+                            .border_color(rgb(t.rule))
+                            .pt_2()
+                            .child(toggle),
+                    ),
             )
     }
     fn integration(&self, i: usize, t: Theme, cx: &mut Context<Self>) -> Div {
         let link = &self.connections[i];
+        if !link.busy && link.account.is_none() && link.pending.is_none() {
+            return div()
+                .child(
+                    self.provider_row(i, t, cx)
+                        .cursor_pointer()
+                        .aria_label(format!("Connect {}", BANKS[i]))
+                        .active(|s| s.opacity(0.65))
+                        .child(
+                            div()
+                                .flex_1()
+                                .font_weight(FontWeight::MEDIUM)
+                                .child(BANKS[i]),
+                        )
+                        .child(
+                            div()
+                                .relative()
+                                .left(px(3. * self.hover[i].value()))
+                                .text_size(px(23.))
+                                .text_color(rgb(t.muted))
+                                .child("›"),
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.selection = Some((i, Instant::now()));
+                            this.hover = Default::default();
+                            cx.notify();
+                        })),
+                )
+                .when_some(link.message, |d, m| {
+                    d.child(t.caption(m).px_3()).child(
+                        t.caption("Enable Banking setup ↗")
+                            .id(("setup", i))
+                            .px_3()
+                            .py_2()
+                            .cursor_pointer()
+                            .hover(|s| s.text_color(rgb(t.ink)))
+                            .on_click(|_, _, cx| {
+                                cx.open_url("https://enablebanking.com/cp/applications")
+                            }),
+                    )
+                });
+        }
         let action = if link.busy {
             "Connecting…"
         } else if link.pending.is_some() {
             "Paste return URL"
-        } else if link.account.is_some() {
-            "Refresh"
         } else {
-            "Connect"
+            "Refresh"
         };
         let status = if link.balance.is_some() {
-            "Connected · EUR"
+            Some("Connected · EUR")
         } else if link.pending.is_some() {
-            "Waiting for approval"
-        } else if i == 2 {
-            "Cash account"
-        } else if i == 0 {
-            "Personal account"
+            Some("Waiting for approval")
         } else {
-            "Current account"
+            None
         };
         let cancel = link.pending.is_some() || link.account.is_some();
         let message=link.message.or_else(||link.pending.as_ref().map(|_|"After approval, copy the full 127.0.0.1 address, even if the page fails to load. Paste it here only."));
@@ -307,7 +410,7 @@ impl Dashboard {
                         div()
                             .flex_1()
                             .child(div().font_weight(FontWeight::SEMIBOLD).child(BANKS[i]))
-                            .child(t.caption(status).mt_1()),
+                            .when_some(status, |d, label| d.child(t.caption(label).mt_1())),
                     )
                     .when(cancel && !link.busy, |r| {
                         r.child(
@@ -335,78 +438,167 @@ impl Dashboard {
                             .on_click(cx.listener(move |this, _, _, cx| this.connect(i, cx))),
                     ),
             )
-            .when_some(message, |d, m| d.child(t.caption(m).px_5().pb_3()))
+            .when_some(message, |d, m| d.child(t.caption(m).px_3().pb_3()))
     }
     fn provider_row(&self, i: usize, t: Theme, cx: &mut Context<Self>) -> Stateful<Div> {
         let p = self.hover[i].value();
         row()
             .id(("provider", i))
-            .when(i == 0, |r| r.rounded_t(px(17.)))
-            .when(i == BANKS.len() - 1, |r| r.rounded_b(px(17.)))
-            .px_5()
+            .px_3()
             .gap_4()
-            .h(px(82.))
-            .when(i > 0, |r| r.border_t_1().border_color(rgb(t.rule)))
+            .h(px(74.))
+            .border_t_1()
+            .border_color(rgb(t.rule))
             .bg(rgba((t.ink << 8) | (p * 11.) as u32))
             .on_hover(cx.listener(move |this, inside: &bool, _, cx| {
-                this.hover[i].set(*inside, 0.12);
+                this.hover[i].set(*inside, if this.reduced { 0. } else { 0.12 });
                 cx.notify()
             }))
             .child(self.icons.tile(i))
     }
 
     fn integrations(&self, t: Theme, cx: &mut Context<Self>) -> Div {
-        let empty = self.connections.iter().all(|l| l.balance.is_none());
-        let providers = div()
-            .rounded(px(18.))
-            .overflow_hidden()
-            .border_1()
-            .border_color(rgb(t.rule))
-            .bg(rgb(t.rail))
-            .children((0..BANKS.len()).map(|i| self.integration(i, t, cx)));
-        let subtitle = if empty {
-            "Connect an account to see your cash balance."
-        } else {
-            "Manage your connected cash accounts."
+        let Some((i, start)) = self.selection else {
+            return self.bank_list(t, cx);
         };
-        let setup = t
-            .caption("Link a bank ↗")
-            .id("setup")
-            .text_size(px(13.))
-            .cursor_pointer()
-            .hover(|h| h.text_color(rgb(t.ink)))
-            .on_click(|_, _, cx| cx.open_url("https://enablebanking.com/cp/applications"));
-        let header = row()
-            .justify_between()
-            .mb_8()
+        let confirmation = self.confirmation(i, start, t, cx);
+        let Some(back) = self.returning else {
+            return confirmation;
+        };
+        // Keep both views centered independently while their heights differ.
+        let elapsed = back.elapsed().as_secs_f32();
+        let exit = (elapsed / 0.125).min(1.);
+        let enter = ((elapsed - 0.045) / 0.175).clamp(0., 1.);
+        div()
+            .relative()
+            .child(
+                self.bank_list(t, cx)
+                    .relative()
+                    .left(px(-16. * (1. - enter).powi(3)))
+                    .opacity(1. - (1. - enter).powi(2)),
+            )
             .child(
                 div()
-                    .flex_1()
-                    .mr_5()
-                    .child(heading("Integrations"))
-                    .child(t.caption(subtitle).mt_2()),
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .flex_col()
+                    .justify_center()
+                    .child(
+                        confirmation
+                            .relative()
+                            .left(px(14. * exit * exit))
+                            .opacity(1. - exit),
+                    ),
             )
-            .child(cards());
-        let note = t
-            .caption("Read-only access via Enable Banking. Only EUR cash balances are included.")
-            .text_size(px(13.));
+            .child(div().absolute().inset_0().occlude())
+    }
+
+    fn confirmation(&self, i: usize, start: Instant, t: Theme, cx: &mut Context<Self>) -> Div {
+        let time = if self.reduced {
+            1.
+        } else {
+            start.elapsed().as_secs_f32()
+        };
+        let shift = 28. * (1. - (time / 0.38).min(1.)).powi(3);
+        let logos = row()
+            .justify_center()
+            .gap(px(6.))
+            .child(
+                div()
+                    .relative()
+                    .left(px(-shift))
+                    .child(self.icons.tile_size(i, 56.)),
+            )
+            .children((0..5).map(|j| {
+                let phase = ((time - 0.2 - j as f32 * 0.075) / 0.5).clamp(0., 1.);
+                let pulse = (std::f32::consts::PI * phase).sin();
+                div()
+                    .size(px(4.))
+                    .rounded_full()
+                    .bg(rgb(t.ink))
+                    .opacity(0.34 + 0.65 * pulse)
+            }))
+            .child(
+                row()
+                    .relative()
+                    .left(px(shift))
+                    .size(px(56.))
+                    .justify_center()
+                    .rounded(px(17.))
+                    .bg(rgb(0x202023))
+                    .border_1()
+                    .border_color(rgb(0x39393c))
+                    .child(mark()),
+            );
         div()
-            .child(header)
+            .flex()
+            .flex_col()
+            .items_center()
+            .child(logos)
             .child(
-                row()
-                    .justify_between()
-                    .mb_3()
-                    .child(div().font_weight(FontWeight::SEMIBOLD).child("Accounts"))
-                    .child(setup),
+                div()
+                    .mt_5()
+                    .text_size(px(25.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(format!("Connect {}", BANKS[i])),
             )
-            .child(providers)
             .child(
-                row()
-                    .mt_4()
-                    .gap_2()
-                    .child(div().text_color(rgb(t.muted)).child("ⓘ"))
-                    .child(note),
+                t.caption("Read-only access to your EUR cash balance via Enable Banking.")
+                    .mt_2()
+                    .max_w(px(275.))
+                    .text_center(),
             )
+            .child(
+                t.button(true)
+                    .id("continue")
+                    .mt_6()
+                    .px_6()
+                    .py_3()
+                    .child("Continue ↗")
+                    .active(|s| s.opacity(0.7))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.selection = None;
+                        this.connect(i, cx);
+                    })),
+            )
+            .child(
+                t.caption("Back")
+                    .id("back")
+                    .cursor_pointer()
+                    .px_4()
+                    .py_2()
+                    .mt_1()
+                    .hover(|s| s.text_color(rgb(t.ink)))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        if this.reduced {
+                            this.selection = None;
+                        } else {
+                            this.returning = Some(Instant::now());
+                        }
+                        cx.notify();
+                    })),
+            )
+    }
+
+    fn bank_list(&self, t: Theme, cx: &mut Context<Self>) -> Div {
+        let connected = self
+            .connections
+            .iter()
+            .any(|c| c.account.is_some() || c.balance.is_some());
+        div()
+            .child(
+                div()
+                    .text_size(px(25.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .mb_5()
+                    .child(if connected {
+                        "Integrations"
+                    } else {
+                        "Connect a bank"
+                    }),
+            )
+            .children((0..BANKS.len()).map(|i| self.integration(i, t, cx)))
     }
     fn overview(&self, t: Theme, cx: &mut Context<Self>) -> Div {
         let mut page = div().child(heading("Overview"));
@@ -429,7 +621,7 @@ impl Dashboard {
                     .flex()
                     .flex_col()
                     .items_center()
-                    .child(cards())
+                    .child(self.icons.connections(t))
                     .child(
                         div()
                             .mt_6()
@@ -503,7 +695,23 @@ impl Render for Dashboard {
             .transition
             .map_or(1., |start| (start.elapsed().as_secs_f32() / 0.18).min(1.));
         let offset = (1. - p).powi(3);
-        if p < 1. || self.highlight.running() || self.hover.iter().any(Motion::running) {
+        if self
+            .returning
+            .is_some_and(|start| start.elapsed().as_secs_f32() >= 0.220)
+        {
+            self.selection = None;
+            self.returning = None;
+        }
+        if self.returning.is_some()
+            || (!self.reduced
+                && self
+                    .selection
+                    .is_some_and(|(_, start)| start.elapsed().as_secs_f32() < 1.))
+            || p < 1.
+            || self.sidebar_width.running()
+            || self.highlight.running()
+            || self.hover.iter().any(Motion::running)
+        {
             window.request_animation_frame();
         }
         let content = if self.overview {
@@ -533,7 +741,13 @@ impl Render for Dashboard {
                         div().flex().justify_center().p(px(42.)).child(
                             div()
                                 .w_full()
-                                .max_w(px(740.))
+                                .max_w(px(if self.overview { 740. } else { 440. }))
+                                .when(!self.overview, |d| {
+                                    d.min_h(window.viewport_size().height - px(84.))
+                                        .flex()
+                                        .flex_col()
+                                        .justify_center()
+                                })
                                 .relative()
                                 .top(px(if self.reduced { 0. } else { offset * 5. }))
                                 .opacity(1. - offset * 0.55)
@@ -575,6 +789,8 @@ impl Motion {
 }
 impl Dashboard {
     pub fn navigate(&mut self, overview: bool) {
+        self.selection = None;
+        self.returning = None;
         if self.overview == overview {
             return;
         }

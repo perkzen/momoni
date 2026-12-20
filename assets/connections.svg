@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="96" viewBox="0 0 160 96">
+  <defs>
+    <linearGradient id="wire" gradientUnits="userSpaceOnUse" x1="10" x2="118">
+      <stop stop-color="#898990" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#a3a3aa"/>
+    </linearGradient>
+    <linearGradient id="metal" x2=".6" y2="1">
+      <stop stop-color="#fafafa"/>
+      <stop offset="1" stop-color="#797980"/>
+    </linearGradient>
+  </defs>
+  <path d="M12 12H36C65 12 58 48 88 48H114M12 84H36C65 84 58 48 88 48M12 48H88" fill="none" stroke="url(#wire)" stroke-width="1.5"/>
+  <g fill="url(#metal)" stroke="#888890" stroke-opacity=".4">
+    <circle cx="12" cy="12" r="6"/><circle cx="12" cy="48" r="6"/><circle cx="12" cy="84" r="6"/>
+  </g>
+</svg>

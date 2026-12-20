@@ -9,8 +9,11 @@ struct Dashboard {
     icons: ui::ProviderIcons,
     connections: [Connection; BANKS.len()],
     overview: bool,
+    selection: Option<(usize, std::time::Instant)>,
+    returning: Option<std::time::Instant>,
     transition: Option<std::time::Instant>,
     highlight: ui::Motion,
+    sidebar_width: ui::Motion,
     hover: [ui::Motion; BANKS.len()],
     reduced: bool,
 }
@@ -134,10 +137,13 @@ fn configured_key() -> Option<PathBuf> {
     keys.next().is_none().then_some(first)
 }
 
-actions!(momoni, [Quit]);
+actions!(momoni, [Quit, ToggleSidebar]);
 fn main() {
     gpui_platform::application().run(|cx| {
-        cx.bind_keys([KeyBinding::new("cmd-q", Quit, None)]);
+        cx.bind_keys([
+            KeyBinding::new("cmd-q", Quit, None),
+            KeyBinding::new("cmd-b", ToggleSidebar, None),
+        ]);
         cx.on_action(|_: &Quit, cx| cx.quit());
         cx.on_window_closed(|cx, _| cx.quit()).detach();
         let bounds = Bounds::centered(None, size(px(1100.), px(680.)), cx);
@@ -152,13 +158,21 @@ fn main() {
                 ..Default::default()
             },
             |_, cx| {
-                cx.new(|_| Dashboard {
+                let dashboard = cx.new(|_| Dashboard {
                     reduced: std::process::Command::new("/usr/bin/defaults")
                         .args(["read", "com.apple.universalaccess", "reduceMotion"])
                         .output()
                         .is_ok_and(|out| out.stdout.starts_with(b"1")),
                     ..Default::default()
-                })
+                });
+                let weak = dashboard.downgrade();
+                cx.on_action(move |_: &ToggleSidebar, cx| {
+                    let _ = weak.update(cx, |this, cx| {
+                        this.toggle_sidebar(true);
+                        cx.notify();
+                    });
+                });
+                dashboard
             },
         )
         .detach_and_log_err(cx);

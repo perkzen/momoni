@@ -1,4 +1,5 @@
 //! Session state and bank workflows shared by clients. No UI or clipboard access.
+mod session;
 use momoni_core::Balance;
 pub use momoni_integrations::BANKS;
 use momoni_integrations::{Authorization, Choice, Integration};
@@ -21,6 +22,7 @@ pub struct Connection {
 pub struct AccountSnapshot {
     pub label: String,
     pub balance: Option<Balance>,
+    pub cached: bool,
     pub error: Option<&'static str>,
 }
 
@@ -37,8 +39,10 @@ impl Connection {
 }
 
 pub struct Finance {
-    links: [Connection; BANKS.len()],
+    banks: &'static [Integration],
+    links: Vec<Connection>,
     store: Store,
+    persistent: bool,
 }
 
 pub enum Effect {
@@ -50,6 +54,7 @@ pub enum Effect {
 enum Request {
     Start(&'static Integration),
     Exchange(Box<dyn Authorization>, String),
+    Restore(&'static Integration, Vec<String>),
     Refresh(Vec<Choice>),
 }
 
@@ -99,6 +104,7 @@ impl Job {
                 }
                 choices
             }
+            Request::Restore(bank, labels) => session::restore(bank, &labels)?,
             Request::Refresh(account) => account,
         };
         let results = accounts
@@ -112,13 +118,47 @@ impl Job {
 impl Default for Finance {
     fn default() -> Self {
         Self {
-            links: std::array::from_fn(|_| Connection::default()),
+            banks: BANKS,
+            links: BANKS.iter().map(|_| Connection::default()).collect(),
+            persistent: false,
             store: Store::session().expect("initialize session database"),
         }
     }
 }
 
 impl Finance {
+    /// Restore the cache offline. Access the Keychain only when refreshing.
+    pub fn open(dir: &std::path::Path) -> Result<Self> {
+        Self::open_with(dir, BANKS)
+    }
+
+    fn open_with(dir: &std::path::Path, banks: &'static [Integration]) -> Result<Self> {
+        let error = "Could not open Momoni’s local database.";
+        let store = Store::open(dir).map_err(|_| error)?;
+        let mut links: Vec<_> = banks.iter().map(|_| Connection::default()).collect();
+        for (link, bank) in links.iter_mut().zip(banks) {
+            for (slot, label) in store
+                .labels(bank.id)
+                .map_err(|_| error)?
+                .into_iter()
+                .enumerate()
+            {
+                link.accounts.push(AccountSnapshot {
+                    label,
+                    balance: store.latest(bank.id, slot as u32).map_err(|_| error)?,
+                    error: None,
+                    cached: true,
+                });
+            }
+        }
+        Ok(Self {
+            banks,
+            links,
+            store,
+            persistent: true,
+        })
+    }
+
     pub fn connections(&self) -> &[Connection] {
         &self.links
     }
@@ -140,7 +180,13 @@ impl Finance {
         if link.busy {
             return;
         }
-        match self.store.clear(BANKS[index].id) {
+        if self.persistent && link.linked() {
+            if let Err(message) = momoni_storage::keychain::remove(self.banks[index].id) {
+                link.message = Some(message);
+                return;
+            }
+        }
+        match self.store.clear(self.banks[index].id) {
             Ok(()) => *link = Connection::default(),
             Err(_) => link.message = Some("Could not clear local balances."),
         }
@@ -189,8 +235,13 @@ impl Finance {
             }
         } else if !link.handles.is_empty() {
             Request::Refresh(std::mem::take(&mut link.handles))
+        } else if link.linked() {
+            Request::Restore(
+                &self.banks[index],
+                link.accounts.iter().map(|a| a.label.clone()).collect(),
+            )
         } else {
-            Request::Start(&BANKS[index])
+            Request::Start(&self.banks[index])
         };
         link.busy = true;
         Some(Job { index, request })
@@ -208,6 +259,21 @@ impl Finance {
             }
             Ok(Step::Read(handles, results)) => {
                 if link.accounts.is_empty() {
+                    if self.persistent {
+                        let bank = self.banks[index].id;
+                        let labels = handles.iter().map(|a| a.label.clone()).collect::<Vec<_>>();
+                        if let Err(message) = session::save(bank, &handles) {
+                            link.message = Some(message);
+                            link.choices = handles;
+                            return Effect::None;
+                        }
+                        if self.store.select(bank, &labels).is_err() {
+                            let _ = momoni_storage::keychain::remove(bank);
+                            link.message = Some("Could not save your selection. Try again.");
+                            link.choices = handles;
+                            return Effect::None;
+                        }
+                    }
                     link.accounts = handles
                         .iter()
                         .map(|choice| AccountSnapshot {
@@ -231,12 +297,13 @@ impl Finance {
         for (slot, (snapshot, result)) in link.accounts.iter_mut().zip(results).enumerate() {
             match result.and_then(|balance| {
                 self.store
-                    .record(BANKS[index].id, slot as u32, &balance)
+                    .record(self.banks[index].id, slot as u32, &balance)
                     .map_err(|_| "Could not save balance.")?;
                 Ok(balance)
             }) {
                 Ok(balance) => {
                     snapshot.balance = Some(balance);
+                    snapshot.cached = false;
                     snapshot.error = None;
                     updated = true;
                 }
@@ -409,5 +476,71 @@ mod tests {
         session.clear(0);
         assert_eq!(session.total_cents(), None);
         assert_eq!(session.store.latest(BANKS[0].id, 1).unwrap(), None);
+    }
+
+    #[test]
+    #[ignore = "uses an isolated test item in the macOS login keychain"]
+    fn saved_selection_reopens_and_refreshes_without_authorizing() {
+        struct Fake(u8);
+        impl CashAccount for Fake {
+            fn read(&self) -> Result<Balance> {
+                balance(self.0.into())
+            }
+            fn credentials(&self) -> Result<Vec<u8>> {
+                Ok(vec![self.0])
+            }
+        }
+        static BANK: &[Integration] = &[Integration {
+            id: "fixture-restart-v1",
+            name: "Test",
+            country: "SI",
+            icon: &[],
+            provider: &momoni_integrations::Provider {
+                name: "Offline test",
+                setup_url: "https://example.invalid",
+                start: |_, _| panic!("unexpected bank authorization"),
+                restore: |data| Ok(Box::new(Fake(data[0]))),
+            },
+        }];
+        let dir = std::env::temp_dir().join(format!(
+            "momoni-restart-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let mut service = Finance::open_with(&dir, BANK).unwrap();
+        let choices = [45, 120, 99]
+            .into_iter()
+            .map(|amount| Choice {
+                label: format!("Fixture {amount}"),
+                account: Box::new(Fake(amount)),
+            })
+            .collect();
+        service.finish(Completion {
+            index: 0,
+            result: Ok(Step::Choose(choices)),
+        });
+        let job = service.choose(0, &[0, 2].into()).unwrap();
+        service.finish(job.run(None));
+        assert_eq!(service.total_cents(), Some(144));
+        drop(service);
+        let mut service = Finance::open_with(&dir, BANK).unwrap();
+        assert_eq!(service.total_cents(), Some(144));
+        assert!(service.connections()[0].accounts.iter().all(|a| a.cached));
+        let refresh = service.prepare(0, None).unwrap();
+        assert!(!refresh.needs_key());
+        assert!(matches!(
+            service.finish(refresh.run(None)),
+            Effect::BalanceUpdated
+        ));
+        assert!(!service.connections()[0].accounts.iter().any(|a| a.cached));
+        assert_eq!(service.total_cents(), Some(144));
+        service.clear(0);
+        drop(service);
+        assert!(momoni_storage::keychain::load(BANK[0].id).is_err());
+        assert_eq!(Finance::open_with(&dir, BANK).unwrap().total_cents(), None);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

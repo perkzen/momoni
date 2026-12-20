@@ -3106,6 +3106,7 @@ dependencies = [
  "momoni-core",
  "momoni-integrations",
  "momoni-storage",
+ "serde_json",
 ]
 
 [[package]]

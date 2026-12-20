@@ -1,0 +1,25 @@
+crates/storage/migrations/004_visibility.sql
+  s_db419be0620daf::t_ee39df52cb3fb8 1
+crates/services/src/lib.rs
+  s_db419be0620daf::t_ee39df52cb3fb8 26,141-142,152,168-183,189,547,550-551
+apps/desktop/src/ui/screens/overview.rs
+  s_db419be0620daf::t_ee39df52cb3fb8 47-60,73
+crates/storage/src/lib.rs
+  s_db419be0620daf::t_ee39df52cb3fb8 11,51-70,167-170,176
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f8aa100f4f2650d14d6c565bd310a29ea63417fa",
+  "prompts": {},
+  "sessions": {
+    "s_db419be0620daf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29418-19f7-72a1-b3f4-cc41756ed1d1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

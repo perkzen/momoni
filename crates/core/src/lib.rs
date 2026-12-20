@@ -58,8 +58,8 @@ fn exact_bank_amounts() {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Balance {
     pub cents: i64,
-    pub kind: &'static str,
+    pub kind: String,
 }

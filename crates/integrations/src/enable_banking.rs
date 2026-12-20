@@ -179,7 +179,10 @@ fn balance(response: &Value) -> Result<Balance> {
                 .as_str()
                 .and_then(momoni_core::parse_eur)
                 .ok_or("Invalid EUR amount.")?;
-            return Ok(Balance { cents, kind });
+            return Ok(Balance {
+                cents,
+                kind: kind.into(),
+            });
         }
     }
     Err("No supported EUR balance returned.")

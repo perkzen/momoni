@@ -652,9 +652,9 @@ impl Dashboard {
                         .child(self.icons.tile(i))
                         .child(div().flex_1().child(BANKS[i].name).child(t.caption(
                             if link.message.is_some() {
-                                "Last known balance"
+                                "Last known balance".to_owned()
                             } else {
-                                b.kind
+                                b.kind.clone()
                             },
                         )))
                         .child(euro(b.cents)),

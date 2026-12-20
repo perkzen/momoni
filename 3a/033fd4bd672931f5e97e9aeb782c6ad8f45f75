@@ -1,0 +1,21 @@
+privacy.md
+  s_db419be0620daf::t_c1599e7c7c9765 1-11
+terms.md
+  s_db419be0620daf::t_468f04246cab29 1-9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3a033fd4bd672931f5e97e9aeb782c6ad8f45f75",
+  "prompts": {},
+  "sessions": {
+    "s_db419be0620daf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29418-19f7-72a1-b3f4-cc41756ed1d1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "perkzen <perko.domen@gmail.com>"
+    }
+  }
+}

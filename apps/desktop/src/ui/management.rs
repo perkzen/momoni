@@ -198,7 +198,17 @@ impl Dashboard {
         }
     }
 
-    fn confirm_transactions(&self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn confirm_transactions(
+        &mut self,
+        i: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.connecting.is_some() {
+            self.navigate(false);
+            cx.notify();
+            return;
+        }
         let answer=window.prompt(PromptLevel::Info,
             &format!("Sync {} transactions?",BANKS[i].name),
             Some("Approve the same accounts at your bank. Momoni will read balances and up to 90 days of booked EUR transactions, including hidden accounts. History is saved locally without encryption. Your bank may replace the previous consent."),
@@ -207,6 +217,7 @@ impl Dashboard {
             if let Ok(1) = answer.await {
                 let _ = this.update(cx, |this, cx| {
                     if let Some(job) = this.finance.upgrade_transactions(i) {
+                        this.navigate(false);
                         this.run_job(i, job, cx)
                     }
                 });

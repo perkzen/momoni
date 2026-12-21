@@ -65,7 +65,14 @@ impl Dashboard {
         let detail = if link.transactions_enabled {
             format!("{detail}  ·  Transactions")
         } else {
-            detail
+            if matches!(BANKS[i].id, "otp" | "revolut") {
+                format!(
+                    "·  {count} {}  ·  Balances only",
+                    if count == 1 { "account" } else { "accounts" }
+                )
+            } else {
+                detail
+            }
         };
         let trigger = row()
             .id(("bank-options", i))

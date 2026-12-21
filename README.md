@@ -12,7 +12,7 @@ Install Xcode with its command-line tools and Rust via rustup. The project pins 
 
 The script builds and ad-hoc signs `target/Momoni.app` with its Dock icon. Opening it again focuses the running instance. Quit and reopen to load a rebuilt binary. Use `--build-only` to package without launching.
 
-The sidebar switches between Integrations and Overview. The first successful balance fetch opens Overview. Totals include each selected EUR cash account once. No investment holdings or manual entries are used.
+The sidebar switches between Overview, Transactions, Spending and Integrations. The first successful balance fetch opens Overview. Totals include each selected EUR cash account once. No investment holdings or manual entries are used.
 
 Run the checks with `cargo test --workspace --locked` and `cargo fmt --all --check`. See [the architecture guide](docs/architecture.md) for workspace boundaries, SQLite migrations and adding banks. See [the build plan](BUILD_PLAN.md) for future integrations.
 
@@ -49,3 +49,9 @@ Integrations → Trade Republic → Unofficial sync is a separate opt-in path. S
 The native macOS prompts send the phone number and PIN to Trade Republic for mobile push approval. Authenticator-code accounts are unsupported. Momoni saves the session in Keychain. It fetches EUR cash and up to five recent timeline pages on connection, startup, manual refresh and every 30 minutes while open. A failed refresh pauses periodic sync until a successful check. Disconnect removes the local session and history. Revoke the session with Trade Republic separately.
 
 Overview shows recognized EUR purchases, refunds, interest and Saveback events with their timeline titles. Net card spend covers only settled purchases less refunds in this snapshot. Unrecognized events, missing amounts, non-EUR entries and older activity may be absent. Activity is replaced on each successful snapshot and stored in the same unencrypted local database as balances.
+
+## Transactions and Spending
+
+Use Transactions to enable each bank separately, filter by account or month, and search by title, amount or category. Select a row to change the category for matching names and payment direction on that account. Automatic removes the correction. Rules survive refreshes and are deleted when disconnecting that bank.
+
+Spending shows the selected calendar month inside the rolling 90-day window. The first and current months may be partial. Select a category or merchant to see its transactions. Gross spending excludes identified transfers. Net cash flow equals incoming credits plus identified refunds minus spending. Savings rate divides net cash flow by incoming credits excluding identified refunds. Transfers are detected when the counterparty IBAN matches an imported account. Missing identifiers, transfers to unlinked accounts and unlabeled refunds may require manual corrections. Recurring payments are estimates based on matching accounts, names and amounts within four days of the same date a month apart.

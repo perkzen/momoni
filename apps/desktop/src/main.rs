@@ -12,7 +12,8 @@ struct Dashboard {
     overlay: Option<ui::BankOverlay>,
     startup_error: Option<&'static str>,
     receiver: Option<Task<()>>,
-    overview: bool,
+    page: ui::Page,
+    filters: ui::Filters,
     activity_limit: usize,
     direct_login: bool,
     selected_accounts: std::collections::BTreeSet<usize>,
@@ -212,6 +213,7 @@ fn main() {
                 cx.on_action(move |_: &DismissOverlay, cx| {
                     let _ = weak.update(cx, |this, cx| {
                         this.overlay = None;
+                        this.filters.edit = None;
                         cx.notify();
                     });
                 });

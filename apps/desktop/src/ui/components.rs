@@ -16,7 +16,7 @@ pub(super) fn mark() -> Div {
         .gap(px(3.))
         .children([13., 20., 27.].map(|h| div().w(px(5.)).h(px(h)).rounded_full().bg(silver())))
 }
-pub(super) fn icon(overview: bool, color: u32) -> Div {
+pub(super) fn icon(page: super::Page, color: u32) -> Div {
     let block = |x: f32, y: f32, w: f32, h: f32| {
         div()
             .absolute()
@@ -29,7 +29,12 @@ pub(super) fn icon(overview: bool, color: u32) -> Div {
             .rounded(px(2.))
     };
     let base = div().relative().size(px(18.));
-    if overview {
+    if page == super::Page::Transactions {
+        base.children([2., 8., 14.].map(|y| block(1., y, 2., 2.).bg(rgb(color))))
+            .children([2., 8., 14.].map(|y| block(6., y, 11., 1.).border_0().bg(rgb(color))))
+    } else if page == super::Page::Spending {
+        base.children([(1., 7.), (7., 15.), (13., 11.)].map(|(x, h)| block(x, 17. - h, 4., h)))
+    } else if page == super::Page::Overview {
         base.children(
             [(1., 1.), (10., 1.), (1., 10.), (10., 10.)].map(|(x, y)| block(x, y, 7., 7.)),
         )

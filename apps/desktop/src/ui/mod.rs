@@ -1,5 +1,23 @@
 use gpui::{prelude::*, *};
 mod components;
+mod insights;
+pub(crate) use insights::Filters;
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum Page {
+    Overview,
+    Transactions,
+    Spending,
+    #[default]
+    Integrations,
+}
+impl Page {
+    const ALL: [(Self, &'static str); 4] = [
+        (Self::Overview, "Overview"),
+        (Self::Transactions, "Transactions"),
+        (Self::Spending, "Spending"),
+        (Self::Integrations, "Integrations"),
+    ];
+}
 mod management;
 pub(crate) use management::BankOverlay;
 mod motion;
@@ -32,7 +50,7 @@ impl Render for Dashboard {
             self.returning = None;
         }
         if (!self.reduced
-            && !self.overview
+            && self.page == Page::Integrations
             && self
                 .connecting
                 .is_some_and(|(i, _)| self.finance.connections()[i].choices().is_empty()))
@@ -50,10 +68,12 @@ impl Render for Dashboard {
         }
         let content = if let Some(reason) = self.startup_error {
             t.caption(reason)
-        } else if self.overview {
-            self.overview(t, cx)
         } else {
-            self.integrations(t, cx)
+            match self.page {
+                Page::Overview => self.overview(t, cx),
+                Page::Integrations => self.integrations(t, cx),
+                Page::Spending | Page::Transactions => self.insights(t, window, cx),
+            }
         };
         div()
             .size_full()
@@ -68,18 +88,18 @@ impl Render for Dashboard {
                     .flex_1()
                     .min_w_0()
                     .h_full()
-                    .id(if self.overview {
-                        "overview"
-                    } else {
-                        "integrations"
-                    })
+                    .id(("page", self.page as usize))
                     .overflow_y_scroll()
                     .child(
                         div().flex().justify_center().p(px(42.)).child(
                             div()
                                 .w_full()
-                                .max_w(px(if self.overview { 740. } else { 440. }))
-                                .when(!self.overview, |d| {
+                                .max_w(px(if self.page != Page::Integrations {
+                                    740.
+                                } else {
+                                    440.
+                                }))
+                                .when(self.page == Page::Integrations, |d| {
                                     d.min_h(window.viewport_size().height - px(84.))
                                         .flex()
                                         .flex_col()
@@ -100,16 +120,24 @@ impl Render for Dashboard {
 
 impl Dashboard {
     pub fn navigate(&mut self, overview: bool) {
+        self.go(if overview {
+            Page::Overview
+        } else {
+            Page::Integrations
+        });
+    }
+    fn go(&mut self, page: Page) {
+        self.filters.edit = None;
         self.overlay = None;
         self.selection = None;
         self.returning = None;
-        if self.overview == overview {
+        if self.page == page {
             return;
         }
-        self.overview = overview;
+        self.page = page;
         self.transition = Some(Instant::now());
         self.highlight
-            .set(overview, if self.reduced { 0. } else { 0.18 });
+            .target(page as usize as f32, if self.reduced { 0. } else { 0.18 });
         self.hover = Default::default();
     }
 }

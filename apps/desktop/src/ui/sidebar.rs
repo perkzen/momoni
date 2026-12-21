@@ -81,39 +81,37 @@ impl Dashboard {
                     .absolute()
                     .left_0()
                     .right_0()
-                    .top(px(42. * (1. - self.highlight.value())))
+                    .top(px(42. * self.highlight.value()))
                     .h(px(38.))
                     .rounded_md()
                     .bg(rgb(t.active)),
             )
-            .children(
-                [(true, "Overview"), (false, "Integrations")].map(|(overview, name)| {
-                    let active = self.overview == overview;
-                    let color = if active { t.ink } else { t.muted };
-                    row()
-                        .id(name)
-                        .aria_label(name)
-                        .gap_2()
-                        .mb(px(4.))
-                        .h(px(38.))
-                        .rounded_md()
-                        .text_color(rgb(color))
-                        .text_size(px(14.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .when(collapsed, |r| {
-                            r.tooltip(move |_, cx| cx.new(|_| SidebarHint(name, t)).into())
-                        })
-                        .when(!active, |r| r.hover(|h| h.bg(rgba((t.ink << 8) | 13))))
-                        .active(|h| h.opacity(0.7))
-                        .cursor_pointer()
-                        .child(slot(icon(overview, color)))
-                        .when(progress > 0., |r| r.child(label(name)))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.navigate(overview);
-                            cx.notify()
-                        }))
-                }),
-            );
+            .children(super::Page::ALL.map(|(page, name)| {
+                let active = self.page == page;
+                let color = if active { t.ink } else { t.muted };
+                row()
+                    .id(name)
+                    .aria_label(name)
+                    .gap_2()
+                    .mb(px(4.))
+                    .h(px(38.))
+                    .rounded_md()
+                    .text_color(rgb(color))
+                    .text_size(px(14.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .when(collapsed, |r| {
+                        r.tooltip(move |_, cx| cx.new(|_| SidebarHint(name, t)).into())
+                    })
+                    .when(!active, |r| r.hover(|h| h.bg(rgba((t.ink << 8) | 13))))
+                    .active(|h| h.opacity(0.7))
+                    .cursor_pointer()
+                    .child(slot(icon(page, color)))
+                    .when(progress > 0., |r| r.child(label(name)))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.go(page);
+                        cx.notify()
+                    }))
+            }));
         div()
             .flex()
             .flex_col()
@@ -145,7 +143,7 @@ impl Dashboard {
                     .child(div().flex_1())
                     .when(progress > 0., |d| {
                         d.child(
-                            label("Personal · EUR")
+                            label("Momoni · EUR")
                                 .pl(px(10.))
                                 .mb_3()
                                 .text_size(px(12.))

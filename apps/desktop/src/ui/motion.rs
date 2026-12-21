@@ -17,8 +17,11 @@ impl Motion {
         self.to + (self.from - self.to) * (1. - p).powi(3)
     }
     pub(super) fn set(&mut self, on: bool, duration: f32) {
+        self.target(if on { 1. } else { 0. }, duration);
+    }
+    pub(super) fn target(&mut self, target: f32, duration: f32) {
         self.from = self.value();
-        self.to = if on { 1. } else { 0. };
+        self.to = target;
         self.started = (duration > 0.).then(Instant::now);
         self.duration = duration;
     }

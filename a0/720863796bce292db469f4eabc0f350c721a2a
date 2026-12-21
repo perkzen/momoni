@@ -1,0 +1,23 @@
+apps/desktop/src/ui/merchants.rs
+  s_db419be0620daf::t_e79d4dcc5fc4fd 57
+assets/merchants/README.md
+  s_db419be0620daf::t_c0871e6cd5d345 39
+assets/merchants/kiko.svg
+  s_db419be0620daf::t_a579c93d474c35 1-4
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a0720863796bce292db469f4eabc0f350c721a2a",
+  "prompts": {},
+  "sessions": {
+    "s_db419be0620daf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29418-19f7-72a1-b3f4-cc41756ed1d1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

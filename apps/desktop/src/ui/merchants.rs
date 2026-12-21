@@ -42,7 +42,7 @@ impl Marks {
         logo!("mol", 0xffffff, 34.);
         logo!("shell", 0xffffff, 29.);
         logo!("mcdonalds", 0xd91e18, 26.);
-        logo!("lidl", 0x0050aa, 36.);
+        logo!("lidl", 0x0050aa, 40.);
         logo!("hofer", 0xffffff, 34.);
         logo!("mercator", 0xffffff, 37.);
         logo!("google", 0xffffff, 24.);
@@ -99,20 +99,26 @@ impl Marks {
     }
 
     pub(super) fn tile(&self, title: &str, category: &str, t: Theme) -> Div {
+        // GPUI clips child overflow to a rectangle. Round full-bleed images directly.
+        let radius = px(12.);
         let tile = row()
             .size(px(40.))
             .flex_shrink_0()
             .justify_center()
-            .rounded(px(12.))
+            .rounded(radius)
             .overflow_hidden();
         if let Some(m) = merchant::identify(title) {
             if m.logo == "wolt"
                 && let Some(src) = &self.wolt
             {
-                return tile.child(img(src.clone()).size(px(40.)));
+                return tile.child(img(src.clone()).size(px(40.)).rounded(radius));
             }
             if let Some((src, bg, edge)) = self.logos.get(m.logo) {
-                return tile.bg(rgb(*bg)).child(img(src.clone()).size(px(*edge)));
+                return tile.bg(rgb(*bg)).child(
+                    img(src.clone())
+                        .size(px(*edge))
+                        .when(*edge == 40., |image| image.rounded(radius)),
+                );
             }
         }
         tile.bg(rgb(t.active)).child(self.symbol(category, 21.))

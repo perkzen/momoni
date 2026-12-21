@@ -1,0 +1,21 @@
+crates/core/src/insights/flow.rs
+  s_db419be0620daf::t_2d122a0b9c9bea 1-162
+crates/core/src/insights.rs
+  s_db419be0620daf::t_2d122a0b9c9bea 6-8,149,166-167,169-172
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "051c8f7706918fbc7a4a37ddff1b45c532dd6b03",
+  "prompts": {},
+  "sessions": {
+    "s_db419be0620daf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29418-19f7-72a1-b3f4-cc41756ed1d1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

@@ -1,0 +1,31 @@
+apps/desktop/src/ui/insights.rs
+  s_db419be0620daf::t_52997e1a7999d7 65,456,473
+apps/desktop/src/ui/merchants.rs
+  s_db419be0620daf::t_bbff07509b1cb1 10,56-84,100-102,138-141,151-171
+apps/desktop/src/ui/screens/overview.rs
+  s_db419be0620daf::t_0920beb6815cdf 171-190,192-196
+assets/merchants/README.md
+  s_db419be0620daf::t_da0be43d4172db 22-33
+assets/merchants/hm.svg
+  s_db419be0620daf::t_ec3339a7eaf7bd 1-8
+crates/core/src/insights.rs
+  s_db419be0620daf::t_0a487468f7645c 36-43,54-61,116-128,160,252-273
+crates/core/src/merchant.rs
+  s_db419be0620daf::t_4cb10e5ba56648 19-32,78-83
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d11aa80b3ca6d397975c3550fe25c2a6a3edcfdc",
+  "prompts": {},
+  "sessions": {
+    "s_db419be0620daf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29418-19f7-72a1-b3f4-cc41756ed1d1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

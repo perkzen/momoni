@@ -78,8 +78,14 @@ struct Layout {
     merchants: Vec<Band>,
 }
 
-const GAP: f32 = 8.;
+const GAP: f32 = 12.;
 const LABEL: f32 = 44.;
+/// Room above a category's ribbon for its name.
+const HEADING: f32 = 22.;
+/// Surface showing between ribbons where they leave the total.
+const SEAM: f32 = 2.;
+/// The longest level stretch under a category name.
+const LEAD: f32 = 184.;
 
 impl Layout {
     fn new(groups: &[Branch], total: i128) -> Self {
@@ -87,14 +93,14 @@ impl Layout {
         // narrow ribbons for labels, never inflate small payments to fit text.
         let width =
             |portion: &Portion, ink: f32| ink * (portion.cents as f64 / total as f64) as f32;
-        let space = |shop: &Portion, ink| (width(shop, ink) + 10.).max(LABEL);
+        let space = |shop: &Portion, ink| (width(shop, ink) + HEADING).max(LABEL);
         let group_height =
             |g: &Branch, ink| g.merchants.iter().map(|m| space(m, ink)).sum::<f32>() + GAP;
         let height = |ink| groups.iter().map(|g| group_height(g, ink)).sum::<f32>();
         // Keep a single purchase compact. The labels set the smallest possible
         // height, so leave room on top of it for the ribbons themselves.
         let count = groups.iter().map(|g| g.merchants.len()).sum::<usize>();
-        let limit = height(0.) + 112.;
+        let limit = height(0.) + 116.;
         let mut ink = (count as f32 * 64.).min(226.);
         if height(ink) > limit {
             let (mut lo, mut hi) = (0., ink);
@@ -108,27 +114,18 @@ impl Layout {
             }
             ink = lo;
         }
-        let slot_height = |category: &Portion| width(category, ink).max(LABEL) + 12.;
-        let middle_height = groups.iter().map(|g| slot_height(&g.category)).sum::<f32>();
         let shops_height = height(ink);
-        let height = shops_height
-            .max(middle_height)
-            .max((count as f32 * 90.).clamp(124., 270.));
+        let height = shops_height.max((count as f32 * 90.).clamp(124., 270.));
         let extra = (height - shops_height) / groups.len() as f32;
-        let mut root = (height - ink) * 0.5;
-        let mut middle = (height - middle_height) * 0.5;
+        let mut root = (height - ink - SEAM * (groups.len() - 1) as f32) * 0.5;
         let mut cursor = extra * 0.5 + GAP * 0.5;
         let mut categories = vec![];
         let mut merchants = vec![];
         for (i, g) in groups.iter().enumerate() {
             let size = width(&g.category, ink);
-            let slot = slot_height(&g.category);
-            // Pull each category slightly toward its merchants to soften the
-            // bends while keeping the category labels evenly separated.
-            let midpoint = middle + slot * 0.5;
-            let destination = cursor + (group_height(g, ink) - GAP) * 0.5;
-            let center = midpoint + (destination - midpoint) * 0.22;
-            middle += slot;
+            // Level with its merchants, so a category with one merchant runs
+            // straight and the others fan out evenly.
+            let center = cursor + (group_height(g, ink) - GAP) * 0.5;
             let category = Band {
                 target: Target(i, None),
                 from: root,
@@ -150,7 +147,7 @@ impl Layout {
                 source += w;
             }
             cursor += GAP + extra;
-            root += size;
+            root += size + SEAM;
         }
         Self {
             height,
@@ -174,22 +171,26 @@ impl Band {
         self.to + self.width * 0.5
     }
 
-    fn paint(self, bounds: Bounds<Pixels>, fill: Background, window: &mut Window) {
+    /// Level for `lead`, then bending to the far side.
+    fn paint(self, bounds: Bounds<Pixels>, lead: Pixels, fill: Background, window: &mut Window) {
         let left = bounds.left();
+        let bend = left + lead;
         let right = bounds.right();
-        let mid = (left + right) * 0.5;
+        let mid = (bend + right) * 0.5;
         let start = bounds.top() + px(self.from);
         let end = bounds.top() + px(self.to);
         let w = px(self.width);
         let mut path = PathBuilder::fill();
         path.move_to(point(left, start));
+        path.line_to(point(bend, start));
         path.cubic_bezier_to(point(right, end), point(mid, start), point(mid, end));
         path.line_to(point(right, end + w));
         path.cubic_bezier_to(
-            point(left, start + w),
+            point(bend, start + w),
             point(mid, end + w),
             point(mid, start + w),
         );
+        path.line_to(point(left, start + w));
         path.close();
         if let Ok(path) = path.build() {
             window.paint_path(path, fill);
@@ -197,11 +198,16 @@ impl Band {
     }
 }
 
-fn hit(bands: &[Band], bounds: Bounds<Pixels>, position: Point<Pixels>) -> Option<Target> {
+fn hit(
+    bands: &[Band],
+    bounds: Bounds<Pixels>,
+    lead: Pixels,
+    position: Point<Pixels>,
+) -> Option<Target> {
     if !bounds.contains(&position) || bounds.size.width <= px(0.) {
         return None;
     }
-    let x = (position.x - bounds.left()) / bounds.size.width;
+    let x = ((position.x - bounds.left() - lead) / (bounds.size.width - lead)).max(0.);
     let y = f32::from(position.y - bounds.top());
     // Invert the horizontal cubic (control points at half width) to get
     // the precise vertical position even where the ribbons bend sharply.
@@ -269,20 +275,29 @@ impl Diagram {
     fn gradient(&self, target: Target) -> Background {
         let accent = rgb(self.accent(target));
         let level = self.emphasis(target);
-        let strength = if level < 0. {
+        let mut strength = if level < 0. {
             1. + 0.73 * level
         } else {
-            1. + 0.30 * level
+            1. + 0.25 * level
         };
-        // The same hue from end to end. Only its strength grows with the flow.
-        let (start, end) = match (target.1.is_some(), self.theme.light()) {
-            (true, false) => (0.34, 0.70),
-            (true, true) => (0.28, 0.58),
-            (false, false) => (0.24, 0.56),
-            (false, true) => (0.18, 0.46),
+        // The grouped rest stays behind the categories with a name.
+        if self.groups[target.0].category.names.len() > 1 {
+            strength *= 0.62;
+        }
+        // One hue that gathers strength from the total to the merchant. The second
+        // stage picks up exactly where the first one ends.
+        let (root, middle, tip) = if self.theme.light() {
+            (0.24, 0.46, 0.78)
+        } else {
+            (0.32, 0.60, 0.95)
         };
-        let start = accent.alpha(strength * start);
-        let end = accent.alpha(strength * end);
+        let (start, end) = match (target.1.is_some(), self.single) {
+            (false, _) => (root, middle),
+            (true, false) => (middle, tip),
+            (true, true) => (root, tip),
+        };
+        let start = accent.alpha((strength * start).min(1.));
+        let end = accent.alpha((strength * end).min(1.));
         linear_gradient(
             90.,
             linear_color_stop(start, 0.),
@@ -313,12 +328,25 @@ impl Diagram {
         }
     }
 
+    /// Category names sit above a level stretch of their ribbon.
+    fn lead(&self, shops: bool, width: Pixels) -> Pixels {
+        if shops && !self.single {
+            (width * 0.56).min(px(LEAD))
+        } else {
+            px(0.)
+        }
+    }
+
     fn ribbons(self: &Rc<Self>, shops: bool, cx: &mut Context<Dashboard>) -> Stateful<Div> {
         let bounds = Rc::new(Cell::new(Bounds::default()));
         let target = {
             let graph = self.clone();
             let bounds = bounds.clone();
-            move |p| hit(graph.bands(shops), bounds.get(), p)
+            move |p| {
+                let bounds: Bounds<Pixels> = bounds.get();
+                let lead = graph.lead(shops, bounds.size.width);
+                hit(graph.bands(shops), bounds, lead, p)
+            }
         };
         let hover = target.clone();
         let graph = self.clone();
@@ -329,16 +357,15 @@ impl Diagram {
             } else {
                 "category-flows"
             })
-            .flex_1()
-            .min_w_0()
-            .h_full()
+            .size_full()
             .when(self.hovering, |d| d.cursor_pointer())
             .child(
                 canvas(
                     move |b, _, _| bounds.set(b),
                     move |bounds, _, window, _| {
+                        let lead = graph.lead(shops, bounds.size.width);
                         for &band in graph.bands(shops) {
-                            band.paint(bounds, graph.gradient(band.target), window);
+                            band.paint(bounds, lead, graph.gradient(band.target), window);
                         }
                     },
                 )
@@ -355,124 +382,156 @@ impl Diagram {
             }))
     }
 
-    fn labels(
-        self: &Rc<Self>,
-        shops: bool,
-        dashboard: &Dashboard,
-        cx: &mut Context<Dashboard>,
-    ) -> Div {
-        let t = self.theme;
-        let mut column = div()
-            .relative()
-            .flex_shrink_0()
-            .opacity(self.labels)
-            .w(px(if shops { 182. } else { 154. }))
-            .h_full();
-        for (n, &band) in self.bands(shops).iter().enumerate() {
-            let target = band.target;
-            let branch = &self.groups[target.0];
-            let portion = target.1.map_or(&branch.category, |j| &branch.merchants[j]);
-            let label = title(portion, target);
-            let accent = self.accent(target);
-            let emphasis = self.emphasis(target);
-            let muted = -emphasis.min(0.);
-            let rail = div()
-                .absolute()
-                .left_0()
-                .top(px(band.to))
-                .h(px(band.width.max(1.)))
-                .w(px(if shops { 5. } else { 6. }))
-                .rounded(px(2.))
-                .bg(rgb(accent))
-                .opacity(1. - muted * 0.64);
-            column = column.child(rail);
+    /// The solid end of a ribbon.
+    fn rail(&self, band: Band, width: f32) -> Div {
+        let muted = -self.emphasis(band.target).min(0.);
+        div()
+            .absolute()
+            .left_0()
+            .top(px(band.to))
+            .h(px(band.width.max(1.)))
+            .w(px(width))
+            .rounded(px(2.))
+            .bg(rgb(self.accent(band.target)).alpha(1. - muted * 0.64))
+    }
 
-            let graph = self.clone();
-            let value = money(portion.cents);
-            let share = percent(portion.cents as f32 / self.total as f32);
-            let hint = if portion.names.len() == 1 {
-                format!("{label}  ·  {value}  ·  {share}")
-            } else {
-                let mut names = portion
-                    .names
-                    .iter()
-                    .take(5)
-                    .map(|name| pretty(name).into_owned())
-                    .collect::<Vec<_>>();
-                if portion.names.len() > 5 {
-                    names.push(format!("+{} more", portion.names.len() - 5));
-                }
-                names.join("\n")
-            };
-            let mut item = row()
-                .id((if shops { "shop" } else { "group" }, n))
-                .absolute()
-                .left_0()
-                .right_0()
-                .top(px(band.middle() - band.width.max(42.) * 0.5))
-                .h(px(band.width.max(42.)))
-                .pl(px(if shops { 16. } else { 20. }))
-                .pr_1()
-                .gap_2()
-                .cursor_pointer()
-                .aria_label(format!("{label}, {value}, {share}"))
-                .when(portion.names.len() > 1 || label.chars().count() > 17, |r| {
-                    r.tooltip(move |_, cx| cx.new(|_| ChartHint(hint.clone(), t)).into())
-                })
-                .opacity(1. - muted * 0.39)
-                .on_mouse_move(cx.listener(move |this, _, _, cx| {
-                    cx.stop_propagation();
-                    this.hover_flow(Some(target), cx)
-                }))
-                .on_click(cx.listener(move |this, ev: &ClickEvent, _, cx| {
-                    graph.open(this, target, ev, cx)
-                }));
-            if shops {
-                item = item.child(if portion.names.len() == 1 {
-                    dashboard.icons.marks.tile_size(
-                        &portion.names[0],
-                        &branch.category.names[0],
-                        t,
-                        29.,
-                    )
-                } else {
-                    let kind = &branch.category.names[0];
-                    let icon = |name: &str| dashboard.icons.marks.tile_size(name, kind, t, 20.);
-                    div()
-                        .size(px(29.))
-                        .relative()
-                        .child(icon(&portion.names[1]))
-                        .child(
-                            div()
-                                .absolute()
-                                .bottom(px(-2.))
-                                .right(px(-2.))
-                                .rounded(px(8.))
-                                .p(px(2.))
-                                .bg(rgb(t.rail))
-                                .child(icon(&portion.names[0])),
-                        )
-                });
+    /// A label that highlights and opens its part of the chart.
+    fn item(self: &Rc<Self>, target: Target, cx: &mut Context<Dashboard>) -> Stateful<Div> {
+        let t = self.theme;
+        let portion = self.portion(target);
+        let label = title(portion, target);
+        let value = money(portion.cents);
+        let share = self.share(portion);
+        let hint = if portion.names.len() == 1 {
+            format!("{label}  ·  {value}  ·  {share}")
+        } else {
+            let mut names = portion
+                .names
+                .iter()
+                .take(5)
+                .map(|name| pretty(name).into_owned())
+                .collect::<Vec<_>>();
+            if portion.names.len() > 5 {
+                names.push(format!("+{} more", portion.names.len() - 5));
             }
-            let others = if shops { portion.names.len() - 1 } else { 0 };
-            let name = if others > 0 {
-                pretty(&portion.names[0]).into_owned()
-            } else {
-                label
+            names.join("\n")
+        };
+        let muted = -self.emphasis(target).min(0.);
+        let graph = self.clone();
+        div()
+            .id(match target.1 {
+                Some(j) => ("shop", target.0 * 100 + j),
+                None => ("group", target.0),
+            })
+            .absolute()
+            .left_0()
+            .cursor_pointer()
+            .aria_label(format!("{label}, {value}, {share}"))
+            .when(portion.names.len() > 1 || label.chars().count() > 17, |r| {
+                r.tooltip(move |_, cx| cx.new(|_| ChartHint(hint.clone(), t)).into())
+            })
+            .opacity(self.labels * (1. - muted * 0.39))
+            .on_mouse_move(cx.listener(move |this, _, _, cx| {
+                cx.stop_propagation();
+                this.hover_flow(Some(target), cx)
+            }))
+            .on_click(
+                cx.listener(move |this, ev: &ClickEvent, _, cx| graph.open(this, target, ev, cx)),
+            )
+    }
+
+    fn portion(&self, target: Target) -> &Portion {
+        let branch = &self.groups[target.0];
+        target.1.map_or(&branch.category, |j| &branch.merchants[j])
+    }
+
+    fn share(&self, portion: &Portion) -> String {
+        percent(portion.cents as f32 / self.total as f32)
+    }
+
+    /// Ribbons from each category to its merchants, with the category named
+    /// above the start of its own ribbon.
+    fn branches(self: &Rc<Self>, cx: &mut Context<Dashboard>) -> Div {
+        let t = self.theme;
+        let mut stage = div().relative().flex_1().min_w_0().h_full();
+        stage.style().flex_grow = Some(if self.single { 1. } else { 1.8 });
+        stage = stage.child(self.ribbons(true, cx));
+        if self.single {
+            return stage;
+        }
+        for &band in &self.layout.categories {
+            let portion = self.portion(band.target);
+            stage = stage.child(self.rail(band, 5.)).child(
+                self.item(band.target, cx)
+                    .block_mouse_except_scroll()
+                    .top(px(band.to - HEADING))
+                    .h(px(band.width + HEADING))
+                    .w(relative(0.56))
+                    .max_w(px(LEAD))
+                    .child(
+                        row()
+                            .h(px(HEADING - 3.))
+                            .gap(px(6.))
+                            .child(
+                                div()
+                                    .flex_shrink_0()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_size(px(13.))
+                                    .child(title(portion, band.target)),
+                            )
+                            .child(
+                                t.caption(format!(
+                                    "{} · {}",
+                                    money(portion.cents),
+                                    self.share(portion)
+                                ))
+                                .min_w_0()
+                                .truncate()
+                                .text_size(px(12.)),
+                            ),
+                    ),
+            );
+        }
+        stage
+    }
+
+    fn merchants(self: &Rc<Self>, dashboard: &Dashboard, cx: &mut Context<Dashboard>) -> Div {
+        let t = self.theme;
+        let mut column = div().relative().flex_shrink_0().w(px(182.)).h_full();
+        for &band in &self.layout.merchants {
+            let target = band.target;
+            let portion = self.portion(target);
+            let kind = &self.groups[target.0].category.names[0];
+            let icon = |name: &str, size| dashboard.icons.marks.tile_size(name, kind, t, size);
+            let icon = match portion.names.as_slice() {
+                [only] => icon(only, 29.),
+                names => div()
+                    .size(px(29.))
+                    .relative()
+                    .child(icon(&names[1], 20.))
+                    .child(
+                        div()
+                            .absolute()
+                            .bottom(px(-2.))
+                            .right(px(-2.))
+                            .rounded(px(8.))
+                            .p(px(2.))
+                            .bg(rgb(t.rail))
+                            .child(icon(&names[0], 20.)),
+                    ),
             };
-            let title = row()
+            let others = portion.names.len() - 1;
+            let emphasis = self.emphasis(target).max(0.);
+            let height = band.width.max(42.);
+            let name = row()
                 .gap_1()
                 .child(
                     div()
                         .min_w_0()
                         .truncate()
-                        .font_weight(if shops {
-                            FontWeight::MEDIUM
-                        } else {
-                            FontWeight::SEMIBOLD
-                        })
-                        .text_size(px(if shops { 13. } else { 14. }))
-                        .child(name),
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_size(px(13.))
+                        .child(pretty(&portion.names[0]).into_owned()),
                 )
                 .when(others > 0, |r| {
                     r.child(
@@ -481,24 +540,37 @@ impl Diagram {
                             .flex_shrink_0(),
                     )
                 });
-            column = column.child(
-                item.child(
-                    div().flex_1().min_w_0().child(title).child(
-                        row()
-                            .gap(px(5.))
-                            .mt(px(1.))
-                            .child(t.caption(value).truncate().text_size(px(13.)))
-                            .when(!shops || emphasis > 0., |r| {
-                                r.child(
-                                    t.caption(format!("· {share}"))
-                                        .text_size(px(12.))
-                                        .opacity(if shops { emphasis } else { 1. })
-                                        .flex_shrink_0(),
-                                )
-                            }),
-                    ),
-                ),
-            );
+            let amount = row()
+                .gap(px(5.))
+                .mt(px(1.))
+                .child(
+                    t.caption(money(portion.cents))
+                        .truncate()
+                        .text_size(px(13.)),
+                )
+                .when(emphasis > 0., |r| {
+                    r.child(
+                        t.caption(format!("· {}", self.share(portion)))
+                            .text_size(px(12.))
+                            .opacity(emphasis)
+                            .flex_shrink_0(),
+                    )
+                });
+            column = column
+                .child(self.rail(band, 5.).opacity(self.labels))
+                .child(
+                    self.item(target, cx)
+                        .right_0()
+                        .top(px(band.middle() - height * 0.5))
+                        .h(px(height))
+                        .flex()
+                        .items_center()
+                        .pl(px(16.))
+                        .pr_1()
+                        .gap_2()
+                        .child(icon)
+                        .child(div().flex_1().min_w_0().child(name).child(amount)),
+                );
         }
         column
     }
@@ -522,7 +594,7 @@ impl Dashboard {
         let groups = if single {
             data.view.flow(1, 10)
         } else {
-            data.view.flow(6, 9)
+            data.view.flow(7, 9)
         };
         let mut layout = Layout::new(&groups, data.view.spent);
         let height = layout.height;
@@ -531,8 +603,6 @@ impl Dashboard {
         if let Some(camera) = camera {
             layout.project(camera.view(height, zoom));
         }
-        let top = layout.categories[0].from;
-        let ink = layout.categories.iter().map(|b| b.width).sum::<f32>();
         let graph = Rc::new(Diagram {
             scope,
             single,
@@ -558,27 +628,33 @@ impl Dashboard {
                 }
             }))
             .child(
-                div().relative().flex_shrink_0().w(px(6.)).h_full().child(
-                    div()
-                        .absolute()
-                        .top(px(top))
-                        .h(px(ink))
-                        .w_full()
-                        .rounded(px(2.))
-                        .bg(rgb(if graph.single {
-                            graph.accent(Target(0, None))
-                        } else {
-                            t.muted
-                        })),
-                ),
+                // The total, split into the same colours it flows out in.
+                div()
+                    .relative()
+                    .flex_shrink_0()
+                    .w(px(5.))
+                    .h_full()
+                    .children(graph.layout.categories.iter().map(|&band| {
+                        graph.rail(
+                            Band {
+                                to: band.from,
+                                ..band
+                            },
+                            5.,
+                        )
+                    })),
             )
             .when(!graph.single, |chart| {
-                chart
-                    .child(graph.ribbons(false, cx))
-                    .child(graph.labels(false, self, cx))
+                chart.child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .h_full()
+                        .child(graph.ribbons(false, cx)),
+                )
             })
-            .child(graph.ribbons(true, cx))
-            .child(graph.labels(true, self, cx));
+            .child(graph.branches(cx))
+            .child(graph.merchants(self, cx));
         (height, chart)
     }
 }
@@ -638,7 +714,7 @@ mod tests {
         let layout = Layout::new(&groups, total);
         let count = groups.iter().map(|g| g.merchants.len()).sum::<usize>();
         let floor = count as f32 * super::LABEL + groups.len() as f32 * super::GAP;
-        assert!(layout.height <= floor + 113.);
+        assert!(layout.height <= floor + 117.);
         assert!(layout.categories[0].width > 100.);
         for col in [&layout.categories, &layout.merchants] {
             for pair in col.windows(2) {
@@ -669,10 +745,16 @@ mod tests {
             width: 4.,
         }];
         // At t = 1/4, x = 0.296875 and y = 0.15625 in curve coordinates.
-        let at = |x, y| hit(&bands, bounds, point(px(x), px(y)));
+        let at = |x, y| hit(&bands, bounds, px(0.), point(px(x), px(y)));
         assert_eq!(at(105., 54.), Some(bands[0].target));
         assert_eq!(at(105., 66.), None);
         assert_eq!(at(1., 42.), None);
         assert_eq!(at(170., 82.), Some(bands[0].target));
+        // With a level stretch of 160, the same curve starts at its end.
+        let bounds = Bounds::new(point(px(10.), px(40.)), size(px(480.), px(100.)));
+        let at = |x, y| hit(&bands, bounds, px(160.), point(px(x), px(y)));
+        assert_eq!(at(100., 42.), Some(bands[0].target));
+        assert_eq!(at(100., 54.), None);
+        assert_eq!(at(265., 54.), Some(bands[0].target));
     }
 }

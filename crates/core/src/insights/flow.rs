@@ -1,6 +1,6 @@
 //! Disjoint groups of booked expenses for a spending → category → merchant flow.
 use super::{Summary, ranked};
-use std::collections::BTreeMap;
+use std::{cmp::Reverse, collections::BTreeMap};
 
 #[derive(Debug)]
 pub struct Portion {
@@ -48,23 +48,30 @@ impl Summary {
                     }
                 }
             }
-            branches.push((category, shops, 1));
+            branches.push((category, shops));
         }
-        // Give each category a named merchant before showing a second one.
-        // Ties use descending spend, then alphabetical order, just like ranked().
+        // Every category gets one place. The others go where the most money would
+        // still be hidden behind a larger merchant, so loose change comes last.
+        // Each place already taken counts against a category, to spread them out.
+        let mut slots = vec![1; branches.len()];
         for _ in branches.len()..merchant_limit {
-            let Some((_, _, slots)) = branches
-                .iter_mut()
-                .filter(|(_, shops, slots)| *slots < shops.len())
-                .min_by_key(|(_, _, slots)| *slots)
-            else {
-                break;
-            };
-            *slots += 1;
+            let grouped = branches
+                .iter()
+                .zip(&slots)
+                .enumerate()
+                .filter(|(_, ((_, shops), slots))| **slots < shops.len())
+                .max_by_key(|(i, ((_, shops), slots))| {
+                    let rest = ranked(shops).into_iter().skip(**slots);
+                    let hidden = rest.map(|(_, cents)| cents).sum::<i128>();
+                    (hidden / **slots as i128, Reverse(*i))
+                });
+            let Some((i, _)) = grouped else { break };
+            slots[i] += 1;
         }
         branches
             .into_iter()
-            .map(|(category, shops, slots)| Branch {
+            .zip(slots)
+            .map(|((category, shops), slots)| Branch {
                 category,
                 merchants: portions(&shops, slots),
             })
@@ -116,6 +123,30 @@ mod tests {
         assert_eq!(branches[0].merchants[0].cents, 1001);
         assert_eq!(branches[1].merchants[0].cents, 350);
         assert_eq!(s.flow(1, 1)[0].merchants[0].cents, 1351);
+    }
+
+    #[test]
+    fn extra_places_go_to_the_most_hidden_money_before_loose_change() {
+        let mut s = Summary::default();
+        for (category, title, cents) in [
+            ("Transport", "Garage", -20_000),
+            ("Transport", "Meter", -100),
+            ("Shopping", "Shoes", -9_000),
+            ("Shopping", "Books", -5_000),
+            ("Shopping", "Lamps", -4_000),
+        ] {
+            add(&mut s, category, title, cents, true);
+        }
+        let shown = |limit| {
+            s.flow(5, limit)
+                .iter()
+                .map(|b| b.merchants.len())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(shown(2), [1, 1]);
+        assert_eq!(shown(3), [1, 2]);
+        assert_eq!(shown(4), [1, 3]);
+        assert_eq!(shown(5), [2, 3]);
     }
 
     #[test]

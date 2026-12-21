@@ -28,6 +28,8 @@ struct Account {
     valid_until: i64,
     uid: Uuid,
     #[serde(default)]
+    identity: Option<String>,
+    #[serde(default)]
     transactions: bool,
     #[serde(skip)]
     history: Option<Result<Vec<momoni_core::Activity>>>,
@@ -232,6 +234,10 @@ impl Authorization for Pending {
                     session_id,
                     valid_until,
                     uid,
+                    identity: session["accounts"]
+                        .as_array()
+                        .and_then(|rows| rows.iter().find(|r| r["uid"] == uid.to_string()))
+                        .and_then(|r| transactions::iban_hash(&r["account_id"]["iban"])),
                     transactions: self.transactions,
                     history: None,
                 }),
@@ -287,6 +293,9 @@ impl CashAccount for Account {
     }
     fn expired(&self) -> bool {
         Utc::now().timestamp() >= self.valid_until
+    }
+    fn identity_hash(&self) -> Option<&str> {
+        self.identity.as_deref()
     }
     fn transaction_access(&self) -> bool {
         self.transactions
@@ -411,6 +420,7 @@ mod tests {
             path: "missing.pem".into(),
             session_id: Uuid::new_v4(),
             uid: Uuid::new_v4(),
+            identity: None,
             valid_until: 0,
             transactions: false,
             history: None,

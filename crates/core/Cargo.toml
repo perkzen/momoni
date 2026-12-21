@@ -2,3 +2,6 @@
 name = "momoni-core"
 version.workspace = true
 edition.workspace = true
+
+[dependencies]
+chrono = "0.4"

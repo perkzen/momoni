@@ -64,8 +64,10 @@ pub struct Balance {
     pub kind: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Activity {
+    pub mcc: Option<u16>,
+    pub counterparty: Option<String>,
     pub id: String,
     pub timestamp: i64,
     pub title: String,
@@ -82,3 +84,5 @@ impl Activity {
         }
     }
 }
+
+pub mod insights;

@@ -20,6 +20,9 @@ pub struct Choice {
 
 pub trait CashAccount: Send {
     fn read(&mut self) -> Result<Balance>;
+    fn identity_hash(&self) -> Option<&str> {
+        None
+    }
     fn transaction_access(&self) -> bool {
         false
     }

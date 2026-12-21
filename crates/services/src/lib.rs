@@ -22,6 +22,8 @@ pub struct Connection {
 #[derive(Default)]
 pub struct AccountSnapshot {
     pub label: String,
+    identity: Option<String>,
+    rules: std::collections::BTreeMap<(String, bool), String>,
     pub activity: Vec<momoni_core::Activity>,
     pub balance: Option<Balance>,
     pub cached: bool,
@@ -226,6 +228,8 @@ impl Finance {
                     .unzip();
                 link.accounts.push(AccountSnapshot {
                     label,
+                    identity: store.identity(bank.id, slot as u32).map_err(|_| error)?,
+                    rules: store.rules(bank.id, slot as u32).map_err(|_| error)?,
                     activity: store.activity(bank.id, slot as u32).map_err(|_| error)?,
                     balance,
                     updated_at,
@@ -306,6 +310,72 @@ impl Finance {
         }
         for (account, &value) in link.accounts.iter_mut().zip(hidden) {
             account.hidden = value;
+        }
+        Ok(())
+    }
+
+    pub fn entries(&self) -> Vec<momoni_core::insights::Entry<'_>> {
+        use momoni_core::insights::{Entry, classify, key};
+        let owned = self
+            .links
+            .iter()
+            .flat_map(|l| &l.accounts)
+            .filter_map(|a| a.identity.as_deref())
+            .collect();
+        let mut out = vec![];
+        for (bank, link) in self.links.iter().enumerate() {
+            if !matches!(self.banks[bank].id, "otp" | "revolut") {
+                continue;
+            }
+            for (slot, a) in link.accounts.iter().enumerate().filter(|(_, a)| !a.hidden) {
+                for row in &a.activity {
+                    let Some(date) = momoni_core::insights::booking_date(row) else {
+                        continue;
+                    };
+                    let category = a
+                        .rules
+                        .get(&(key(&row.title), row.cents < 0))
+                        .map(String::as_str)
+                        .unwrap_or_else(|| classify(row, &owned));
+                    out.push(Entry {
+                        bank,
+                        slot,
+                        label: &a.label,
+                        row,
+                        date,
+                        category,
+                    });
+                }
+            }
+        }
+        out.sort_by_key(|e| std::cmp::Reverse(e.date));
+        out
+    }
+
+    pub fn categorize(
+        &mut self,
+        bank: usize,
+        slot: usize,
+        title: &str,
+        debit: bool,
+        category: Option<&str>,
+    ) -> Result<()> {
+        let a = self
+            .links
+            .get_mut(bank)
+            .and_then(|l| l.accounts.get_mut(slot))
+            .ok_or("Account unavailable.")?;
+        if category.is_some_and(|c| !momoni_core::insights::CATEGORIES.contains(&c)) {
+            return Err("Unknown category.");
+        }
+        let name = momoni_core::insights::key(title);
+        self.store
+            .set_rule(self.banks[bank].id, slot as u32, &name, debit, category)
+            .map_err(|_| "Could not save the category.")?;
+        if let Some(c) = category {
+            a.rules.insert((name, debit), c.into());
+        } else {
+            a.rules.remove(&(name, debit));
         }
         Ok(())
     }
@@ -463,6 +533,16 @@ impl Finance {
             Ok(Step::Read(handles, results) | Step::Renewed(handles, results)) => {
                 let enabled = handles.iter().all(|h| h.account.transaction_access());
                 let direct = !enabled && handles.iter().any(|h| h.account.activity().is_some());
+                if renewal
+                    && handles.iter().zip(&link.accounts).any(|(h, a)| {
+                        a.identity
+                            .as_deref()
+                            .is_some_and(|old| Some(old) != h.account.identity_hash())
+                    })
+                {
+                    link.message = Some("The approved accounts changed. Previous history kept.");
+                    return Effect::None;
+                }
                 if renewal && self.persistent {
                     if let Err(e) = session::save(self.banks[index].id, &handles) {
                         link.message = Some(e);
@@ -520,6 +600,16 @@ impl Finance {
         let mut updated = false;
         for (slot, (snapshot, result)) in link.accounts.iter_mut().zip(results).enumerate() {
             match result.and_then(|balance| {
+                if let Some(id) = link
+                    .handles
+                    .get(slot)
+                    .and_then(|h| h.account.identity_hash())
+                {
+                    self.store
+                        .set_identity(self.banks[index].id, slot as u32, id)
+                        .map_err(|_| "Could not save account match.")?;
+                    snapshot.identity = Some(id.to_owned());
+                }
                 if let Some(rows) = link.handles.get(slot).and_then(|h| h.account.activity()) {
                     self.store
                         .replace_activity(self.banks[index].id, slot as u32, rows)
@@ -591,6 +681,7 @@ mod tests {
             kind: "Purchase".into(),
             cents: -120,
             settled: true,
+            ..Default::default()
         };
         let choice = Choice {
             label: "Personal".into(),
@@ -782,6 +873,7 @@ mod tests {
                 kind: "Debit".into(),
                 cents: -100,
                 settled: true,
+                ..Default::default()
             };
             let choice = Choice {
                 label: "Personal".into(),

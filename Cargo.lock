@@ -3124,6 +3124,9 @@ dependencies = [
 [[package]]
 name = "momoni-core"
 version = "0.1.0"
+dependencies = [
+ "chrono",
+]
 
 [[package]]
 name = "momoni-integrations"
@@ -3137,6 +3140,7 @@ dependencies = [
  "reqwest",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "tungstenite",
  "uuid",
  "zeroize",

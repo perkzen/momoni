@@ -11,6 +11,18 @@ fn text(v: &Value) -> Option<&str> {
     v.as_str().map(str::trim).filter(|s| !s.is_empty())
 }
 
+pub(super) fn iban_hash(v: &Value) -> Option<String> {
+    use sha2::{Digest, Sha256};
+    let iban = text(v)?
+        .split_whitespace()
+        .collect::<String>()
+        .to_ascii_uppercase();
+    if !(15..=34).contains(&iban.len()) || !iban.bytes().all(|c| c.is_ascii_alphanumeric()) {
+        return None;
+    }
+    Some(format!("{:x}", Sha256::digest(iban.as_bytes())))
+}
+
 fn parse(row: &Value, from: NaiveDate, to: NaiveDate) -> Result<Option<Activity>> {
     if text(&row["status"]).ok_or(INVALID)? != "BOOK" {
         return Ok(None);
@@ -53,6 +65,11 @@ fn parse(row: &Value, from: NaiveDate, to: NaiveDate) -> Result<Option<Activity>
         .map(|s| format!("ref:{s}"))
         .unwrap_or_default();
     Ok(Some(Activity {
+        mcc: row["merchant_category_code"]
+            .as_str()
+            .and_then(|s| s.parse().ok())
+            .or_else(|| row["merchant_category_code"].as_u64()?.try_into().ok()),
+        counterparty: iban_hash(&row[format!("{party}_account")]["iban"]),
         id,
         timestamp: date.and_hms_opt(12, 0, 0).unwrap().and_utc().timestamp(),
         title,

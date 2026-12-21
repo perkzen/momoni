@@ -10,6 +10,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/003_selections.sql"),
     include_str!("../migrations/004_visibility.sql"),
     include_str!("../migrations/005_activity.sql"),
+    include_str!("../migrations/006_insights.sql"),
 ];
 
 pub struct Store(Connection);
@@ -100,7 +101,7 @@ impl Store {
     }
 
     pub fn activity(&self, bank: &str, slot: u32) -> Result<Vec<Activity>> {
-        let mut q=self.0.prepare("SELECT event_id, occurred_at, title, kind, cents, settled FROM activity WHERE integration_id=? AND account_slot=? ORDER BY occurred_at DESC, event_id")?;
+        let mut q=self.0.prepare("SELECT event_id, occurred_at, title, kind, cents, settled,mcc,counterparty FROM activity WHERE integration_id=? AND account_slot=? ORDER BY occurred_at DESC, event_id")?;
         q.query_map(params![bank, slot], |r| {
             Ok(Activity {
                 id: r.get(0)?,
@@ -109,6 +110,8 @@ impl Store {
                 kind: r.get(3)?,
                 cents: r.get(4)?,
                 settled: r.get(5)?,
+                mcc: r.get(6)?,
+                counterparty: r.get(7)?,
             })
         })?
         .collect()
@@ -123,7 +126,7 @@ impl Store {
         )?;
         for a in rows {
             tx.execute(
-                "INSERT INTO activity VALUES (?,?,?,?,?,?,?,?)",
+                "INSERT INTO activity VALUES (?,?,?,?,?,?,?,?,?,?)",
                 params![
                     bank,
                     slot,
@@ -132,15 +135,65 @@ impl Store {
                     a.title,
                     a.kind,
                     a.cents,
-                    a.settled
+                    a.settled,
+                    a.mcc,
+                    a.counterparty
                 ],
             )?;
         }
         tx.commit()
     }
 
+    pub fn identity(&self, bank: &str, slot: u32) -> Result<Option<String>> {
+        self.0.query_row(
+            "SELECT identity_hash FROM selections WHERE integration_id=? AND account_slot=?",
+            params![bank, slot],
+            |r| r.get(0),
+        )
+    }
+    pub fn set_identity(&self, bank: &str, slot: u32, id: &str) -> Result<()> {
+        self.0.execute(
+            "UPDATE selections SET identity_hash=? WHERE integration_id=? AND account_slot=?",
+            params![id, bank, slot],
+        )?;
+        Ok(())
+    }
+    pub fn rules(
+        &self,
+        bank: &str,
+        slot: u32,
+    ) -> Result<std::collections::BTreeMap<(String, bool), String>> {
+        let mut q=self.0.prepare("SELECT merchant,direction,category FROM category_rules WHERE integration_id=? AND account_slot=?")?;
+        q.query_map(params![bank, slot], |r| {
+            Ok(((r.get(0)?, r.get(1)?), r.get(2)?))
+        })?
+        .collect()
+    }
+    pub fn set_rule(
+        &self,
+        bank: &str,
+        slot: u32,
+        name: &str,
+        debit: bool,
+        category: Option<&str>,
+    ) -> Result<()> {
+        if let Some(c) = category {
+            self.0.execute(
+                "INSERT OR REPLACE INTO category_rules VALUES (?,?,?,?,?)",
+                params![bank, slot, name, debit, c],
+            )?;
+        } else {
+            self.0.execute("DELETE FROM category_rules WHERE integration_id=? AND account_slot=? AND merchant=? AND direction=?",params![bank,slot,name,debit])?;
+        }
+        Ok(())
+    }
+
     pub fn clear(&mut self, bank: &str) -> Result<()> {
         let tx = self.0.transaction()?;
+        tx.execute(
+            "DELETE FROM category_rules WHERE integration_id = ?",
+            [bank],
+        )?;
         tx.execute("DELETE FROM activity WHERE integration_id = ?", [bank])?;
         tx.execute("DELETE FROM selections WHERE integration_id = ?", [bank])?;
         tx.execute(
@@ -239,6 +292,7 @@ fn cached_activity_replaces_atomically_and_clears() -> Result<()> {
         kind: "Purchase".into(),
         cents: -100,
         settled: false,
+        ..Default::default()
     };
     store.replace_activity("tr", 0, std::slice::from_ref(&row))?;
     assert!(
@@ -250,5 +304,17 @@ fn cached_activity_replaces_atomically_and_clears() -> Result<()> {
     assert_eq!(store.activity("tr", 0)?, vec![row]);
     store.clear("tr")?;
     assert!(store.activity("tr", 0)?.is_empty());
+    Ok(())
+}
+
+#[test]
+fn category_rules_are_scoped_and_deleted() -> Result<()> {
+    let mut store = Store::session()?;
+    store.set_rule("otp", 0, "shop", true, Some("Dining"))?;
+    assert_eq!(store.rules("otp", 0)?[&("shop".into(), true)], "Dining");
+    assert!(store.rules("otp", 1)?.is_empty());
+    assert!(store.rules("revolut", 0)?.is_empty());
+    store.clear("otp")?;
+    assert!(store.rules("otp", 0)?.is_empty());
     Ok(())
 }

@@ -104,6 +104,7 @@ pub(super) fn parse(event: &Value) -> Result<Option<Activity>> {
         kind: kind.into(),
         cents,
         settled,
+        ..Default::default()
     }))
 }
 

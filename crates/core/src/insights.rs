@@ -195,7 +195,10 @@ pub fn ranked(map: &BTreeMap<String, i128>) -> Vec<(&str, i128)> {
 pub fn recurring(rows: &[Entry<'_>], month: NaiveDate) -> Vec<(String, i128)> {
     let mut matches = BTreeMap::new();
     for e in rows.iter().filter(|e| {
-        e.outflow() && e.date <= month && !matches!(e.row.title.as_str(), "Debit" | "Credit")
+        e.row.settled
+            && e.outflow()
+            && e.date <= month
+            && !matches!(e.row.title.as_str(), "Debit" | "Credit")
     }) {
         let id = (e.bank, e.slot, key(&e.row.title), e.row.cents);
         let dates = matches.entry(id).or_insert_with(Vec::new);
@@ -216,6 +219,10 @@ pub fn recurring(rows: &[Entry<'_>], month: NaiveDate) -> Vec<(String, i128)> {
     }
     found.sort_by_key(|v| std::cmp::Reverse(v.1));
     found
+}
+
+pub fn booking_date(row: &Activity) -> Option<NaiveDate> {
+    Some(chrono::DateTime::from_timestamp(row.timestamp, 0)?.date_naive())
 }
 
 #[cfg(test)]
@@ -294,9 +301,9 @@ mod tests {
         assert_eq!(recurring(&rows, end).len(), 1);
         rows[0].slot = 1;
         assert!(recurring(&rows, end).is_empty());
+        let mut pending = sample("Music", -999);
+        pending.settled = false;
+        rows[0] = entry(&pending, "Subscriptions", "2026-01-31");
+        assert!(recurring(&rows, end).is_empty());
     }
-}
-
-pub fn booking_date(row: &Activity) -> Option<NaiveDate> {
-    Some(chrono::DateTime::from_timestamp(row.timestamp, 0)?.date_naive())
 }

@@ -125,6 +125,11 @@ impl Dashboard {
                 prior -= i128::from(e.row.cents);
             }
         }
+        let empty =
+            |message: &'static str| row().h(px(220.)).justify_center().child(t.caption(message));
+        if !booked {
+            return page.child(empty("No booked transactions this month"));
+        }
         let state = &self.filters.spending;
         let switch = row().rounded(px(9.)).p(px(3.)).bg(rgb(t.active)).children(
             ["Flow", "Daily"].into_iter().enumerate().map(|(i, name)| {
@@ -174,19 +179,7 @@ impl Dashboard {
                 .when(current.spent > 0, |row| row.child(switch)),
         );
         if current.spent == 0 {
-            page = page.child(
-                row()
-                    .h(px(220.))
-                    .justify_center()
-                    .child(t.caption(if booked {
-                        "No spending this month"
-                    } else {
-                        "No booked transactions this month"
-                    })),
-            );
-            if !booked {
-                return page;
-            }
+            page = page.child(empty("No spending this month"));
         } else if state.daily {
             page = page.child(daily_chart(
                 t,
@@ -362,10 +355,13 @@ impl Render for ChartHint {
         div()
             .max_w(px(310.))
             .rounded_md()
+            .border_1()
+            .border_color(rgb(self.1.rule))
+            .shadow_md()
             .px_3()
             .py_2()
-            .bg(rgb(self.1.ink))
-            .text_color(rgb(self.1.paper))
+            .bg(rgb(self.1.rail))
+            .text_color(rgb(self.1.ink))
             .text_size(px(13.))
             .child(self.0.clone())
     }
@@ -386,7 +382,6 @@ fn daily_chart(t: Theme, summary: &Summary, first: NaiveDate, end: NaiveDate) ->
                 .flex()
                 .items_end()
                 .px(px(2.))
-                .max_w(px(55.))
                 .rounded(px(4.))
                 .hover(|r| r.bg(rgb(t.rail)))
                 .aria_label(label.clone())
@@ -400,15 +395,20 @@ fn daily_chart(t: Theme, summary: &Summary, first: NaiveDate, end: NaiveDate) ->
                 ),
         );
     }
-    div().child(bars).child(
-        row()
-            .mt_2()
-            .justify_between()
-            .child(t.caption(first.format("%-d %b").to_string()))
-            .when(first != end, |r| {
-                r.child(t.caption(end.format("%-d %b").to_string()))
-            }),
-    )
+    let days = end.day() - first.day() + 1;
+    div()
+        .w_full()
+        .max_w(px(days as f32 * 60.))
+        .child(bars)
+        .child(
+            row()
+                .mt_2()
+                .justify_between()
+                .child(t.caption(first.format("%-d %b").to_string()))
+                .when(first != end, |r| {
+                    r.child(t.caption(end.format("%-d %b").to_string()))
+                }),
+        )
 }
 
 #[cfg(test)]

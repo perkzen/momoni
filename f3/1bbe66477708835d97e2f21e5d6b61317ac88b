@@ -1,0 +1,32 @@
+assets/merchants/README.md
+  s_db419be0620daf::t_3c5efe7e6784dd 69
+  s_db419be0620daf::t_e2977766c8d65b 61,68
+apps/desktop/src/ui/merchants.rs
+  s_db419be0620daf::t_3c5efe7e6784dd 61
+  s_db419be0620daf::t_22f996cbf3da0f 59-60
+crates/core/src/merchant.rs
+  s_db419be0620daf::t_3c5efe7e6784dd 68-71,189
+  s_db419be0620daf::t_a9b48cf643d50d 190-191,246
+assets/merchants/paketomat.svg
+  s_db419be0620daf::t_3c5efe7e6784dd 1-9
+assets/merchants/parakeet-ai.svg
+  s_db419be0620daf::t_4e4d7e80a30bcb 1-28
+assets/merchants/s-sushi.svg
+  s_db419be0620daf::t_4ed97a9c69efdd 1-8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f31bbe66477708835d97e2f21e5d6b61317ac88b",
+  "prompts": {},
+  "sessions": {
+    "s_db419be0620daf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29418-19f7-72a1-b3f4-cc41756ed1d1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

@@ -55,6 +55,10 @@ impl Theme {
         };
         if self.light() { light } else { dark }
     }
+    /// Charts that are not about one category.
+    pub(super) fn accent(self) -> u32 {
+        if self.light() { 0x4a62c9 } else { 0x7f93ea }
+    }
     pub(super) fn caption(self, s: impl Into<SharedString>) -> Div {
         div()
             .text_size(px(14.))

@@ -144,16 +144,91 @@ pub(super) fn heading(s: &'static str) -> Div {
         .font_weight(FontWeight::SEMIBOLD)
         .child(s)
 }
-pub(super) fn section(s: &'static str, t: Theme) -> Div {
+pub(super) fn card(t: Theme) -> Div {
     div()
-        .text_size(px(16.))
-        .font_weight(FontWeight::SEMIBOLD)
-        .border_b_1()
-        .border_color(rgb(t.rule))
-        .pb_3()
-        .child(s)
+        .rounded(px(16.))
+        .bg(rgb(t.rail))
+        .border_1()
+        .border_color(rgb(t.ink).alpha(0.065))
 }
-
+/// A large amount with quieter cents.
+pub(super) fn figure(t: Theme, amount: String, size: f32) -> Div {
+    let cents = amount.find('.').map(|i| {
+        (
+            i..amount.len(),
+            HighlightStyle {
+                color: Some(rgb(t.muted).into()),
+                ..Default::default()
+            },
+        )
+    });
+    div()
+        .text_size(px(size))
+        .font_weight(FontWeight::SEMIBOLD)
+        .child(StyledText::new(amount).with_highlights(cents))
+}
+pub(super) fn link(t: Theme, id: &'static str, label: &'static str) -> Stateful<Div> {
+    t.caption(label)
+        .text_size(px(13.))
+        .id(id)
+        .role(Role::Button)
+        .aria_label(label)
+        .focusable()
+        .tab_stop(true)
+        .cursor_pointer()
+        .hover(|r| r.text_color(rgb(t.ink)))
+        .focus_visible(|r| r.text_color(rgb(t.ink)).underline())
+        .active(|r| r.opacity(0.7))
+}
+/// The sliding track behind two segments. `position` runs from zero to one.
+pub(super) fn segments(t: Theme, width: f32, position: f32) -> Div {
+    row()
+        .relative()
+        .flex_shrink_0()
+        .rounded_full()
+        .p(px(3.))
+        .bg(rgb(t.ink).alpha(0.065))
+        .child(
+            div()
+                .absolute()
+                .left(px(3. + position * width))
+                .top(px(3.))
+                .w(px(width))
+                .h(px(30.))
+                .rounded_full()
+                .bg(rgb(if t.light() { t.paper } else { 0x424246 }))
+                .shadow_sm(),
+        )
+}
+pub(super) fn segment(
+    t: Theme,
+    id: impl Into<ElementId>,
+    label: SharedString,
+    width: f32,
+    active: bool,
+) -> Stateful<Div> {
+    row()
+        .id(id)
+        .role(Role::Tab)
+        .aria_selected(active)
+        .aria_label(label)
+        .focusable()
+        .tab_stop(true)
+        .focus_visible(|r| r.border_1().border_color(rgb(t.muted)))
+        .justify_center()
+        .w(px(width))
+        .h(px(30.))
+        .gap(px(5.))
+        .text_size(px(13.))
+        .font_weight(FontWeight::MEDIUM)
+        .rounded_full()
+        .cursor_pointer()
+        .when(!active, |r| {
+            r.text_color(rgb(t.muted))
+                .hover(|h| h.text_color(rgb(t.ink)))
+        })
+        .active(|r| r.opacity(0.74))
+}
 pub(super) fn checkbox(t: Theme, checked: bool) -> Div {
     row()
         .justify_center()

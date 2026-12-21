@@ -16,6 +16,8 @@ To keep the same app identity for Keychain access across rebuilds, run `security
 
 The sidebar switches between Overview, Transactions, Spending and Integrations. The first successful balance fetch opens Overview. Totals include each selected EUR cash account once. No investment holdings or manual entries are used.
 
+Overview charts total cash over the last 30 days or the whole imported history, up to 90 days. Hover over the chart to read a day. Past days are estimates, worked back from the current balances through booked transactions. The chart is hidden when a visible account has no balance or no matching OTP or Revolut activity. Below it are your accounts, this month's spending, expected subscription charges and the latest transactions. Click a category, charge or transaction to open it in Spending or Transactions.
+
 Run the checks with `cargo test --workspace --locked` and `cargo fmt --all --check`. See [the architecture guide](docs/architecture.md) for workspace boundaries, SQLite migrations and adding banks. See [the build plan](BUILD_PLAN.md) for future integrations.
 
 ## Automatic return on macOS
@@ -38,7 +40,7 @@ The app prefers booked EUR balances and labels available balances separately. On
 
 Existing balance-only connections keep working. Choose **Integrations → ••• → Enable transactions** separately for each bank and approve the same accounts. Renewals match unique masked account labels and preserve account order and visibility. A mismatch stops the import. Bank approval can supersede an earlier consent.
 
-Overview shows booked EUR transactions for visible accounts, including transfers. A debit is not necessarily spending. The app requests a rolling 90-day snapshot at approval, startup, manual refresh and roughly every six hours while open. Banks may return shorter histories. Each successful import replaces the previous snapshot per account. A failed page keeps the last snapshot. The database is local and unencrypted.
+Overview lists the latest booked EUR transactions for visible accounts, including transfers. Transactions has the full list. A debit is not necessarily spending. The app requests a rolling 90-day snapshot at approval, startup, manual refresh and roughly every six hours while open. Banks may return shorter histories. Each successful import replaces the previous snapshot per account. A failed page keeps the last snapshot. The database is local and unencrypted.
 
 [Privacy notice](privacy.md) · [Terms of use](terms.md)
 

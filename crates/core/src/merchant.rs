@@ -12,20 +12,20 @@ pub fn identify(title: &str) -> Option<Merchant> {
         .split(|c: char| !c.is_alphanumeric())
         .filter(|w| !w.is_empty())
         .collect::<Vec<_>>();
-    // Reference formats are hints. Keep the uncertainty visible in the list.
+    // These two only leave a reference number on the statement.
     match words.as_slice() {
         [code, "2102" | "2107", "maribor"]
             if code.len() == 5 && code.bytes().all(|b| b.is_ascii_digit()) =>
         {
             return Some(Merchant {
-                name: "Pošta Slovenije (likely)",
+                name: "Pošta Slovenije",
                 logo: "posta",
                 category: "Other",
             });
         }
         [code] if code.len() == 16 && code.starts_with("thy0000000") && code.is_ascii() => {
             return Some(Merchant {
-                name: "Turkish Airlines (likely)",
+                name: "Turkish Airlines",
                 logo: "turkish-airlines",
                 category: "Travel",
             });
@@ -113,10 +113,8 @@ pub fn identify(title: &str) -> Option<Merchant> {
                 | ["1001dar", ..]
                 | ["tisoč", "in", "en", "dar", ..] => ("1001 Dar", "1001dar", "Shopping"),
                 ["patricks", "pub", ..] => ("Patrick’s Pub", "patricks", "Dining"),
-                ["pošta", "slovenije", "likely"] => ("Pošta Slovenije (likely)", "posta", "Other"),
-                ["turkish", "airlines", "likely"] => {
-                    ("Turkish Airlines (likely)", "turkish-airlines", "Travel")
-                }
+                ["pošta", "slovenije", ..] => ("Pošta Slovenije", "posta", "Other"),
+                ["turkish", "airlines", ..] => ("Turkish Airlines", "turkish-airlines", "Travel"),
                 ["apple", "pay", "top", "up", ..] => ("Apple Pay top-up", "apple", "Transfer"),
                 ["whsmith", ..] | ["wh", "smith", ..] => ("WHSmith", "whsmith", "Shopping"),
                 ["dhiffushi", "inn", ..] => ("Dhiffushi Inn", "dhiffushi", "Travel"),
@@ -248,9 +246,9 @@ fn additional_brands_match_statement_and_display_names() {
         ("PRO-92 D.O.O.", "1001 Dar"),
         ("pro 92 doo", "1001 Dar"),
         ("Patrick's Pub", "Patrick’s Pub"),
-        ("12345-2107 MARIBOR", "Pošta Slovenije (likely)"),
-        ("12345-2102 MARIBOR", "Pošta Slovenije (likely)"),
-        ("Thy0000000abc123", "Turkish Airlines (likely)"),
+        ("12345-2107 MARIBOR", "Pošta Slovenije"),
+        ("12345-2102 MARIBOR", "Pošta Slovenije"),
+        ("Thy0000000abc123", "Turkish Airlines"),
         ("Apple Pay Top-Up by *1234", "Apple Pay top-up"),
         ("WHSmith", "WHSmith"),
         ("Aanu Restaurant & Bar", "Aanu Restaurant & Bar"),

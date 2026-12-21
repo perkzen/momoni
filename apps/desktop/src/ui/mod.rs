@@ -23,6 +23,7 @@ mod merchants;
 pub(crate) use management::BankOverlay;
 mod motion;
 mod screens;
+pub(crate) use screens::overview::Overview;
 mod sidebar;
 mod theme;
 
@@ -71,6 +72,7 @@ impl Render for Dashboard {
             || self.sidebar_width.running()
             || self.highlight.running()
             || self.filters.animating()
+            || self.overview.animating()
             || self.hover.iter().any(Motion::running)
         {
             window.request_animation_frame();
@@ -79,7 +81,7 @@ impl Render for Dashboard {
             t.caption(reason)
         } else {
             match self.page {
-                Page::Overview => self.overview(t, cx),
+                Page::Overview => self.home(t, cx),
                 Page::Integrations => self.integrations(t, cx),
                 Page::Spending | Page::Transactions => self.insights(t, window, cx),
             }
@@ -115,6 +117,9 @@ impl Render for Dashboard {
                     .when(self.page == Page::Spending, |d| {
                         d.track_scroll(self.filters.spending_scroll())
                     })
+                    .when(self.page == Page::Transactions, |d| {
+                        d.track_scroll(self.filters.list_scroll())
+                    })
                     .on_scroll(cx.listener(|this, _, _, cx| {
                         if this.filters.close_menu() {
                             cx.notify();
@@ -124,17 +129,19 @@ impl Render for Dashboard {
                         div()
                             .flex()
                             .justify_center()
-                            .p(px(if self.page == Page::Spending {
-                                32.
-                            } else {
-                                42.
-                            }))
+                            .p(px(
+                                if matches!(self.page, Page::Overview | Page::Spending) {
+                                    32.
+                                } else {
+                                    42.
+                                },
+                            ))
                             .child(
                                 div()
                                     .w_full()
                                     .max_w(px(match self.page {
                                         Page::Integrations => 440.,
-                                        Page::Spending => 960.,
+                                        Page::Overview | Page::Spending => 960.,
                                         _ => 740.,
                                     }))
                                     .when(self.page == Page::Integrations, |d| {
@@ -178,6 +185,7 @@ impl Dashboard {
             self.filters.dismiss();
         }
         self.overlay = None;
+        self.overview.clear_hover();
         self.selection = None;
         self.returning = None;
         if self.page == page {
@@ -187,6 +195,7 @@ impl Dashboard {
         if self.page == Page::Spending {
             self.filters.clear_report();
         }
+        self.filters.list_scroll().set_offset(Point::default());
         self.page = page;
         self.transition = Some(Instant::now());
         self.highlight

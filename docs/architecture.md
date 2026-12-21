@@ -10,6 +10,12 @@ The Cargo workspace has one executable and four libraries. Only the desktop app 
 | `crates/storage` | SQLite schema, migrations and balance history |
 | `crates/core` | EUR amounts in integer cents, parsing, formatting, balances, merchant aliases and spending summaries |
 
+## Overview
+
+`Finance::cash_history` starts from the current total and subtracts settled activity day by day, by booking date. It starts at the latest first-activity date among visible accounts, so every day covers all of them. It returns nothing for a missing balance, an account without settled activity, a bank without this activity or a balance recorded without its activity. The result is an estimate because a bank's available balance can include payments that are not booked yet.
+
+`ui/screens/overview.rs` caches its report by activity revision and date, so hovering never classifies activity again. `ui/screens/overview/chart.rs` draws the line and maps the pointer to a day.
+
 ## Spending
 
 `Finance::entries` applies account visibility, transfer detection and local category overrides. The desktop filters this list by account and date. `Summary::add` collects booked movements in cents and `Summary::flow` groups expenses into categories and merchants. Each group retains its member names so clicking it can select the same expenses. The desktop handles layout, hit testing and rendering in `ui/insights/spending/sankey.rs`. Only the drawing step converts amounts to proportional widths.

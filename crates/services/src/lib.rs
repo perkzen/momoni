@@ -1,5 +1,6 @@
 //! Session state and bank workflows shared by clients. No UI or clipboard access.
 mod session;
+use chrono::{Days, NaiveDate};
 use momoni_core::Balance;
 use momoni_integrations::{Authorization, Choice, Integration};
 pub use momoni_integrations::{BANKS, trade_republic::Login as TradeLogin};
@@ -33,6 +34,8 @@ pub struct AccountSnapshot {
     pub updated_at: Option<i64>,
     pub hidden: bool,
     pub error: Option<&'static str>,
+    /// The balance was read without its transactions, so the two disagree.
+    detached: bool,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -241,6 +244,7 @@ impl Finance {
                     error: None,
                     cached: true,
                     hidden,
+                    detached: false,
                 });
             }
         }
@@ -519,6 +523,46 @@ impl Finance {
         amounts.try_fold(first, |sum, cents| sum.checked_add(cents?))
     }
 
+    /// Total cash at the end of each day, oldest first and ending on `today`.
+    /// Walks back from the current balances through booked activity, so money
+    /// still pending is not placed on its real day. None when any visible
+    /// account cannot be walked back.
+    pub fn cash_history(&self, today: NaiveDate) -> Option<Vec<(NaiveDate, i64)>> {
+        let mut total = self.total_cents()?;
+        let mut start = today - Days::new(89);
+        let mut moved: HashMap<NaiveDate, i64> = HashMap::new();
+        for (bank, link) in self.links.iter().enumerate() {
+            for account in link.accounts.iter().filter(|a| !a.hidden) {
+                if !matches!(self.banks[bank].id, "otp" | "revolut") || account.detached {
+                    return None;
+                }
+                let mut first = None;
+                for row in account.activity.iter().filter(|a| a.settled) {
+                    let date = momoni_core::insights::booking_date(row)?.min(today);
+                    first = Some(first.map_or(date, |d: NaiveDate| d.min(date)));
+                    let sum = moved.entry(date).or_default();
+                    *sum = sum.checked_add(row.cents)?;
+                }
+                // A bank may return less than 90 days, which looks the same as
+                // a quiet account. Only cover days every account can prove.
+                start = start.max(first?);
+            }
+        }
+        let mut days = vec![(today, total)];
+        for date in start
+            .iter_days()
+            .take_while(|d| *d < today)
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+        {
+            total = total.checked_sub(moved.get(&date.succ_opt()?).copied().unwrap_or(0))?;
+            days.push((date, total));
+        }
+        days.reverse();
+        Some(days)
+    }
+
     pub fn clear(&mut self, index: usize) {
         let Some(link) = self.links.get_mut(index) else {
             return;
@@ -744,7 +788,8 @@ impl Finance {
                         .map_err(|_| "Could not save account match.")?;
                     snapshot.identity = Some(id.to_owned());
                 }
-                if let Some(rows) = link.handles.get(slot).and_then(|h| h.account.activity()) {
+                let rows = link.handles.get(slot).and_then(|h| h.account.activity());
+                if let Some(rows) = rows {
                     self.store
                         .replace_activity(self.banks[index].id, slot as u32, rows)
                         .map_err(|_| "Could not save recent activity.")?;
@@ -754,6 +799,7 @@ impl Finance {
                     .store
                     .record(self.banks[index].id, slot as u32, &balance)
                     .map_err(|_| "Could not save balance.")?;
+                snapshot.detached = rows.is_none();
                 Ok((balance, observed_at))
             }) {
                 Ok((balance, observed_at)) => {
@@ -812,6 +858,81 @@ mod tests {
         assert_ne!(refreshed, hidden);
         f.clear(0);
         assert_ne!(f.activity_revision(), refreshed);
+    }
+
+    #[test]
+    fn cash_history_walks_back_from_the_current_total() {
+        let day = |s: &str| s.parse::<NaiveDate>().unwrap();
+        let row = |date: &str, cents, settled| momoni_core::Activity {
+            title: "Trade Republic".into(),
+            timestamp: day(date)
+                .and_hms_opt(23, 30, 0)
+                .unwrap()
+                .and_utc()
+                .timestamp(),
+            cents,
+            settled,
+            ..Default::default()
+        };
+        let account = |cents, activity| AccountSnapshot {
+            balance: Some(Balance {
+                cents,
+                kind: "Booked".into(),
+            }),
+            activity,
+            ..Default::default()
+        };
+        let mut f = Finance::default();
+        let bank = |id: &str| BANKS.iter().position(|b| b.id == id).unwrap();
+        let (otp, revolut, trade) = (bank("otp"), bank("revolut"), bank("trade-republic"));
+        let today = day("2026-03-10");
+        assert_eq!(f.cash_history(today), None);
+        f.links[otp].accounts.push(account(
+            700,
+            vec![
+                row("2026-03-10", -50, true),
+                row("2026-03-09", -900, false),
+                row("2026-03-08", -200, true),
+                row("2026-03-06", 1000, true),
+                row("2026-01-02", 10, true),
+            ],
+        ));
+        // The other side of the 200 transfer. Its history starts on 5 March.
+        f.links[revolut].accounts.push(account(
+            300,
+            vec![row("2026-03-08", 200, true), row("2026-03-05", 40, true)],
+        ));
+        let expected = [
+            ("2026-03-05", 50),
+            ("2026-03-06", 1050),
+            ("2026-03-07", 1050),
+            ("2026-03-08", 1050),
+            ("2026-03-09", 1050),
+            ("2026-03-10", 1000),
+        ]
+        .map(|(date, cents)| (day(date), cents))
+        .to_vec();
+        assert_eq!(f.cash_history(today), Some(expected));
+        assert_eq!(f.total_cents(), Some(1000));
+
+        // Hidden accounts neither count nor shorten the range.
+        f.set_hidden(revolut, &[true]).unwrap();
+        let alone = f.cash_history(today).unwrap();
+        assert_eq!(alone[0], (day("2026-01-02"), -50));
+        assert_eq!(alone.last(), Some(&(today, 700)));
+
+        // A balance newer than its transactions cannot be walked back.
+        f.update_balances(otp, vec![balance(900)]);
+        assert_eq!(f.cash_history(today), None);
+        f.links[otp].accounts[0].detached = false;
+        assert!(f.cash_history(today).is_some());
+        f.links[trade]
+            .accounts
+            .push(account(5, vec![row("2026-01-01", 5, true)]));
+        assert_eq!(f.cash_history(today), None);
+        f.links[trade].accounts.clear();
+        f.links[otp].accounts[0].balance = None;
+        assert_eq!(f.cash_history(today), None);
     }
 
     #[test]

@@ -1,6 +1,7 @@
 mod select;
 mod spending;
 use select::Value;
+pub(super) use spending::{Glance, change_note, due, plan, scale_for, tick_label};
 
 use super::{
     Page,
@@ -14,6 +15,7 @@ use momoni_core::{
     euro,
     insights::{CATEGORIES, Entry, Route},
 };
+use std::{cell::Cell, rc::Rc};
 
 #[derive(Default)]
 pub(crate) struct Filters {
@@ -25,17 +27,20 @@ pub(crate) struct Filters {
     category: Option<String>,
     focus: Option<FocusHandle>,
     pub(crate) edit: Option<(usize, usize, String)>,
+    scroll: ScrollHandle,
+    /// Set until the row opened from another page has been brought into view.
+    reveal: Rc<Cell<bool>>,
     more: usize,
     error: Option<&'static str>,
 }
-fn money(n: i128) -> String {
+pub(super) fn money(n: i128) -> String {
     i64::try_from(n).map(euro).unwrap_or_else(|_| "—".into())
 }
-fn bank_name(id: &str) -> &'static str {
+pub(super) fn bank_name(id: &str) -> &'static str {
     BANKS.iter().find(|b| b.id == id).map_or("Bank", |b| b.name)
 }
 /// Say where the user's own money went instead of repeating their name.
-fn entry_name(e: &Entry<'_>) -> String {
+pub(super) fn entry_name(e: &Entry<'_>) -> String {
     match e.route {
         Some(Route { from, to }) if from == to => format!("Between {} accounts", bank_name(to)),
         Some(Route { from, to }) => format!("{} → {}", bank_name(from), bank_name(to)),
@@ -52,6 +57,9 @@ fn pill(t: Theme, active: bool, title: impl Into<SharedString>) -> Div {
 impl Filters {
     pub(super) fn animating(&self) -> bool {
         self.menu.running() || self.spending.animating()
+    }
+    pub(super) fn list_scroll(&self) -> &ScrollHandle {
+        &self.scroll
     }
     pub(crate) fn close_menu(&mut self) -> bool {
         let visible = self.menu.is_open() || self.menu.running();
@@ -98,6 +106,24 @@ impl Filters {
     }
 }
 impl Dashboard {
+    /// Open the whole list, with one payment expanded if given.
+    pub(super) fn open_transactions(
+        &mut self,
+        edit: Option<(usize, usize, String)>,
+        cx: &mut Context<Self>,
+    ) {
+        self.filters.reset_scope();
+        self.filters.query.clear();
+        self.filters.account = None;
+        self.filters.category = None;
+        self.filters.month = None;
+        self.filters.error = None;
+        self.go(Page::Transactions);
+        self.filters.reveal.set(edit.is_some());
+        self.filters.edit = edit;
+        cx.notify();
+    }
+
     fn category_editor(
         &self,
         t: Theme,
@@ -512,10 +538,11 @@ impl Dashboard {
                     .when(editing, |r| r.bg(rgb(t.rail)))
                     .hover(|r| r.bg(rgb(t.rail)))
                     .child(match e.route {
-                        Some(r) => self
-                            .icons
-                            .marks
-                            .route(bank_name(r.from), bank_name(r.to), t),
+                        Some(r) => {
+                            self.icons
+                                .marks
+                                .route(bank_name(r.from), bank_name(r.to), t, t.paper)
+                        }
                         None => self.icons.marks.tile(e.display_name(), e.category, t),
                     })
                     .child(
@@ -565,13 +592,27 @@ impl Dashboard {
                 if name != e.row.title {
                     page = page.child(t.caption(e.row.title.clone()).text_size(px(13.)).mt_2())
                 }
-                page = page.child(self.category_editor(
-                    t,
-                    (bank, slot, &e.row.title),
-                    debit,
-                    e.category,
-                    cx,
-                ));
+                let (scroll, reveal) = (self.filters.scroll.clone(), self.filters.reveal.clone());
+                page = page.child(
+                    self.category_editor(t, (bank, slot, &e.row.title), debit, e.category, cx)
+                        .relative()
+                        .child(
+                            canvas(
+                                move |bounds, window, _| {
+                                    let below =
+                                        bounds.bottom() + px(24.) - window.viewport_size().height;
+                                    if reveal.take() && below > px(0.) {
+                                        let offset = scroll.offset();
+                                        scroll.set_offset(point(offset.x, offset.y - below));
+                                        window.request_animation_frame();
+                                    }
+                                },
+                                |_, _, _, _| {},
+                            )
+                            .absolute()
+                            .size_full(),
+                        ),
+                );
             }
         }
         if selected.len() > limit {

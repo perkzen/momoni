@@ -6,7 +6,7 @@ pub(super) const HEIGHT: f32 = 308.;
 
 // Use whole cents so very small totals cannot produce duplicate tick labels.
 // Prefer 3–5 intervals with readable multiples, e.g. €100 for a €258 peak.
-fn scale_for(peak: i128) -> (i128, i128) {
+pub(in crate::ui) fn scale_for(peak: i128) -> (i128, i128) {
     let peak = peak.max(1);
     let minimum = (peak + 4) / 5;
     let base = 10_i128.pow(minimum.ilog10());
@@ -18,12 +18,9 @@ fn scale_for(peak: i128) -> (i128, i128) {
     (step, (peak + step - 1) / step)
 }
 
-fn tick_label(cents: i128) -> String {
-    if cents % 100 == 0 {
-        format!("€{}", cents / 100)
-    } else {
-        money(cents)
-    }
+pub(in crate::ui) fn tick_label(cents: i128) -> String {
+    let label = money(cents);
+    label.strip_suffix(".00").unwrap_or(&label).to_owned()
 }
 
 fn label_day(day: u32, first: u32, end: u32) -> bool {
@@ -44,8 +41,7 @@ pub(super) fn chart(t: Theme, data: &Report, progress: f32, cx: &mut Context<Das
     let mut kinds = summary.categories.keys();
     let color = rgb(match (kinds.next(), kinds.next()) {
         (Some(only), None) => t.category(only),
-        _ if t.light() => 0x4a62c9,
-        _ => 0x7f93ea,
+        _ => t.accent(),
     });
     let height = HEIGHT - 54.;
     let mut plot = div().relative().flex_1().min_w_0().flex().h(px(height));

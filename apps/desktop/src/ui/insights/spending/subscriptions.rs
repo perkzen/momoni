@@ -9,7 +9,7 @@ use momoni_core::{
 };
 
 /// The bank statement names the company, not always the plan people know.
-fn plan(item: &Recurring) -> String {
+pub(in crate::ui) fn plan(item: &Recurring) -> String {
     match (item.kind, item.name.as_str()) {
         (Kind::Bill, name) => pretty(name).into_owned(),
         (_, "Wolt") => "Wolt+".into(),
@@ -25,7 +25,7 @@ fn cadence(months: u32) -> String {
     }
 }
 
-fn due(next: NaiveDate, today: NaiveDate) -> String {
+pub(in crate::ui) fn due(next: NaiveDate, today: NaiveDate) -> String {
     match (next - today).num_days() {
         0 => "Today".into(),
         1 => "Tomorrow".into(),

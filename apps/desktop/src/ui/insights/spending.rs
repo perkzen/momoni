@@ -2,12 +2,17 @@ mod daily;
 mod sankey;
 mod scope;
 mod subscriptions;
+pub(in crate::ui) use daily::{scale_for, tick_label};
+pub(in crate::ui) use subscriptions::{due, plan};
 
 use super::{Dashboard, Entry, Page, Theme, money, row};
-use crate::ui::Motion;
+use crate::ui::{
+    Motion,
+    components::{figure, segment, segments},
+};
 use chrono::{Datelike, Days, Months, NaiveDate};
 use gpui::{prelude::*, *};
-use momoni_core::insights::{Recurring, Summary, pretty, ranked, recurring};
+use momoni_core::insights::{Kind, Recurring, Summary, pretty, ranked, recurring};
 use std::{cell::Cell, collections::HashMap};
 
 #[derive(Default)]
@@ -295,118 +300,113 @@ impl Report {
     }
 }
 
+/// This month across every visible account, for Overview.
+pub(in crate::ui) struct Glance {
+    pub(in crate::ui) spent: i128,
+    pub(in crate::ui) change: Option<i64>,
+    pub(in crate::ui) period: String,
+    /// Largest first.
+    pub(in crate::ui) categories: Vec<(String, i128)>,
+    /// Expected charges, soonest first.
+    pub(in crate::ui) upcoming: Vec<Recurring>,
+}
+
+impl Glance {
+    pub(in crate::ui) fn new(rows: &[Entry<'_>], today: NaiveDate) -> Self {
+        let report = Report::new(
+            ReportKey {
+                scope: Selection::default(),
+                period: Period {
+                    month: today.with_day(1).unwrap(),
+                    start: today - Days::new(89),
+                    today,
+                },
+                account: None,
+                revision: 0,
+            },
+            rows,
+        );
+        let (change, period) = report.comparison();
+        let mut upcoming = report.repeats;
+        upcoming.retain(|r| r.kind != Kind::Once && r.next >= today);
+        upcoming.sort_by_key(|r| r.next);
+        Self {
+            spent: report.current.spent,
+            change,
+            period,
+            categories: ranked(&report.current.categories)
+                .into_iter()
+                .map(|(name, cents)| (name.to_owned(), cents))
+                .collect(),
+            upcoming,
+        }
+    }
+}
+
 fn total(t: Theme, amount: i128, comparison: (Option<i64>, String)) -> Div {
     let (change, period) = comparison;
-    let amount = money(amount);
-    let cents = amount.find('.').map(|i| {
-        (
-            i..amount.len(),
-            HighlightStyle {
-                color: Some(rgb(t.muted).into()),
-                ..Default::default()
-            },
-        )
-    });
     row()
         .min_w_0()
         .flex_1()
         .flex_wrap()
         .gap_x_3()
         .gap_y_1()
-        .child(
-            div()
-                .text_size(px(37.))
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(StyledText::new(amount).with_highlights(cents)),
-        )
-        .child(
-            row()
-                .gap_2()
-                .when_some(change, |r, delta| {
-                    let light = t.light();
-                    let tint = match delta.cmp(&0) {
-                        std::cmp::Ordering::Less => {
-                            if light {
-                                0x067656
-                            } else {
-                                0x61e0b0
-                            }
-                        }
-                        std::cmp::Ordering::Greater => {
-                            if light {
-                                0xb6472f
-                            } else {
-                                0xff9a86
-                            }
-                        }
-                        std::cmp::Ordering::Equal => t.muted,
-                    };
-                    let text = if delta == 0 {
-                        "0%".to_string()
+        .child(figure(t, money(amount), 37.))
+        .child(change_note(t, change, period))
+}
+
+/// How spending moved. Less is green.
+pub(in crate::ui) fn change_note(t: Theme, change: Option<i64>, period: String) -> Div {
+    row()
+        .gap_2()
+        .when_some(change, |r, delta| {
+            let light = t.light();
+            let tint = match delta.cmp(&0) {
+                std::cmp::Ordering::Less => {
+                    if light {
+                        0x067656
                     } else {
-                        format!("{delta:+}%").replace('-', "−")
-                    };
-                    r.child(
-                        div()
-                            .px_2()
-                            .py(px(3.))
-                            .rounded_full()
-                            .bg(rgb(tint).alpha(0.11))
-                            .text_color(rgb(tint))
-                            .text_size(px(12.))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child(text),
-                    )
-                })
-                .child(t.caption(period).text_size(px(13.))),
-        )
+                        0x61e0b0
+                    }
+                }
+                std::cmp::Ordering::Greater => {
+                    if light {
+                        0xb6472f
+                    } else {
+                        0xff9a86
+                    }
+                }
+                std::cmp::Ordering::Equal => t.muted,
+            };
+            let text = if delta == 0 {
+                "0%".to_string()
+            } else {
+                format!("{delta:+}%").replace('-', "−")
+            };
+            r.child(
+                div()
+                    .px_2()
+                    .py(px(3.))
+                    .rounded_full()
+                    .bg(rgb(tint).alpha(0.11))
+                    .text_color(rgb(tint))
+                    .text_size(px(12.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(text),
+            )
+        })
+        .child(t.caption(period).text_size(px(13.)))
 }
 
 impl Dashboard {
     fn chart_switch(&self, t: Theme, cx: &mut Context<Self>) -> Div {
         let view = &self.filters.spending.view;
         let width = 79.;
-        row()
-            .relative()
-            .flex_shrink_0()
-            .rounded_full()
-            .p(px(3.))
-            .bg(rgb(t.ink).alpha(0.065))
-            .child(
-                div()
-                    .absolute()
-                    .left(px(3. + view.value() * width))
-                    .top(px(3.))
-                    .w(px(width))
-                    .h(px(30.))
-                    .rounded_full()
-                    .bg(rgb(if t.light() { t.paper } else { 0x424246 }))
-                    .shadow_sm(),
-            )
-            .children(["Flow", "Daily"].into_iter().enumerate().map(|(i, name)| {
+        segments(t, width, view.value()).children(["Flow", "Daily"].into_iter().enumerate().map(
+            |(i, name)| {
                 let daily = i == 1;
                 let active = daily == (view.to == 1.);
-                row()
-                    .id(("chart", i))
-                    .role(Role::Tab)
-                    .aria_selected(active)
-                    .aria_label(name)
-                    .focusable()
-                    .tab_stop(true)
-                    .focus_visible(|r| r.border_1().border_color(rgb(t.muted)))
-                    .justify_center()
-                    .w(px(width))
-                    .h(px(30.))
-                    .gap(px(5.))
-                    .text_size(px(13.))
-                    .font_weight(FontWeight::MEDIUM)
-                    .rounded_full()
-                    .cursor_pointer()
-                    .when(!active, |r| {
-                        r.text_color(rgb(t.muted))
-                            .hover(|h| h.text_color(rgb(t.ink)))
-                    })
-                    .active(|r| r.opacity(0.74))
+                segment(t, ("chart", i), name.into(), width, active)
                     .child(self.icons.marks.symbol(name, 16.))
                     .child(name)
                     .on_click(cx.listener(move |this, ev: &ClickEvent, _, cx| {
@@ -420,7 +420,8 @@ impl Dashboard {
                             cx.notify();
                         }
                     }))
-            }))
+            },
+        ))
     }
 
     fn spending_chart(&self, t: Theme, data: &Report, cx: &mut Context<Self>) -> Div {
@@ -457,6 +458,42 @@ impl Dashboard {
         height += (state.previous_height - height) * zoom;
         state.height.set(height);
         frame.h(px(height))
+    }
+
+    /// Open this month for every account, inside one category if given.
+    pub(in crate::ui) fn open_spending(
+        &mut self,
+        category: Option<String>,
+        cx: &mut Context<Self>,
+    ) {
+        self.filters.account = None;
+        self.filters.month = None;
+        self.go(Page::Spending);
+        self.filters.spending_root();
+        if let Some(category) = category {
+            let scope = Selection {
+                categories: vec![category],
+                ..Default::default()
+            };
+            self.drill(scope, None, false, cx);
+        }
+        cx.notify();
+    }
+
+    /// Every payment behind an expected charge.
+    pub(in crate::ui) fn open_charge(
+        &mut self,
+        name: String,
+        category: String,
+        cx: &mut Context<Self>,
+    ) {
+        self.filters.account = None;
+        let scope = Selection {
+            categories: vec![category],
+            merchants: vec![name],
+            ..Default::default()
+        };
+        self.show_spending(None, scope, cx);
     }
 
     fn show_spending(

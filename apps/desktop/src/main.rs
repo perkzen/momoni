@@ -15,7 +15,7 @@ struct Dashboard {
     receiver: Option<Task<()>>,
     page: ui::Page,
     filters: ui::Filters,
-    activity_limit: usize,
+    overview: ui::Overview,
     direct_login: bool,
     selected_accounts: std::collections::BTreeSet<usize>,
     connecting: Option<(usize, std::time::Instant)>,

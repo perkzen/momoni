@@ -231,7 +231,8 @@ impl Marks {
     }
 
     /// Where the user's own money moved from (behind) and to (in front).
-    pub(super) fn route(&self, from: &str, to: &str, t: Theme) -> Div {
+    /// `surface` is the colour behind the icon.
+    pub(super) fn route(&self, from: &str, to: &str, t: Theme, surface: u32) -> Div {
         let mark = |name: &str, edge: f32| {
             let tile = self.tile_size(name, "Bank", t, edge).relative();
             // White logos on a white page need an outline to read as two tiles.
@@ -252,7 +253,7 @@ impl Marks {
             .bottom(px(-2.))
             .right(px(-2.))
             .p(px(2.))
-            .bg(rgb(t.paper));
+            .bg(rgb(surface));
         if from == to {
             return frame.child(mark(to, 40.)).child(
                 front.rounded_full().child(

@@ -2,6 +2,16 @@
 # Build the same local app bundle each time. Launch Services reuses its running instance.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# A local fingerprint keeps Keychain's app identity stable across rebuilds.
+# Never guess a team or silently change signatures if a configured key expires.
+identity=-
+if [[ -e .git ]]; then
+    identity=$(git config --local --default - --get momoni.signingIdentity)
+    if [[ "$identity" != - && ! "$identity" =~ ^[[:xdigit:]]{40}$ ]]; then
+        echo "Set momoni.signingIdentity to the 40-digit fingerprint from security find-identity -v -p codesigning." >&2
+        exit 1
+    fi
+fi
 cargo build --locked
 root="$PWD/target"
 app="$root/Momoni.app"
@@ -35,7 +45,7 @@ cat > "$contents/Info.plist" <<'PLIST'
   <key>LSMultipleInstancesProhibited</key><true/>
 </dict></plist>
 PLIST
-codesign --force --sign - "$stage/Momoni.app"
+codesign --force --sign "$identity" "$stage/Momoni.app"
 codesign --verify --strict "$stage/Momoni.app"
 if [ -e "$app" ]; then mv "$app" "$stage/previous.app"; fi
 mv "$stage/Momoni.app" "$app"

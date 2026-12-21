@@ -10,7 +10,9 @@ Install Xcode with its command-line tools and Rust via rustup. The project pins 
 ./scripts/macos-app.sh
 ```
 
-The script builds and ad-hoc signs `target/Momoni.app` with its Dock icon. Opening it again focuses the running instance. Quit and reopen to load a rebuilt binary. Use `--build-only` to package without launching.
+The script builds and signs `target/Momoni.app` with its Dock icon. Opening it again focuses the running instance. Quit and reopen to load a rebuilt binary. Use `--build-only` to package without launching.
+
+To keep the same app identity for Keychain access across rebuilds, run `security find-identity -v -p codesigning` and choose your Apple Development certificate. Set its 40-character fingerprint with `git config --local momoni.signingIdentity YOUR_FINGERPRINT` in this checkout. Only the local Git configuration stores that choice. Without a configured identity the script signs ad hoc, which can trigger new prompts after code changes. If a configured certificate expires, update the fingerprint before rebuilding. macOS may ask once per saved bank when switching identities.
 
 The sidebar switches between Overview, Transactions, Spending and Integrations. The first successful balance fetch opens Overview. Totals include each selected EUR cash account once. No investment holdings or manual entries are used.
 

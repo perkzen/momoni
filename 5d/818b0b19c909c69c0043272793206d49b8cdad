@@ -1,0 +1,80 @@
+apps/desktop/src/ui/insights.rs
+  s_eaf7a75e5b00ff::t_9f731d97d83be5 605
+  s_eaf7a75e5b00ff::t_d4a29cb71cfba2 15,34-44,70-73,88-89,101-151,497,514,519-520,529,568-574,612-623
+  s_eaf7a75e5b00ff::t_c9d4eb8b234225 515-518,546
+apps/desktop/src/ui/merchants.rs
+  s_eaf7a75e5b00ff::t_d4a29cb71cfba2 10-11,148,170-174,193-203,217-234,249-272,318,320,330,337,340-342
+  s_eaf7a75e5b00ff::t_7b0b95298f3452 235-248
+  s_eaf7a75e5b00ff::t_7806e5d1c2622c 343
+apps/desktop/src/ui/insights/spending/daily.rs
+  s_eaf7a75e5b00ff::t_c9d4eb8b234225 1,36-39,43-49,80-83,102,110,112
+apps/desktop/src/ui/insights/select.rs
+  s_eaf7a75e5b00ff::t_c9d4eb8b234225 275
+crates/core/src/lib.rs
+  s_eaf7a75e5b00ff::t_59495f9ac56f03 71-72
+crates/storage/src/lib.rs
+  s_eaf7a75e5b00ff::t_59495f9ac56f03 14,105,116,131,142-143
+apps/desktop/src/ui/insights/spending/scope.rs
+  s_eaf7a75e5b00ff::t_c9d4eb8b234225 1-310
+apps/desktop/src/ui/insights/spending/subscriptions.rs
+  s_eaf7a75e5b00ff::t_e5fd038fc1c007 84,92
+  s_eaf7a75e5b00ff::t_c9d4eb8b234225 1-83,85-91,93-251
+crates/core/src/insights.rs
+  s_eaf7a75e5b00ff::t_59495f9ac56f03 3-7,10-11,13-14,29-30,63-64,73,122,127-133,141,150,158-161,172-173,186-189,206,245,261,267
+crates/core/src/insights/flow.rs
+  s_eaf7a75e5b00ff::t_59495f9ac56f03 93
+apps/desktop/src/ui/insights/spending/sankey.rs
+  s_eaf7a75e5b00ff::t_0e342b55cc324c 279-282
+  s_eaf7a75e5b00ff::t_c9d4eb8b234225 1,3,50,53,58,94-95,97,99,103,161-169,229,237-240,252-253,277-278,284-285,292-307,353,368,396-401,427-428,432-437,439-440,459,516,519-527,529-535,537-539,541,544-545,561-573,575-579,641-642
+  s_eaf7a75e5b00ff::t_1b348de0415032 540
+  s_eaf7a75e5b00ff::t_7b0b95298f3452 639-640
+apps/desktop/src/ui/mod.rs
+  s_eaf7a75e5b00ff::t_d4a29cb71cfba2 115-117,167-173,184
+apps/desktop/src/ui/theme.rs
+  s_eaf7a75e5b00ff::t_d4a29cb71cfba2 33-57
+crates/integrations/src/enable_banking/transactions.rs
+  s_eaf7a75e5b00ff::t_59495f9ac56f03 14,19-33,83,184-195
+  s_eaf7a75e5b00ff::t_0897ac8677b408 196-197
+crates/core/src/insights/recurring.rs
+  s_eaf7a75e5b00ff::t_59495f9ac56f03 1-225,227-310
+  s_eaf7a75e5b00ff::t_9f731d97d83be5 226
+crates/storage/migrations/007_counterparty_bank.sql
+  s_eaf7a75e5b00ff::t_59495f9ac56f03 1-2
+docs/architecture.md
+  s_eaf7a75e5b00ff::t_8a9a06b28e65da 17-22
+apps/desktop/src/ui/screens/integrations.rs
+  s_eaf7a75e5b00ff::t_c9d4eb8b234225 52
+apps/desktop/src/ui/insights/spending.rs
+  s_eaf7a75e5b00ff::t_9f731d97d83be5 803,840
+  s_eaf7a75e5b00ff::t_c9d4eb8b234225 3-4,10-11,21-39,47,69,88-89,99,103-108,111-128,175,177,183-195,198,200-201,204-208,217,219,222-223,225,229-251,256-260,263,266-293,326,383,426,428-437,446-447,449,453-454,457-458,462-467,471,484-485,492,500-507,512,526-528,532-535,539-540,543-545,549-555,558-563,567,648-649,651,653-654,657,662,667,669-714,717,719-721,812-816
+crates/core/src/insights/payee.rs
+  s_eaf7a75e5b00ff::t_59495f9ac56f03 1-196
+crates/core/src/merchant.rs
+  s_eaf7a75e5b00ff::t_59495f9ac56f03 125-126
+crates/services/src/lib.rs
+  s_eaf7a75e5b00ff::t_9f731d97d83be5 7-10,839-842,847,852-898
+  s_eaf7a75e5b00ff::t_a9a944b0c1e2c8 374-416,418-429,433-439,451,457,460,463-465,473
+apps/desktop/src/main.rs
+  s_eaf7a75e5b00ff::t_d4a29cb71cfba2 233
+apps/desktop/src/ui/management.rs
+  s_eaf7a75e5b00ff::t_c9d4eb8b234225 89
+README.md
+  s_eaf7a75e5b00ff::t_8a9a06b28e65da 67
+  s_eaf7a75e5b00ff::t_7b0b95298f3452 59-63
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5d818b0b19c909c69c0043272793206d49b8cdad",
+  "prompts": {},
+  "sessions": {
+    "s_eaf7a75e5b00ff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7a2a3f89-a3a1-43e0-add3-7397d2feefbf",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

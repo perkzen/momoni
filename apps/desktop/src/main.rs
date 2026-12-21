@@ -8,6 +8,7 @@ use std::path::PathBuf;
 #[derive(Default)]
 struct Dashboard {
     icons: ui::ProviderIcons,
+    root_focus: Option<FocusHandle>,
     finance: Finance,
     overlay: Option<ui::BankOverlay>,
     startup_error: Option<&'static str>,
@@ -161,11 +162,22 @@ fn configured_key() -> Option<PathBuf> {
     keys.next().is_none().then_some(first)
 }
 
-actions!(momoni, [Quit, ToggleSidebar, DismissOverlay]);
+actions!(
+    momoni,
+    [
+        Quit,
+        ToggleSidebar,
+        DismissOverlay,
+        FocusNext,
+        FocusPrevious
+    ]
+);
 fn main() {
     gpui_platform::application().run(|cx| {
         cx.bind_keys([
             KeyBinding::new("escape", DismissOverlay, None),
+            KeyBinding::new("tab", FocusNext, None),
+            KeyBinding::new("shift-tab", FocusPrevious, None),
             KeyBinding::new("cmd-q", Quit, None),
             KeyBinding::new("cmd-b", ToggleSidebar, None),
         ]);

@@ -1,4 +1,6 @@
+mod select;
 mod spending;
+use select::Value;
 
 use super::{
     Page,
@@ -13,17 +15,10 @@ use momoni_core::{
     insights::{CATEGORIES, Entry},
 };
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum FilterMenu {
-    Account,
-    Month,
-    Category,
-}
-
 #[derive(Default)]
 pub(crate) struct Filters {
     spending: spending::State,
-    menu: Option<FilterMenu>,
+    menu: select::Menu,
     account: Option<(usize, usize)>,
     month: Option<NaiveDate>,
     query: String,
@@ -44,8 +39,17 @@ fn pill(t: Theme, active: bool, title: impl Into<SharedString>) -> Div {
         .child(title.into())
 }
 impl Filters {
+    pub(super) fn animating(&self) -> bool {
+        self.menu.running()
+    }
+    pub(super) fn close_menu(&mut self) -> bool {
+        let visible = self.menu.is_open() || self.menu.running();
+        self.menu.close(false);
+        visible
+    }
+
     pub(crate) fn dismiss(&mut self) {
-        self.menu = None;
+        self.menu.close(false);
         self.edit = None;
         self.spending.hover = None;
     }
@@ -75,38 +79,6 @@ impl Filters {
     }
 }
 impl Dashboard {
-    fn filter_button(
-        &self,
-        t: Theme,
-        menu: FilterMenu,
-        label: String,
-        active: bool,
-        cx: &mut Context<Self>,
-    ) -> Stateful<Div> {
-        let open = self.filters.menu == Some(menu);
-        row()
-            .id(("filter", menu as usize))
-            .px_3()
-            .h(px(38.))
-            .gap_2()
-            .cursor_pointer()
-            .rounded(px(9.))
-            .border_1()
-            .border_color(rgb(if open { t.muted } else { t.rule }))
-            .bg(rgb(if active || open { t.active } else { t.paper }))
-            .hover(|r| r.bg(rgb(t.rail)))
-            .text_size(px(13.))
-            .font_weight(FontWeight::MEDIUM)
-            .child(label)
-            .child(self.icons.marks.symbol("Chevron", 14.))
-            .on_click(cx.listener(move |this, _, window, cx| {
-                window.blur(cx);
-                this.filters.menu = (!open).then_some(menu);
-                this.filters.edit = None;
-                cx.notify()
-            }))
-    }
-
     pub(super) fn insights(&mut self, t: Theme, window: &Window, cx: &mut Context<Self>) -> Div {
         let spending = self.page == Page::Spending;
         let today = Local::now().date_naive();
@@ -211,61 +183,35 @@ impl Dashboard {
         {
             self.filters.account = None
         }
-        let account_title = banks
-            .iter()
-            .find(|(i, j, _)| self.filters.account == Some((*i, *j)))
-            .map(|(_, _, name)| name.clone())
-            .unwrap_or("All accounts".into());
-        let mut accounts = row().mt_3().flex_wrap().gap_2();
-        for (index, (id, name)) in std::iter::once((None, "All accounts".to_string()))
-            .chain(banks.into_iter().map(|(i, j, name)| (Some((i, j)), name)))
-            .enumerate()
-        {
-            accounts = accounts.child(
-                pill(t, self.filters.account == id, name)
-                    .id(("account", index))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.filters.reset_scope();
-                        this.filters.account = id;
-                        cx.notify()
-                    })),
-            );
-        }
-        let mut months = row().mt_3().gap_2().flex_wrap();
-        for k in 0..=4 {
-            let d = if k == 0 {
-                if spending {
-                    continue;
-                }
-                None
-            } else {
-                Some(current - Months::new(k - 1))
-            };
-            if d.is_some_and(|date| date < start.with_day(1).unwrap()) {
-                continue;
-            }
-            let label = d
-                .map(|date| date.format("%b %Y").to_string())
-                .unwrap_or("90 days".into());
-            months = months.child(
-                pill(
-                    t,
-                    if spending {
-                        d == Some(month)
-                    } else {
-                        self.filters.month == d
-                    },
-                    label,
+        let accounts = self.filter_select(
+            t,
+            Value::Account(self.filters.account),
+            std::iter::once((Value::Account(None), "All accounts".into()))
+                .chain(
+                    banks
+                        .into_iter()
+                        .map(|(i, slot, name)| (Value::Account(Some((i, slot))), name)),
                 )
-                .id(("month", k as usize))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.filters.reset_scope();
-                    this.filters.month = d;
-                    cx.notify()
-                })),
-            );
+                .collect(),
+            cx,
+        );
+        let mut periods = Vec::new();
+        if !spending {
+            periods.push((Value::Month(None), "90 days".to_string()));
         }
-
+        for k in 0..4 {
+            let date = current - Months::new(k);
+            if date < start.with_day(1).unwrap() {
+                break;
+            }
+            periods.push((Value::Month(Some(date)), date.format("%B %Y").to_string()));
+        }
+        let selected = if spending {
+            Some(month)
+        } else {
+            self.filters.month
+        };
+        let months = self.filter_select(t, Value::Month(selected), periods, cx);
         let rows = self
             .finance
             .entries()
@@ -277,31 +223,13 @@ impl Dashboard {
             })
             .collect::<Vec<_>>();
         if spending {
-            let mut header = row().justify_between().child(heading("Spending")).child(
-                row()
-                    .gap_2()
-                    .child(self.filter_button(
-                        t,
-                        FilterMenu::Account,
-                        account_title,
-                        self.filters.account.is_some(),
-                        cx,
-                    ))
-                    .child(self.filter_button(
-                        t,
-                        FilterMenu::Month,
-                        month.format("%b %Y").to_string(),
-                        false,
-                        cx,
-                    )),
-            );
-            header = header.flex_wrap().gap_2();
-            let header = div().child(header).child(page);
-            let page = match self.filters.menu {
-                Some(FilterMenu::Account) => header.child(accounts.justify_end()),
-                Some(FilterMenu::Month) => header.child(months.justify_end()),
-                _ => header,
-            };
+            let header = row()
+                .justify_between()
+                .flex_wrap()
+                .gap_2()
+                .child(heading("Spending"))
+                .child(row().gap_2().child(accounts).child(months));
+            let page = div().child(header).child(page);
             return self.report(
                 page,
                 t,
@@ -324,6 +252,7 @@ impl Dashboard {
         let search = row()
             .id("search")
             .track_focus(&focus)
+            .tab_stop(true)
             .flex_1()
             .min_w_0()
             .cursor_text()
@@ -351,7 +280,7 @@ impl Dashboard {
                 r.child(div().w(px(1.)).h(px(16.)).ml_1().bg(rgb(t.ink)))
             })
             .on_click(cx.listener(move |this, _, w, cx| {
-                this.filters.menu = None;
+                this.filters.menu.close(false);
                 focus.focus(w, cx);
                 cx.notify()
             }))
@@ -379,12 +308,24 @@ impl Dashboard {
                 this.filters.edit = None;
                 cx.notify()
             }));
-        let month_title = self
-            .filters
-            .month
-            .map(|date| date.format("%b %Y").to_string())
-            .unwrap_or("90 days".into());
-        let mut tools = row()
+        let categories = self.filter_select(
+            t,
+            Value::Category(
+                CATEGORIES
+                    .iter()
+                    .copied()
+                    .find(|c| Some(*c) == self.filters.category.as_deref()),
+            ),
+            std::iter::once((Value::Category(None), "All categories".into()))
+                .chain(
+                    CATEGORIES
+                        .iter()
+                        .map(|&name| (Value::Category(Some(name)), name.to_owned())),
+                )
+                .collect(),
+            cx,
+        );
+        let tools = row()
             .mt_6()
             .gap_2()
             .child(search)
@@ -402,22 +343,7 @@ impl Dashboard {
                         })),
                 )
             });
-        for (menu, label, active) in [
-            (
-                FilterMenu::Account,
-                account_title,
-                self.filters.account.is_some(),
-            ),
-            (FilterMenu::Month, month_title, self.filters.month.is_some()),
-            (
-                FilterMenu::Category,
-                self.filters.category.clone().unwrap_or("Category".into()),
-                self.filters.category.is_some(),
-            ),
-        ] {
-            tools = tools.child(self.filter_button(t, menu, label, active, cx));
-        }
-        page = page.child(tools);
+        page = page.child(tools.child(accounts).child(months).child(categories));
         if let Some(scope) = &self.filters.spending.selection {
             page = page.child(
                 row().mt_3().child(
@@ -439,33 +365,6 @@ impl Dashboard {
                         })),
                 ),
             );
-        }
-        if let Some(menu) = self.filters.menu {
-            let choices = match menu {
-                FilterMenu::Account => accounts,
-                FilterMenu::Month => months,
-                FilterMenu::Category => row().flex_wrap().mt_3().gap_2().children(
-                    std::iter::once(None)
-                        .chain(CATEGORIES.iter().copied().map(Some))
-                        .enumerate()
-                        .map(|(i, cat)| {
-                            pill(
-                                t,
-                                self.filters.category.as_deref() == cat,
-                                cat.unwrap_or("All categories"),
-                            )
-                            .id(("category-filter", i))
-                            .on_click(cx.listener(
-                                move |this, _, _, cx| {
-                                    this.filters.reset_scope();
-                                    this.filters.category = cat.map(str::to_owned);
-                                    cx.notify()
-                                },
-                            ))
-                        }),
-                ),
-            };
-            page = page.child(choices)
         }
         if let Some(e) = self.filters.error {
             page = page.child(t.caption(e))
@@ -566,7 +465,7 @@ impl Dashboard {
                     )
                     .on_click(cx.listener(move |this, _, w, cx| {
                         w.blur(cx);
-                        this.filters.menu = None;
+                        this.filters.menu.close(false);
                         this.filters.edit = (!editing).then(|| id.clone());
                         this.filters.error = None;
                         cx.notify()

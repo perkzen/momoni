@@ -35,6 +35,13 @@ use theme::Theme;
 impl Render for Dashboard {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.icons.prepare(window.scale_factor(), cx);
+        // Keep Tab dispatch on the dashboard even before the first click and
+        // after the focused page or search field goes away.
+        let root_focus = self.root_focus.get_or_insert_with(|| cx.focus_handle());
+        if window.focused(cx).is_none() {
+            root_focus.focus(window, cx);
+        }
+        let root_focus = root_focus.clone();
         let t = Theme::new(matches!(
             window.appearance(),
             WindowAppearance::Dark | WindowAppearance::VibrantDark
@@ -63,6 +70,7 @@ impl Render for Dashboard {
             || p < 1.
             || self.sidebar_width.running()
             || self.highlight.running()
+            || self.filters.animating()
             || self.hover.iter().any(Motion::running)
         {
             window.request_animation_frame();
@@ -77,12 +85,25 @@ impl Render for Dashboard {
             }
         };
         div()
+            .id("dashboard")
+            .track_focus(&root_focus)
+            .tab_stop(false)
             .size_full()
             .relative()
             .flex()
             .bg(rgb(t.paper))
             .text_color(rgb(t.ink))
             .text_size(px(15.))
+            .on_action(cx.listener(|this, _: &crate::FocusNext, window, cx| {
+                this.filters.close_menu();
+                window.focus_next(cx);
+                cx.notify();
+            }))
+            .on_action(cx.listener(|this, _: &crate::FocusPrevious, window, cx| {
+                this.filters.close_menu();
+                window.focus_prev(cx);
+                cx.notify();
+            }))
             .child(self.sidebar(t, cx))
             .child(
                 div()
@@ -91,6 +112,11 @@ impl Render for Dashboard {
                     .h_full()
                     .id(("page", self.page as usize))
                     .overflow_y_scroll()
+                    .on_scroll(cx.listener(|this, _, _, cx| {
+                        if this.filters.close_menu() {
+                            cx.notify();
+                        }
+                    }))
                     .child(
                         div().flex().justify_center().p(px(42.)).child(
                             div()

@@ -132,7 +132,16 @@ impl Marks {
             "gymshark",
             "zara"
         );
-        for &name in CATEGORIES.iter().chain([&"Search", &"Chevron", &"ATM"]) {
+        for &name in CATEGORIES.iter().chain([
+            &"Search",
+            &"Chevron",
+            &"ChevronUp",
+            &"Wallet",
+            &"Calendar",
+            &"Tags",
+            &"Check",
+            &"ATM",
+        ]) {
             let path = match name {
                 "Groceries" => "M3 9h18l-2 11H5z M7 9l3-6 M17 9l-3-6 M9 13v3 M15 13v3",
                 "Dining" => "M4 3v5q0 3 3 3t3-3V3 M7 3v18 M19 21V3q-5 3-5 11h5",
@@ -158,6 +167,15 @@ impl Marks {
                 "Refund" => "M9 5L3 11l6 6 M3 11h12a5 5 0 0 1 0 10h-2",
                 "Search" => "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6",
                 "Chevron" => "M6 9l6 6 6-6",
+                "ChevronUp" => "M6 15l6-6 6 6",
+                "Check" => "M4 12l5 5L20 6",
+                "Wallet" => {
+                    "M4 7h15a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h12v4 M21 12h-5a2 2 0 0 0 0 4h5 M16 14h.1"
+                }
+                "Calendar" => {
+                    "M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2 M3 10h18 M8 3v4 M16 3v4"
+                }
+                "Tags" => "M3 3h9l9 9-9 9-9-9Z M8 7a1 1 0 1 0 0 2 1 1 0 0 0 0-2",
                 _ => "M5 5h14q2 0 2 2v10q0 2-2 2H5q-2 0-2-2V7q0-2 2-2 M3 10h18 M7 15h3",
             };
             let svg = format!(

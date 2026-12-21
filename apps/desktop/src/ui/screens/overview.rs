@@ -13,6 +13,7 @@ use momoni_core::{euro, insights::pretty};
 use std::{cell::Cell, rc::Rc};
 
 const RECENT: usize = 6;
+const TOP: usize = 3;
 const SHORT: usize = 30;
 /// A line needs a couple of weeks before it says anything.
 const MINIMUM: usize = 14;
@@ -22,6 +23,8 @@ pub(crate) struct Overview {
     /// Zero for 30 days, one for the whole history.
     range: Motion,
     hover: Option<usize>,
+    /// The part of this month's spending under the pointer, in bar order.
+    part: Option<usize>,
     bounds: Rc<Cell<Bounds<Pixels>>>,
     report: Option<Rc<Report>>,
     trades: usize,
@@ -33,6 +36,7 @@ impl Overview {
     }
     pub(in crate::ui) fn clear_hover(&mut self) {
         self.hover = None;
+        self.part = None;
     }
 }
 
@@ -96,7 +100,7 @@ fn list_row(id: impl Into<ElementId>, t: Theme) -> Stateful<Div> {
         .gap_3()
         .rounded(px(11.))
         .cursor_pointer()
-        .hover(|r| r.bg(rgb(t.ink).alpha(0.05)))
+        .hover(|r| r.bg(rgb(t.ink).alpha(0.07)))
         .active(|r| r.opacity(0.8))
 }
 
@@ -159,7 +163,7 @@ impl Dashboard {
             glance: Glance::new(&rows, today),
             recent,
         });
-        self.overview.hover = None;
+        self.overview.clear_hover();
         self.overview.report = Some(report.clone());
         report
     }
@@ -399,7 +403,39 @@ impl Dashboard {
         out
     }
 
+    fn hover_part(&mut self, part: usize, over: bool, cx: &mut Context<Self>) {
+        let next = over.then_some(part);
+        // Leaving one part must not clear the one just entered.
+        if self.overview.part != next && (over || self.overview.part == Some(part)) {
+            self.overview.part = next;
+            cx.notify();
+        }
+    }
+
     fn this_month(&self, data: &Glance, t: Theme, cx: &mut Context<Self>) -> Div {
+        let top = &data.categories[..data.categories.len().min(TOP)];
+        let rest = data.spent - top.iter().map(|(_, cents)| cents).sum::<i128>();
+        let share = |cents: i128| cents as f32 / data.spent.max(1) as f32;
+        let mut parts = top
+            .iter()
+            .map(|(name, cents)| (Some(name.clone()), *cents, rgb(t.category(name))))
+            .collect::<Vec<_>>();
+        if rest > 0 {
+            let quiet = if t.light() { 0xd6d6d8 } else { 0x37373a };
+            parts.push((None, rest, rgb(quiet)));
+        }
+        let hovered = self.overview.part.filter(|i| *i < parts.len());
+        let note = match hovered.map(|i| &parts[i]) {
+            Some((name, cents, _)) => {
+                let name = match name {
+                    Some(name) => pretty(name).into_owned(),
+                    None => "Everything else".into(),
+                };
+                let percent = (share(*cents) * 100.).round();
+                row().child(t.caption(format!("{name}  ·  {percent}% of the month")))
+            }
+            None => change_note(t, data.change, data.period.clone()),
+        };
         let head = div()
             .px(px(12.))
             .pt(px(10.))
@@ -417,35 +453,51 @@ impl Dashboard {
                     .mt_1()
                     .flex_wrap()
                     .gap_x_3()
-                    .child(figure(t, money(data.spent), 26.))
-                    .child(change_note(t, data.change, data.period.clone())),
+                    .child(figure(
+                        t,
+                        money(hovered.map_or(data.spent, |i| parts[i].1)),
+                        26.,
+                    ))
+                    .child(note),
             );
         let out = card(t).p(px(6.)).pb(px(8.)).child(head);
         if data.spent == 0 {
             return out.child(t.caption("No spending yet").px(px(12.)).py_4());
         }
-        let top = &data.categories[..data.categories.len().min(3)];
-        let rest = data.spent - top.iter().map(|(_, cents)| cents).sum::<i128>();
-        let share = |cents: i128| cents as f32 / data.spent as f32;
+        let last = parts.len() - 1;
         out.child(
             row()
                 .mx(px(12.))
-                .mt_3()
-                .mb_2()
-                .h(px(6.))
-                .gap(px(2.))
+                .mt(px(5.))
+                .mb(px(1.))
                 .children(
-                    top.iter()
-                        .map(|(name, cents)| (share(*cents), rgb(t.category(name))))
-                        .chain((rest > 0).then(|| (share(rest), rgb(t.ink).alpha(0.13))))
-                        .map(|(share, color)| {
-                            div()
-                                .h_full()
-                                .min_w(px(3.))
-                                .flex_basis(relative(share))
+                    parts
+                        .into_iter()
+                        .enumerate()
+                        .map(|(i, (category, cents, color))| {
+                            // The target is taller than the bar and leaves no gap to fall into.
+                            row()
+                                .id(("month-part", i))
+                                .h(px(20.))
+                                .min_w(px(5.))
+                                .flex_basis(relative(share(cents)))
                                 .flex_shrink(1.)
-                                .rounded(px(2.))
-                                .bg(color)
+                                .when(i < last, |d| d.pr(px(2.)))
+                                .cursor_pointer()
+                                .child(
+                                    div()
+                                        .w_full()
+                                        .h(px(if hovered == Some(i) { 10. } else { 6. }))
+                                        .rounded(px(if hovered == Some(i) { 3. } else { 2. }))
+                                        .bg(color)
+                                        .when(hovered.is_some_and(|h| h != i), |d| d.opacity(0.35)),
+                                )
+                                .on_hover(cx.listener(move |this, over: &bool, _, cx| {
+                                    this.hover_part(i, *over, cx)
+                                }))
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.open_spending(category.clone(), cx)
+                                }))
                         }),
                 ),
         )
@@ -454,6 +506,7 @@ impl Dashboard {
             list_row(("top-category", i), t)
                 .h(px(36.))
                 .px(px(12.))
+                .when(hovered == Some(i), |r| r.bg(rgb(t.ink).alpha(0.07)))
                 .child(self.icons.marks.badge(name, t, 24.))
                 .child(
                     div()
@@ -463,6 +516,9 @@ impl Dashboard {
                         .child(pretty(name).into_owned()),
                 )
                 .child(div().font_weight(FontWeight::MEDIUM).child(money(*cents)))
+                .on_hover(
+                    cx.listener(move |this, over: &bool, _, cx| this.hover_part(i, *over, cx)),
+                )
                 .on_click(
                     cx.listener(move |this, _, _, cx| {
                         this.open_spending(Some(category.clone()), cx)

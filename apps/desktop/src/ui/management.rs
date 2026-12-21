@@ -50,59 +50,70 @@ impl Dashboard {
             BankOverlay::Menu(index, point) => {
                 let i = *index;
                 let viewport = window.viewport_size();
-                let top = if point.y + px(150.) > viewport.height {
-                    point.y - px(144.)
+                let top = if point.y + px(196.) > viewport.height {
+                    point.y - px(185.)
                 } else {
                     point.y + px(18.)
                 };
-                let left = (point.x - px(168.)).clamp(px(8.), viewport.width - px(192.));
+                let left = (point.x - px(195.)).clamp(px(8.), viewport.width - px(220.));
                 let menu = panel
                     .absolute()
                     .top(top.max(px(8.)))
                     .left(left)
-                    .w(px(184.))
+                    .w(px(212.))
                     .p(px(5.))
                     .children(
-                        ["Manage accounts", "Refresh", "Disconnect"]
-                            .into_iter()
-                            .enumerate()
-                            .map(|(index, name)| {
-                                div()
-                                    .id(("bank-action", index))
-                                    .cursor_pointer()
-                                    .rounded(px(8.))
-                                    .text_size(px(14.))
-                                    .px_3()
-                                    .py_2()
-                                    .hover(|s| s.bg(rgb(t.active)))
-                                    .when(index == 2, |d| {
-                                        d.text_color(rgb(if t.paper == 0xffffff {
-                                            0xbd3535
-                                        } else {
-                                            0xff8585
-                                        }))
-                                    })
-                                    .child(name)
-                                    .on_click(cx.listener(move |this, _, window, cx| {
-                                        this.overlay = None;
-                                        match index {
-                                            0 => {
-                                                this.overlay = Some(BankOverlay::Manage {
-                                                    bank: i,
-                                                    hidden: this.finance.connections()[i]
-                                                        .accounts
-                                                        .iter()
-                                                        .map(|a| a.hidden)
-                                                        .collect(),
-                                                    error: None,
-                                                })
-                                            }
-                                            1 => this.connect(i, cx),
-                                            _ => this.confirm_disconnect(i, window, cx),
-                                        }
-                                        cx.notify();
+                        [
+                            "Manage accounts",
+                            "Refresh",
+                            if self.finance.connections()[i].transactions_enabled {
+                                "Renew access"
+                            } else {
+                                "Enable transactions"
+                            },
+                            "Disconnect",
+                        ]
+                        .into_iter()
+                        .enumerate()
+                        .filter(move |(n, _)| *n != 2 || matches!(BANKS[i].id, "otp" | "revolut"))
+                        .map(|(index, name)| {
+                            div()
+                                .id(("bank-action", index))
+                                .cursor_pointer()
+                                .rounded(px(8.))
+                                .text_size(px(14.))
+                                .px_3()
+                                .py_2()
+                                .hover(|s| s.bg(rgb(t.active)))
+                                .when(index == 3, |d| {
+                                    d.text_color(rgb(if t.paper == 0xffffff {
+                                        0xbd3535
+                                    } else {
+                                        0xff8585
                                     }))
-                            }),
+                                })
+                                .child(name)
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    this.overlay = None;
+                                    match index {
+                                        0 => {
+                                            this.overlay = Some(BankOverlay::Manage {
+                                                bank: i,
+                                                hidden: this.finance.connections()[i]
+                                                    .accounts
+                                                    .iter()
+                                                    .map(|a| a.hidden)
+                                                    .collect(),
+                                                error: None,
+                                            })
+                                        }
+                                        1 => this.connect(i, cx),
+                                        2 => this.confirm_transactions(i, window, cx),
+                                        _ => this.confirm_disconnect(i, window, cx),
+                                    }
+                                    cx.notify();
+                                }))
+                        }),
                     );
                 root.child(backdrop).child(menu)
             }
@@ -185,6 +196,23 @@ impl Dashboard {
                 root.child(backdrop.bg(rgba(0x00000080))).child(dialog)
             }
         }
+    }
+
+    fn confirm_transactions(&self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let answer=window.prompt(PromptLevel::Info,
+            &format!("Sync {} transactions?",BANKS[i].name),
+            Some("Approve the same accounts at your bank. Momoni will read balances and up to 90 days of booked EUR transactions, including hidden accounts. History is saved locally without encryption. Your bank may replace the previous consent."),
+            &["Cancel","Continue"],cx);
+        cx.spawn(async move |this, cx| {
+            if let Ok(1) = answer.await {
+                let _ = this.update(cx, |this, cx| {
+                    if let Some(job) = this.finance.upgrade_transactions(i) {
+                        this.run_job(i, job, cx)
+                    }
+                });
+            }
+        })
+        .detach();
     }
 
     fn confirm_disconnect(&self, i: usize, window: &mut Window, cx: &mut Context<Self>) {

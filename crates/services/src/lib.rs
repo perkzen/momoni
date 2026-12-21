@@ -15,6 +15,7 @@ pub struct Connection {
     handles: Vec<Choice>,
     pub accounts: Vec<AccountSnapshot>,
     pub busy: bool,
+    pub transactions_enabled: bool,
     pub message: Option<&'static str>,
 }
 
@@ -92,7 +93,7 @@ pub enum Effect {
 enum Request {
     Direct(TradeLogin),
     Start(&'static Integration),
-    Exchange(Box<dyn Authorization>, String),
+    Exchange(Box<dyn Authorization>, String, Vec<String>),
     Restore(&'static Integration, Vec<String>),
     Refresh(Vec<Choice>),
 }
@@ -109,7 +110,31 @@ enum Step {
     Choose(Vec<Choice>),
     Open(Box<dyn Authorization>, String),
     Read(Vec<Choice>, Vec<Result<Balance>>),
+    Renewed(Vec<Choice>, Vec<Result<Balance>>),
     Cancel,
+}
+
+// Session UIDs can change on reauthorization. Restore the user's existing slot
+// order only when the displayed account labels match unambiguously.
+fn align_accounts(mut shared: Vec<Choice>, labels: &[String]) -> Result<Vec<Choice>> {
+    let error = "Approve the same accounts as before. Saved accounts were kept.";
+    labels
+        .iter()
+        .map(|label| {
+            let (_, suffix) = label.split_once("•••• ").ok_or(error)?;
+            if suffix.len() != 4
+                || shared
+                    .iter()
+                    .filter(|c| c.label.contains(&format!("•••• {suffix}")))
+                    .count()
+                    != 1
+            {
+                return Err(error);
+            }
+            let i = shared.iter().position(|c| &c.label == label).ok_or(error)?;
+            Ok(shared.remove(i))
+        })
+        .collect()
 }
 
 impl Job {
@@ -128,6 +153,7 @@ impl Job {
     }
 
     fn execute(self, key: Option<PathBuf>) -> Result<Step> {
+        let renewal = matches!(&self.request, Request::Exchange(_,_,labels) if !labels.is_empty());
         let mut accounts = match self.request {
             Request::Direct(login) => vec![login.authorize()?],
             Request::Start(bank) => {
@@ -137,15 +163,19 @@ impl Job {
                 let (pending, url) = (bank.provider.start)(&path, bank)?;
                 return Ok(Step::Open(pending, url));
             }
-            Request::Exchange(pending, code) => {
+            Request::Exchange(pending, code, labels) => {
                 let choices = pending.exchange(code)?;
-                if choices.len() > 1 {
-                    return Ok(Step::Choose(choices));
+                if !labels.is_empty() {
+                    align_accounts(choices, &labels)?
+                } else {
+                    if choices.len() > 1 {
+                        return Ok(Step::Choose(choices));
+                    }
+                    if choices.is_empty() {
+                        return Err("No accounts shared.");
+                    }
+                    choices
                 }
-                if choices.is_empty() {
-                    return Err("No accounts shared.");
-                }
-                choices
             }
             Request::Restore(bank, labels) => session::restore(bank, &labels)?,
             Request::Refresh(account) => account,
@@ -154,7 +184,11 @@ impl Job {
             .iter_mut()
             .map(|choice| choice.account.read())
             .collect();
-        Ok(Step::Read(accounts, results))
+        if renewal {
+            Ok(Step::Renewed(accounts, results))
+        } else {
+            Ok(Step::Read(accounts, results))
+        }
     }
 }
 
@@ -232,10 +266,28 @@ impl Finance {
     pub fn scheduled_activity(&mut self) -> Option<Job> {
         let index = self.links.iter().position(|link| {
             !link.busy
+                && !link.pending()
+                && !link.transactions_enabled
                 && link.status() == ConnectionStatus::Connected
                 && link.handles.iter().any(|h| h.account.activity().is_some())
         })?;
         self.prepare(index, None)
+    }
+
+    pub fn scheduled_banks(&mut self) -> Vec<Job> {
+        (0..self.links.len())
+            .filter_map(|index| {
+                let link = &self.links[index];
+                if !link.transactions_enabled
+                    || link.pending()
+                    || link.busy
+                    || link.status() == ConnectionStatus::Reconnect
+                {
+                    return None;
+                }
+                self.prepare(index, None)
+            })
+            .collect()
     }
 
     pub fn connections(&self) -> &[Connection] {
@@ -340,6 +392,30 @@ impl Finance {
         }
     }
 
+    pub fn upgrade_transactions(&mut self, index: usize) -> Option<Job> {
+        let link = self.links.get_mut(index)?;
+        let bank = &self.banks[index];
+        if !matches!(bank.id, "otp" | "revolut") || !link.linked() || link.busy || link.pending() {
+            return None;
+        }
+        link.busy = true;
+        link.message = None;
+        Some(Job {
+            index,
+            request: Request::Start(bank),
+        })
+    }
+
+    pub fn cancel_authorization(&mut self, index: usize) {
+        if let Some(link) = self.links.get_mut(index)
+            && !link.busy
+        {
+            link.pending = None;
+            link.choices.clear();
+            link.message = None;
+        }
+    }
+
     pub fn prepare(&mut self, index: usize, callback: Option<&str>) -> Option<Job> {
         let link = self.links.get_mut(index)?;
         if link.busy || !link.choices.is_empty() {
@@ -348,7 +424,11 @@ impl Finance {
         link.message = None;
         let request = if let Some(pending) = link.pending.take() {
             match pending.code(callback.unwrap_or_default()) {
-                Ok(code) => Request::Exchange(pending, code),
+                Ok(code) => Request::Exchange(
+                    pending,
+                    code,
+                    link.accounts.iter().map(|a| a.label.clone()).collect(),
+                ),
                 Err(message) => {
                     link.message = Some(message);
                     link.pending = Some(pending);
@@ -373,14 +453,22 @@ impl Finance {
         let index = completion.index;
         let link = &mut self.links[index];
         link.busy = false;
+        let renewal = matches!(&completion.result, Ok(Step::Renewed(..)));
         match completion.result {
             Ok(Step::Choose(choices)) => link.choices = choices,
             Ok(Step::Open(pending, url)) => {
                 link.pending = Some(pending);
                 return Effect::OpenBrowser(url);
             }
-            Ok(Step::Read(handles, results)) => {
-                let direct = handles.iter().any(|h| h.account.activity().is_some());
+            Ok(Step::Read(handles, results) | Step::Renewed(handles, results)) => {
+                let enabled = handles.iter().all(|h| h.account.transaction_access());
+                let direct = !enabled && handles.iter().any(|h| h.account.activity().is_some());
+                if renewal && self.persistent {
+                    if let Err(e) = session::save(self.banks[index].id, &handles) {
+                        link.message = Some(e);
+                        return Effect::None;
+                    }
+                }
                 if direct {
                     if let Some(error) = results.iter().find_map(|r| r.as_ref().err()) {
                         link.message = Some(*error);
@@ -417,6 +505,7 @@ impl Finance {
                         })
                         .collect();
                 }
+                link.transactions_enabled = enabled;
                 link.handles = handles;
                 return self.update_balances(index, results);
             }
@@ -447,7 +536,13 @@ impl Finance {
                     snapshot.updated_at = Some(observed_at);
                     snapshot.balance = Some(balance);
                     snapshot.cached = false;
-                    snapshot.error = None;
+                    snapshot.error = link
+                        .handles
+                        .get(slot)
+                        .and_then(|h| h.account.activity_error());
+                    if let Some(error) = snapshot.error {
+                        link.message = Some(error);
+                    }
                     updated = true;
                 }
                 Err(message) => {
@@ -632,6 +727,85 @@ mod tests {
         });
         session
     }
+    #[test]
+    fn upgrade_preserves_slot_order_and_rejects_ambiguous_suffixes() {
+        let mut session = with_choices();
+        let mut choices = std::mem::take(&mut session.links[0].choices);
+        let labels = [
+            "Current · EUR · •••• 1111".to_string(),
+            "Current · EUR · •••• 2222".to_string(),
+        ];
+        choices[0].label = labels[1].clone();
+        choices[1].label = labels[0].clone();
+        let mut aligned = align_accounts(choices, &labels).unwrap();
+        assert_eq!(aligned[0].account.read().unwrap().cents, 120);
+        aligned[1].label = format!("{} (#2)", labels[0]);
+        assert!(align_accounts(aligned, &labels[..1]).is_err());
+    }
+    #[test]
+    fn cancelled_upgrade_keeps_balances_and_visibility() {
+        let mut session = with_choices();
+        let job = session.choose(0, &[0, 1].into()).unwrap();
+        session.finish(job.run(None));
+        session.set_hidden(0, &[true, false]).unwrap();
+        let job = session.upgrade_transactions(0).unwrap();
+        session.finish(job.run(None));
+        session.cancel_authorization(0);
+        assert_eq!(session.total_cents(), Some(120));
+        assert_eq!(session.links[0].handles.len(), 2);
+        assert!(session.scheduled_banks().is_empty());
+    }
+    #[test]
+    fn enabled_banks_schedule_independently_and_retain_previous_history_on_failure() {
+        struct Source(bool, Vec<momoni_core::Activity>);
+        impl CashAccount for Source {
+            fn read(&mut self) -> Result<Balance> {
+                self.0 = true;
+                balance(222)
+            }
+            fn transaction_access(&self) -> bool {
+                true
+            }
+            fn activity(&self) -> Option<&[momoni_core::Activity]> {
+                (!self.0).then_some(&self.1)
+            }
+            fn activity_error(&self) -> Option<&'static str> {
+                self.0.then_some("History unavailable")
+            }
+        }
+        let mut session = Finance::default();
+        for index in 0..2 {
+            let row = momoni_core::Activity {
+                id: "1".into(),
+                timestamp: 1,
+                title: "Coffee".into(),
+                kind: "Debit".into(),
+                cents: -100,
+                settled: true,
+            };
+            let choice = Choice {
+                label: "Personal".into(),
+                account: Box::new(Source(false, vec![row])),
+            };
+            session.finish(Completion {
+                index,
+                result: Ok(Step::Read(vec![choice], vec![balance(50)])),
+            });
+        }
+        assert!(session.scheduled_activity().is_none());
+        let jobs = session.scheduled_banks();
+        assert_eq!(jobs.len(), 2);
+        assert!(session.scheduled_banks().is_empty());
+        for job in jobs {
+            session.finish(job.run(None));
+        }
+        assert_eq!(session.total_cents(), Some(444));
+        for link in &session.links[..2] {
+            assert_eq!(link.accounts[0].activity.len(), 1);
+            assert_eq!(link.message, Some("History unavailable"));
+        }
+    }
+
     #[test]
     fn reads_only_the_selected_account() {
         let mut session = with_choices();

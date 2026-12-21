@@ -13,6 +13,7 @@ struct Dashboard {
     startup_error: Option<&'static str>,
     receiver: Option<Task<()>>,
     overview: bool,
+    activity_limit: usize,
     direct_login: bool,
     selected_accounts: std::collections::BTreeSet<usize>,
     connecting: Option<(usize, std::time::Instant)>,
@@ -27,20 +28,25 @@ struct Dashboard {
 impl Dashboard {
     fn check_connections(&mut self, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
+            let mut tick = 0;
             loop {
                 cx.background_executor()
                     .timer(std::time::Duration::from_secs(1800))
                     .await;
-                let Ok(job) = this.update(cx, |this, cx| {
-                    let job = this.finance.scheduled_activity();
-                    if job.is_some() {
+                tick = (tick + 1) % 12;
+                let Ok(jobs) = this.update(cx, |this, cx| {
+                    let mut jobs: Vec<_> = this.finance.scheduled_activity().into_iter().collect();
+                    if tick == 0 {
+                        jobs.extend(this.finance.scheduled_banks());
+                    }
+                    if !jobs.is_empty() {
                         cx.notify()
                     }
-                    job
+                    jobs
                 }) else {
                     break;
                 };
-                if let Some(job) = job {
+                for job in jobs {
                     let result = cx
                         .background_executor()
                         .spawn(async move { job.run(None) })

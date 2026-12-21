@@ -122,11 +122,97 @@ impl Dashboard {
             }
         }
         page = page.child(row().mt_5().child(manage.child("Manage accounts")));
+        let mut history = Vec::new();
+        let mut enabled = false;
+        let mut stale = false;
+        for (i, link) in self.finance.connections().iter().enumerate() {
+            if !matches!(BANKS[i].id, "otp" | "revolut") {
+                continue;
+            }
+            for account in link.accounts.iter().filter(|a| !a.hidden) {
+                enabled |= link.transactions_enabled || !account.activity.is_empty();
+                stale |= (account.cached || link.message.is_some() || account.error.is_some())
+                    && (link.transactions_enabled || !account.activity.is_empty());
+                history.extend(account.activity.iter().map(|item| (i, account, item)));
+            }
+        }
+        if enabled {
+            history.sort_by_key(|(_, _, item)| std::cmp::Reverse(item.timestamp));
+            let limit = self.activity_limit.max(10);
+            page = page.child(
+                row()
+                    .mt_9()
+                    .justify_between()
+                    .child(section("Transactions", t))
+                    .child(t.caption(if stale {
+                        "Last saved activity"
+                    } else {
+                        "Booked · Last 90 days"
+                    })),
+            );
+            if history.is_empty() {
+                page = page.child(
+                    t.caption(if stale {
+                        "Transaction history unavailable"
+                    } else {
+                        "No booked EUR transactions"
+                    })
+                    .mt_4(),
+                );
+            }
+            for &(i, account, item) in history.iter().take(limit) {
+                let date = DateTime::from_timestamp(item.timestamp, 0)
+                    .map(|d| d.format("%d %b").to_string())
+                    .unwrap_or_default();
+                let amount = if item.cents > 0 {
+                    format!("+{}", euro(item.cents))
+                } else {
+                    euro(item.cents)
+                };
+                page = page.child(
+                    row()
+                        .h(px(64.))
+                        .gap_4()
+                        .border_b_1()
+                        .border_color(rgb(t.rule))
+                        .child(self.icons.tile_size(i, 32.))
+                        .child(
+                            div()
+                                .min_w_0()
+                                .flex_1()
+                                .child(div().truncate().child(item.title.clone()))
+                                .child(
+                                    t.caption(format!(
+                                        "{date} · {} · {}",
+                                        BANKS[i].name, account.label
+                                    ))
+                                    .text_size(px(12.)),
+                                ),
+                        )
+                        .child(amount),
+                );
+            }
+            if history.len() > 10 {
+                let more = history.len() > limit;
+                page = page.child(
+                    t.button(false)
+                        .id("transactions-more")
+                        .mt_4()
+                        .child(if more { "Show more" } else { "Show less" })
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.activity_limit = if more { limit + 30 } else { 10 };
+                            cx.notify()
+                        })),
+                );
+            }
+        }
         for account in self
             .finance
             .connections()
             .iter()
-            .flat_map(|l| &l.accounts)
+            .zip(BANKS)
+            .filter(|(_, b)| b.id == "trade-republic")
+            .flat_map(|(l, _)| &l.accounts)
             .filter(|a| !a.hidden && !a.activity.is_empty())
         {
             let spent = account.activity.iter().map(|a| a.spending()).sum::<i128>();

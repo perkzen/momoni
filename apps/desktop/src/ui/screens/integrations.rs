@@ -62,6 +62,11 @@ impl Dashboard {
             "·  {count} {}  ·  EUR",
             if count == 1 { "account" } else { "accounts" }
         );
+        let detail = if link.transactions_enabled {
+            format!("{detail}  ·  Transactions")
+        } else {
+            detail
+        };
         let trigger = row()
             .id(("bank-options", i))
             .size(px(34.))
@@ -216,7 +221,7 @@ impl Dashboard {
         } else if link.pending() {
             "Waiting for approval".to_string()
         } else if link.linked() {
-            "Refreshing balances".to_string()
+            "Syncing accounts".to_string()
         } else {
             format!("Connecting to {}", BANKS[i].name)
         };
@@ -316,7 +321,7 @@ impl Dashboard {
                     .cursor_pointer()
                     .hover(|s| s.text_color(rgb(t.ink)))
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        this.finance.clear(i);
+                        this.finance.cancel_authorization(i);
                         this.selected_accounts.clear();
                         this.receiver = None;
                         this.connecting = None;
@@ -343,7 +348,12 @@ impl Dashboard {
             )
             .child(
                 t.caption(format!(
-                    "Read-only access to your EUR cash balances via {}.",
+                    "Read-only access to your EUR {} via {}.",
+                    if matches!(BANKS[i].id, "otp" | "revolut") {
+                        "balances and transactions"
+                    } else {
+                        "cash balances"
+                    },
                     BANKS[i].provider.name
                 ))
                 .mt_2()

@@ -387,6 +387,25 @@ mod tests {
         }
     }
     #[test]
+    fn legacy_sessions_stay_balance_only_and_history_stays_out_of_keychain() {
+        let old = json!({"path":"test.pem","session_id":Uuid::new_v4(),"valid_until":123,"uid":Uuid::new_v4()});
+        let mut account: Account = serde_json::from_value(old).unwrap();
+        assert!(!account.transaction_access());
+        account.transactions = true;
+        account.history = Some(Ok(vec![]));
+        let data = account.credentials().unwrap();
+        assert!(
+            !serde_json::from_slice::<Value>(&data)
+                .unwrap()
+                .as_object()
+                .unwrap()
+                .contains_key("history")
+        );
+        let restored = restore(&data).unwrap();
+        assert!(restored.transaction_access());
+        assert_eq!(restored.activity(), None);
+    }
+    #[test]
     fn expired_credentials_do_not_send_requests() {
         let account = Account {
             path: "missing.pem".into(),

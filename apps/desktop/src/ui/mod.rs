@@ -95,10 +95,10 @@ impl Render for Dashboard {
                         div().flex().justify_center().p(px(42.)).child(
                             div()
                                 .w_full()
-                                .max_w(px(if self.page != Page::Integrations {
-                                    740.
-                                } else {
-                                    440.
+                                .max_w(px(match self.page {
+                                    Page::Integrations => 440.,
+                                    Page::Spending => 910.,
+                                    _ => 740.,
                                 }))
                                 .when(self.page == Page::Integrations, |d| {
                                     d.min_h(window.viewport_size().height - px(84.))
@@ -128,7 +128,11 @@ impl Dashboard {
         });
     }
     fn go(&mut self, page: Page) {
-        self.filters.edit = None;
+        if self.page == Page::Transactions && self.page != page {
+            self.filters.reset_scope();
+        } else {
+            self.filters.dismiss();
+        }
         self.overlay = None;
         self.selection = None;
         self.returning = None;

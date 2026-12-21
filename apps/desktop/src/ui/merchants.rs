@@ -178,10 +178,15 @@ impl Marks {
     }
 
     pub(super) fn tile(&self, title: &str, category: &str, t: Theme) -> Div {
+        self.tile_size(title, category, t, 40.)
+    }
+
+    pub(super) fn tile_size(&self, title: &str, category: &str, t: Theme, size: f32) -> Div {
+        let scale = size / 40.;
         // GPUI clips child overflow to a rectangle. Round full-bleed images directly.
-        let radius = px(12.);
+        let radius = px(12. * scale);
         let tile = row()
-            .size(px(40.))
+            .size(px(size))
             .flex_shrink_0()
             .justify_center()
             .rounded(radius)
@@ -191,12 +196,12 @@ impl Marks {
                 if m.logo == "buns" {
                     return tile
                         .bg(rgb(0x161719))
-                        .child(img(src.clone()).w(px(36.)).h(px(33.5)));
+                        .child(img(src.clone()).w(px(36. * scale)).h(px(33.5 * scale)));
                 }
                 if m.logo == "lush" {
                     return tile
                         .bg(rgb(0x080808))
-                        .child(img(src.clone()).w(px(32.)).h(px(8.5)));
+                        .child(img(src.clone()).w(px(32. * scale)).h(px(8.5 * scale)));
                 }
                 // Matching the image edges avoids a white halo under the antialiased corners.
                 let bg = match m.logo {
@@ -206,19 +211,19 @@ impl Marks {
                 };
                 return tile
                     .bg(rgb(bg))
-                    .child(img(src.clone()).size(px(40.)).rounded(radius));
+                    .child(img(src.clone()).size(px(size)).rounded(radius));
             }
             if let Some((src, bg, edge)) = self.logos.get(m.logo) {
                 return tile.bg(rgb(*bg)).child(
                     img(src.clone())
-                        .size(px(*edge))
+                        .size(px(*edge * scale))
                         .when(*edge == 40., |image| image.rounded(radius)),
                 );
             }
         }
         let tile = tile.bg(rgb(t.active));
         if title == "ATM withdrawal" {
-            return tile.child(self.symbol("ATM", 23.));
+            return tile.child(self.symbol("ATM", 23. * scale));
         }
         if category == "Other" && !matches!(title, "Debit" | "Credit") {
             let initials: String = title
@@ -230,12 +235,12 @@ impl Marks {
                 .collect();
             if !initials.is_empty() {
                 return tile
-                    .text_size(px(14.))
+                    .text_size(px(14. * scale))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(rgb(t.ink))
                     .child(initials);
             }
         }
-        tile.child(self.symbol(category, 21.))
+        tile.child(self.symbol(category, 21. * scale))
     }
 }

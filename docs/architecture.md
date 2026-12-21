@@ -8,7 +8,11 @@ The Cargo workspace has one executable and four libraries. Only the desktop app 
 | `crates/services` | Session state, authorization workflow, refresh, clearing and checked cash totals |
 | `crates/integrations` | Bank registry, provider interfaces and Enable Banking HTTP requests |
 | `crates/storage` | SQLite schema, migrations and balance history |
-| `crates/core` | EUR amounts in integer cents, parsing, formatting and balance types |
+| `crates/core` | EUR amounts in integer cents, parsing, formatting, balances, merchant aliases and spending summaries |
+
+## Spending
+
+`Finance::entries` applies account visibility, transfer detection and local category overrides. The desktop filters this list by account and date. `Summary::add` collects booked movements in cents and `Summary::flow` groups expenses into categories and merchants. Each group retains its member names so clicking it can select the same expenses. The desktop handles layout, hit testing and rendering in `ui/insights/spending/sankey.rs`. Only the drawing step converts amounts to proportional widths.
 
 ## Add a bank
 

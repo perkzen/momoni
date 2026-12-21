@@ -1,0 +1,27 @@
+apps/desktop/src/ui/insights/select.rs
+  s_db419be0620daf::t_63f445e11768cf 99,101-105,193,265
+  s_db419be0620daf::t_086da88950c4ca 310,314-315
+  s_db419be0620daf::t_012d316e1e369d 321-325
+apps/desktop/src/main.rs
+  s_db419be0620daf::t_086da88950c4ca 197-204
+apps/desktop/src/ui/insights.rs
+  s_db419be0620daf::t_39e20222b20a1b 334,336-337,339-361
+  s_db419be0620daf::t_086da88950c4ca 45,253,260-261
+  s_db419be0620daf::t_63f445e11768cf 335,338,362
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "13e8bcd706f826c28529d5c4a463abc7b87f3f82",
+  "prompts": {},
+  "sessions": {
+    "s_db419be0620daf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29418-19f7-72a1-b3f4-cc41756ed1d1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

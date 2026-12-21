@@ -1,0 +1,38 @@
+crates/services/src/lib.rs
+  s_db419be0620daf::t_5fee73aeb7e20f 730-808
+  s_db419be0620daf::t_1fce3d83f3a5f0 113,117-139,156,166,168-177,187-191,269-270,277-292,395-418,427-431,456,463-466
+  s_db419be0620daf::t_5a1a2a81f27cea 18,96,467-471,508,539-545
+apps/desktop/src/ui/screens/integrations.rs
+  s_db419be0620daf::t_1fce3d83f3a5f0 224
+  s_db419be0620daf::t_94d45744f45e62 65-69,324,351-356
+apps/desktop/src/main.rs
+  s_db419be0620daf::t_5fee73aeb7e20f 16
+  s_db419be0620daf::t_85d3fa4e28f984 31,36-42,45,49
+apps/desktop/src/ui/screens/overview.rs
+  s_db419be0620daf::t_5fee73aeb7e20f 125-208,213-215
+apps/desktop/src/ui/management.rs
+  s_db419be0620daf::t_1fce3d83f3a5f0 74-92,94-111
+  s_db419be0620daf::t_b5c0ce93d14e4f 53-54,58,63,66-73,112-116,201-217
+privacy.md
+  s_db419be0620daf::t_5fee73aeb7e20f 5
+README.md
+  s_db419be0620daf::t_5fee73aeb7e20f 29,31,33-39
+crates/integrations/src/enable_banking.rs
+  s_db419be0620daf::t_7114eeb707592f 390-408
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f82fcba44cafeb0909fb6c8da8c35627dd057d20",
+  "prompts": {},
+  "sessions": {
+    "s_db419be0620daf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29418-19f7-72a1-b3f4-cc41756ed1d1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

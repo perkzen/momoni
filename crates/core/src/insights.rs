@@ -3,6 +3,9 @@ use super::Activity;
 use chrono::{Datelike, Months, NaiveDate};
 use std::collections::{BTreeMap, BTreeSet};
 
+mod flow;
+pub use flow::{Branch, Portion};
+
 pub const CATEGORIES: &[&str] = &[
     "Groceries",
     "Dining",
@@ -143,6 +146,7 @@ pub struct Summary {
     pub categories: BTreeMap<String, i128>,
     pub merchants: BTreeMap<String, i128>,
     pub daily: BTreeMap<u32, i128>,
+    category_merchants: BTreeMap<String, BTreeMap<String, i128>>,
 }
 impl Summary {
     pub fn add(&mut self, e: &Entry<'_>) {
@@ -159,9 +163,13 @@ impl Summary {
         } else {
             self.spent -= amount;
             *self.categories.entry(e.category.into()).or_default() -= amount;
+            let merchant = e.display_name().to_owned();
+            *self.merchants.entry(merchant.clone()).or_default() -= amount;
             *self
-                .merchants
-                .entry(e.display_name().to_owned())
+                .category_merchants
+                .entry(e.category.into())
+                .or_default()
+                .entry(merchant)
                 .or_default() -= amount;
             *self.daily.entry(e.date.day()).or_default() -= amount;
         }

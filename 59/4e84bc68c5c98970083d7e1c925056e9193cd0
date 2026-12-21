@@ -1,0 +1,21 @@
+README.md
+  s_eaf7a75e5b00ff::t_fa1f67420f1e2d 19
+apps/desktop/src/ui/screens/overview.rs
+  s_eaf7a75e5b00ff::t_75fc5666851706 490-491,494-512
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "594e84bc68c5c98970083d7e1c925056e9193cd0",
+  "prompts": {},
+  "sessions": {
+    "s_eaf7a75e5b00ff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7a2a3f89-a3a1-43e0-add3-7397d2feefbf",
+        "model": "unknown"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

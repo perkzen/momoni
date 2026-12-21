@@ -194,8 +194,14 @@ fn main() {
                 }),
                 ..Default::default()
             },
-            |_, cx| {
-                let dashboard = cx.new(|_| {
+            |window, cx| {
+                let dashboard = cx.new(|cx| {
+                    cx.observe_window_activation(window, |this: &mut Dashboard, window, cx| {
+                        if !window.is_window_active() && this.filters.close_menu() {
+                            cx.notify();
+                        }
+                    })
+                    .detach();
                     let result = std::env::var_os("HOME")
                         .ok_or("Home directory unavailable.")
                         .and_then(|home| {

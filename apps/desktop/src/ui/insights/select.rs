@@ -96,12 +96,14 @@ impl Menu {
 }
 
 impl Dashboard {
-    fn pick(&mut self, value: Value, keyboard: bool, cx: &mut Context<Self>) {
+    fn pick(&mut self, current: Value, value: Value, keyboard: bool, cx: &mut Context<Self>) {
         let animate = !keyboard && !self.reduced;
-        if self.page == Page::Spending {
-            self.filters.spending.change_filter(animate);
+        if value != current {
+            if self.page == Page::Spending {
+                self.filters.spending.change_filter(animate);
+            }
+            value.apply(&mut self.filters);
         }
-        value.apply(&mut self.filters);
         self.filters.menu.close(animate);
         cx.notify();
     }
@@ -188,7 +190,7 @@ impl Dashboard {
             .on_click(cx.listener(move |this, click: &ClickEvent, _, cx| {
                 let keyboard = matches!(click, ClickEvent::Keyboard(_));
                 if open && keyboard {
-                    this.pick(highlighted, true, cx);
+                    this.pick(selected, highlighted, true, cx);
                     return;
                 }
                 this.filters.edit = None;
@@ -260,7 +262,7 @@ impl Dashboard {
                     }))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if open {
-                            this.pick(value, false, cx)
+                            this.pick(selected, value, false, cx)
                         }
                     }))
             });
@@ -305,16 +307,22 @@ impl Dashboard {
                 }
                 cx.notify();
             }));
+        let align_left = !spending && kind == Kind::Account;
         control.child(
             div()
                 .absolute()
-                .right_0()
+                .when(align_left, |r| r.left_0())
+                .when(!align_left, |r| r.right_0())
                 .top(px(39. + progress * 6.))
                 .size(px(0.))
                 .child(
                     deferred(
                         anchored()
-                            .anchor(Anchor::TopRight)
+                            .anchor(if align_left {
+                                Anchor::TopLeft
+                            } else {
+                                Anchor::TopRight
+                            })
                             .snap_to_window_with_margin(px(10.))
                             .child(panel),
                     )

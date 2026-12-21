@@ -42,7 +42,7 @@ impl Filters {
     pub(super) fn animating(&self) -> bool {
         self.menu.running() || self.spending.animating()
     }
-    pub(super) fn close_menu(&mut self) -> bool {
+    pub(crate) fn close_menu(&mut self) -> bool {
         let visible = self.menu.is_open() || self.menu.running();
         self.menu.close(false);
         visible
@@ -250,14 +250,15 @@ impl Dashboard {
         let focus = self
             .filters
             .focus
-            .get_or_insert_with(|| cx.focus_handle())
+            .get_or_insert_with(|| cx.focus_handle().tab_stop(true))
             .clone();
         let focused = focus.is_focused(window);
         let query = self.filters.query.to_lowercase();
         let search = row()
             .id("search")
             .track_focus(&focus)
-            .tab_stop(true)
+            .role(Role::SearchInput)
+            .aria_label("Search transactions")
             .flex_1()
             .min_w_0()
             .cursor_text()
@@ -330,25 +331,35 @@ impl Dashboard {
                 .collect(),
             cx,
         );
-        let tools = row()
-            .mt_6()
-            .gap_2()
-            .child(search)
-            .when(!query.is_empty(), |r| {
-                r.child(
-                    t.caption("×")
-                        .text_size(px(20.))
-                        .id("clear-query")
-                        .px_1()
-                        .cursor_pointer()
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.filters.query.clear();
-                            this.filters.more = 0;
-                            cx.notify()
-                        })),
-                )
-            });
-        page = page.child(tools.child(accounts).child(months).child(categories));
+        let search_bar =
+            row()
+                .flex_1()
+                .min_w(px(206.))
+                .gap_2()
+                .child(search)
+                .when(!query.is_empty(), |r| {
+                    r.child(
+                        t.caption("×")
+                            .text_size(px(20.))
+                            .id("clear-query")
+                            .px_1()
+                            .cursor_pointer()
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.filters.query.clear();
+                                this.filters.more = 0;
+                                cx.notify()
+                            })),
+                    )
+                });
+        page = page.child(
+            row().mt_6().gap_2().flex_wrap().child(search_bar).child(
+                row()
+                    .gap_2()
+                    .child(accounts)
+                    .child(months)
+                    .child(categories),
+            ),
+        );
         if let Some(scope) = &self.filters.spending.selection {
             page = page.child(
                 row().mt_3().child(

@@ -1,0 +1,45 @@
+apps/desktop/src/ui/sidebar.rs
+  s_db419be0620daf::t_f1858523c83f94 89-114
+  s_db419be0620daf::t_a32f2bbc126568 84,146
+apps/desktop/src/ui/mod.rs
+  s_db419be0620daf::t_f1858523c83f94 5-11,13-20,53,72-76,91,97-102,123-127,129-130,137
+  s_db419be0620daf::t_a32f2bbc126568 3-4,12,128,134,140
+apps/desktop/src/ui/screens/integrations.rs
+  s_db419be0620daf::t_f1858523c83f94 68-75
+apps/desktop/src/ui/insights.rs
+  s_db419be0620daf::t_911b4f53c50a3f 277
+  s_db419be0620daf::t_265f142baeb82d 50-65,77-79,321,467-470,592-593
+  s_db419be0620daf::t_112c9168185b3e 594-622
+  s_db419be0620daf::t_f1858523c83f94 1-49,66-76,80-276,278-320,322-466,471-591,623
+privacy.md
+  s_db419be0620daf::t_265f142baeb82d 5
+apps/desktop/src/main.rs
+  s_db419be0620daf::t_f1858523c83f94 15-16,216
+apps/desktop/src/ui/motion.rs
+  s_db419be0620daf::t_f1858523c83f94 20,22,24
+  s_db419be0620daf::t_a32f2bbc126568 21
+apps/desktop/src/ui/management.rs
+  s_db419be0620daf::t_f1858523c83f94 201,203-206,220
+  s_db419be0620daf::t_ba49ea1268b839 202
+  s_db419be0620daf::t_265f142baeb82d 207-211
+apps/desktop/src/ui/components.rs
+  s_db419be0620daf::t_f1858523c83f94 19,32-37
+README.md
+  s_db419be0620daf::t_265f142baeb82d 15,52-57
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "832f3c2074340965471839ec961f95c12a9e9509",
+  "prompts": {},
+  "sessions": {
+    "s_db419be0620daf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29418-19f7-72a1-b3f4-cc41756ed1d1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

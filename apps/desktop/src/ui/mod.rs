@@ -19,6 +19,7 @@ impl Page {
     ];
 }
 mod management;
+mod merchants;
 pub(crate) use management::BankOverlay;
 mod motion;
 mod screens;

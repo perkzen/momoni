@@ -1,0 +1,120 @@
+use super::{components::row, theme::Theme};
+use gpui::{prelude::*, *};
+use momoni_core::{insights::CATEGORIES, merchant};
+use std::{collections::HashMap, sync::Arc};
+
+#[derive(Default)]
+pub(super) struct Marks {
+    logos: HashMap<&'static str, (Arc<RenderImage>, u32, f32)>,
+    symbols: HashMap<&'static str, Arc<RenderImage>>,
+    wolt: Option<Arc<Image>>,
+}
+
+impl Marks {
+    pub(super) fn prepare(&mut self, scale: f32, cx: &App) {
+        let render = |bytes: &[u8], points: f32| {
+            let svg = cx
+                .svg_renderer()
+                .parse_svg(bytes)
+                .expect("valid merchant artwork");
+            let edge = DevicePixels((points * scale).round() as i32);
+            cx.svg_renderer()
+                .render_parsed(&svg, SvgSize::ExactSize(size(edge, edge)))
+                .expect("render merchant artwork")
+        };
+        macro_rules! logo {
+            ($name:literal,$color:expr,$size:expr) => {
+                self.logos.insert(
+                    $name,
+                    (
+                        render(
+                            include_bytes!(concat!("../../../../assets/merchants/", $name, ".svg")),
+                            $size,
+                        ),
+                        $color,
+                        $size,
+                    ),
+                );
+            };
+        }
+        logo!("spar", 0xffffff, 30.);
+        logo!("petrol", 0xee1d23, 38.);
+        logo!("mol", 0xffffff, 34.);
+        logo!("shell", 0xffffff, 29.);
+        logo!("mcdonalds", 0xd91e18, 26.);
+        logo!("lidl", 0x0050aa, 36.);
+        logo!("hofer", 0xffffff, 34.);
+        logo!("mercator", 0xffffff, 37.);
+        logo!("google", 0xffffff, 24.);
+        logo!("apple", 0xffffff, 24.);
+        logo!("openai", 0xffffff, 25.);
+        logo!("netflix", 0x080808, 26.);
+        logo!("spotify", 0x101010, 31.);
+        logo!("dm", 0xffffff, 30.);
+        logo!("ikea", 0x0058ab, 35.);
+        logo!("starbucks", 0xffffff, 40.);
+        self.wolt = Some(Arc::new(Image::from_bytes(
+            ImageFormat::Png,
+            include_bytes!("../../../../assets/merchants/wolt.png").to_vec(),
+        )));
+        for &name in CATEGORIES.iter().chain([&"Search", &"Chevron"]) {
+            let path = match name {
+                "Groceries" => "M3 9h18l-2 11H5z M7 9l3-6 M17 9l-3-6 M9 13v3 M15 13v3",
+                "Dining" => "M4 3v5q0 3 3 3t3-3V3 M7 3v18 M19 21V3q-5 3-5 11h5",
+                "Transport" => "M4 11l2-6h12l2 6v8H4z M4 11h16 M7 15h1 M16 15h1 M6 19v2 M18 19v2",
+                "Fuel" => {
+                    "M3 21h12 M5 21V4h9v17 M5 11h9 M14 13h2q1 0 1 1v3a2 2 0 0 0 4 0V8l-3-3 M21 9h-2v2h2"
+                }
+                "Shopping" => "M4 8h16l1 13H3z M9 10V6a3 3 0 0 1 6 0v4",
+                "Bills" => "M5 3h14v18l-4-2-3 2-3-2-4 2z M9 8h6 M9 12h4",
+                "Subscriptions" => {
+                    "M3 11a9 9 0 0 1 16-5l2 3m0-5v5h-5 M21 13a9 9 0 0 1-16 5l-2-3m0 5v-5h5"
+                }
+                "Travel" => "M3 10l7-1 1-6q1-2 2 0l1 6 7 1v3l-7-1-1 6 3 2v1H8v-1l3-2-1-6-7 1z",
+                "Health" => "M9 3h6v6h6v6h-6v6H9v-6H3V9h6z",
+                "Entertainment" => "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M10 8l6 4-6 4z",
+                "Cash" => "M2 5h20v14H2z M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0 M5 12h.2 M19 12h.2",
+                "Transfer" => "M3 8h17l-5-5 M21 16H4l5 5",
+                "Income" => "M19 5L5 19 M5 8v11h11",
+                "Refund" => "M9 5L3 11l6 6 M3 11h12a5 5 0 0 1 0 10h-2",
+                "Search" => "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6",
+                "Chevron" => "M6 9l6 6 6-6",
+                _ => "M5 5h14q2 0 2 2v10q0 2-2 2H5q-2 0-2-2V7q0-2 2-2 M3 10h18 M7 15h3",
+            };
+            let svg = format!(
+                r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="{path}" fill="none" stroke="#929298" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/></svg>"##
+            );
+            self.symbols.insert(name, render(svg.as_bytes(), 22.));
+        }
+    }
+
+    pub(super) fn symbol(&self, name: &str, edge: f32) -> impl IntoElement {
+        img(self
+            .symbols
+            .get(name)
+            .unwrap_or(&self.symbols["Other"])
+            .clone())
+        .size(px(edge))
+        .flex_shrink_0()
+    }
+
+    pub(super) fn tile(&self, title: &str, category: &str, t: Theme) -> Div {
+        let tile = row()
+            .size(px(40.))
+            .flex_shrink_0()
+            .justify_center()
+            .rounded(px(12.))
+            .overflow_hidden();
+        if let Some(m) = merchant::identify(title) {
+            if m.logo == "wolt"
+                && let Some(src) = &self.wolt
+            {
+                return tile.child(img(src.clone()).size(px(40.)));
+            }
+            if let Some((src, bg, edge)) = self.logos.get(m.logo) {
+                return tile.bg(rgb(*bg)).child(img(src.clone()).size(px(*edge)));
+            }
+        }
+        tile.bg(rgb(t.active)).child(self.symbol(category, 21.))
+    }
+}

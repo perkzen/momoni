@@ -86,3 +86,4 @@ impl Activity {
 }
 
 pub mod insights;
+pub mod merchant;

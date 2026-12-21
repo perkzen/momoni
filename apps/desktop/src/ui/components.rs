@@ -60,6 +60,7 @@ pub(super) fn icon(page: super::Page, color: u32) -> Div {
 const MARK_SIZE: f32 = 32.;
 #[derive(Default)]
 pub(crate) struct ProviderIcons {
+    pub(super) marks: super::merchants::Marks,
     pixels: i32,
     wires: Option<std::sync::Arc<RenderImage>>,
     images: Vec<std::sync::Arc<RenderImage>>,
@@ -96,6 +97,7 @@ impl ProviderIcons {
                 )
                 .expect("render connections"),
         );
+        self.marks.prepare(scale, cx);
         self.pixels = pixels;
     }
 

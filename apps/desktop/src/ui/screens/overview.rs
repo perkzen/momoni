@@ -122,7 +122,7 @@ impl Dashboard {
             }
         }
         page = page.child(row().mt_5().child(manage.child("Manage accounts")));
-        let mut history = Vec::new();
+        let history = self.finance.entries();
         let mut enabled = false;
         let mut stale = false;
         for (i, link) in self.finance.connections().iter().enumerate() {
@@ -133,11 +133,9 @@ impl Dashboard {
                 enabled |= link.transactions_enabled || !account.activity.is_empty();
                 stale |= (account.cached || link.message.is_some() || account.error.is_some())
                     && (link.transactions_enabled || !account.activity.is_empty());
-                history.extend(account.activity.iter().map(|item| (i, account, item)));
             }
         }
         if enabled {
-            history.sort_by_key(|(_, _, item)| std::cmp::Reverse(item.timestamp));
             let limit = self.activity_limit.max(10);
             page = page.child(
                 row()
@@ -160,7 +158,8 @@ impl Dashboard {
                     .mt_4(),
                 );
             }
-            for &(i, account, item) in history.iter().take(limit) {
+            for entry in history.iter().take(limit) {
+                let (i, item) = (entry.bank, entry.row);
                 let date = DateTime::from_timestamp(item.timestamp, 0)
                     .map(|d| d.format("%d %b").to_string())
                     .unwrap_or_default();
@@ -169,28 +168,31 @@ impl Dashboard {
                 } else {
                     euro(item.cents)
                 };
-                page = page.child(
-                    row()
-                        .h(px(64.))
-                        .gap_4()
-                        .border_b_1()
-                        .border_color(rgb(t.rule))
-                        .child(self.icons.tile_size(i, 32.))
-                        .child(
-                            div()
-                                .min_w_0()
-                                .flex_1()
-                                .child(div().truncate().child(item.title.clone()))
-                                .child(
-                                    t.caption(format!(
-                                        "{date} · {} · {}",
-                                        BANKS[i].name, account.label
+                page =
+                    page.child(
+                        row()
+                            .h(px(64.))
+                            .gap_4()
+                            .border_b_1()
+                            .border_color(rgb(t.rule))
+                            .child(self.icons.marks.tile(&item.title, entry.category, t))
+                            .child(
+                                div()
+                                    .min_w_0()
+                                    .flex_1()
+                                    .child(div().truncate().child(
+                                        momoni_core::merchant::display(&item.title).to_owned(),
                                     ))
-                                    .text_size(px(12.)),
-                                ),
-                        )
-                        .child(amount),
-                );
+                                    .child(
+                                        t.caption(format!(
+                                            "{date} · {} · {}",
+                                            BANKS[i].name, entry.label
+                                        ))
+                                        .text_size(px(12.)),
+                                    ),
+                            )
+                            .child(amount),
+                    );
             }
             if history.len() > 10 {
                 let more = history.len() > limit;

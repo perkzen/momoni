@@ -7,6 +7,7 @@ pub const CATEGORIES: &[&str] = &[
     "Groceries",
     "Dining",
     "Transport",
+    "Fuel",
     "Shopping",
     "Bills",
     "Subscriptions",
@@ -42,6 +43,9 @@ pub fn classify(a: &Activity, own: &BTreeSet<&str>) -> &'static str {
             "Income"
         };
     }
+    if let Some(merchant) = crate::merchant::identify(&a.title) {
+        return merchant.category;
+    }
     let tokens = format!(
         " {} ",
         name.split(|c: char| !c.is_alphanumeric())
@@ -50,21 +54,19 @@ pub fn classify(a: &Activity, own: &BTreeSet<&str>) -> &'static str {
             .join(" ")
     );
     for (category, words) in [
-        (
-            "Groceries",
-            "lidl|hofer|spar|interspar|mercator|eurospin|tus|tuš|aldi|tesco",
-        ),
+        ("Groceries", "eurospin|tus|tuš|aldi|tesco"),
         (
             "Dining",
-            "wolt|glovo|mcdonald|mcdonalds|starbucks|restavracija|pizzeria|burger king|cafe|kavarna",
+            "glovo|restavracija|pizzeria|burger king|cafe|kavarna",
         ),
         (
             "Subscriptions",
-            "netflix|spotify|youtube premium|openai|chatgpt|anthropic|icloud|disney plus",
+            "youtube premium|anthropic|icloud|disney plus",
         ),
-        ("Transport", "petrol|omv|mol|easypark|uber|bolt|lpp|dars"),
+        ("Transport", "easypark|uber|bolt|lpp|dars"),
+        ("Fuel", "omv"),
         ("Bills", "telekom slovenije|telemach|a1 slovenija|gen i"),
-        ("Shopping", "amazon|ikea|zara|zalando|mimovrste"),
+        ("Shopping", "amazon|zara|zalando|mimovrste"),
         ("Travel", "airbnb|ryanair|booking com|wizz air"),
         ("Health", "lekarna|pharmacy"),
     ] {
@@ -75,7 +77,8 @@ pub fn classify(a: &Activity, own: &BTreeSet<&str>) -> &'static str {
     match a.mcc {
         Some(5411 | 5422 | 5441 | 5451 | 5462 | 5499) => "Groceries",
         Some(5811..=5814) => "Dining",
-        Some(4111 | 4112 | 4121 | 4131 | 4784 | 5541 | 5542 | 7523) => "Transport",
+        Some(5541 | 5542) => "Fuel",
+        Some(4111 | 4112 | 4121 | 4131 | 4784 | 7523) => "Transport",
         Some(3000..=3999 | 4511 | 4722 | 7011) => "Travel",
         Some(4814 | 4899 | 4900) => "Bills",
         Some(5912 | 8011..=8099) => "Health",
@@ -124,7 +127,10 @@ impl Summary {
         } else {
             self.spent -= amount;
             *self.categories.entry(e.category.into()).or_default() -= amount;
-            *self.merchants.entry(e.row.title.clone()).or_default() -= amount;
+            *self
+                .merchants
+                .entry(crate::merchant::display(&e.row.title).to_owned())
+                .or_default() -= amount;
             *self.daily.entry(e.date.day()).or_default() -= amount;
         }
     }

@@ -9,10 +9,19 @@ use gpui::{prelude::*, *};
 use momoni_core::{
     euro,
     insights::{CATEGORIES, Entry, Summary, ranked, recurring},
+    merchant,
 };
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum FilterMenu {
+    Account,
+    Month,
+    Category,
+}
 
 #[derive(Default)]
 pub(crate) struct Filters {
+    menu: Option<FilterMenu>,
     account: Option<(usize, usize)>,
     month: Option<NaiveDate>,
     query: String,
@@ -53,7 +62,8 @@ impl Filters {
             && self.category.as_deref().is_none_or(|cat| cat == e.category)
             && (query.is_empty()
                 || format!(
-                    "{} {} {} {}",
+                    "{} {} {} {} {}",
+                    merchant::display(&e.row.title),
                     e.row.title,
                     e.category,
                     e.label,
@@ -165,7 +175,12 @@ impl Dashboard {
         {
             self.filters.account = None
         }
-        let mut accounts = row().mt_6().flex_wrap().gap_2();
+        let account_title = banks
+            .iter()
+            .find(|(i, j, _)| self.filters.account == Some((*i, *j)))
+            .map(|(_, _, name)| name.clone())
+            .unwrap_or("All accounts".into());
+        let mut accounts = row().mt_3().flex_wrap().gap_2();
         for (index, (id, name)) in std::iter::once((None, "All accounts".to_string()))
             .chain(banks.into_iter().map(|(i, j, name)| (Some((i, j)), name)))
             .enumerate()
@@ -174,6 +189,7 @@ impl Dashboard {
                 pill(t, self.filters.account == id, name)
                     .id(("account", index))
                     .on_click(cx.listener(move |this, _, _, cx| {
+                        this.filters.menu = None;
                         this.filters.account = id;
                         this.filters.more = 0;
                         this.filters.edit = None;
@@ -209,6 +225,7 @@ impl Dashboard {
                 )
                 .id(("month", k as usize))
                 .on_click(cx.listener(move |this, _, _, cx| {
+                    this.filters.menu = None;
                     this.filters.month = d;
                     this.filters.more = 0;
                     this.filters.edit = None;
@@ -216,7 +233,7 @@ impl Dashboard {
                 })),
             );
         }
-        page = page.child(accounts).child(months);
+
         let rows = self
             .finance
             .entries()
@@ -228,7 +245,15 @@ impl Dashboard {
             })
             .collect::<Vec<_>>();
         if spending {
-            return self.report(page, t, &rows, month, start, today, cx);
+            return self.report(
+                page.child(accounts).child(months),
+                t,
+                &rows,
+                month,
+                start,
+                today,
+                cx,
+            );
         }
         let focus = self
             .filters
@@ -245,17 +270,20 @@ impl Dashboard {
             .cursor_text()
             .rounded(px(9.))
             .px_3()
-            .h(px(37.))
+            .h(px(38.))
+            .gap_2()
+            .child(self.icons.marks.symbol("Search", 16.))
             .border_1()
             .border_color(rgb(if focused { t.muted } else { t.rule }))
             .bg(rgb(t.rail))
             .child(
                 div()
+                    .min_w_0()
                     .truncate()
                     .text_size(px(14.))
                     .text_color(rgb(if query.is_empty() { t.muted } else { t.ink }))
                     .child(if query.is_empty() {
-                        "Search merchants, categories or amounts".into()
+                        "Search transactions".into()
                     } else {
                         self.filters.query.clone()
                     }),
@@ -263,7 +291,8 @@ impl Dashboard {
             .when(focused, |r| {
                 r.child(div().w(px(1.)).h(px(16.)).ml_1().bg(rgb(t.ink)))
             })
-            .on_click(cx.listener(move |_, _, w, cx| {
+            .on_click(cx.listener(move |this, _, w, cx| {
+                this.filters.menu = None;
                 focus.focus(w, cx);
                 cx.notify()
             }))
@@ -291,28 +320,96 @@ impl Dashboard {
                 this.filters.edit = None;
                 cx.notify()
             }));
-        page = page.child(row().mt_5().gap_2().child(search).when(
-            !query.is_empty() || self.filters.category.is_some(),
-            |r| {
+        let month_title = self
+            .filters
+            .month
+            .map(|date| date.format("%b %Y").to_string())
+            .unwrap_or("90 days".into());
+        let mut tools = row()
+            .mt_6()
+            .gap_2()
+            .child(search)
+            .when(!query.is_empty(), |r| {
                 r.child(
-                    pill(
-                        t,
-                        false,
-                        self.filters
-                            .category
-                            .as_ref()
-                            .map(|s| format!("{s}  ×"))
-                            .unwrap_or("Clear ×".into()),
-                    )
-                    .id("clear-search")
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.filters.query.clear();
-                        this.filters.category = None;
+                    t.caption("×")
+                        .text_size(px(20.))
+                        .id("clear-query")
+                        .px_1()
+                        .cursor_pointer()
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.filters.query.clear();
+                            this.filters.more = 0;
+                            cx.notify()
+                        })),
+                )
+            });
+        for (menu, label, active) in [
+            (
+                FilterMenu::Account,
+                account_title,
+                self.filters.account.is_some(),
+            ),
+            (FilterMenu::Month, month_title, self.filters.month.is_some()),
+            (
+                FilterMenu::Category,
+                self.filters.category.clone().unwrap_or("Category".into()),
+                self.filters.category.is_some(),
+            ),
+        ] {
+            let open = self.filters.menu == Some(menu);
+            tools = tools.child(
+                row()
+                    .id(("filter", menu as usize))
+                    .px_3()
+                    .h(px(38.))
+                    .gap_2()
+                    .cursor_pointer()
+                    .rounded(px(9.))
+                    .border_1()
+                    .border_color(rgb(if open { t.muted } else { t.rule }))
+                    .bg(rgb(if active || open { t.active } else { t.paper }))
+                    .hover(|r| r.bg(rgb(t.rail)))
+                    .text_size(px(13.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(label)
+                    .child(self.icons.marks.symbol("Chevron", 14.))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        window.blur(cx);
+                        this.filters.menu = (!open).then_some(menu);
+                        this.filters.edit = None;
                         cx.notify()
                     })),
-                )
-            },
-        ));
+            );
+        }
+        page = page.child(tools);
+        if let Some(menu) = self.filters.menu {
+            let choices = match menu {
+                FilterMenu::Account => accounts,
+                FilterMenu::Month => months,
+                FilterMenu::Category => row().flex_wrap().mt_3().gap_2().children(
+                    std::iter::once(None)
+                        .chain(CATEGORIES.iter().copied().map(Some))
+                        .enumerate()
+                        .map(|(i, cat)| {
+                            pill(
+                                t,
+                                self.filters.category.as_deref() == cat,
+                                cat.unwrap_or("All categories"),
+                            )
+                            .id(("category-filter", i))
+                            .on_click(cx.listener(
+                                move |this, _, _, cx| {
+                                    this.filters.category = cat.map(str::to_owned);
+                                    this.filters.menu = None;
+                                    this.filters.more = 0;
+                                    cx.notify()
+                                },
+                            ))
+                        }),
+                ),
+            };
+            page = page.child(choices)
+        }
         if let Some(e) = self.filters.error {
             page = page.child(t.caption(e))
         }
@@ -324,44 +421,104 @@ impl Dashboard {
             return page.child(t.caption("No matching transactions").mt_6());
         }
         let limit = 30 + self.filters.more;
+        let mut last_day = None;
         for (n, e) in selected.iter().take(limit).enumerate() {
             let (bank, slot) = (e.bank, e.slot);
             let id = (bank, slot, e.row.id.clone());
             let editing = self.filters.edit.as_ref() == Some(&id);
             let debit = e.row.cents < 0;
+            if last_day != Some(e.date) {
+                let day = if e.date == today {
+                    "Today".into()
+                } else if e.date == today - Days::new(1) {
+                    "Yesterday".into()
+                } else {
+                    e.date.format("%A, %-d %B").to_string()
+                };
+                page = page.child(
+                    row()
+                        .mt_7()
+                        .mb_1()
+                        .gap_3()
+                        .child(
+                            t.caption(day)
+                                .text_size(px(13.))
+                                .font_weight(FontWeight::MEDIUM),
+                        )
+                        .child(div().flex_1().h(px(1.)).bg(rgb(t.rule))),
+                );
+                last_day = Some(e.date);
+            }
+            let account = format!(
+                "{}  {}",
+                BANKS[bank].name,
+                e.label.rsplit(" · ").next().unwrap_or("")
+            );
+            let name = merchant::display(&e.row.title);
+            let credit = e.row.cents > 0;
+            let amount = if credit {
+                format!("+{}", euro(e.row.cents))
+            } else {
+                euro(e.row.cents)
+            };
             page = page.child(
                 row()
                     .id(("entry", n))
-                    .h(px(65.))
-                    .gap_3()
-                    .border_b_1()
-                    .border_color(rgb(t.rule))
+                    .h(px(68.))
+                    .px_2()
+                    .gap_4()
+                    .rounded(px(10.))
                     .cursor_pointer()
+                    .when(editing, |r| r.bg(rgb(t.rail)))
                     .hover(|r| r.bg(rgb(t.rail)))
-                    .child(self.icons.tile_size(bank, 32.))
+                    .child(self.icons.marks.tile(&e.row.title, e.category, t))
                     .child(
                         div()
                             .flex_1()
                             .min_w_0()
-                            .child(div().truncate().child(e.row.title.clone()))
                             .child(
-                                t.caption(format!("{} · {}", e.date.format("%d %b"), e.label))
-                                    .text_size(px(12.)),
+                                div()
+                                    .truncate()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .child(name.to_owned()),
+                            )
+                            .child(
+                                t.caption(e.category.to_owned())
+                                    .mt(px(2.))
+                                    .text_size(px(13.)),
                             ),
                     )
-                    .child(t.caption(format!("{}  ⌄", e.category)).text_size(px(13.)))
-                    .child(div().min_w(px(95.)).text_right().child(if debit {
-                        euro(e.row.cents)
-                    } else {
-                        format!("+{}", euro(e.row.cents))
-                    }))
-                    .on_click(cx.listener(move |this, _, _, cx| {
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .items_end()
+                            .child(
+                                div()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .when(credit && e.category != "Transfer", |r| {
+                                        r.text_color(rgb(if t.paper == 0xffffff {
+                                            0x19744e
+                                        } else {
+                                            0x79c6a1
+                                        }))
+                                    })
+                                    .child(amount),
+                            )
+                            .child(t.caption(account).text_size(px(12.)).mt(px(2.))),
+                    )
+                    .on_click(cx.listener(move |this, _, w, cx| {
+                        w.blur(cx);
+                        this.filters.menu = None;
                         this.filters.edit = (!editing).then(|| id.clone());
                         this.filters.error = None;
                         cx.notify()
                     })),
             );
             if editing {
+                if name != e.row.title {
+                    page = page.child(t.caption(e.row.title.clone()).text_size(px(13.)).mt_2())
+                }
                 let mut options = row().flex_wrap().gap_2().mt_2().mb_3();
                 for (j, &cat) in CATEGORIES
                     .iter()
@@ -395,7 +552,7 @@ impl Dashboard {
                 }
                 page = page
                     .child(
-                        t.caption("Apply to matching names and direction on this account")
+                        t.caption("Category for matching entries on this account")
                             .mt_3(),
                     )
                     .child(options);

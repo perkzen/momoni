@@ -314,6 +314,50 @@ impl Finance {
         Ok(())
     }
 
+    // OTP and Revolut can book opposite sides of a card top-up on different days.
+    fn matched_top_up(&self, bank: usize, debit: &momoni_core::Activity) -> bool {
+        if self.banks[bank].id != "otp"
+            || !debit.settled
+            || debit.cents >= 0
+            || !debit.title.to_ascii_lowercase().starts_with("revolut**")
+        {
+            return false;
+        }
+        let mut credits = self
+            .links
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| self.banks[*i].id == "revolut")
+            .flat_map(|(_, link)| &link.accounts)
+            .flat_map(|account| &account.activity)
+            .filter(|credit| {
+                credit.settled
+                    && credit.cents.checked_neg() == Some(debit.cents)
+                    && credit.timestamp.abs_diff(debit.timestamp) <= 3 * 86400
+                    && momoni_core::merchant::display(&credit.title) == "Apple Pay top-up"
+            });
+        let Some(credit) = credits.next() else {
+            return false;
+        };
+        if credits.next().is_some() {
+            return false;
+        }
+        // Ambiguous pairs remain visible for manual categorization.
+        self.links[bank]
+            .accounts
+            .iter()
+            .flat_map(|account| &account.activity)
+            .filter(|row| {
+                row.settled
+                    && row.cents == debit.cents
+                    && row.timestamp.abs_diff(credit.timestamp) <= 3 * 86400
+                    && row.title.to_ascii_lowercase().starts_with("revolut**")
+            })
+            .take(2)
+            .count()
+            == 1
+    }
+
     pub fn entries(&self) -> Vec<momoni_core::insights::Entry<'_>> {
         use momoni_core::insights::{Entry, classify, key};
         let owned = self
@@ -336,7 +380,13 @@ impl Finance {
                         .rules
                         .get(&(key(&row.title), row.cents < 0))
                         .map(String::as_str)
-                        .unwrap_or_else(|| classify(row, &owned));
+                        .unwrap_or_else(|| {
+                            if self.matched_top_up(bank, row) {
+                                "Transfer"
+                            } else {
+                                classify(row, &owned)
+                            }
+                        });
                     out.push(Entry {
                         bank,
                         slot,
@@ -658,6 +708,40 @@ mod tests {
             cents,
             kind: "Booked".into(),
         })
+    }
+
+    #[test]
+    fn card_top_up_excludes_both_sides_from_totals() {
+        let mut f = Finance::default();
+        for (bank, title, cents, time) in [
+            ("otp", "Revolut**1234*", -100, 2 * 86400),
+            ("revolut", "Apple Pay Top-Up by *5678", 100, 1),
+        ] {
+            let i = f.banks.iter().position(|b| b.id == bank).unwrap();
+            f.links[i].accounts.push(AccountSnapshot {
+                activity: vec![momoni_core::Activity {
+                    title: title.into(),
+                    cents,
+                    timestamp: time,
+                    settled: true,
+                    ..Default::default()
+                }],
+                ..Default::default()
+            });
+        }
+        let entries = f.entries();
+        assert_eq!(entries.len(), 2);
+        assert!(entries.iter().all(|e| e.category == "Transfer"));
+        let i = f.banks.iter().position(|b| b.id == "otp").unwrap();
+        let duplicate = f.links[i].accounts[0].activity[0].clone();
+        f.links[i].accounts[0].activity.push(duplicate);
+        assert_eq!(
+            f.entries().iter().filter(|e| e.category == "Other").count(),
+            2
+        );
+        f.links[i].accounts[0].activity.pop();
+        f.links[i].accounts[0].activity[0].cents = -101;
+        assert!(f.entries().iter().any(|e| e.category == "Other"));
     }
 
     #[test]

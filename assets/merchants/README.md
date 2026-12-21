@@ -67,3 +67,6 @@ Marks belong to their respective owners. Momoni embeds them locally for identifi
 - [1001 Dar](https://www.pro-92.si/) — vector numerals adapted from the supplied storefront logo.
 - S Sushi — original nigiri illustration, not an official restaurant logo.
 - Paketomat — original parcel illustration for unbranded locker payments.
+- [Pošta Slovenije](https://www.posta.si/Style%20Library/PostaSI/img/posta-logo.svg) — postal horn from the header logo.
+- [Turkish Airlines](https://www.google.com/s2/favicons?domain=turkishairlines.com&sz=128)
+- Patrick’s Pub — custom shamrock illustration.

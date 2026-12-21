@@ -12,6 +12,26 @@ pub fn identify(title: &str) -> Option<Merchant> {
         .split(|c: char| !c.is_alphanumeric())
         .filter(|w| !w.is_empty())
         .collect::<Vec<_>>();
+    // Reference formats are hints. Keep the uncertainty visible in the list.
+    match words.as_slice() {
+        [code, "2102" | "2107", "maribor"]
+            if code.len() == 5 && code.bytes().all(|b| b.is_ascii_digit()) =>
+        {
+            return Some(Merchant {
+                name: "Pošta Slovenije (likely)",
+                logo: "posta",
+                category: "Other",
+            });
+        }
+        [code] if code.len() == 16 && code.starts_with("thy0000000") && code.is_ascii() => {
+            return Some(Merchant {
+                name: "Turkish Airlines (likely)",
+                logo: "turkish-airlines",
+                category: "Travel",
+            });
+        }
+        _ => {}
+    }
     // Wallet prefixes identify a payment method, not the store.
     for (i, &word) in words.iter().enumerate() {
         let next = words.get(i + 1).copied().unwrap_or("");
@@ -91,6 +111,12 @@ pub fn identify(title: &str) -> Option<Merchant> {
                 | ["1001", "dar", ..]
                 | ["1001dar", ..]
                 | ["tisoč", "in", "en", "dar", ..] => ("1001 Dar", "1001dar", "Shopping"),
+                ["patricks", "pub", ..] => ("Patrick’s Pub", "patricks", "Dining"),
+                ["pošta", "slovenije", "likely"] => ("Pošta Slovenije (likely)", "posta", "Other"),
+                ["turkish", "airlines", "likely"] => {
+                    ("Turkish Airlines (likely)", "turkish-airlines", "Travel")
+                }
+                ["apple", "pay", "top", "up", ..] => ("Apple Pay top-up", "apple", "Transfer"),
                 ["whsmith", ..] | ["wh", "smith", ..] => ("WHSmith", "whsmith", "Shopping"),
                 ["dhiffushi", "inn", ..] => ("Dhiffushi Inn", "dhiffushi", "Travel"),
                 ["aanu", "restaurant", ..] => ("Aanu Restaurant & Bar", "stone", "Dining"),
@@ -162,6 +188,9 @@ fn matches_bank_descriptors_without_substring_matches() {
         assert_eq!(display(raw), expected);
     }
     for raw in [
+        "THY",
+        "12345-2107 Ljubljana",
+        "12345-2101 MARIBOR",
         "SPARKASSE",
         "MOLINO",
         "Google Pay",
@@ -216,6 +245,11 @@ fn additional_brands_match_statement_and_display_names() {
     for (raw, name) in [
         ("PRO-92 D.O.O.", "1001 Dar"),
         ("pro 92 doo", "1001 Dar"),
+        ("Patrick's Pub", "Patrick’s Pub"),
+        ("12345-2107 MARIBOR", "Pošta Slovenije (likely)"),
+        ("12345-2102 MARIBOR", "Pošta Slovenije (likely)"),
+        ("Thy0000000abc123", "Turkish Airlines (likely)"),
+        ("Apple Pay Top-Up by *1234", "Apple Pay top-up"),
         ("WHSmith", "WHSmith"),
         ("Aanu Restaurant & Bar", "Aanu Restaurant & Bar"),
         ("Dhiffushi Inn Sea View", "Dhiffushi Inn"),

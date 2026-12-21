@@ -10,6 +10,7 @@ pub const CATEGORIES: &[&str] = &[
     "Fuel",
     "Shopping",
     "Bills",
+    "Taxes",
     "Subscriptions",
     "Travel",
     "Health",

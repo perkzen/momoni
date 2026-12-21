@@ -16,6 +16,30 @@ pub fn identify(title: &str) -> Option<Merchant> {
     for (i, &word) in words.iter().enumerate() {
         let next = words.get(i + 1).copied().unwrap_or("");
         let (name, logo, category) = match word {
+            "porsche" if next == "inter" && words.get(i + 2) == Some(&"auto") => {
+                ("Porsche Inter Auto", "pia", "Transport")
+            }
+            "lekarna" if matches!(next, "springer" | "špringer") => {
+                ("Lekarna Špringer", "springer", "Health")
+            }
+            "loccitane" => ("L’Occitane", "loccitane", "Shopping"),
+            "l" if next == "occitane" => ("L’Occitane", "loccitane", "Shopping"),
+            "kiko" if matches!(next, "mb" | "milano" | "europark") => {
+                ("KIKO Milano", "kiko", "Shopping")
+            }
+            "billa" => ("BILLA", "billa", "Groceries"),
+            "bipa" => ("BIPA", "bipa", "Shopping"),
+            "buns"
+                if matches!(
+                    &words[i + 1..],
+                    ["and", "much", "more", ..] | ["and", "more", ..] | ["more", ..]
+                ) =>
+            {
+                ("Buns and More", "buns", "Dining")
+            }
+            "lush" if next == "international" || words.len() == 1 => ("LUSH", "lush", "Shopping"),
+            "furs" if i == 0 => ("FURS", "furs", "Taxes"),
+            "finančna" | "financna" if next == "uprava" => ("FURS", "furs", "Taxes"),
             "cf" if next == "fitness" => ("Shape House", "shape-house", "Health"),
             "shape" if next == "house" => ("Shape House", "shape-house", "Health"),
             "trade" if next == "republic" => ("Trade Republic", "trade-republic", "Transfer"),
@@ -100,4 +124,40 @@ fn matches_bank_descriptors_without_substring_matches() {
     ] {
         assert_eq!(identify(raw), None);
     }
+}
+
+#[test]
+fn slovenian_descriptors_keep_their_logo_after_normalization() {
+    for (title, name, logo, category) in [
+        (
+            "PORSCHE INTER AUTO D.O.O.",
+            "Porsche Inter Auto",
+            "pia",
+            "Transport",
+        ),
+        ("LEKARNA SPRINGER", "Lekarna Špringer", "springer", "Health"),
+        ("L OCCITANE", "L’Occitane", "loccitane", "Shopping"),
+        ("KIKO MB EUROPARK", "KIKO Milano", "kiko", "Shopping"),
+        ("BILLA DANKT 001", "BILLA", "billa", "Groceries"),
+        ("BIPA DANKT 002", "BIPA", "bipa", "Shopping"),
+        ("BUNS AND MUCH MORE", "Buns and More", "buns", "Dining"),
+        ("LUSH INTERNATIONAL DOO", "LUSH", "lush", "Shopping"),
+        (
+            "FINANCNA UPRAVA REPUBLIKE SLOVENIJE",
+            "FURS",
+            "furs",
+            "Taxes",
+        ),
+        ("Finančna uprava RS", "FURS", "furs", "Taxes"),
+    ] {
+        let expected = Some(Merchant {
+            name,
+            logo,
+            category,
+        });
+        assert_eq!(identify(title), expected);
+        assert_eq!(identify(name), expected);
+    }
+    assert_eq!(identify("Buns Bakery"), None);
+    assert_eq!(identify("Lush Gardens"), None);
 }

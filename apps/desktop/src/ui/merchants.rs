@@ -69,6 +69,15 @@ impl Marks {
             };
         }
         pngs!(
+            "pia",
+            "springer",
+            "loccitane",
+            "kiko",
+            "billa",
+            "bipa",
+            "buns",
+            "lush",
+            "furs",
             "wolt",
             "shape-house",
             "hetzner",
@@ -90,6 +99,7 @@ impl Marks {
                     "M3 21h12 M5 21V4h9v17 M5 11h9 M14 13h2q1 0 1 1v3a2 2 0 0 0 4 0V8l-3-3 M21 9h-2v2h2"
                 }
                 "Shopping" => "M4 8h16l1 13H3z M9 10V6a3 3 0 0 1 6 0v4",
+                "Taxes" => "M2 9l10-6 10 6H2 M5 12v6 M12 12v6 M19 12v6 M2 21h20",
                 "Bills" => "M5 3h14v18l-4-2-3 2-3-2-4 2z M9 8h6 M9 12h4",
                 "Subscriptions" => {
                     "M3 11a9 9 0 0 1 16-5l2 3m0-5v5h-5 M21 13a9 9 0 0 1-16 5l-2-3m0 5v-5h5"
@@ -136,6 +146,11 @@ impl Marks {
             .overflow_hidden();
         if let Some(m) = merchant::identify(title) {
             if let Some(src) = self.pngs.get(m.logo) {
+                if m.logo == "lush" {
+                    return tile
+                        .bg(rgb(0x080808))
+                        .child(img(src.clone()).w(px(32.)).h(px(8.5)));
+                }
                 return tile
                     .bg(rgb(0xffffff))
                     .child(img(src.clone()).size(px(40.)).rounded(radius));

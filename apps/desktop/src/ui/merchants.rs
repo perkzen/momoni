@@ -7,7 +7,7 @@ use std::{collections::HashMap, sync::Arc};
 pub(super) struct Marks {
     logos: HashMap<&'static str, (Arc<RenderImage>, u32, f32)>,
     symbols: HashMap<&'static str, Arc<RenderImage>>,
-    wolt: Option<Arc<Image>>,
+    pngs: HashMap<&'static str, Arc<Image>>,
 }
 
 impl Marks {
@@ -53,11 +53,35 @@ impl Marks {
         logo!("dm", 0xffffff, 30.);
         logo!("ikea", 0x0058ab, 35.);
         logo!("starbucks", 0xffffff, 40.);
-        self.wolt = Some(Arc::new(Image::from_bytes(
-            ImageFormat::Png,
-            include_bytes!("../../../../assets/merchants/wolt.png").to_vec(),
-        )));
-        for &name in CATEGORIES.iter().chain([&"Search", &"Chevron"]) {
+        logo!("hm", 0xffffff, 31.);
+        self.logos.insert(
+            "trade-republic",
+            (
+                render(include_bytes!("../../../../assets/trade-republic.svg"), 34.),
+                0xffffff,
+                34.,
+            ),
+        );
+        macro_rules! pngs {
+            ($($name:literal),*) => {
+                $(self.pngs.insert($name,Arc::new(Image::from_bytes(ImageFormat::Png,
+                    include_bytes!(concat!("../../../../assets/merchants/", $name, ".png")).to_vec())));)*
+            };
+        }
+        pngs!(
+            "wolt",
+            "shape-house",
+            "hetzner",
+            "easypark",
+            "ryanair",
+            "proteini",
+            "mimovrste",
+            "mueller",
+            "notino",
+            "gymshark",
+            "zara"
+        );
+        for &name in CATEGORIES.iter().chain([&"Search", &"Chevron", &"ATM"]) {
             let path = match name {
                 "Groceries" => "M3 9h18l-2 11H5z M7 9l3-6 M17 9l-3-6 M9 13v3 M15 13v3",
                 "Dining" => "M4 3v5q0 3 3 3t3-3V3 M7 3v18 M19 21V3q-5 3-5 11h5",
@@ -73,6 +97,9 @@ impl Marks {
                 "Travel" => "M3 10l7-1 1-6q1-2 2 0l1 6 7 1v3l-7-1-1 6 3 2v1H8v-1l3-2-1-6-7 1z",
                 "Health" => "M9 3h6v6h6v6h-6v6H9v-6H3V9h6z",
                 "Entertainment" => "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M10 8l6 4-6 4z",
+                "ATM" => {
+                    "M4 10H2V3H22V10H20 M5 7H19 M7 7V21H17V7 M10 15a2 2 0 1 0 4 0a2 2 0 1 0-4 0"
+                }
                 "Cash" => "M2 5h20v14H2z M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0 M5 12h.2 M19 12h.2",
                 "Transfer" => "M3 8h17l-5-5 M21 16H4l5 5",
                 "Income" => "M19 5L5 19 M5 8v11h11",
@@ -108,10 +135,10 @@ impl Marks {
             .rounded(radius)
             .overflow_hidden();
         if let Some(m) = merchant::identify(title) {
-            if m.logo == "wolt"
-                && let Some(src) = &self.wolt
-            {
-                return tile.child(img(src.clone()).size(px(40.)).rounded(radius));
+            if let Some(src) = self.pngs.get(m.logo) {
+                return tile
+                    .bg(rgb(0xffffff))
+                    .child(img(src.clone()).size(px(40.)).rounded(radius));
             }
             if let Some((src, bg, edge)) = self.logos.get(m.logo) {
                 return tile.bg(rgb(*bg)).child(
@@ -121,6 +148,26 @@ impl Marks {
                 );
             }
         }
-        tile.bg(rgb(t.active)).child(self.symbol(category, 21.))
+        let tile = tile.bg(rgb(t.active));
+        if title == "ATM withdrawal" {
+            return tile.child(self.symbol("ATM", 23.));
+        }
+        if category == "Other" && !matches!(title, "Debit" | "Credit") {
+            let initials: String = title
+                .split_whitespace()
+                .filter_map(|s| s.chars().next())
+                .filter(|c| c.is_alphabetic())
+                .take(2)
+                .flat_map(char::to_uppercase)
+                .collect();
+            if !initials.is_empty() {
+                return tile
+                    .text_size(px(14.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(rgb(t.ink))
+                    .child(initials);
+            }
+        }
+        tile.child(self.symbol(category, 21.))
     }
 }

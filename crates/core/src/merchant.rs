@@ -16,6 +16,20 @@ pub fn identify(title: &str) -> Option<Merchant> {
     for (i, &word) in words.iter().enumerate() {
         let next = words.get(i + 1).copied().unwrap_or("");
         let (name, logo, category) = match word {
+            "cf" if next == "fitness" => ("Shape House", "shape-house", "Health"),
+            "shape" if next == "house" => ("Shape House", "shape-house", "Health"),
+            "trade" if next == "republic" => ("Trade Republic", "trade-republic", "Transfer"),
+            "hetzner" => ("Hetzner", "hetzner", "Subscriptions"),
+            "easypark" => ("EasyPark", "easypark", "Transport"),
+            "ryanair" => ("Ryanair", "ryanair", "Travel"),
+            "proteini" if next == "si" => ("Proteini.si", "proteini", "Shopping"),
+            "mimovrste" => ("Mimovrste", "mimovrste", "Shopping"),
+            "mueller" | "müller" => ("Müller", "mueller", "Shopping"),
+            "notino" => ("Notino", "notino", "Shopping"),
+            "gymshark" => ("Gymshark", "gymshark", "Shopping"),
+            "zara" => ("Zara", "zara", "Shopping"),
+            "hm" if next.starts_with("si") || words.len() == 1 => ("H&M", "hm", "Shopping"),
+            "h" if next == "m" => ("H&M", "hm", "Shopping"),
             "interspar" => ("INTERSPAR", "spar", "Groceries"),
             "spar" | "eurospar" => ("SPAR", "spar", "Groceries"),
             "hofer" => ("Hofer", "hofer", "Groceries"),
@@ -61,6 +75,12 @@ pub fn display(title: &str) -> &str {
 #[test]
 fn matches_bank_descriptors_without_substring_matches() {
     for (raw, expected) in [
+        ("CF Fitness d.o.o.", "Shape House"),
+        ("CF FITNESS", "Shape House"),
+        ("HM SI0205", "H&M"),
+        ("MUeLLER MARIBOR", "Müller"),
+        ("Hetzner Online GmbH", "Hetzner"),
+        ("Trade Republic Bank", "Trade Republic"),
         ("NAKUP INTERSPAR LJ", "INTERSPAR"),
         ("APPLE PAY *SPAR 133", "SPAR"),
         ("Mc Donald's 97", "McDonald’s"),

@@ -9,7 +9,6 @@ use gpui::{prelude::*, *};
 use momoni_core::{
     euro,
     insights::{CATEGORIES, Entry, Summary, ranked, recurring},
-    merchant,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -63,7 +62,7 @@ impl Filters {
             && (query.is_empty()
                 || format!(
                     "{} {} {} {} {}",
-                    merchant::display(&e.row.title),
+                    e.display_name(),
                     e.row.title,
                     e.category,
                     e.label,
@@ -454,7 +453,7 @@ impl Dashboard {
                 BANKS[bank].name,
                 e.label.rsplit(" · ").next().unwrap_or("")
             );
-            let name = merchant::display(&e.row.title);
+            let name = e.display_name();
             let credit = e.row.cents > 0;
             let amount = if credit {
                 format!("+{}", euro(e.row.cents))
@@ -471,7 +470,7 @@ impl Dashboard {
                     .cursor_pointer()
                     .when(editing, |r| r.bg(rgb(t.rail)))
                     .hover(|r| r.bg(rgb(t.rail)))
-                    .child(self.icons.marks.tile(&e.row.title, e.category, t))
+                    .child(self.icons.marks.tile(name, e.category, t))
                     .child(
                         div()
                             .flex_1()

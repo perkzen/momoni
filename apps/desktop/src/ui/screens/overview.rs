@@ -168,31 +168,32 @@ impl Dashboard {
                 } else {
                     euro(item.cents)
                 };
-                page =
-                    page.child(
-                        row()
-                            .h(px(64.))
-                            .gap_4()
-                            .border_b_1()
-                            .border_color(rgb(t.rule))
-                            .child(self.icons.marks.tile(&item.title, entry.category, t))
-                            .child(
-                                div()
-                                    .min_w_0()
-                                    .flex_1()
-                                    .child(div().truncate().child(
-                                        momoni_core::merchant::display(&item.title).to_owned(),
+                page = page.child(
+                    row()
+                        .h(px(64.))
+                        .gap_4()
+                        .border_b_1()
+                        .border_color(rgb(t.rule))
+                        .child(
+                            self.icons
+                                .marks
+                                .tile(entry.display_name(), entry.category, t),
+                        )
+                        .child(
+                            div()
+                                .min_w_0()
+                                .flex_1()
+                                .child(div().truncate().child(entry.display_name().to_owned()))
+                                .child(
+                                    t.caption(format!(
+                                        "{date} · {} · {}",
+                                        BANKS[i].name, entry.label
                                     ))
-                                    .child(
-                                        t.caption(format!(
-                                            "{date} · {} · {}",
-                                            BANKS[i].name, entry.label
-                                        ))
-                                        .text_size(px(12.)),
-                                    ),
-                            )
-                            .child(amount),
-                    );
+                                    .text_size(px(12.)),
+                                ),
+                        )
+                        .child(amount),
+                );
             }
             if history.len() > 10 {
                 let more = history.len() > limit;

@@ -33,6 +33,14 @@ pub fn classify(a: &Activity, own: &BTreeSet<&str>) -> &'static str {
         return "Transfer";
     }
     let name = key(&a.title);
+    let merchant = crate::merchant::identify(&a.title);
+    if matches!(
+        name.as_str(),
+        "to eur personal" | "from eur personal" | "to eur pro" | "from eur pro"
+    ) || merchant.is_some_and(|m| m.category == "Transfer")
+    {
+        return "Transfer";
+    }
     if a.cents > 0 {
         return if ["refund", "reversal", "vračilo"]
             .iter()
@@ -43,7 +51,14 @@ pub fn classify(a: &Activity, own: &BTreeSet<&str>) -> &'static str {
             "Income"
         };
     }
-    if let Some(merchant) = crate::merchant::identify(&a.title) {
+    if a.mcc == Some(6011)
+        || name == "atm"
+        || name.starts_with("atm ")
+        || name.contains("dvig na bankomatu")
+    {
+        return "Cash";
+    }
+    if let Some(merchant) = merchant {
         return merchant.category;
     }
     let tokens = format!(
@@ -98,6 +113,19 @@ pub struct Entry<'a> {
     pub category: &'a str,
 }
 impl Entry<'_> {
+    pub fn display_name(&self) -> &str {
+        let title = self.row.title.trim();
+        if self.category == "Cash"
+            && self.row.cents < 0
+            && (self.row.mcc == Some(6011)
+                || title.chars().all(|c| c.is_ascii_digit())
+                || title.to_lowercase().starts_with("atm")
+                || title.to_lowercase().contains("dvig na bankomatu"))
+        {
+            return "ATM withdrawal";
+        }
+        crate::merchant::display(title)
+    }
     pub fn outflow(&self) -> bool {
         self.row.cents < 0 && self.category != "Transfer"
     }
@@ -129,7 +157,7 @@ impl Summary {
             *self.categories.entry(e.category.into()).or_default() -= amount;
             *self
                 .merchants
-                .entry(crate::merchant::display(&e.row.title).to_owned())
+                .entry(e.display_name().to_owned())
                 .or_default() -= amount;
             *self.daily.entry(e.date.day()).or_default() -= amount;
         }
@@ -221,6 +249,28 @@ mod tests {
         );
         assert_eq!(Summary::default().savings_rate(), None);
     }
+    #[test]
+    fn identifies_cash_and_transfers_without_guessing_from_numbers() {
+        let own = BTreeSet::new();
+        let mut row = sample("12345", -100);
+        assert_eq!(classify(&row, &own), "Other");
+        assert_eq!(entry(&row, "Other", "2026-03-03").display_name(), "12345");
+        assert_eq!(
+            entry(&row, "Cash", "2026-03-03").display_name(),
+            "ATM withdrawal"
+        );
+        row.mcc = Some(6011);
+        assert_eq!(classify(&row, &own), "Cash");
+        for (title, category) in [
+            ("ATM Ljubljana", "Cash"),
+            ("Trade Republic", "Transfer"),
+            ("To EUR Personal", "Transfer"),
+            ("CF Fitness d.o.o.", "Health"),
+        ] {
+            assert_eq!(classify(&sample(title, -100), &own), category);
+        }
+    }
+
     #[test]
     fn recurrence_requires_same_account() {
         let a = sample("Music", -999);

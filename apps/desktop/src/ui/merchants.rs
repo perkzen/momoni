@@ -54,6 +54,7 @@ impl Marks {
         logo!("ikea", 0x0058ab, 35.);
         logo!("starbucks", 0xffffff, 40.);
         logo!("hm", 0xffffff, 31.);
+        logo!("kiko", 0x000000, 36.);
         for (name, bytes) in [
             (
                 "otp",
@@ -84,7 +85,6 @@ impl Marks {
             "pia",
             "springer",
             "loccitane",
-            "kiko",
             "billa",
             "bipa",
             "atelierrebul",

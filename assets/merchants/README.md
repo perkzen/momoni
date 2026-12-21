@@ -36,7 +36,7 @@ Marks belong to their respective owners. Momoni embeds them locally for identifi
 - [FURS](https://www.fu.gov.si/apple-touch-icon.png)
 - [Porsche Inter Auto](https://www.porscheinterauto.net/p/favicon/apple-touch-icon.png)
 - [Lekarna Špringer](https://lekarna-springer.si/wp-content/uploads/2018/10/cropped-logo-springer-192x192.png)
-- [KIKO Milano](https://www.google.com/s2/favicons?domain=kikocosmetics.com&sz=128)
+- [KIKO Milano (vector mark adapted from the favicon)](https://www.google.com/s2/favicons?domain=kikocosmetics.com&sz=128)
 - [L’Occitane](https://www.google.com/s2/favicons?domain=loccitane.com&sz=128)
 - [BILLA](https://www.google.com/s2/favicons?domain=billa.at&sz=128)
 - [BIPA](https://www.google.com/s2/favicons?domain=bipa.at&sz=128)

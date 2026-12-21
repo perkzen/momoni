@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>Salmon nigiri</title>
+  <g transform="rotate(-12 32 32)">
+    <rect x="10" y="26" width="44" height="21" rx="9" fill="#fff8eb"/>
+    <path d="M5 32Q8 16 24 16H41Q55 16 59 32Q59 35 56 34Q33 29 8 34Q4 35 5 32Z" fill="#ff6853"/>
+    <path d="M15 33Q17 24 24 16H29Q22 25 20 32ZM29 32Q31 22 37 16H42Q36 23 34 32ZM43 32Q45 24 49 18L53 21Q49 27 48 33Z" fill="#ffc19e"/>
+  </g>
+</svg>

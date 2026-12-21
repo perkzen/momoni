@@ -58,10 +58,12 @@ Marks belong to their respective owners. Momoni embeds them locally for identifi
 - [Merkur](https://www.google.com/s2/favicons?domain=merkur.si&sz=128)
 - [ŠTUK](https://www.google.com/s2/favicons?domain=stuk.org&sz=128)
 - [Yauya Patisserie](https://www.google.com/s2/favicons?domain=yauya.si&sz=128)
-- [ParakeetAI](https://www.google.com/s2/favicons?domain=parakeet-ai.com&sz=128)
+- [ParakeetAI](https://www.parakeet-ai.com/landing/shared/logo.svg) — bird extracted from the website header SVG.
 - [E.Leclerc](https://www.google.com/s2/favicons?domain=e-leclerc.si&sz=128)
 - [whsmith](https://www.google.com/s2/favicons?domain=whsmithcareers.co.uk&sz=128)
 - [dhiffushi](https://www.google.com/s2/favicons?domain=dhiffushi-inn.com&sz=128)
 - [stone](https://www.google.com/s2/favicons?domain=stonehotels.mv&sz=128)
 - [prokarting](https://www.google.com/s2/favicons?domain=prokartingslovenija.si&sz=128)
 - [1001 Dar](https://www.pro-92.si/) — vector numerals adapted from the supplied storefront logo.
+- S Sushi — original nigiri illustration, not an official restaurant logo.
+- Paketomat — original parcel illustration for unbranded locker payments.

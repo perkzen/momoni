@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <title>Parcel</title>
+  <path fill="#f3b35e" d="M4 13 24 3l20 10v22L24 45 4 35Z"/>
+  <path fill="#ffda98" d="M4 13 24 3l20 10-20 10Z"/>
+  <path fill="#cb7836" d="M24 23 44 13v22L24 45Z"/>
+  <path fill="#fff3d4" d="m12 9 5-2.5 20 10-5 2.5Z"/>
+  <path fill="#ffe2aa" d="m32 19 5-2.5v9L32 28Z"/>
+  <path fill="#fff7e6" d="m8 25 10 5v6L8 31Z"/>
+</svg>

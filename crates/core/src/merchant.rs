@@ -65,6 +65,10 @@ pub fn identify(title: &str) -> Option<Merchant> {
             "mcdonalds" | "mcdonald" | "mcd" => ("McDonald’s", "mcdonalds", "Dining"),
             "mc" if matches!(next, "donalds" | "donald") => ("McDonald’s", "mcdonalds", "Dining"),
             "starbucks" => ("Starbucks", "starbucks", "Dining"),
+            "paketomat" if next == "lan" || words.len() == 1 => {
+                ("Paketomat", "paketomat", "Shopping")
+            }
+            "s" if next == "sushi" => ("S Sushi", "s-sushi", "Dining"),
             "wolt" => ("Wolt", "wolt", "Dining"),
             "dm" => ("dm", "dm", "Shopping"),
             "ikea" => ("IKEA", "ikea", "Shopping"),
@@ -182,6 +186,9 @@ fn slovenian_descriptors_keep_their_logo_after_normalization() {
         ("KIKO MB EUROPARK", "KIKO Milano", "kiko", "Shopping"),
         ("BILLA DANKT 001", "BILLA", "billa", "Groceries"),
         ("BIPA DANKT 002", "BIPA", "bipa", "Shopping"),
+        ("PAKETOMAT LAN", "Paketomat", "paketomat", "Shopping"),
+        ("S SUSHI", "S Sushi", "s-sushi", "Dining"),
+        ("S-Sushi", "S Sushi", "s-sushi", "Dining"),
         ("BUNS AND MUCH MORE", "Buns and More", "buns", "Dining"),
         ("LUSH INTERNATIONAL DOO", "LUSH", "lush", "Shopping"),
         (
@@ -236,7 +243,7 @@ fn additional_brands_match_statement_and_display_names() {
         ("merkur", "Merkur"),
         ("stuk org", "ŠTUK"),
         ("yauya patisserie", "Yauya Patisserie"),
-        ("parakeetai", "ParakeetAI"),
+        ("PARAKEETAI d.o.o.", "ParakeetAI"),
         ("rudnidis", "E.Leclerc"),
     ] {
         assert_eq!(display(raw), name);

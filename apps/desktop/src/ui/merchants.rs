@@ -56,6 +56,9 @@ impl Marks {
         logo!("hm", 0xffffff, 31.);
         logo!("1001dar", 0x201b18, 30.);
         logo!("shape-house", 0x000000, 24.);
+        logo!("parakeet-ai", 0xffffff, 32.);
+        logo!("s-sushi", 0x201c1c, 34.);
+        logo!("paketomat", 0x30251e, 30.);
         logo!("kiko", 0x000000, 36.);
         for (name, bytes) in [
             (
@@ -107,7 +110,6 @@ impl Marks {
             "merkur",
             "stuk",
             "yauya",
-            "parakeet-ai",
             "e-leclerc",
             "buns",
             "lush",

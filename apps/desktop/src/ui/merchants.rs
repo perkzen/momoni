@@ -46,6 +46,7 @@ impl Marks {
         logo!("hofer", 0xffffff, 34.);
         logo!("mercator", 0xffffff, 37.);
         logo!("google", 0xffffff, 24.);
+        logo!("pia", 0xf8f8f9, 33.);
         logo!("posta", 0xffd500, 33.);
         logo!("patricks", 0x103f31, 31.);
         logo!("apple", 0xffffff, 24.);
@@ -89,7 +90,6 @@ impl Marks {
             };
         }
         pngs!(
-            "pia",
             "springer",
             "loccitane",
             "billa",

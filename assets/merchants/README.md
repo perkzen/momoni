@@ -34,7 +34,7 @@ Marks belong to their respective owners. Momoni embeds them locally for identifi
 - [Buns and More](https://bunsandmore.si/assets/logo.png)
 - [LUSH](https://lush.si/cdn/shop/files/lush_white_1.webp)
 - [FURS](https://www.fu.gov.si/apple-touch-icon.png)
-- [Porsche Inter Auto](https://www.porscheinterauto.net/p/favicon/apple-touch-icon.png)
+- Porsche Inter Auto — PIA monogram redrawn from the supplied Porsche Maribor reference.
 - [Lekarna Špringer](https://lekarna-springer.si/wp-content/uploads/2018/10/cropped-logo-springer-192x192.png)
 - [KIKO Milano (vector mark adapted from the favicon)](https://www.google.com/s2/favicons?domain=kikocosmetics.com&sz=128)
 - [L’Occitane](https://www.google.com/s2/favicons?domain=loccitane.com&sz=128)

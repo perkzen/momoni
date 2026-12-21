@@ -36,6 +36,7 @@ pub fn identify(title: &str) -> Option<Merchant> {
     for (i, &word) in words.iter().enumerate() {
         let next = words.get(i + 1).copied().unwrap_or("");
         let (name, logo, category) = match word {
+            "porsche" if next == "maribor" => ("Porsche Maribor", "pia", "Transport"),
             "porsche" if next == "inter" && words.get(i + 2) == Some(&"auto") => {
                 ("Porsche Inter Auto", "pia", "Transport")
             }
@@ -216,6 +217,7 @@ fn slovenian_descriptors_keep_their_logo_after_normalization() {
         ("BILLA DANKT 001", "BILLA", "billa", "Groceries"),
         ("BIPA DANKT 002", "BIPA", "bipa", "Shopping"),
         ("PAKETOMAT LAN", "Paketomat", "paketomat", "Shopping"),
+        ("PORSCHE MARIBOR", "Porsche Maribor", "pia", "Transport"),
         ("S SUSHI", "S Sushi", "s-sushi", "Dining"),
         ("S-Sushi", "S Sushi", "s-sushi", "Dining"),
         ("BUNS AND MUCH MORE", "Buns and More", "buns", "Dining"),

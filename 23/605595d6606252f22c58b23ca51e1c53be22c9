@@ -1,0 +1,42 @@
+apps/desktop/src/ui/mod.rs
+  s_db419be0620daf::t_a8bdb1a52b5415 121-147
+apps/desktop/src/ui/insights/spending.rs
+  s_db419be0620daf::t_b01fc791a38ad6 579,581-597,603
+  s_db419be0620daf::t_9c9a05586d5488 97,117-118,122-124,134-146,186-188,190-206,212-243,248-253,329-337,339,341,349,352,356,391,395-396,398,402,407,418-423,431-432,439-440,574,576,578
+  s_db419be0620daf::t_c1da2a5e892ced 1,254-294,354
+  s_db419be0620daf::t_a7ef2cc32fe60a 5,13-20,25-36
+  s_db419be0620daf::t_a8bdb1a52b5415 21-24,43,52,62-64,101-107,125-133,147-185,207-211,244-247,343-348,358-386,399-401,403-406,416-417,433-438,564-567,569-572,602
+  s_db419be0620daf::t_6d8d3c8753e221 580,598-601,604-608,616
+apps/desktop/src/ui/insights/spending/daily.rs
+  s_db419be0620daf::t_c1da2a5e892ced 1-180
+README.md
+  s_db419be0620daf::t_b01fc791a38ad6 59-61
+apps/desktop/src/ui/insights.rs
+  s_db419be0620daf::t_a7ef2cc32fe60a 43,54
+apps/desktop/src/ui/insights/select.rs
+  s_db419be0620daf::t_a7ef2cc32fe60a 42,100-103,105,195
+apps/desktop/src/ui/insights/spending/sankey.rs
+  s_db419be0620daf::t_a8bdb1a52b5415 60-63,73,262-272,278-282,290-293,295-299,535-539
+  s_db419be0620daf::t_c1da2a5e892ced 441-443,447-449,452-483
+  s_db419be0620daf::t_b01fc791a38ad6 551,565-578
+  s_db419be0620daf::t_c16941e0c2bcef 6-7,10-23,28-59,64-66,68,187,205,251-252,261,273-277,283-289,294,328,334,361,369-370,376-377,379,401,409,436,445,493,503,513-514,517,533,544-545,579
+  s_db419be0620daf::t_b73181061ac187 580
+apps/desktop/src/ui/merchants.rs
+  s_db419be0620daf::t_a7ef2cc32fe60a 141-142,174-175
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "23605595d6606252f22c58b23ca51e1c53be22c9",
+  "prompts": {},
+  "sessions": {
+    "s_db419be0620daf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29418-19f7-72a1-b3f4-cc41756ed1d1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

@@ -1,0 +1,25 @@
+apps/desktop/src/ui/merchants.rs
+  s_db419be0620daf::t_2d14fb25fa8d61 57-68,90-109,113-116
+assets/merchants/README.md
+  s_db419be0620daf::t_b2e77c98fd3b89 43-66
+crates/core/src/insights.rs
+  s_db419be0620daf::t_d7d5dab58afcfd 73-76,79,85
+crates/core/src/merchant.rs
+  s_db419be0620daf::t_c52b3629b93f01 84-121,201-238
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6c589a769e4a9b2382b26bd3dca3d18b30f489ab",
+  "prompts": {},
+  "sessions": {
+    "s_db419be0620daf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29418-19f7-72a1-b3f4-cc41756ed1d1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

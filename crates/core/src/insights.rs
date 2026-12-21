@@ -70,16 +70,19 @@ pub fn classify(a: &Activity, own: &BTreeSet<&str>) -> &'static str {
             .join(" ")
     );
     for (category, words) in [
-        ("Groceries", "eurospin|tus|tuš|aldi|tesco"),
+        (
+            "Groceries",
+            "eurospin|tus|tuš|aldi|tesco|supermarket|pekarna|sofine mart",
+        ),
         (
             "Dining",
-            "glovo|restavracija|pizzeria|burger king|cafe|kavarna",
+            "glovo|restavracija|pizzeria|burger king|cafe|kavarna|bistro|sushi|brunch|pub|eating point",
         ),
         (
             "Subscriptions",
             "youtube premium|anthropic|icloud|disney plus",
         ),
-        ("Transport", "easypark|uber|bolt|lpp|dars"),
+        ("Transport", "easypark|uber|bolt|lpp|dars|vignette"),
         ("Fuel", "omv"),
         ("Bills", "telekom slovenije|telemach|a1 slovenija|gen i"),
         ("Shopping", "amazon|zara|zalando|mimovrste"),

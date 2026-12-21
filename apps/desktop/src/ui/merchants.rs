@@ -54,6 +54,18 @@ impl Marks {
         logo!("ikea", 0x0058ab, 35.);
         logo!("starbucks", 0xffffff, 40.);
         logo!("hm", 0xffffff, 31.);
+        for (name, bytes) in [
+            (
+                "otp",
+                include_bytes!("../../../../assets/otp.svg").as_slice(),
+            ),
+            (
+                "revolut",
+                include_bytes!("../../../../assets/revolut.svg").as_slice(),
+            ),
+        ] {
+            self.logos.insert(name, (render(bytes, 40.), 0xffffff, 40.));
+        }
         self.logos.insert(
             "trade-republic",
             (
@@ -75,9 +87,33 @@ impl Marks {
             "kiko",
             "billa",
             "bipa",
+            "atelierrebul",
+            "bagsandmore",
+            "bigbang",
+            "continente",
+            "cafeplusco",
+            "gls-group",
+            "grok",
+            "booking",
+            "jackandjoe",
+            "kfc",
+            "normal",
+            "pohorska-kavarna",
+            "pandaparken",
+            "pingodoce",
+            "smashljubljana",
+            "merkur",
+            "stuk",
+            "yauya",
+            "parakeet-ai",
+            "e-leclerc",
             "buns",
             "lush",
             "furs",
+            "whsmith",
+            "dhiffushi",
+            "stone",
+            "prokarting",
             "wolt",
             "shape-house",
             "hetzner",

@@ -81,7 +81,44 @@ pub fn identify(title: &str) -> Option<Merchant> {
                 },
             ),
             "google" if next != "pay" => ("Google", "google", "Subscriptions"),
-            _ => continue,
+            _ => match &words[i..] {
+                ["whsmith", ..] | ["wh", "smith", ..] => ("WHSmith", "whsmith", "Shopping"),
+                ["dhiffushi", "inn", ..] => ("Dhiffushi Inn", "dhiffushi", "Travel"),
+                ["aanu", "restaurant", ..] => ("Aanu Restaurant & Bar", "stone", "Dining"),
+                ["prokarting", ..] => ("Prokarting", "prokarting", "Entertainment"),
+                ["otp", "banka", ..] => ("OTP banka", "otp", "Other"),
+                ["revolut", ..] => ("Revolut", "revolut", "Other"),
+                ["atelier", "rebul", ..] => ("Atelier Rebul", "atelierrebul", "Shopping"),
+                ["bags", "more", ..] | ["bags", "and", "more", ..] => {
+                    ("Bags & More", "bagsandmore", "Shopping")
+                }
+                ["big", "bang", ..] => ("Big Bang", "bigbang", "Shopping"),
+                ["continente", ..] => ("Continente", "continente", "Groceries"),
+                ["cafe", "co", ..] | ["café", "co", ..] => ("café+co", "cafeplusco", "Dining"),
+                ["gls", ..]
+                | ["general", "logistic", "syste", ..]
+                | ["general", "logistics", "systems", ..] => ("GLS", "gls-group", "Shopping"),
+                ["grok", ..] => ("Grok", "grok", "Subscriptions"),
+                ["booking", "com", ..] => ("Booking.com", "booking", "Travel"),
+                ["jack", "joe", ..] | ["jack", "and", "joe", ..] => {
+                    ("Jack & Joe", "jackandjoe", "Dining")
+                }
+                ["kfc", ..] => ("KFC", "kfc", "Dining"),
+                ["normal", "loule", ..] | ["normal"] => ("NORMAL", "normal", "Shopping"),
+                ["pohorska", "kavarna", ..] => ("Pohorska Kavarna", "pohorska-kavarna", "Dining"),
+                ["panda", "parken", ..] => ("Panda Parken", "pandaparken", "Transport"),
+                ["pingo", "doce", ..] => ("Pingo Doce", "pingodoce", "Groceries"),
+                ["smash", "ljubljana", ..] => ("Smash Ljubljana", "smashljubljana", "Dining"),
+                ["merkur", ..] => ("Merkur", "merkur", "Shopping"),
+                ["stuk", "org", ..]
+                | ["štuk", ..]
+                | ["zavod", "studentska", "komun", ..]
+                | ["zavod", "študentska", "komuna", ..] => ("ŠTUK", "stuk", "Entertainment"),
+                ["yauya", "patisserie", ..] => ("Yauya Patisserie", "yauya", "Dining"),
+                ["parakeetai", ..] => ("ParakeetAI", "parakeet-ai", "Subscriptions"),
+                ["rudnidis", ..] | ["e", "leclerc", ..] => ("E.Leclerc", "e-leclerc", "Groceries"),
+                _ => continue,
+            },
         };
         return Some(Merchant {
             name,
@@ -160,4 +197,42 @@ fn slovenian_descriptors_keep_their_logo_after_normalization() {
     }
     assert_eq!(identify("Buns Bakery"), None);
     assert_eq!(identify("Lush Gardens"), None);
+}
+
+#[test]
+fn additional_brands_match_statement_and_display_names() {
+    for (raw, name) in [
+        ("WHSmith", "WHSmith"),
+        ("Aanu Restaurant & Bar", "Aanu Restaurant & Bar"),
+        ("Dhiffushi Inn Sea View", "Dhiffushi Inn"),
+        ("PROKARTING D.O.O.", "Prokarting"),
+        ("OTP BANKA D.D.", "OTP banka"),
+        ("Revolut**1234*", "Revolut"),
+        ("ZAVOD STUDENTSKA KOMUN", "ŠTUK"),
+        ("JACK&JOE LIMBUS", "Jack & Joe"),
+        ("Hotel at Booking.com", "Booking.com"),
+        ("atelier rebul", "Atelier Rebul"),
+        ("bags more", "Bags & More"),
+        ("big bang", "Big Bang"),
+        ("continente", "Continente"),
+        ("cafe co", "café+co"),
+        ("gls", "GLS"),
+        ("grok", "Grok"),
+        ("booking com", "Booking.com"),
+        ("jack joe", "Jack & Joe"),
+        ("kfc", "KFC"),
+        ("normal loule", "NORMAL"),
+        ("pohorska kavarna", "Pohorska Kavarna"),
+        ("panda parken", "Panda Parken"),
+        ("pingo doce", "Pingo Doce"),
+        ("smash ljubljana", "Smash Ljubljana"),
+        ("merkur", "Merkur"),
+        ("stuk org", "ŠTUK"),
+        ("yauya patisserie", "Yauya Patisserie"),
+        ("parakeetai", "ParakeetAI"),
+        ("rudnidis", "E.Leclerc"),
+    ] {
+        assert_eq!(display(raw), name);
+        assert_eq!(identify(raw), identify(name), "{name}");
+    }
 }

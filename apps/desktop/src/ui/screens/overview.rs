@@ -487,36 +487,29 @@ impl Dashboard {
                         .child(title("Coming up"))
                         .child(t.caption("Expected charges").text_size(px(13.))),
                 )
-                .child(card(t).p(px(6.)).flex().flex_wrap().children(
+                // One card each, so a price never reads as the next charge's.
+                .child(div().flex().flex_wrap().gap_4().children(
                     items.iter().take(3).enumerate().map(|(i, item)| {
                         let (name, category) = (item.name.clone(), item.category.clone());
-                        list_row(("upcoming", i), t)
-                            .h(px(60.))
-                            .flex_1()
-                            .min_w(px(236.))
-                            .child(
-                                self.icons
-                                    .marks
-                                    .tile_size(&item.name, &item.category, t, 38.),
-                            )
-                            .child(labels(
-                                t,
-                                plan(item),
-                                format!(
-                                    "{}  ·  {}",
-                                    due(item.next, data.today),
-                                    item.next.format("%-d %b")
-                                ),
-                            ))
-                            .child(
-                                div()
-                                    .flex_shrink_0()
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .child(euro(item.cents)),
-                            )
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.open_charge(name.clone(), category.clone(), cx)
-                            }))
+                        card(t).p(px(6.)).flex_1().min_w(px(214.)).child(
+                            list_row(("upcoming", i), t)
+                                .h(px(56.))
+                                .child(self.icons.marks.tile_size(
+                                    &item.name,
+                                    &item.category,
+                                    t,
+                                    38.,
+                                ))
+                                .child(labels(t, plan(item), due(item.next, data.today)))
+                                .child(amounts(
+                                    t,
+                                    euro(item.cents),
+                                    item.next.format("%-d %b").to_string(),
+                                ))
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.open_charge(name.clone(), category.clone(), cx)
+                                })),
+                        )
                     }),
                 )),
         )

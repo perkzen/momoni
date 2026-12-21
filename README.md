@@ -16,7 +16,7 @@ To keep the same app identity for Keychain access across rebuilds, run `security
 
 The sidebar switches between Overview, Transactions, Spending and Integrations. The first successful balance fetch opens Overview. Totals include each selected EUR cash account once. No investment holdings or manual entries are used.
 
-Overview charts total cash over the last 30 days or the whole imported history, up to 90 days. Hover over the chart to read a day. Past days are estimates, worked back from the current balances through booked transactions. The chart is hidden when a visible account has no balance or no matching OTP or Revolut activity. Below it are your accounts, this month's spending, expected subscription charges and the latest transactions. Click a category, charge or transaction to open it in Spending or Transactions.
+Overview charts total cash over the last 30 days or the whole imported history, up to 90 days. Hover over the chart to read a day. Past days are estimates, worked back from the current balances through booked transactions. The chart is hidden when a visible account has no balance or no matching OTP or Revolut activity, or when there are fewer than 14 days of history. Below it are your accounts, this month's spending, expected subscription charges and the latest transactions. Click a category, charge or transaction to open it in Spending or Transactions.
 
 Run the checks with `cargo test --workspace --locked` and `cargo fmt --all --check`. See [the architecture guide](docs/architecture.md) for workspace boundaries, SQLite migrations and adding banks. See [the build plan](BUILD_PLAN.md) for future integrations.
 

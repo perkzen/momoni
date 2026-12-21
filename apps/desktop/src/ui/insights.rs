@@ -12,7 +12,7 @@ use chrono::{Datelike, Days, Local, Months, NaiveDate};
 use gpui::{prelude::*, *};
 use momoni_core::{
     euro,
-    insights::{CATEGORIES, Entry},
+    insights::{CATEGORIES, Entry, Route},
 };
 
 #[derive(Default)]
@@ -30,6 +30,17 @@ pub(crate) struct Filters {
 }
 fn money(n: i128) -> String {
     i64::try_from(n).map(euro).unwrap_or_else(|_| "—".into())
+}
+fn bank_name(id: &str) -> &'static str {
+    BANKS.iter().find(|b| b.id == id).map_or("Bank", |b| b.name)
+}
+/// Say where the user's own money went instead of repeating their name.
+fn entry_name(e: &Entry<'_>) -> String {
+    match e.route {
+        Some(Route { from, to }) if from == to => format!("Between {} accounts", bank_name(to)),
+        Some(Route { from, to }) => format!("{} → {}", bank_name(from), bank_name(to)),
+        None => e.label().into_owned(),
+    }
 }
 fn pill(t: Theme, active: bool, title: impl Into<SharedString>) -> Div {
     t.button(active)
@@ -56,6 +67,10 @@ impl Filters {
     pub(super) fn clear_report(&mut self) {
         self.spending.clear_report();
     }
+    /// Close whatever is on top. False when nothing was open.
+    pub(super) fn close_top(&mut self) -> bool {
+        self.close_menu() || self.edit.take().is_some()
+    }
     pub(super) fn reset_scope(&mut self) {
         self.dismiss();
         self.more = 0;
@@ -70,7 +85,8 @@ impl Filters {
             && self.category.as_deref().is_none_or(|cat| cat == e.category)
             && (query.is_empty()
                 || format!(
-                    "{} {} {} {} {}",
+                    "{} {} {} {} {} {}",
+                    entry_name(e),
                     e.display_name(),
                     e.row.title,
                     e.category,
@@ -82,6 +98,57 @@ impl Filters {
     }
 }
 impl Dashboard {
+    fn category_editor(
+        &self,
+        t: Theme,
+        id: (usize, usize, &str),
+        debit: bool,
+        current: &str,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let (bank, slot, title) = id;
+        let mut options = row().flex_wrap().gap_2().mt_2().mb_3();
+        for (j, &cat) in CATEGORIES
+            .iter()
+            .chain(std::iter::once(&"Automatic"))
+            .enumerate()
+        {
+            let credit_only = matches!(cat, "Income" | "Refund");
+            let either = matches!(cat, "Transfer" | "People" | "Automatic");
+            if !either && credit_only == debit {
+                continue;
+            }
+            let title = title.to_owned();
+            options = options.child(pill(t, current == cat, cat).id(("category", j)).on_click(
+                cx.listener(move |this, _, _, cx| {
+                    this.filters.error = this
+                        .finance
+                        .categorize(
+                            bank,
+                            slot,
+                            &title,
+                            debit,
+                            (cat != "Automatic").then_some(cat),
+                        )
+                        .err();
+                    this.filters.edit = None;
+                    cx.notify();
+                }),
+            ));
+        }
+        div()
+            .child(
+                t.caption(if debit {
+                    "Category for matching entries on this account. Transfer does not count as spending."
+                } else {
+                    "Category for matching entries on this account"
+                })
+                .text_size(px(13.))
+                .mt_3(),
+            )
+            .child(options)
+    }
+
     fn recent_entries(&self, start: NaiveDate, today: NaiveDate) -> Vec<Entry<'_>> {
         self.finance
             .entries()
@@ -427,7 +494,7 @@ impl Dashboard {
                 BANKS[bank].name,
                 e.label.rsplit(" · ").next().unwrap_or("")
             );
-            let name = e.display_name();
+            let name = entry_name(e);
             let credit = e.row.cents > 0;
             let amount = if credit {
                 format!("+{}", euro(e.row.cents))
@@ -444,7 +511,13 @@ impl Dashboard {
                     .cursor_pointer()
                     .when(editing, |r| r.bg(rgb(t.rail)))
                     .hover(|r| r.bg(rgb(t.rail)))
-                    .child(self.icons.marks.tile(name, e.category, t))
+                    .child(match e.route {
+                        Some(r) => self
+                            .icons
+                            .marks
+                            .route(bank_name(r.from), bank_name(r.to), t),
+                        None => self.icons.marks.tile(e.display_name(), e.category, t),
+                    })
                     .child(
                         div()
                             .flex_1()
@@ -453,7 +526,7 @@ impl Dashboard {
                                 div()
                                     .truncate()
                                     .font_weight(FontWeight::MEDIUM)
-                                    .child(name.to_owned()),
+                                    .child(name.clone()),
                             )
                             .child(
                                 t.caption(e.category.to_owned())
@@ -470,7 +543,7 @@ impl Dashboard {
                                 div()
                                     .font_weight(FontWeight::MEDIUM)
                                     .when(credit && e.category != "Transfer", |r| {
-                                        r.text_color(rgb(if t.paper == 0xffffff {
+                                        r.text_color(rgb(if t.light() {
                                             0x19744e
                                         } else {
                                             0x79c6a1
@@ -492,43 +565,13 @@ impl Dashboard {
                 if name != e.row.title {
                     page = page.child(t.caption(e.row.title.clone()).text_size(px(13.)).mt_2())
                 }
-                let mut options = row().flex_wrap().gap_2().mt_2().mb_3();
-                for (j, &cat) in CATEGORIES
-                    .iter()
-                    .chain(std::iter::once(&"Automatic"))
-                    .enumerate()
-                {
-                    if debit && matches!(cat, "Income" | "Refund")
-                        || !debit && !matches!(cat, "Transfer" | "Income" | "Refund" | "Automatic")
-                    {
-                        continue;
-                    }
-                    let title = e.row.title.clone();
-                    options = options.child(
-                        pill(t, e.category == cat, cat)
-                            .id(("category", j))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.filters.error = this
-                                    .finance
-                                    .categorize(
-                                        bank,
-                                        slot,
-                                        &title,
-                                        debit,
-                                        (cat != "Automatic").then_some(cat),
-                                    )
-                                    .err();
-                                this.filters.edit = None;
-                                cx.notify();
-                            })),
-                    );
-                }
-                page = page
-                    .child(
-                        t.caption("Category for matching entries on this account")
-                            .mt_3(),
-                    )
-                    .child(options);
+                page = page.child(self.category_editor(
+                    t,
+                    (bank, slot, &e.row.title),
+                    debit,
+                    e.category,
+                    cx,
+                ));
             }
         }
         if selected.len() > limit {
@@ -559,12 +602,25 @@ mod tests {
         };
         let e = Entry {
             row: &a,
+            route: None,
             bank: 0,
             slot: 0,
             label: "Personal",
             category: "Dining",
             date: "2026-12-01".parse().unwrap(),
         };
+        let own = |from, to| Entry {
+            route: Some(super::Route { from, to }),
+            category: "Transfer",
+            ..e
+        };
+        let sent = own("revolut", "trade-republic");
+        assert_eq!(super::entry_name(&sent), "Revolut → Trade Republic");
+        assert!(Filters::default().matches(&sent, "trade republic"));
+        assert_eq!(
+            super::entry_name(&own("revolut", "revolut")),
+            "Between Revolut accounts"
+        );
         let mut f = Filters::default();
         assert!(f.matches(&e, "cafe"));
         f.month = Some("2026-11-01".parse().unwrap());

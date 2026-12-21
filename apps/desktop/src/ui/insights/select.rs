@@ -272,11 +272,7 @@ impl Dashboard {
             .occlude()
             .on_scroll(|_, _, cx| cx.stop_propagation())
             .w(px(width))
-            .bg(rgb(if t.paper == 0xffffff {
-                t.paper
-            } else {
-                0x222225
-            }))
+            .bg(rgb(if t.light() { t.paper } else { 0x222225 }))
             .border_1()
             .border_color(rgb(t.ink).alpha(0.12))
             .rounded(px(13.))

@@ -1,10 +1,17 @@
 //! Analytics on booked EUR movements. Signed money stays in integer cents.
 use super::Activity;
-use chrono::{Datelike, Months, NaiveDate};
-use std::collections::{BTreeMap, BTreeSet};
+use chrono::{Datelike, NaiveDate};
+use std::{
+    borrow::Cow,
+    collections::{BTreeMap, BTreeSet},
+};
 
 mod flow;
+mod payee;
+mod recurring;
 pub use flow::{Branch, Portion};
+pub use payee::{name_key, pretty};
+pub use recurring::{Kind, Recurring, recurring};
 
 pub const CATEGORIES: &[&str] = &[
     "Groceries",
@@ -19,6 +26,8 @@ pub const CATEGORIES: &[&str] = &[
     "Health",
     "Entertainment",
     "Cash",
+    "People",
+    "Bank",
     "Other",
     "Transfer",
     "Income",
@@ -51,6 +60,8 @@ pub fn classify(a: &Activity, own: &BTreeSet<&str>) -> &'static str {
             .any(|s| name.contains(s))
         {
             "Refund"
+        } else if payee::is_person(a) {
+            "People"
         } else {
             "Income"
         };
@@ -59,6 +70,7 @@ pub fn classify(a: &Activity, own: &BTreeSet<&str>) -> &'static str {
         || name == "atm"
         || name.starts_with("atm ")
         || name.contains("dvig na bankomatu")
+        || payee::is_atm(a)
     {
         return "Cash";
     }
@@ -107,8 +119,16 @@ pub fn classify(a: &Activity, own: &BTreeSet<&str>) -> &'static str {
         Some(6010 | 6011) => "Cash",
         Some(7832 | 7922 | 7996 | 7997) => "Entertainment",
         Some(5311 | 5399 | 5611..=5699 | 5732) => "Shopping",
+        _ if payee::is_person(a) => "People",
         _ => "Other",
     }
+}
+
+/// Integration ids of both ends of a transfer between the user's own accounts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Route<'a> {
+    pub from: &'a str,
+    pub to: &'a str,
 }
 
 pub struct Entry<'a> {
@@ -118,6 +138,7 @@ pub struct Entry<'a> {
     pub row: &'a Activity,
     pub date: NaiveDate,
     pub category: &'a str,
+    pub route: Option<Route<'a>>,
 }
 impl Entry<'_> {
     pub fn display_name(&self) -> &str {
@@ -126,12 +147,17 @@ impl Entry<'_> {
             && self.row.cents < 0
             && (self.row.mcc == Some(6011)
                 || title.chars().all(|c| c.is_ascii_digit())
+                || payee::is_atm(self.row)
                 || title.to_lowercase().starts_with("atm")
                 || title.to_lowercase().contains("dvig na bankomatu"))
         {
             return "ATM withdrawal";
         }
         crate::merchant::display(title)
+    }
+    /// The name to show. Selections and totals keep using `display_name`.
+    pub fn label(&self) -> Cow<'_, str> {
+        pretty(self.display_name())
     }
     pub fn outflow(&self) -> bool {
         self.row.cents < 0 && self.category != "Transfer"
@@ -143,6 +169,8 @@ pub struct Summary {
     pub spent: i128,
     pub incoming: i128,
     pub refunds: i128,
+    /// Money received from people. It offsets spending but is not income.
+    pub from_people: i128,
     pub categories: BTreeMap<String, i128>,
     pub merchants: BTreeMap<String, i128>,
     pub daily: BTreeMap<u32, i128>,
@@ -155,10 +183,10 @@ impl Summary {
         }
         let amount = i128::from(e.row.cents);
         if amount >= 0 {
-            if e.category == "Refund" {
-                self.refunds += amount
-            } else {
-                self.incoming += amount
+            match e.category {
+                "Refund" => self.refunds += amount,
+                "People" => self.from_people += amount,
+                _ => self.incoming += amount,
             }
         } else {
             self.spent -= amount;
@@ -175,7 +203,7 @@ impl Summary {
         }
     }
     pub fn net(&self) -> i128 {
-        self.incoming + self.refunds - self.spent
+        self.incoming + self.refunds + self.from_people - self.spent
     }
     pub fn savings_rate(&self) -> Option<f64> {
         (self.incoming > 0).then(|| 100. * self.net() as f64 / self.incoming as f64)
@@ -189,36 +217,6 @@ pub fn ranked(map: &BTreeMap<String, i128>) -> Vec<(&str, i128)> {
         .collect::<Vec<_>>();
     list.sort_by_key(|(_, amount)| std::cmp::Reverse(*amount));
     list
-}
-
-// Conservative estimate: same account, payee and amount on consecutive months.
-pub fn recurring(rows: &[Entry<'_>], month: NaiveDate) -> Vec<(String, i128)> {
-    let mut matches = BTreeMap::new();
-    for e in rows.iter().filter(|e| {
-        e.row.settled
-            && e.outflow()
-            && e.date <= month
-            && !matches!(e.row.title.as_str(), "Debit" | "Credit")
-    }) {
-        let id = (e.bank, e.slot, key(&e.row.title), e.row.cents);
-        let dates = matches.entry(id).or_insert_with(Vec::new);
-        dates.push((e.date, e.row.title.as_str()));
-    }
-    let mut found = vec![];
-    for ((_, _, _, amount), mut dates) in matches {
-        dates.sort_unstable();
-        if let Some((date, title)) = dates.last()
-            && date.with_day(1) == month.with_day(1)
-            && dates.iter().any(|(d, _)| {
-                d.checked_add_months(Months::new(1))
-                    .is_some_and(|n| (n - *date).num_days().abs() <= 4)
-            })
-        {
-            found.push((title.to_string(), -i128::from(amount)));
-        }
-    }
-    found.sort_by_key(|v| std::cmp::Reverse(v.1));
-    found
 }
 
 pub fn booking_date(row: &Activity) -> Option<NaiveDate> {
@@ -244,6 +242,7 @@ mod tests {
             row,
             date: date.parse().unwrap(),
             category,
+            route: None,
         }
     }
     #[test]
@@ -259,12 +258,13 @@ mod tests {
             ("Income", 10000),
             ("Dining", -4000),
             ("Refund", 1000),
+            ("People", 500),
         ] {
             s.add(&entry(&sample("X", v), c, "2026-03-03"));
         }
         assert_eq!(
             (s.spent, s.net(), s.savings_rate()),
-            (4000, 7000, Some(70.))
+            (4000, 7500, Some(75.))
         );
         assert_eq!(Summary::default().savings_rate(), None);
     }
@@ -288,22 +288,5 @@ mod tests {
         ] {
             assert_eq!(classify(&sample(title, -100), &own), category);
         }
-    }
-
-    #[test]
-    fn recurrence_requires_same_account() {
-        let a = sample("Music", -999);
-        let mut rows = [
-            entry(&a, "Subscriptions", "2026-01-31"),
-            entry(&a, "Subscriptions", "2026-02-28"),
-        ];
-        let end = rows[1].date;
-        assert_eq!(recurring(&rows, end).len(), 1);
-        rows[0].slot = 1;
-        assert!(recurring(&rows, end).is_empty());
-        let mut pending = sample("Music", -999);
-        pending.settled = false;
-        rows[0] = entry(&pending, "Subscriptions", "2026-01-31");
-        assert!(recurring(&rows, end).is_empty());
     }
 }

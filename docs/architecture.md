@@ -14,6 +14,12 @@ The Cargo workspace has one executable and four libraries. Only the desktop app 
 
 `Finance::entries` applies account visibility, transfer detection and local category overrides. The desktop filters this list by account and date. `Summary::add` collects booked movements in cents and `Summary::flow` groups expenses into categories and merchants. Each group retains its member names so clicking it can select the same expenses. The desktop handles layout, hit testing and rendering in `ui/insights/spending/sankey.rs`. Only the drawing step converts amounts to proportional widths.
 
+Clicking narrows a `Selection`. `ui/insights/spending/scope.rs` keeps the path of selections, zooms between them and lists the matching payments. The report is cached by filters and selection, so animation frames do not classify activity again.
+
+`insights/payee.rs` separates people and cash machines from businesses using statement text. `insights/recurring.rs` groups charges by account, name and category, then follows a price back through roughly monthly gaps. Known subscription services need two charges and may skip a month. Everything else needs three with a steadier price, or stays out of the list.
+
+`Finance::entries` attaches a `Route` to own transfers when both banks are known. Evidence is a linked account's hashed IBAN, a provider name in the title or `Activity::counterparty_bank`. The Enable Banking adapter sets that field to a bank ID from the IBAN's bank code and never stores the IBAN itself. A transfer without evidence keeps a generic title.
+
 ## Add a bank
 
 For a personal EUR cash account supported by Enable Banking, add its SVG to `assets` and one entry to `BANKS` in `crates/integrations/src/lib.rs`. Use a unique stable ID, the provider's exact institution name, the country code, the SVG bytes and the shared provider. The picker, icons, overview and session slots follow registry order. The database uses the stable ID. Keep the ID unchanged if the display name changes.

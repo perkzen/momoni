@@ -1,29 +1,9 @@
-use super::{ChartHint, Dashboard, NaiveDate, Selection, Summary, Theme, money, percent, row};
+use super::{ChartHint, Dashboard, Report, Selection, Theme, money, percent, row};
 use gpui::{prelude::*, *};
-use momoni_core::insights::{Branch, Portion};
+use momoni_core::insights::{Branch, Portion, pretty};
 use std::{cell::Cell, rc::Rc};
 
 use crate::ui::Motion;
-
-pub(super) fn color(name: &str, t: Theme) -> u32 {
-    let (dark, light) = match name {
-        "Groceries" => (0x4ddfbc, 0x07a887),
-        "Dining" => (0xff977e, 0xeb7053),
-        "Transport" => (0x68baff, 0x408ae5),
-        "Shopping" => (0xb29aff, 0x8c65ed),
-        "Travel" => (0x50cfee, 0x1599c5),
-        "Health" => (0xff91b7, 0xdc537f),
-        "Entertainment" => (0xef8bda, 0xbd4daf),
-        "Fuel" => (0xffcf6c, 0xe9a323),
-        "Subscriptions" => (0x869aff, 0x6570e2),
-        "Bills" => (0x4bceda, 0x08a3b2),
-        "Taxes" => (0xf9aa69, 0xd78142),
-        "Cash" => (0xb8de76, 0x7eb341),
-        "Other" => (0x95accc, 0x7487a6),
-        _ => (0xadb8d1, 0x7d89a6),
-    };
-    if t.paper == 0xffffff { light } else { dark }
-}
 
 #[derive(Default)]
 pub(super) struct Highlight {
@@ -67,15 +47,15 @@ impl Highlight {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 struct Target(usize, Option<usize>);
 impl Target {
-    fn selection(self, branches: &[Branch]) -> Selection {
+    fn selection(self, branches: &[Branch], scope: &Selection) -> Selection {
         let branch = &branches[self.0];
         Selection {
-            day: None,
+            day: scope.day,
             categories: branch.category.names.clone(),
             merchants: self
                 .1
                 .map(|j| branch.merchants[j].names.clone())
-                .unwrap_or_default(),
+                .unwrap_or_else(|| scope.merchants.clone()),
         }
     }
 
@@ -111,15 +91,16 @@ impl Layout {
         let group_height =
             |g: &Branch, ink| g.merchants.iter().map(|m| space(m, ink)).sum::<f32>() + GAP;
         let height = |ink| groups.iter().map(|g| group_height(g, ink)).sum::<f32>();
-        // Keep a single purchase compact, and fit the nine most detailed
-        // endpoints in the default window even if one dominates the month.
+        // Keep a single purchase compact. The labels set the smallest possible
+        // height, so leave room on top of it for the ribbons themselves.
         let count = groups.iter().map(|g| g.merchants.len()).sum::<usize>();
+        let limit = height(0.) + 112.;
         let mut ink = (count as f32 * 64.).min(226.);
-        if height(ink) > 456. {
+        if height(ink) > limit {
             let (mut lo, mut hi) = (0., ink);
             for _ in 0..12 {
                 let mid = (lo + hi) * 0.5;
-                if height(mid) > 456. {
+                if height(mid) > limit {
                     hi = mid
                 } else {
                     lo = mid
@@ -175,6 +156,15 @@ impl Layout {
             height,
             categories,
             merchants,
+        }
+    }
+
+    /// Show the chart from a camera, keeping the ribbons exact for hit testing.
+    fn project(&mut self, (scale, offset): (f32, f32)) {
+        for band in self.categories.iter_mut().chain(&mut self.merchants) {
+            band.from = band.from * scale + offset;
+            band.to = band.to * scale + offset;
+            band.width *= scale;
         }
     }
 }
@@ -236,7 +226,7 @@ fn hit(bands: &[Band], bounds: Bounds<Pixels>, position: Point<Pixels>) -> Optio
 
 fn title(portion: &Portion, target: Target) -> String {
     match portion.names.as_slice() {
-        [one] => one.clone(),
+        [one] => pretty(one).into_owned(),
         many if target.1.is_none() => format!("{} categories", many.len()),
         many if target.1 == Some(0) => format!("{} merchants", many.len()),
         many => format!("{} more", many.len()),
@@ -244,7 +234,10 @@ fn title(portion: &Portion, target: Target) -> String {
 }
 
 struct Diagram {
-    month: NaiveDate,
+    scope: Selection,
+    /// Inside one category, its merchants are the only stage.
+    single: bool,
+    labels: f32,
     total: i128,
     groups: Vec<Branch>,
     layout: Layout,
@@ -256,7 +249,8 @@ struct Diagram {
 impl Diagram {
     fn accent(&self, target: Target) -> u32 {
         let names = &self.groups[target.0].category.names;
-        color(if names.len() == 1 { &names[0] } else { "" }, self.theme)
+        self.theme
+            .category(if names.len() == 1 { &names[0] } else { "" })
     }
     fn emphasis(&self, target: Target) -> f32 {
         self.weights
@@ -280,23 +274,36 @@ impl Diagram {
         } else {
             1. + 0.30 * level
         };
-        let light = self.theme.paper == 0xffffff;
-        let base = if light { 0.64 } else { 0.74 };
-        let bright = accent.alpha(strength * base);
-        let (start, end) = if target.1.is_some() {
-            (accent.alpha(strength * 0.25), bright)
-        } else {
-            let origin = if light { 0x97a4e6 } else { 0xa5adf3 };
-            (
-                accent.blend(rgb(origin).alpha(0.65)).alpha(strength * 0.46),
-                bright,
-            )
+        // The same hue from end to end. Only its strength grows with the flow.
+        let (start, end) = match (target.1.is_some(), self.theme.light()) {
+            (true, false) => (0.34, 0.70),
+            (true, true) => (0.28, 0.58),
+            (false, false) => (0.24, 0.56),
+            (false, true) => (0.18, 0.46),
         };
+        let start = accent.alpha(strength * start);
+        let end = accent.alpha(strength * end);
         linear_gradient(
             90.,
             linear_color_stop(start, 0.),
             linear_color_stop(end, 1.),
         )
+    }
+    fn open(
+        &self,
+        dashboard: &mut Dashboard,
+        target: Target,
+        ev: &ClickEvent,
+        cx: &mut Context<Dashboard>,
+    ) {
+        let band = self
+            .bands(target.1.is_some())
+            .iter()
+            .find(|b| b.target == target)
+            .map(|b| (b.to, b.width));
+        let animate = !matches!(ev, ClickEvent::Keyboard(_));
+        let scope = target.selection(&self.groups, &self.scope);
+        dashboard.drill(scope, band, animate, cx);
     }
     fn bands(&self, shops: bool) -> &[Band] {
         if shops {
@@ -343,7 +350,7 @@ impl Diagram {
             }))
             .on_click(cx.listener(move |this, ev: &ClickEvent, _, cx| {
                 if let Some(target) = target(ev.position()) {
-                    this.show_spending(on_click.month, target.selection(&on_click.groups), cx);
+                    on_click.open(this, target, ev, cx);
                 }
             }))
     }
@@ -358,6 +365,7 @@ impl Diagram {
         let mut column = div()
             .relative()
             .flex_shrink_0()
+            .opacity(self.labels)
             .w(px(if shops { 182. } else { 154. }))
             .h_full();
         for (n, &band) in self.bands(shops).iter().enumerate() {
@@ -385,7 +393,12 @@ impl Diagram {
             let hint = if portion.names.len() == 1 {
                 format!("{label}  ·  {value}  ·  {share}")
             } else {
-                let mut names = portion.names.iter().take(5).cloned().collect::<Vec<_>>();
+                let mut names = portion
+                    .names
+                    .iter()
+                    .take(5)
+                    .map(|name| pretty(name).into_owned())
+                    .collect::<Vec<_>>();
                 if portion.names.len() > 5 {
                     names.push(format!("+{} more", portion.names.len() - 5));
                 }
@@ -411,17 +424,20 @@ impl Diagram {
                     cx.stop_propagation();
                     this.hover_flow(Some(target), cx)
                 }))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.show_spending(graph.month, target.selection(&graph.groups), cx)
+                .on_click(cx.listener(move |this, ev: &ClickEvent, _, cx| {
+                    graph.open(this, target, ev, cx)
                 }));
             if shops {
                 item = item.child(if portion.names.len() == 1 {
-                    dashboard
-                        .icons
-                        .marks
-                        .tile_size(&label, &branch.category.names[0], t, 29.)
+                    dashboard.icons.marks.tile_size(
+                        &portion.names[0],
+                        &branch.category.names[0],
+                        t,
+                        29.,
+                    )
                 } else {
-                    let icon = |name: &str| dashboard.icons.marks.tile_size(name, "Other", t, 20.);
+                    let kind = &branch.category.names[0];
+                    let icon = |name: &str| dashboard.icons.marks.tile_size(name, kind, t, 20.);
                     div()
                         .size(px(29.))
                         .relative()
@@ -440,7 +456,7 @@ impl Diagram {
             }
             let others = if shops { portion.names.len() - 1 } else { 0 };
             let name = if others > 0 {
-                portion.names[0].clone()
+                pretty(&portion.names[0]).into_owned()
             } else {
                 label
             };
@@ -497,21 +513,36 @@ impl Dashboard {
     pub(super) fn spending_flow(
         &self,
         t: Theme,
-        current: &Summary,
-        month: NaiveDate,
+        data: &Report,
         cx: &mut Context<Self>,
     ) -> (f32, Stateful<Div>) {
-        let groups = current.flow(5, 9);
-        let layout = Layout::new(&groups, current.spent);
-        let top = layout.categories[0].from;
+        let state = &self.filters.spending;
+        let scope = data.key.scope.clone();
+        let single = scope.categories.len() == 1;
+        let groups = if single {
+            data.view.flow(1, 10)
+        } else {
+            data.view.flow(6, 9)
+        };
+        let mut layout = Layout::new(&groups, data.view.spent);
         let height = layout.height;
+        let zoom = state.zoom.value();
+        let camera = state.camera.filter(|_| state.zoom.running());
+        if let Some(camera) = camera {
+            layout.project(camera.view(height, zoom));
+        }
+        let top = layout.categories[0].from;
+        let ink = layout.categories.iter().map(|b| b.width).sum::<f32>();
         let graph = Rc::new(Diagram {
-            month,
-            total: current.spent,
+            scope,
+            single,
+            // Text cannot stretch, so it joins once the ribbons have settled.
+            labels: camera.map_or(1., |_| (1. - zoom * 5.).max(0.)),
+            total: data.view.spent,
             groups,
             layout,
-            weights: self.filters.spending.hover.snapshot(),
-            hovering: self.filters.spending.hover.active.is_some(),
+            weights: state.hover.snapshot(),
+            hovering: state.hover.active.is_some(),
             theme: t,
         });
         let chart = div()
@@ -527,19 +558,25 @@ impl Dashboard {
                 }
             }))
             .child(
-                div()
-                    .mt(px(top))
-                    .h(px(height - 2. * top))
-                    .w(px(6.))
-                    .rounded(px(2.))
-                    .bg(rgb(if t.paper == 0xffffff {
-                        0x8592ca
-                    } else {
-                        0xb4bded
-                    })),
+                div().relative().flex_shrink_0().w(px(6.)).h_full().child(
+                    div()
+                        .absolute()
+                        .top(px(top))
+                        .h(px(ink))
+                        .w_full()
+                        .rounded(px(2.))
+                        .bg(rgb(if graph.single {
+                            graph.accent(Target(0, None))
+                        } else {
+                            t.muted
+                        })),
+                ),
             )
-            .child(graph.ribbons(false, cx))
-            .child(graph.labels(false, self, cx))
+            .when(!graph.single, |chart| {
+                chart
+                    .child(graph.ribbons(false, cx))
+                    .child(graph.labels(false, self, cx))
+            })
             .child(graph.ribbons(true, cx))
             .child(graph.labels(true, self, cx));
         (height, chart)
@@ -599,7 +636,10 @@ mod tests {
         ];
         let total = groups.iter().map(|g| g.category.cents).sum();
         let layout = Layout::new(&groups, total);
-        assert!(layout.height <= 457.);
+        let count = groups.iter().map(|g| g.merchants.len()).sum::<usize>();
+        let floor = count as f32 * super::LABEL + groups.len() as f32 * super::GAP;
+        assert!(layout.height <= floor + 113.);
+        assert!(layout.categories[0].width > 100.);
         for col in [&layout.categories, &layout.merchants] {
             for pair in col.windows(2) {
                 assert!(pair[0].from + pair[0].width <= pair[1].from + 0.001);

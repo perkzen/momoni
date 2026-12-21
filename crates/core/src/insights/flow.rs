@@ -90,6 +90,7 @@ mod tests {
             label: "",
             date: "2026-02-01".parse().unwrap(),
             category,
+            route: None,
             row: &row,
         });
     }

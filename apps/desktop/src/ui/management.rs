@@ -86,11 +86,7 @@ impl Dashboard {
                                 .py_2()
                                 .hover(|s| s.bg(rgb(t.active)))
                                 .when(index == 3, |d| {
-                                    d.text_color(rgb(if t.paper == 0xffffff {
-                                        0xbd3535
-                                    } else {
-                                        0xff8585
-                                    }))
+                                    d.text_color(rgb(if t.light() { 0xbd3535 } else { 0xff8585 }))
                                 })
                                 .child(name)
                                 .on_click(cx.listener(move |this, _, window, cx| {

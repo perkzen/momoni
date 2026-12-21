@@ -68,6 +68,8 @@ pub struct Balance {
 pub struct Activity {
     pub mcc: Option<u16>,
     pub counterparty: Option<String>,
+    /// Integration id of the other bank, when its account number proves it.
+    pub counterparty_bank: Option<String>,
     pub id: String,
     pub timestamp: i64,
     pub title: String,

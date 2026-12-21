@@ -230,8 +230,7 @@ fn main() {
                 let weak = dashboard.downgrade();
                 cx.on_action(move |_: &DismissOverlay, cx| {
                     let _ = weak.update(cx, |this, cx| {
-                        this.overlay = None;
-                        this.filters.dismiss();
+                        this.escape();
                         cx.notify();
                     });
                 });

@@ -49,7 +49,7 @@ impl Dashboard {
                 });
         }
         let count = link.accounts.len();
-        let light = t.paper == 0xffffff;
+        let light = t.light();
         let (status, color) = match link.status() {
             ConnectionStatus::Checking => ("Checking…", t.muted),
             ConnectionStatus::Connected => ("Connected", if light { 0x16814c } else { 0x50c88a }),

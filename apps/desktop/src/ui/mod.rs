@@ -112,6 +112,9 @@ impl Render for Dashboard {
                     .h_full()
                     .id(("page", self.page as usize))
                     .overflow_y_scroll()
+                    .when(self.page == Page::Spending, |d| {
+                        d.track_scroll(self.filters.spending_scroll())
+                    })
                     .on_scroll(cx.listener(|this, _, _, cx| {
                         if this.filters.close_menu() {
                             cx.notify();
@@ -161,6 +164,13 @@ impl Dashboard {
             Page::Integrations
         });
     }
+    /// Escape closes the topmost thing, then steps out of a chart selection.
+    pub fn escape(&mut self) {
+        if self.overlay.take().is_none() && !self.filters.close_top() && self.page == Page::Spending
+        {
+            self.spending_back(false);
+        }
+    }
     fn go(&mut self, page: Page) {
         if self.page == Page::Transactions && self.page != page {
             self.filters.reset_scope();
@@ -171,6 +181,7 @@ impl Dashboard {
         self.selection = None;
         self.returning = None;
         if self.page == page {
+            self.filters.spending_root();
             return;
         }
         if self.page == Page::Spending {

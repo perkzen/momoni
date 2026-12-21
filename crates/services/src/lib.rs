@@ -4,7 +4,10 @@ use momoni_core::Balance;
 use momoni_integrations::{Authorization, Choice, Integration};
 pub use momoni_integrations::{BANKS, trade_republic::Login as TradeLogin};
 use momoni_storage::Store;
-use std::path::PathBuf;
+use std::{
+    collections::{HashMap, HashSet},
+    path::PathBuf,
+};
 
 type Result<T> = std::result::Result<T, &'static str>;
 
@@ -368,13 +371,72 @@ impl Finance {
             == 1
     }
 
+    /// Both ends of a transfer between the user's own accounts, if known.
+    fn route<'a>(
+        &'a self,
+        bank: usize,
+        row: &'a momoni_core::Activity,
+        owned: &HashMap<&str, usize>,
+        own_name: bool,
+    ) -> Option<momoni_core::insights::Route<'a>> {
+        let here = self.banks[bank].id;
+        let title = row.title.trim().to_lowercase();
+        let other = if let Some(&index) = row.counterparty.as_deref().and_then(|id| owned.get(id)) {
+            self.banks[index].id
+        } else if let (true, Some(id)) = (own_name, row.counterparty_bank.as_deref()) {
+            id
+        } else if let Some(id) = ["trade-republic", "revolut"].into_iter().find(|id| {
+            // Revolut names its pockets, and a matched card top-up names the wallet.
+            momoni_core::merchant::identify(&title).is_some_and(|m| m.logo == *id)
+        }) {
+            id
+        } else if title.starts_with("to eur ") || title.starts_with("from eur ") {
+            here
+        } else if momoni_core::merchant::display(&title) == "Apple Pay top-up"
+            && self.links.iter().enumerate().any(|(i, link)| {
+                self.banks[i].id == "otp"
+                    && link.accounts.iter().flat_map(|a| &a.activity).any(|debit| {
+                        debit.cents.checked_neg() == Some(row.cents)
+                            && debit.timestamp.abs_diff(row.timestamp) <= 3 * 86400
+                            && self.matched_top_up(i, debit)
+                    })
+            })
+        {
+            "otp"
+        } else {
+            return None;
+        };
+        let (from, to) = if row.cents < 0 {
+            (here, other)
+        } else {
+            (other, here)
+        };
+        Some(momoni_core::insights::Route { from, to })
+    }
+
     pub fn entries(&self) -> Vec<momoni_core::insights::Entry<'_>> {
-        use momoni_core::insights::{Entry, classify, key};
-        let owned = self
+        use momoni_core::insights::{Entry, classify, key, name_key};
+        let owned: HashMap<&str, usize> = self
+            .links
+            .iter()
+            .enumerate()
+            .flat_map(|(i, l)| l.accounts.iter().map(move |a| (i, a)))
+            .filter_map(|(i, a)| Some((a.identity.as_deref()?, i)))
+            .collect();
+        let ids = owned.keys().copied().collect();
+        // Transfers between linked accounts carry the holder's name. The same
+        // name on an unlinked account is still the user's own money.
+        let names: HashSet<Vec<String>> = self
             .links
             .iter()
             .flat_map(|l| &l.accounts)
-            .filter_map(|a| a.identity.as_deref())
+            .flat_map(|a| &a.activity)
+            .filter(|row| {
+                row.counterparty
+                    .as_deref()
+                    .is_some_and(|id| owned.contains_key(id))
+            })
+            .filter_map(|row| name_key(&row.title))
             .collect();
         let mut out = vec![];
         for (bank, link) in self.links.iter().enumerate() {
@@ -386,17 +448,21 @@ impl Finance {
                     let Some(date) = momoni_core::insights::booking_date(row) else {
                         continue;
                     };
+                    let own_name = name_key(&row.title).is_some_and(|name| names.contains(&name));
                     let category = a
                         .rules
                         .get(&(key(&row.title), row.cents < 0))
                         .map(String::as_str)
                         .unwrap_or_else(|| {
-                            if self.matched_top_up(bank, row) {
+                            if own_name || self.matched_top_up(bank, row) {
                                 "Transfer"
                             } else {
-                                classify(row, &owned)
+                                classify(row, &ids)
                             }
                         });
+                    let route = (category == "Transfer")
+                        .then(|| self.route(bank, row, &owned, own_name))
+                        .flatten();
                     out.push(Entry {
                         bank,
                         slot,
@@ -404,6 +470,7 @@ impl Finance {
                         row,
                         date,
                         category,
+                        route,
                     });
                 }
             }
@@ -769,16 +836,66 @@ mod tests {
         let entries = f.entries();
         assert_eq!(entries.len(), 2);
         assert!(entries.iter().all(|e| e.category == "Transfer"));
+        for e in &entries {
+            let route = e.route.unwrap();
+            assert_eq!((route.from, route.to), ("otp", "revolut"));
+        }
         let i = f.banks.iter().position(|b| b.id == "otp").unwrap();
         let duplicate = f.links[i].accounts[0].activity[0].clone();
         f.links[i].accounts[0].activity.push(duplicate);
         assert_eq!(
-            f.entries().iter().filter(|e| e.category == "Other").count(),
+            f.entries().iter().filter(|e| e.category == "Bank").count(),
             2
         );
         f.links[i].accounts[0].activity.pop();
         f.links[i].accounts[0].activity[0].cents = -101;
-        assert!(f.entries().iter().any(|e| e.category == "Other"));
+        assert!(f.entries().iter().any(|e| e.category == "Bank"));
+    }
+
+    #[test]
+    fn own_transfers_name_both_banks_only_with_proof() {
+        let mut f = Finance::default();
+        let row = |cents, account: &str, bank: Option<&str>| momoni_core::Activity {
+            title: if cents < 0 { "Ana Novak" } else { "NOVAK ANA" }.into(),
+            cents,
+            settled: true,
+            counterparty: Some(account.into()),
+            counterparty_bank: bank.map(Into::into),
+            ..Default::default()
+        };
+        for (bank, activity) in [
+            (
+                "revolut",
+                vec![
+                    row(-500, "otp-account", None),
+                    row(-700, "unlinked", Some("trade-republic")),
+                    row(-900, "unknown", None),
+                ],
+            ),
+            ("otp", vec![row(500, "revolut-account", None)]),
+        ] {
+            let i = f.banks.iter().position(|b| b.id == bank).unwrap();
+            f.links[i].accounts.push(AccountSnapshot {
+                identity: Some(format!("{bank}-account")),
+                activity,
+                ..Default::default()
+            });
+        }
+        let ends = |f: &Finance, cents| {
+            let entries = f.entries();
+            let e = entries.iter().find(|e| e.row.cents == cents).unwrap();
+            assert_eq!(e.category, "Transfer");
+            e.route.map(|r| (r.from.to_owned(), r.to.to_owned()))
+        };
+        let pair = |a: &str, b: &str| Some((a.to_owned(), b.to_owned()));
+        assert_eq!(ends(&f, -500), pair("revolut", "otp"));
+        assert_eq!(ends(&f, 500), pair("revolut", "otp"));
+        assert_eq!(ends(&f, -700), pair("revolut", "trade-republic"));
+        assert_eq!(ends(&f, -900), None);
+        // Without a linked transfer the same name is just another person.
+        let otp = f.banks.iter().position(|b| b.id == "otp").unwrap();
+        f.links[otp].accounts.clear();
+        assert!(f.entries().iter().all(|e| e.category == "People"));
     }
 
     #[test]

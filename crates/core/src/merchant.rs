@@ -122,8 +122,8 @@ pub fn identify(title: &str) -> Option<Merchant> {
                 ["dhiffushi", "inn", ..] => ("Dhiffushi Inn", "dhiffushi", "Travel"),
                 ["aanu", "restaurant", ..] => ("Aanu Restaurant & Bar", "stone", "Dining"),
                 ["prokarting", ..] => ("Prokarting", "prokarting", "Entertainment"),
-                ["otp", "banka", ..] => ("OTP banka", "otp", "Other"),
-                ["revolut", ..] => ("Revolut", "revolut", "Other"),
+                ["otp", "banka", ..] => ("OTP banka", "otp", "Bank"),
+                ["revolut", ..] => ("Revolut", "revolut", "Bank"),
                 ["atelier", "rebul", ..] => ("Atelier Rebul", "atelierrebul", "Shopping"),
                 ["bags", "more", ..] | ["bags", "and", "more", ..] => {
                     ("Bags & More", "bagsandmore", "Shopping")

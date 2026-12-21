@@ -7,6 +7,8 @@ use std::{collections::HashMap, sync::Arc};
 pub(super) struct Marks {
     logos: HashMap<&'static str, (Arc<RenderImage>, u32, f32)>,
     symbols: HashMap<&'static str, Arc<RenderImage>>,
+    // Category artwork in its own hue, for dark and light surfaces.
+    tinted: HashMap<(&'static str, bool), Arc<RenderImage>>,
     pngs: HashMap<&'static str, Arc<Image>>,
 }
 
@@ -143,6 +145,7 @@ impl Marks {
             &"Tags",
             &"Check",
             &"ATM",
+            &"Back",
         ]) {
             let path = match name {
                 "Groceries" => "M3 9h18l-2 11H5z M7 9l3-6 M17 9l-3-6 M9 13v3 M15 13v3",
@@ -164,6 +167,11 @@ impl Marks {
                     "M4 10H2V3H22V10H20 M5 7H19 M7 7V21H17V7 M10 15a2 2 0 1 0 4 0a2 2 0 1 0-4 0"
                 }
                 "Cash" => "M2 5h20v14H2z M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0 M5 12h.2 M19 12h.2",
+                "People" => {
+                    "M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1 M16 4a4 4 0 0 1 0 8 M18 14.500a6 6 0 0 1 4 5.500v1"
+                }
+                "Bank" => "M3 10h18v10H3z M3 10l3-6h12l3 6 M9 20v-5h6v5",
+                "Back" => "M15 6l-6 6 6 6",
                 "Transfer" => "M3 8h17l-5-5 M21 16H4l5 5",
                 "Income" => "M19 5L5 19 M5 8v11h11",
                 "Refund" => "M9 5L3 11l6 6 M3 11h12a5 5 0 0 1 0 10h-2",
@@ -182,10 +190,17 @@ impl Marks {
                 "Tags" => "M3 3h9l9 9-9 9-9-9Z M8 7a1 1 0 1 0 0 2 1 1 0 0 0 0-2",
                 _ => "M5 5h14q2 0 2 2v10q0 2-2 2H5q-2 0-2-2V7q0-2 2-2 M3 10h18 M7 15h3",
             };
-            let svg = format!(
-                r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="{path}" fill="none" stroke="#929298" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/></svg>"##
-            );
-            self.symbols.insert(name, render(svg.as_bytes(), 22.));
+            let draw = |color: u32| {
+                let svg = format!(
+                    r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="{path}" fill="none" stroke="#{color:06x}" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/></svg>"##
+                );
+                render(svg.as_bytes(), 22.)
+            };
+            self.symbols.insert(name, draw(0x929298));
+            for light in [false, true] {
+                self.tinted
+                    .insert((name, light), draw(Theme::new(!light).category(hue(name))));
+            }
         }
     }
 
@@ -197,6 +212,62 @@ impl Marks {
             .clone())
         .size(px(edge))
         .flex_shrink_0()
+    }
+
+    /// A category's own icon on a quiet wash of its colour.
+    pub(super) fn badge(&self, category: &str, t: Theme, size: f32) -> Div {
+        let image = |name| self.tinted.get(&(name, t.light()));
+        row()
+            .size(px(size))
+            .flex_shrink_0()
+            .justify_center()
+            .rounded(px(size * 0.3))
+            .bg(rgb(t.category(hue(category))).alpha(0.16))
+            .children(
+                image(category)
+                    .or_else(|| image("Other"))
+                    .map(|src| img(src.clone()).size(px(size * 0.525))),
+            )
+    }
+
+    /// Where the user's own money moved from (behind) and to (in front).
+    pub(super) fn route(&self, from: &str, to: &str, t: Theme) -> Div {
+        let mark = |name: &str, edge: f32| {
+            let tile = self.tile_size(name, "Bank", t, edge).relative();
+            // White logos on a white page need an outline to read as two tiles.
+            tile.when(t.light(), |r| {
+                r.child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .rounded(px(edge * 0.3))
+                        .border_1()
+                        .border_color(rgb(t.ink).alpha(0.14)),
+                )
+            })
+        };
+        let frame = div().relative().size(px(40.)).flex_shrink_0();
+        let front = div()
+            .absolute()
+            .bottom(px(-2.))
+            .right(px(-2.))
+            .p(px(2.))
+            .bg(rgb(t.paper));
+        if from == to {
+            return frame.child(mark(to, 40.)).child(
+                front.rounded_full().child(
+                    row()
+                        .size(px(17.))
+                        .justify_center()
+                        .rounded_full()
+                        .bg(rgb(t.active))
+                        .child(self.symbol("Transfer", 11.)),
+                ),
+            );
+        }
+        frame
+            .child(mark(from, 26.))
+            .child(front.rounded(px(10.)).child(mark(to, 26.)))
     }
 
     pub(super) fn tile(&self, title: &str, category: &str, t: Theme) -> Div {
@@ -243,11 +314,10 @@ impl Marks {
                 );
             }
         }
-        let tile = tile.bg(rgb(t.active));
         if title == "ATM withdrawal" {
-            return tile.child(self.symbol("ATM", 23. * scale));
+            return self.badge("ATM", t, size);
         }
-        if category == "Other" && !matches!(title, "Debit" | "Credit") {
+        if matches!(category, "Other" | "People") && !matches!(title, "Debit" | "Credit") {
             let initials: String = title
                 .split_whitespace()
                 .filter_map(|s| s.chars().next())
@@ -257,12 +327,17 @@ impl Marks {
                 .collect();
             if !initials.is_empty() {
                 return tile
+                    .bg(rgb(t.category(category)).alpha(0.18))
                     .text_size(px(14. * scale))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(rgb(t.ink))
                     .child(initials);
             }
         }
-        tile.child(self.symbol(category, 21. * scale))
+        self.badge(category, t, size)
     }
+}
+
+fn hue(symbol: &str) -> &str {
+    if symbol == "ATM" { "Cash" } else { symbol }
 }

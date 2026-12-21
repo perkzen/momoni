@@ -30,6 +30,31 @@ impl Theme {
             }
         }
     }
+    pub(super) fn light(self) -> bool {
+        self.paper == 0xffffff
+    }
+    /// One steady hue per category, shared by icons, ribbons and bars.
+    pub(super) fn category(self, name: &str) -> u32 {
+        let (dark, light) = match name {
+            "Groceries" => (0x3db584, 0x199e6e),
+            "Dining" => (0xd86b49, 0xbc5331),
+            "Transport" => (0x549de5, 0x307bc0),
+            "Shopping" => (0x9d7ddc, 0x7a59b4),
+            "Travel" => (0x02aec6, 0x0390a4),
+            "Health" => (0xdf7088, 0xbd516a),
+            "Entertainment" => (0xcc75ba, 0xa55095),
+            "Fuel" => (0xc59429, 0xb38309),
+            "Subscriptions" => (0x7682e0, 0x555eb8),
+            "Bills" => (0x30b4ad, 0x0d8c87),
+            "Taxes" => (0xd68541, 0xbf7028),
+            "Cash" => (0x84aa4d, 0x698e2f),
+            "People" => (0xd678a7, 0xbc5f8e),
+            "Bank" => (0x627a95, 0x496079),
+            // Everything else stays neutral.
+            _ => (0x808693, 0x747a87),
+        };
+        if self.light() { light } else { dark }
+    }
     pub(super) fn caption(self, s: impl Into<SharedString>) -> Div {
         div()
             .text_size(px(14.))

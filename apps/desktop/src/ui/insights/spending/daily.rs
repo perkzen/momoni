@@ -1,4 +1,4 @@
-use super::{ChartHint, Dashboard, NaiveDate, Selection, Summary, Theme, money, row};
+use super::{ChartHint, Dashboard, Report, Selection, Theme, money, row};
 use chrono::Datelike;
 use gpui::{prelude::*, *};
 
@@ -33,21 +33,20 @@ fn label_day(day: u32, first: u32, end: u32) -> bool {
         || (day.is_multiple_of(5) && day - first >= 3 && end - day >= 3)
 }
 
-pub(super) fn chart(
-    t: Theme,
-    summary: &Summary,
-    first: NaiveDate,
-    end: NaiveDate,
-    progress: f32,
-    cx: &mut Context<Dashboard>,
-) -> Div {
+pub(super) fn chart(t: Theme, data: &Report, progress: f32, cx: &mut Context<Dashboard>) -> Div {
+    let summary = &data.view;
+    let period = &data.key.period;
+    let (first, end) = (period.month.max(period.start), period.end());
     let (step, ticks) = scale_for(summary.daily.values().copied().max().unwrap_or(1));
     let ceiling = step * ticks;
-    let month = first.with_day(1).unwrap();
     let days = end.day() - first.day() + 1;
-    let light = t.paper == 0xffffff;
-    let color = rgb(if light { 0x5169df } else { 0xa999ff });
-    let accent = rgb(if light { 0x688dfc } else { 0x69bbff });
+    // Inside one category the bars keep its colour.
+    let mut kinds = summary.categories.keys();
+    let color = rgb(match (kinds.next(), kinds.next()) {
+        (Some(only), None) => t.category(only),
+        _ if t.light() => 0x4a62c9,
+        _ => 0x7f93ea,
+    });
     let height = HEIGHT - 54.;
     let mut plot = div().relative().flex_1().min_w_0().flex().h(px(height));
     let mut scale = div().relative().h(px(height)).mr_3().w(px(62.));
@@ -78,6 +77,10 @@ pub(super) fn chart(
         let show_label = label_day(day, first.day(), end.day());
         let index = (day - first.day()) as f32 / days as f32;
         let growth = ((progress - index * 0.15) / (1. - index * 0.15)).clamp(0., 1.);
+        let scope = Selection {
+            day: Some(date),
+            ..data.key.scope.clone()
+        };
         plot = plot.child(
             div()
                 .id(("day", day as usize))
@@ -96,14 +99,7 @@ pub(super) fn chart(
                     r.cursor_pointer()
                         .hover(|r| r.bg(rgb(t.ink).alpha(0.055)))
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            this.show_spending(
-                                month,
-                                Selection {
-                                    day: Some(date),
-                                    ..Default::default()
-                                },
-                                cx,
-                            )
+                            this.drill(scope.clone(), None, true, cx)
                         }))
                 })
                 .child(
@@ -111,15 +107,9 @@ pub(super) fn chart(
                         .w_full()
                         .max_w(px(31.))
                         .h(px((height * fraction * (0.55 + growth * 0.45)).max(2.)))
-                        .rounded(px(5.))
+                        .rounded_t(px(4.))
                         .bg(rgb(t.rule))
-                        .when(amount > 0, |r| {
-                            r.bg(linear_gradient(
-                                180.,
-                                linear_color_stop(accent, 0.),
-                                linear_color_stop(color.alpha(0.65), 1.),
-                            ))
-                        }),
+                        .when(amount > 0, |r| r.bg(color)),
                 )
                 .when(show_label, |r| {
                     r.child(

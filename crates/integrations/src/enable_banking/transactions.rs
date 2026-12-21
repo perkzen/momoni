@@ -11,16 +11,26 @@ fn text(v: &Value) -> Option<&str> {
     v.as_str().map(str::trim).filter(|s| !s.is_empty())
 }
 
-pub(super) fn iban_hash(v: &Value) -> Option<String> {
-    use sha2::{Digest, Sha256};
+fn iban(v: &Value) -> Option<String> {
     let iban = text(v)?
         .split_whitespace()
         .collect::<String>()
         .to_ascii_uppercase();
-    if !(15..=34).contains(&iban.len()) || !iban.bytes().all(|c| c.is_ascii_alphanumeric()) {
-        return None;
-    }
-    Some(format!("{:x}", Sha256::digest(iban.as_bytes())))
+    ((15..=34).contains(&iban.len()) && iban.bytes().all(|c| c.is_ascii_alphanumeric()))
+        .then_some(iban)
+}
+
+pub(super) fn iban_hash(v: &Value) -> Option<String> {
+    use sha2::{Digest, Sha256};
+    Some(format!("{:x}", Sha256::digest(iban(v)?.as_bytes())))
+}
+
+// Trade Republic never shares an account number with Momoni, so its German bank
+// code (100 123 45) is the only proof that a transfer went there.
+fn iban_bank(v: &Value) -> Option<String> {
+    let iban = iban(v)?;
+    (iban.len() == 22 && iban.starts_with("DE") && &iban[4..12] == "10012345")
+        .then(|| "trade-republic".into())
 }
 
 fn parse(row: &Value, from: NaiveDate, to: NaiveDate) -> Result<Option<Activity>> {
@@ -70,6 +80,7 @@ fn parse(row: &Value, from: NaiveDate, to: NaiveDate) -> Result<Option<Activity>
             .and_then(|s| s.parse().ok())
             .or_else(|| row["merchant_category_code"].as_u64()?.try_into().ok()),
         counterparty: iban_hash(&row[format!("{party}_account")]["iban"]),
+        counterparty_bank: iban_bank(&row[format!("{party}_account")]["iban"]),
         id,
         timestamp: date.and_hms_opt(12, 0, 0).unwrap().and_utc().timestamp(),
         title,
@@ -168,6 +179,20 @@ mod tests {
         assert_eq!((rows[0].title.as_str(), rows[0].cents), ("Cafe", -1234));
         assert_eq!((rows[1].title.as_str(), rows[1].cents), ("Refund", 1234));
         assert_ne!(rows[1].id, rows[2].id);
+    }
+    #[test]
+    fn keeps_the_other_bank_but_not_its_account_number() {
+        for (iban, bank) in [
+            ("DE00 1001 2345 0000 0000 00", Some("trade-republic")),
+            ("DE00 1001 2346 0000 0000 00", None),
+            ("LT00 1001 2345 0000 0000", None),
+        ] {
+            let mut row = debit();
+            row["creditor_account"] = json!({ "iban": iban });
+            let parsed = parse(&row, date() - Days::new(9), date()).unwrap().unwrap();
+            assert_eq!(parsed.counterparty_bank.as_deref(), bank);
+            assert!(!format!("{parsed:?}").contains("10012345"));
+        }
     }
     #[test]
     fn no_partial_snapshot() {

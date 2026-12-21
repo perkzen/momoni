@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <title>1001 Dar</title>
+  <path fill="#ed8e2d" fill-rule="evenodd" d="M4 19h7v90H4zM117 19h7v90h-7z
+    M28 32Q28 18 44 18T60 32V96Q60 110 44 110T28 96Z
+    M35 32Q35 23 44 23T53 32V96Q53 105 44 105T35 96Z
+    M68 32Q68 18 84 18T100 32V96Q100 110 84 110T68 96Z
+    M75 32Q75 23 84 23T93 32V96Q93 105 84 105T75 96Z"/>
+</svg>

@@ -82,6 +82,11 @@ pub fn identify(title: &str) -> Option<Merchant> {
             ),
             "google" if next != "pay" => ("Google", "google", "Subscriptions"),
             _ => match &words[i..] {
+                ["pro", "92", ..]
+                | ["pro92", ..]
+                | ["1001", "dar", ..]
+                | ["1001dar", ..]
+                | ["tisoč", "in", "en", "dar", ..] => ("1001 Dar", "1001dar", "Shopping"),
                 ["whsmith", ..] | ["wh", "smith", ..] => ("WHSmith", "whsmith", "Shopping"),
                 ["dhiffushi", "inn", ..] => ("Dhiffushi Inn", "dhiffushi", "Travel"),
                 ["aanu", "restaurant", ..] => ("Aanu Restaurant & Bar", "stone", "Dining"),
@@ -202,6 +207,8 @@ fn slovenian_descriptors_keep_their_logo_after_normalization() {
 #[test]
 fn additional_brands_match_statement_and_display_names() {
     for (raw, name) in [
+        ("PRO-92 D.O.O.", "1001 Dar"),
+        ("pro 92 doo", "1001 Dar"),
         ("WHSmith", "WHSmith"),
         ("Aanu Restaurant & Bar", "Aanu Restaurant & Bar"),
         ("Dhiffushi Inn Sea View", "Dhiffushi Inn"),

@@ -54,6 +54,8 @@ impl Marks {
         logo!("ikea", 0x0058ab, 35.);
         logo!("starbucks", 0xffffff, 40.);
         logo!("hm", 0xffffff, 31.);
+        logo!("1001dar", 0x201b18, 30.);
+        logo!("shape-house", 0x000000, 24.);
         logo!("kiko", 0x000000, 36.);
         for (name, bytes) in [
             (
@@ -115,7 +117,6 @@ impl Marks {
             "stone",
             "prokarting",
             "wolt",
-            "shape-house",
             "hetzner",
             "easypark",
             "ryanair",
@@ -182,13 +183,24 @@ impl Marks {
             .overflow_hidden();
         if let Some(m) = merchant::identify(title) {
             if let Some(src) = self.pngs.get(m.logo) {
+                if m.logo == "buns" {
+                    return tile
+                        .bg(rgb(0x161719))
+                        .child(img(src.clone()).w(px(36.)).h(px(33.5)));
+                }
                 if m.logo == "lush" {
                     return tile
                         .bg(rgb(0x080808))
                         .child(img(src.clone()).w(px(32.)).h(px(8.5)));
                 }
+                // Matching the image edges avoids a white halo under the antialiased corners.
+                let bg = match m.logo {
+                    "bagsandmore" | "smashljubljana" => 0x000000,
+                    "booking" => 0x003b95,
+                    _ => 0xffffff,
+                };
                 return tile
-                    .bg(rgb(0xffffff))
+                    .bg(rgb(bg))
                     .child(img(src.clone()).size(px(40.)).rounded(radius));
             }
             if let Some((src, bg, edge)) = self.logos.get(m.logo) {

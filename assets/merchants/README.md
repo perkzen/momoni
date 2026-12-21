@@ -20,7 +20,7 @@ Marks belong to their respective owners. Momoni embeds them locally for identifi
 - [ikea](https://upload.wikimedia.org/wikipedia/commons/c/c5/Ikea_logo.svg)
 - [Wolt](https://wolt-com-static-assets.wolt.com/android-icon-192x192.png)
 
-- [Shape House](https://shape-house.com/wp-content/uploads/2026/02/cropped-shapehouse_icon_logo-192x192.png)
+- [Shape House](https://shape-house.com/wp-content/uploads/2026/02/cropped-shapehouse_icon_logo.png)
 - [H&M](https://upload.wikimedia.org/wikipedia/commons/5/53/H%26M-Logo.svg)
 - [hetzner](https://www.google.com/s2/favicons?domain=hetzner.com&sz=128)
 - [easypark](https://www.google.com/s2/favicons?domain=easypark.com&sz=128)
@@ -31,7 +31,7 @@ Marks belong to their respective owners. Momoni embeds them locally for identifi
 - [notino](https://www.google.com/s2/favicons?domain=notino.si&sz=128)
 - [gymshark](https://www.google.com/s2/favicons?domain=gymshark.com&sz=128)
 - [zara](https://www.google.com/s2/favicons?domain=zara.com&sz=128)
-- [Buns and More](https://bunsandmore.si/assets/apple-touch-icon.png)
+- [Buns and More](https://bunsandmore.si/assets/logo.png)
 - [LUSH](https://lush.si/cdn/shop/files/lush_white_1.webp)
 - [FURS](https://www.fu.gov.si/apple-touch-icon.png)
 - [Porsche Inter Auto](https://www.porscheinterauto.net/p/favicon/apple-touch-icon.png)
@@ -41,7 +41,7 @@ Marks belong to their respective owners. Momoni embeds them locally for identifi
 - [BILLA](https://www.google.com/s2/favicons?domain=billa.at&sz=128)
 - [BIPA](https://www.google.com/s2/favicons?domain=bipa.at&sz=128)
 - [Atelier Rebul](https://www.google.com/s2/favicons?domain=atelierrebul.si&sz=128)
-- [Bags & More](https://www.google.com/s2/favicons?domain=bagsandmore.si&sz=128)
+- [Bags & More](https://bagsandmore.si/wp-content/uploads/2026/02/cropped-Logotip-bags-black-kvadrat.png)
 - [Big Bang](https://www.google.com/s2/favicons?domain=bigbang.si&sz=128)
 - [Continente](https://www.google.com/s2/favicons?domain=continente.pt&sz=128)
 - [café+co](https://www.google.com/s2/favicons?domain=cafeplusco.com&sz=128)
@@ -64,3 +64,4 @@ Marks belong to their respective owners. Momoni embeds them locally for identifi
 - [dhiffushi](https://www.google.com/s2/favicons?domain=dhiffushi-inn.com&sz=128)
 - [stone](https://www.google.com/s2/favicons?domain=stonehotels.mv&sz=128)
 - [prokarting](https://www.google.com/s2/favicons?domain=prokartingslovenija.si&sz=128)
+- [1001 Dar](https://www.pro-92.si/) — vector numerals adapted from the supplied storefront logo.

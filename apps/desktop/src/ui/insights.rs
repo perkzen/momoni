@@ -53,6 +53,9 @@ impl Filters {
         self.edit = None;
         self.spending.clear_hover();
     }
+    pub(super) fn clear_report(&mut self) {
+        self.spending.clear_report();
+    }
     pub(super) fn reset_scope(&mut self) {
         self.dismiss();
         self.more = 0;
@@ -79,6 +82,18 @@ impl Filters {
     }
 }
 impl Dashboard {
+    fn recent_entries(&self, start: NaiveDate, today: NaiveDate) -> Vec<Entry<'_>> {
+        self.finance
+            .entries()
+            .into_iter()
+            .filter(|e| {
+                e.date >= start
+                    && e.date <= today
+                    && self.filters.account.is_none_or(|id| id == (e.bank, e.slot))
+            })
+            .collect()
+    }
+
     pub(super) fn insights(&mut self, t: Theme, window: &Window, cx: &mut Context<Self>) -> Div {
         let spending = self.page == Page::Spending;
         let today = Local::now().date_naive();
@@ -173,6 +188,7 @@ impl Dashboard {
                     ),
             );
             if banks.is_empty() {
+                self.filters.clear_report();
                 return page;
             }
         }
@@ -212,16 +228,6 @@ impl Dashboard {
             self.filters.month
         };
         let months = self.filter_select(t, Value::Month(selected), periods, cx);
-        let rows = self
-            .finance
-            .entries()
-            .into_iter()
-            .filter(|e| {
-                e.date >= start
-                    && e.date <= today
-                    && self.filters.account.is_none_or(|id| id == (e.bank, e.slot))
-            })
-            .collect::<Vec<_>>();
         if spending {
             let header = row()
                 .justify_between()
@@ -233,7 +239,6 @@ impl Dashboard {
             return self.report(
                 page,
                 t,
-                &rows,
                 spending::Period {
                     month,
                     start,
@@ -369,6 +374,7 @@ impl Dashboard {
         if let Some(e) = self.filters.error {
             page = page.child(t.caption(e))
         }
+        let rows = self.recent_entries(start, today);
         let selected = rows
             .iter()
             .filter(|e| self.filters.matches(e, &query))

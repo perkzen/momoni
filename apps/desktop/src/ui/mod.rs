@@ -173,6 +173,9 @@ impl Dashboard {
         if self.page == page {
             return;
         }
+        if self.page == Page::Spending {
+            self.filters.clear_report();
+        }
         self.page = page;
         self.transition = Some(Instant::now());
         self.highlight

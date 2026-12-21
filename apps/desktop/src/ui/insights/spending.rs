@@ -14,6 +14,7 @@ pub(super) struct State {
     view: Motion,
     breakdown: Motion,
     refresh: Motion,
+    report: Option<Report>,
 }
 
 impl State {
@@ -22,6 +23,10 @@ impl State {
             || self.breakdown.running()
             || self.refresh.running()
             || self.hover.running()
+    }
+
+    pub(super) fn clear_report(&mut self) {
+        self.report = None;
     }
 
     pub(super) fn clear_hover(&mut self) {
@@ -76,6 +81,7 @@ impl Selection {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) struct Period {
     pub(super) month: NaiveDate,
     pub(super) start: NaiveDate,
@@ -116,6 +122,48 @@ impl Period {
         };
         let delta = (100. * (spent - prior) as f64 / prior as f64).round() as i64;
         (Some(delta), format!("vs {period}"))
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct ReportKey {
+    period: Period,
+    account: Option<(usize, usize)>,
+    revision: u64,
+}
+
+struct Report {
+    key: ReportKey,
+    current: Summary,
+    prior: i128,
+    booked: bool,
+    repeats: Vec<(String, i128)>,
+}
+
+impl Report {
+    fn new(key: ReportKey, rows: &[Entry<'_>]) -> Self {
+        let period = key.period;
+        let month = period.month;
+        let end = period.end();
+        let previous = (month - Months::new(1))..=period.previous_end();
+        let mut current = Summary::default();
+        let mut prior = 0;
+        let mut booked = false;
+        for e in rows.iter().filter(|e| e.row.settled) {
+            if (month..=end).contains(&e.date) {
+                current.add(e);
+                booked = true;
+            } else if previous.contains(&e.date) && e.outflow() {
+                prior -= i128::from(e.row.cents);
+            }
+        }
+        Self {
+            key,
+            current,
+            prior,
+            booked,
+            repeats: recurring(rows, end),
+        }
     }
 }
 
@@ -303,30 +351,36 @@ impl Dashboard {
     }
 
     pub(super) fn report(
-        &self,
+        &mut self,
         mut page: Div,
         t: Theme,
-        rows: &[Entry<'_>],
         period: Period,
         cx: &mut Context<Self>,
     ) -> Div {
         let month = period.month;
-        let end = period.end();
-        let previous = (month - Months::new(1))..=period.previous_end();
-        let mut current = Summary::default();
-        let mut prior = 0;
-        let mut booked = false;
-        for e in rows.iter().filter(|e| e.row.settled) {
-            if (month..=end).contains(&e.date) {
-                current.add(e);
-                booked = true;
-            } else if previous.contains(&e.date) && e.outflow() {
-                prior -= i128::from(e.row.cents);
-            }
+        let key = ReportKey {
+            period,
+            account: self.filters.account,
+            revision: self.finance.activity_revision(),
+        };
+        // A hover or animation frame should never have to reclassify 90 days
+        // of transactions. Keep only the selected report while this page is open.
+        if self
+            .filters
+            .spending
+            .report
+            .as_ref()
+            .is_none_or(|r| r.key != key)
+        {
+            let rows = self.recent_entries(period.start, period.today);
+            self.filters.spending.report = Some(Report::new(key, &rows));
+            self.filters.spending.clear_hover();
         }
+        let state = &self.filters.spending;
+        let data = state.report.as_ref().expect("prepared spending report");
+        let current = &data.current;
         let empty =
             |message: &'static str| row().h(px(220.)).justify_center().child(t.caption(message));
-        let state = &self.filters.spending;
         let mut panel = div()
             .mt_4()
             .rounded(px(20.))
@@ -335,7 +389,7 @@ impl Dashboard {
             .border_color(rgb(t.ink).alpha(0.065))
             .px(px(24.))
             .py(px(18.));
-        if !booked {
+        if !data.booked {
             return page.child(panel.child(empty("No booked transactions this month")));
         }
         panel = panel.child(
@@ -344,14 +398,14 @@ impl Dashboard {
                 .child(total(
                     t,
                     current.spent,
-                    period.comparison(current.spent, prior),
+                    period.comparison(current.spent, data.prior),
                 ))
                 .when(current.spent > 0, |row| row.child(self.chart_switch(t, cx))),
         );
         if current.spent == 0 {
             panel = panel.child(empty("No spending this month"));
         } else {
-            panel = panel.child(self.spending_chart(t, &current, &period, cx));
+            panel = panel.child(self.spending_chart(t, current, &period, cx));
         }
         page = page.child(panel);
         page = page.child(
@@ -500,18 +554,17 @@ impl Dashboard {
                     })),
             );
         }
-        let repeats = recurring(rows, end);
-        if !repeats.is_empty() {
+        if !data.repeats.is_empty() {
             page =
                 page.child(crate::ui::components::section("Likely recurring payments", t).mt_8());
-            for (name, value) in repeats {
+            for (name, value) in &data.repeats {
                 page = page.child(
                     row()
                         .justify_between()
                         .gap_4()
                         .h(px(42.))
-                        .child(div().flex_1().min_w_0().truncate().child(name))
-                        .child(money(value)),
+                        .child(div().flex_1().min_w_0().truncate().child(name.clone()))
+                        .child(money(*value)),
                 );
             }
         }

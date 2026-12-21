@@ -84,6 +84,7 @@ pub struct Finance {
     links: Vec<Connection>,
     store: Store,
     persistent: bool,
+    activity_revision: u64,
 }
 
 pub enum Effect {
@@ -200,6 +201,7 @@ impl Default for Finance {
             banks: BANKS,
             links: BANKS.iter().map(|_| Connection::default()).collect(),
             persistent: false,
+            activity_revision: 0,
             store: Store::session().expect("initialize session database"),
         }
     }
@@ -244,6 +246,7 @@ impl Finance {
             links,
             store,
             persistent: true,
+            activity_revision: 0,
         })
     }
 
@@ -298,6 +301,12 @@ impl Finance {
         &self.links
     }
 
+    /// Valid for the lifetime of this Finance instance. Clients can reuse
+    /// derived reports until the visible entries or their categories change.
+    pub fn activity_revision(&self) -> u64 {
+        self.activity_revision
+    }
+
     pub fn set_hidden(&mut self, index: usize, hidden: &[bool]) -> Result<()> {
         let link = self.links.get_mut(index).ok_or("Bank unavailable.")?;
         if link.busy || !link.linked() || link.accounts.len() != hidden.len() {
@@ -311,6 +320,7 @@ impl Finance {
         for (account, &value) in link.accounts.iter_mut().zip(hidden) {
             account.hidden = value;
         }
+        self.activity_revision += 1;
         Ok(())
     }
 
@@ -427,6 +437,7 @@ impl Finance {
         } else {
             a.rules.remove(&(name, debit));
         }
+        self.activity_revision += 1;
         Ok(())
     }
 
@@ -455,7 +466,10 @@ impl Finance {
             }
         }
         match self.store.clear(self.banks[index].id) {
-            Ok(()) => *link = Connection::default(),
+            Ok(()) => {
+                *link = Connection::default();
+                self.activity_revision += 1;
+            }
             Err(_) => link.message = Some("Could not clear local balances."),
         }
     }
@@ -646,6 +660,9 @@ impl Finance {
     }
 
     fn update_balances(&mut self, index: usize, results: Vec<Result<Balance>>) -> Effect {
+        // A partial refresh can change history or an account identity even
+        // when a later balance write fails.
+        self.activity_revision += 1;
         let link = &mut self.links[index];
         let mut updated = false;
         for (slot, (snapshot, result)) in link.accounts.iter_mut().zip(results).enumerate() {
@@ -708,6 +725,26 @@ mod tests {
             cents,
             kind: "Booked".into(),
         })
+    }
+
+    #[test]
+    fn activity_revision_tracks_edits_visibility_refreshes_and_disconnects() {
+        let mut f = Finance::default();
+        f.links[0].accounts.push(AccountSnapshot::default());
+        let previous = f.activity_revision();
+        assert!(f.categorize(0, 0, "Test", true, Some("Missing")).is_err());
+        assert_eq!(f.activity_revision(), previous);
+        f.categorize(0, 0, "Test", true, Some("Dining")).unwrap();
+        let edited = f.activity_revision();
+        assert_ne!(edited, previous);
+        f.set_hidden(0, &[true]).unwrap();
+        let hidden = f.activity_revision();
+        assert_ne!(hidden, edited);
+        f.update_balances(0, vec![balance(50)]);
+        let refreshed = f.activity_revision();
+        assert_ne!(refreshed, hidden);
+        f.clear(0);
+        assert_ne!(f.activity_revision(), refreshed);
     }
 
     #[test]

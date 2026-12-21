@@ -1,0 +1,23 @@
+crates/integrations/src/enable_banking/transactions.rs
+  s_db419be0620daf::t_b4458afa8da8fb 1-177
+crates/integrations/src/lib.rs
+  s_db419be0620daf::t_b4458afa8da8fb 23-28
+crates/integrations/src/enable_banking.rs
+  s_db419be0620daf::t_b4458afa8da8fb 1,21,30-33,134-138,148,155,165,221-225,235-236,291-299,301,306-314,372,384,396-397
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5a6e1b4ac3bd2e018ffa272d3b53e8589c45783e",
+  "prompts": {},
+  "sessions": {
+    "s_db419be0620daf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29418-19f7-72a1-b3f4-cc41756ed1d1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

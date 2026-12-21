@@ -40,7 +40,7 @@ fn pill(t: Theme, active: bool, title: impl Into<SharedString>) -> Div {
 }
 impl Filters {
     pub(super) fn animating(&self) -> bool {
-        self.menu.running()
+        self.menu.running() || self.spending.animating()
     }
     pub(super) fn close_menu(&mut self) -> bool {
         let visible = self.menu.is_open() || self.menu.running();
@@ -51,7 +51,7 @@ impl Filters {
     pub(crate) fn dismiss(&mut self) {
         self.menu.close(false);
         self.edit = None;
-        self.spending.hover = None;
+        self.spending.clear_hover();
     }
     pub(super) fn reset_scope(&mut self) {
         self.dismiss();

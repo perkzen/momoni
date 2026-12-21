@@ -118,25 +118,33 @@ impl Render for Dashboard {
                         }
                     }))
                     .child(
-                        div().flex().justify_center().p(px(42.)).child(
-                            div()
-                                .w_full()
-                                .max_w(px(match self.page {
-                                    Page::Integrations => 440.,
-                                    Page::Spending => 910.,
-                                    _ => 740.,
-                                }))
-                                .when(self.page == Page::Integrations, |d| {
-                                    d.min_h(window.viewport_size().height - px(84.))
-                                        .flex()
-                                        .flex_col()
-                                        .justify_center()
-                                })
-                                .relative()
-                                .top(px(if self.reduced { 0. } else { offset * 5. }))
-                                .opacity(1. - offset * 0.55)
-                                .child(content),
-                        ),
+                        div()
+                            .flex()
+                            .justify_center()
+                            .p(px(if self.page == Page::Spending {
+                                32.
+                            } else {
+                                42.
+                            }))
+                            .child(
+                                div()
+                                    .w_full()
+                                    .max_w(px(match self.page {
+                                        Page::Integrations => 440.,
+                                        Page::Spending => 960.,
+                                        _ => 740.,
+                                    }))
+                                    .when(self.page == Page::Integrations, |d| {
+                                        d.min_h(window.viewport_size().height - px(84.))
+                                            .flex()
+                                            .flex_col()
+                                            .justify_center()
+                                    })
+                                    .relative()
+                                    .top(px(if self.reduced { 0. } else { offset * 5. }))
+                                    .opacity(1. - offset * 0.55)
+                                    .child(content),
+                            ),
                     ),
             )
             .when_some(self.overlay.as_ref(), |root, overlay| {

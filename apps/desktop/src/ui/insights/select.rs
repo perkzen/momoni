@@ -39,7 +39,7 @@ impl Value {
         filters.edit = None;
         filters.more = 0;
         filters.spending.selection = None;
-        filters.spending.hover = None;
+        filters.spending.clear_hover();
         match self {
             Self::Account(account) => filters.account = account,
             Self::Month(month) => filters.month = month,
@@ -97,8 +97,12 @@ impl Menu {
 
 impl Dashboard {
     fn pick(&mut self, value: Value, keyboard: bool, cx: &mut Context<Self>) {
+        let animate = !keyboard && !self.reduced;
+        if self.page == Page::Spending {
+            self.filters.spending.change_filter(animate);
+        }
         value.apply(&mut self.filters);
-        self.filters.menu.close(!keyboard && !self.reduced);
+        self.filters.menu.close(animate);
         cx.notify();
     }
 
@@ -188,7 +192,7 @@ impl Dashboard {
                     return;
                 }
                 this.filters.edit = None;
-                this.filters.spending.hover = None;
+                this.filters.spending.clear_hover();
                 if open {
                     this.filters.menu.close(!this.reduced);
                 } else {

@@ -3,32 +3,74 @@ use gpui::{prelude::*, *};
 use momoni_core::insights::{Branch, Portion};
 use std::{cell::Cell, rc::Rc};
 
+use crate::ui::Motion;
+
 pub(super) fn color(name: &str, t: Theme) -> u32 {
     let (dark, light) = match name {
-        "Groceries" => (0x71d2ae, 0x269574),
-        "Dining" => (0xffb27a, 0xe18442),
-        "Transport" => (0x89b6ff, 0x477acb),
-        "Shopping" => (0xb3a0fb, 0x8662cf),
-        "Travel" => (0x73cde2, 0x1895ac),
-        "Health" => (0xf9a3bc, 0xc3577c),
-        "Entertainment" => (0xec8db1, 0xc3598d),
-        "Fuel" => (0xeaca7a, 0xc39733),
-        "Subscriptions" => (0x88a1ff, 0x5c75cf),
-        "Bills" => (0x6cc9ce, 0x228d97),
-        "Taxes" => (0xc3ac91, 0x9f7756),
-        "Cash" => (0xb1cf82, 0x7d9e40),
-        "Other" => (0x9eaec8, 0x75889f),
-        _ => (0xa5a5af, 0x83838d),
+        "Groceries" => (0x4ddfbc, 0x07a887),
+        "Dining" => (0xff977e, 0xeb7053),
+        "Transport" => (0x68baff, 0x408ae5),
+        "Shopping" => (0xb29aff, 0x8c65ed),
+        "Travel" => (0x50cfee, 0x1599c5),
+        "Health" => (0xff91b7, 0xdc537f),
+        "Entertainment" => (0xef8bda, 0xbd4daf),
+        "Fuel" => (0xffcf6c, 0xe9a323),
+        "Subscriptions" => (0x869aff, 0x6570e2),
+        "Bills" => (0x4bceda, 0x08a3b2),
+        "Taxes" => (0xf9aa69, 0xd78142),
+        "Cash" => (0xb8de76, 0x7eb341),
+        "Other" => (0x95accc, 0x7487a6),
+        _ => (0xadb8d1, 0x7d89a6),
     };
     if t.paper == 0xffffff { light } else { dark }
 }
 
+#[derive(Default)]
+pub(super) struct Highlight {
+    active: Option<Target>,
+    weights: Vec<(Target, Motion)>,
+}
+
+impl Highlight {
+    pub(super) fn running(&self) -> bool {
+        self.weights.iter().any(|(_, motion)| motion.running())
+    }
+
+    fn set(&mut self, next: Option<Target>, reduced: bool) -> bool {
+        if self.active == next {
+            return false;
+        }
+        // Retarget from the current intensities when the pointer crosses
+        // several bands in a single gesture.
+        self.active = next;
+        let duration = if reduced { 0. } else { 0.14 };
+        self.weights.retain(|(_, m)| m.value() > 0.);
+        if let Some(target) = next
+            && !self.weights.iter().any(|(t, _)| *t == target)
+        {
+            self.weights.push((target, Motion::default()));
+        }
+        for (target, m) in &mut self.weights {
+            m.set(Some(*target) == next, duration);
+        }
+        true
+    }
+
+    fn snapshot(&self) -> Vec<(Target, f32)> {
+        self.weights
+            .iter()
+            .map(|(target, m)| (*target, m.value()))
+            .collect()
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(in crate::ui::insights) struct Target(usize, Option<usize>);
+struct Target(usize, Option<usize>);
 impl Target {
     fn selection(self, branches: &[Branch]) -> Selection {
         let branch = &branches[self.0];
         Selection {
+            day: None,
             categories: branch.category.names.clone(),
             merchants: self
                 .1
@@ -142,7 +184,7 @@ impl Band {
         self.to + self.width * 0.5
     }
 
-    fn paint(self, bounds: Bounds<Pixels>, color: u32, alpha: f32, window: &mut Window) {
+    fn paint(self, bounds: Bounds<Pixels>, fill: Background, window: &mut Window) {
         let left = bounds.left();
         let right = bounds.right();
         let mid = (left + right) * 0.5;
@@ -160,7 +202,7 @@ impl Band {
         );
         path.close();
         if let Ok(path) = path.build() {
-            window.paint_path(path, rgb(color).alpha(alpha));
+            window.paint_path(path, fill);
         }
     }
 }
@@ -206,7 +248,8 @@ struct Diagram {
     total: i128,
     groups: Vec<Branch>,
     layout: Layout,
-    hover: Option<Target>,
+    weights: Vec<(Target, f32)>,
+    hovering: bool,
     theme: Theme,
 }
 
@@ -215,8 +258,45 @@ impl Diagram {
         let names = &self.groups[target.0].category.names;
         color(if names.len() == 1 { &names[0] } else { "" }, self.theme)
     }
-    fn dim(&self, target: Target) -> bool {
-        self.hover.is_some_and(|h| !h.related(target))
+    fn emphasis(&self, target: Target) -> f32 {
+        self.weights
+            .iter()
+            .map(|(other, weight)| {
+                if target.related(*other) {
+                    *weight
+                } else {
+                    -*weight
+                }
+            })
+            .sum::<f32>()
+            .clamp(-1., 1.)
+    }
+
+    fn gradient(&self, target: Target) -> Background {
+        let accent = rgb(self.accent(target));
+        let level = self.emphasis(target);
+        let strength = if level < 0. {
+            1. + 0.73 * level
+        } else {
+            1. + 0.30 * level
+        };
+        let light = self.theme.paper == 0xffffff;
+        let base = if light { 0.64 } else { 0.74 };
+        let bright = accent.alpha(strength * base);
+        let (start, end) = if target.1.is_some() {
+            (accent.alpha(strength * 0.25), bright)
+        } else {
+            let origin = if light { 0x97a4e6 } else { 0xa5adf3 };
+            (
+                accent.blend(rgb(origin).alpha(0.65)).alpha(strength * 0.46),
+                bright,
+            )
+        };
+        linear_gradient(
+            90.,
+            linear_color_stop(start, 0.),
+            linear_color_stop(end, 1.),
+        )
     }
     fn bands(&self, shops: bool) -> &[Band] {
         if shops {
@@ -245,22 +325,13 @@ impl Diagram {
             .flex_1()
             .min_w_0()
             .h_full()
-            .when(self.hover.is_some(), |d| d.cursor_pointer())
+            .when(self.hovering, |d| d.cursor_pointer())
             .child(
                 canvas(
                     move |b, _, _| bounds.set(b),
                     move |bounds, _, window, _| {
                         for &band in graph.bands(shops) {
-                            let opacity = if graph.dim(band.target) {
-                                0.10
-                            } else if graph.hover.is_some() {
-                                0.68
-                            } else if graph.theme.paper == 0xffffff {
-                                0.34
-                            } else {
-                                0.49
-                            };
-                            band.paint(bounds, graph.accent(band.target), opacity, window);
+                            band.paint(bounds, graph.gradient(band.target), window);
                         }
                     },
                 )
@@ -287,7 +358,7 @@ impl Diagram {
         let mut column = div()
             .relative()
             .flex_shrink_0()
-            .w(px(if shops { 196. } else { 138. }))
+            .w(px(if shops { 182. } else { 154. }))
             .h_full();
         for (n, &band) in self.bands(shops).iter().enumerate() {
             let target = band.target;
@@ -295,28 +366,17 @@ impl Diagram {
             let portion = target.1.map_or(&branch.category, |j| &branch.merchants[j]);
             let label = title(portion, target);
             let accent = self.accent(target);
-            let dim = self.dim(target);
+            let emphasis = self.emphasis(target);
+            let muted = -emphasis.min(0.);
             let rail = div()
                 .absolute()
                 .left_0()
                 .top(px(band.to))
                 .h(px(band.width.max(1.)))
-                .w(px(7.))
-                .rounded(px(1.5))
+                .w(px(if shops { 5. } else { 6. }))
+                .rounded(px(2.))
                 .bg(rgb(accent))
-                .opacity(if dim { 0.32 } else { 1. });
-            if !shops {
-                let height = band.width.max(LABEL);
-                column = column.child(
-                    div()
-                        .absolute()
-                        .left_0()
-                        .right_0()
-                        .top(px(band.middle() - height * 0.5))
-                        .h(px(height))
-                        .bg(rgb(accent).alpha(if dim { 0.02 } else { 0.09 })),
-                );
-            }
+                .opacity(1. - muted * 0.64);
             column = column.child(rail);
 
             let graph = self.clone();
@@ -338,7 +398,7 @@ impl Diagram {
                 .right_0()
                 .top(px(band.middle() - band.width.max(42.) * 0.5))
                 .h(px(band.width.max(42.)))
-                .pl(px(if shops { 16. } else { 19. }))
+                .pl(px(if shops { 16. } else { 20. }))
                 .pr_1()
                 .gap_2()
                 .cursor_pointer()
@@ -346,7 +406,7 @@ impl Diagram {
                 .when(portion.names.len() > 1 || label.chars().count() > 17, |r| {
                     r.tooltip(move |_, cx| cx.new(|_| ChartHint(hint.clone(), t)).into())
                 })
-                .opacity(if dim { 0.56 } else { 1. })
+                .opacity(1. - muted * 0.39)
                 .on_mouse_move(cx.listener(move |this, _, _, cx| {
                     cx.stop_propagation();
                     this.hover_flow(Some(target), cx)
@@ -373,33 +433,54 @@ impl Diagram {
                                 .right(px(-2.))
                                 .rounded(px(8.))
                                 .p(px(2.))
-                                .bg(rgb(t.paper))
+                                .bg(rgb(t.rail))
                                 .child(icon(&portion.names[0])),
                         )
                 });
             }
-            let value = if !dim && self.hover.is_some() {
-                format!("{value} · {share}")
+            let others = if shops { portion.names.len() - 1 } else { 0 };
+            let name = if others > 0 {
+                portion.names[0].clone()
             } else {
-                value
+                label
             };
+            let title = row()
+                .gap_1()
+                .child(
+                    div()
+                        .min_w_0()
+                        .truncate()
+                        .font_weight(if shops {
+                            FontWeight::MEDIUM
+                        } else {
+                            FontWeight::SEMIBOLD
+                        })
+                        .text_size(px(if shops { 13. } else { 14. }))
+                        .child(name),
+                )
+                .when(others > 0, |r| {
+                    r.child(
+                        t.caption(format!("+{others}"))
+                            .text_size(px(12.))
+                            .flex_shrink_0(),
+                    )
+                });
             column = column.child(
                 item.child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .child(
-                            div()
-                                .truncate()
-                                .font_weight(if shops {
-                                    FontWeight::MEDIUM
-                                } else {
-                                    FontWeight::SEMIBOLD
-                                })
-                                .text_size(px(14.))
-                                .child(label),
-                        )
-                        .child(t.caption(value).truncate().text_size(px(13.)).mt(px(1.))),
+                    div().flex_1().min_w_0().child(title).child(
+                        row()
+                            .gap(px(5.))
+                            .mt(px(1.))
+                            .child(t.caption(value).truncate().text_size(px(13.)))
+                            .when(!shops || emphasis > 0., |r| {
+                                r.child(
+                                    t.caption(format!("· {share}"))
+                                        .text_size(px(12.))
+                                        .opacity(if shops { emphasis } else { 1. })
+                                        .flex_shrink_0(),
+                                )
+                            }),
+                    ),
                 ),
             );
         }
@@ -409,8 +490,7 @@ impl Diagram {
 
 impl Dashboard {
     fn hover_flow(&mut self, next: Option<Target>, cx: &mut Context<Self>) {
-        if self.filters.spending.hover != next {
-            self.filters.spending.hover = next;
+        if !self.filters.menu.is_open() && self.filters.spending.hover.set(next, self.reduced) {
             cx.notify();
         }
     }
@@ -420,7 +500,7 @@ impl Dashboard {
         current: &Summary,
         month: NaiveDate,
         cx: &mut Context<Self>,
-    ) -> Stateful<Div> {
+    ) -> (f32, Stateful<Div>) {
         let groups = current.flow(5, 9);
         let layout = Layout::new(&groups, current.spent);
         let top = layout.categories[0].from;
@@ -430,12 +510,12 @@ impl Dashboard {
             total: current.spent,
             groups,
             layout,
-            hover: self.filters.spending.hover,
+            weights: self.filters.spending.hover.snapshot(),
+            hovering: self.filters.spending.hover.active.is_some(),
             theme: t,
         });
-        div()
+        let chart = div()
             .flex()
-            .mt_5()
             .h(px(height))
             .w_full()
             .id("flow-chart")
@@ -450,20 +530,25 @@ impl Dashboard {
                 div()
                     .mt(px(top))
                     .h(px(height - 2. * top))
-                    .w(px(7.))
+                    .w(px(6.))
                     .rounded(px(2.))
-                    .bg(rgb(t.ink)),
+                    .bg(rgb(if t.paper == 0xffffff {
+                        0x8592ca
+                    } else {
+                        0xb4bded
+                    })),
             )
             .child(graph.ribbons(false, cx))
             .child(graph.labels(false, self, cx))
             .child(graph.ribbons(true, cx))
-            .child(graph.labels(true, self, cx))
+            .child(graph.labels(true, self, cx));
+        (height, chart)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Band, Branch, Layout, Portion, Target, hit};
+    use super::{Band, Branch, Highlight, Layout, Portion, Target, hit};
     use gpui::{Bounds, point, px, size};
 
     fn branch(shops: &[i128]) -> Branch {
@@ -475,6 +560,22 @@ mod tests {
             category: portion(shops.iter().sum()),
             merchants: shops.iter().copied().map(portion).collect(),
         }
+    }
+
+    #[test]
+    fn reduced_motion_highlights_paths_immediately_and_stops_on_exit() {
+        let mut highlight = Highlight::default();
+        let shop = Target(2, Some(0));
+        assert!(highlight.set(Some(shop), true));
+        assert!(!highlight.running());
+        assert_eq!(highlight.snapshot(), vec![(shop, 1.)]);
+        assert!(!highlight.set(Some(shop), true));
+        assert!(shop.related(Target(2, None)));
+        assert!(!shop.related(Target(2, Some(1))));
+        assert!(!shop.related(Target(1, None)));
+        assert!(highlight.set(None, true));
+        assert!(!highlight.running());
+        assert!(highlight.snapshot().iter().all(|(_, weight)| *weight == 0.));
     }
 
     #[test]

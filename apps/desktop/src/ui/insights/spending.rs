@@ -1,6 +1,8 @@
+mod daily;
 mod sankey;
 
 use super::{Dashboard, Entry, Page, Theme, money, row};
+use crate::ui::Motion;
 use chrono::{Datelike, Days, Months, NaiveDate};
 use gpui::{prelude::*, *};
 use momoni_core::insights::{Summary, ranked, recurring};
@@ -8,15 +10,37 @@ use momoni_core::insights::{Summary, ranked, recurring};
 #[derive(Default)]
 pub(super) struct State {
     pub(super) selection: Option<Selection>,
-    pub(super) hover: Option<sankey::Target>,
-    daily: bool,
-    merchants: bool,
+    hover: sankey::Highlight,
+    view: Motion,
+    breakdown: Motion,
+    refresh: Motion,
+}
+
+impl State {
+    pub(super) fn animating(&self) -> bool {
+        self.view.running()
+            || self.breakdown.running()
+            || self.refresh.running()
+            || self.hover.running()
+    }
+
+    pub(super) fn clear_hover(&mut self) {
+        self.hover = Default::default();
+    }
+
+    pub(super) fn change_filter(&mut self, animate: bool) {
+        if animate {
+            self.refresh.set(true, 0.);
+        }
+        self.refresh.set(false, if animate { 0.19 } else { 0. });
+    }
 }
 
 // A chart click is an exact intersection, not a free-text search. Keep the
 // company name and its category separate (e.g. fuel vs food at a gas station).
 #[derive(Default, Clone)]
 pub(super) struct Selection {
+    day: Option<NaiveDate>,
     categories: Vec<String>,
     merchants: Vec<String>,
 }
@@ -25,6 +49,7 @@ impl Selection {
     pub(super) fn matches(&self, e: &Entry<'_>) -> bool {
         e.row.settled
             && e.outflow()
+            && self.day.is_none_or(|date| date == e.date)
             && (self.categories.is_empty() || self.categories.iter().any(|c| c == e.category))
             && (self.merchants.is_empty() || {
                 let name = e.display_name();
@@ -34,6 +59,9 @@ impl Selection {
 
     pub(super) fn label(&self) -> String {
         let mut parts = vec!["Spending".to_string()];
+        if let Some(day) = self.day {
+            parts.push(day.format("%-d %B").to_string());
+        }
         for (names, label) in [
             (&self.categories, "categories"),
             (&self.merchants, "merchants"),
@@ -66,14 +94,17 @@ impl Period {
         }
     }
 
-    fn comparison(&self, spent: i128, prior: i128) -> String {
+    fn comparison(&self, spent: i128, prior: i128) -> (Option<i64>, String) {
         let previous = self.month - Months::new(1);
         let end = self.end();
         if previous < self.start || prior == 0 {
-            return format!(
-                "{} – {}",
-                self.month.max(self.start).format("%-d %b"),
-                end.format("%-d %b")
+            return (
+                None,
+                format!(
+                    "{} – {}",
+                    self.month.max(self.start).format("%-d %b"),
+                    end.format("%-d %b")
+                ),
             );
         }
         let period = if self.previous_end().succ_opt() == Some(self.month) {
@@ -83,16 +114,184 @@ impl Period {
         } else {
             format!("{} 1–{}", previous.format("%b"), self.previous_end().day())
         };
-        let delta = (100. * (spent - prior) as f64 / prior as f64).round();
-        if delta == 0. {
-            format!("0% vs {period}")
-        } else {
-            format!("{delta:+.0}% vs {period}")
-        }
+        let delta = (100. * (spent - prior) as f64 / prior as f64).round() as i64;
+        (Some(delta), format!("vs {period}"))
     }
 }
 
+fn total(t: Theme, amount: i128, comparison: (Option<i64>, String)) -> Div {
+    let (change, period) = comparison;
+    let amount = money(amount);
+    let cents = amount.find('.').map(|i| {
+        (
+            i..amount.len(),
+            HighlightStyle {
+                color: Some(rgb(t.muted).into()),
+                ..Default::default()
+            },
+        )
+    });
+    row()
+        .min_w_0()
+        .flex_1()
+        .flex_wrap()
+        .gap_x_3()
+        .gap_y_1()
+        .child(
+            div()
+                .text_size(px(37.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(StyledText::new(amount).with_highlights(cents)),
+        )
+        .child(
+            row()
+                .gap_2()
+                .when_some(change, |r, delta| {
+                    let light = t.paper == 0xffffff;
+                    let tint = match delta.cmp(&0) {
+                        std::cmp::Ordering::Less => {
+                            if light {
+                                0x067656
+                            } else {
+                                0x61e0b0
+                            }
+                        }
+                        std::cmp::Ordering::Greater => {
+                            if light {
+                                0xb6472f
+                            } else {
+                                0xff9a86
+                            }
+                        }
+                        std::cmp::Ordering::Equal => t.muted,
+                    };
+                    let text = if delta == 0 {
+                        "0%".to_string()
+                    } else {
+                        format!("{delta:+}%").replace('-', "−")
+                    };
+                    r.child(
+                        div()
+                            .px_2()
+                            .py(px(3.))
+                            .rounded_full()
+                            .bg(rgb(tint).alpha(0.11))
+                            .text_color(rgb(tint))
+                            .text_size(px(12.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(text),
+                    )
+                })
+                .child(t.caption(period).text_size(px(13.))),
+        )
+}
+
 impl Dashboard {
+    fn chart_switch(&self, t: Theme, cx: &mut Context<Self>) -> Div {
+        let view = &self.filters.spending.view;
+        let width = 79.;
+        row()
+            .relative()
+            .flex_shrink_0()
+            .rounded_full()
+            .p(px(3.))
+            .bg(rgb(t.ink).alpha(0.065))
+            .child(
+                div()
+                    .absolute()
+                    .left(px(3. + view.value() * width))
+                    .top(px(3.))
+                    .w(px(width))
+                    .h(px(30.))
+                    .rounded_full()
+                    .bg(rgb(if t.paper == 0xffffff {
+                        t.paper
+                    } else {
+                        0x424246
+                    }))
+                    .shadow_sm(),
+            )
+            .children(["Flow", "Daily"].into_iter().enumerate().map(|(i, name)| {
+                let daily = i == 1;
+                let active = daily == (view.to == 1.);
+                row()
+                    .id(("chart", i))
+                    .role(Role::Tab)
+                    .aria_selected(active)
+                    .aria_label(name)
+                    .focusable()
+                    .tab_stop(true)
+                    .focus_visible(|r| r.border_1().border_color(rgb(t.muted)))
+                    .justify_center()
+                    .w(px(width))
+                    .h(px(30.))
+                    .gap(px(5.))
+                    .text_size(px(13.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .rounded_full()
+                    .cursor_pointer()
+                    .when(!active, |r| {
+                        r.text_color(rgb(t.muted))
+                            .hover(|h| h.text_color(rgb(t.ink)))
+                    })
+                    .active(|r| r.opacity(0.74))
+                    .child(self.icons.marks.symbol(name, 16.))
+                    .child(name)
+                    .on_click(cx.listener(move |this, ev: &ClickEvent, _, cx| {
+                        if !active {
+                            this.filters.dismiss();
+                            let animate = !this.reduced && !matches!(ev, ClickEvent::Keyboard(_));
+                            this.filters
+                                .spending
+                                .view
+                                .set(daily, if animate { 0.21 } else { 0. });
+                            cx.notify();
+                        }
+                    }))
+            }))
+    }
+
+    fn spending_chart(
+        &self,
+        t: Theme,
+        current: &Summary,
+        period: &Period,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let state = &self.filters.spending;
+        let position = state.view.value();
+        let switching = (state.view.to - position).abs();
+        let refresh = state.refresh.value();
+        let fade = switching.max(refresh);
+        // Keep only the selected view interactive. Both layouts contribute to
+        // the height during the short resize, without overlaying two charts.
+        let mut frame = div()
+            .mt(px(12.))
+            .relative()
+            .overflow_hidden()
+            .opacity(1. - fade * 0.6);
+        let mut height = daily::HEIGHT;
+        if position < 1. || state.view.to == 0. {
+            let (flow_height, flow) = self.spending_flow(t, current, period.month, cx);
+            height += (flow_height - daily::HEIGHT) * (1. - position);
+            if state.view.to == 0. {
+                frame = frame.child(flow.absolute().left_0().top(px(fade * 6.)));
+            }
+        }
+        if state.view.to == 1. {
+            let bars = daily::chart(
+                t,
+                current,
+                period.month.max(period.start),
+                period.end(),
+                1. - fade,
+                cx,
+            );
+            frame = frame.child(bars.absolute().left_0().top_0());
+        }
+        frame.h(px(height))
+    }
+
     fn show_spending(&mut self, month: NaiveDate, scope: Selection, cx: &mut Context<Self>) {
         self.filters.reset_scope();
         self.filters.query.clear();
@@ -127,115 +326,85 @@ impl Dashboard {
         }
         let empty =
             |message: &'static str| row().h(px(220.)).justify_center().child(t.caption(message));
-        if !booked {
-            return page.child(empty("No booked transactions this month"));
-        }
         let state = &self.filters.spending;
-        let switch = row().rounded(px(9.)).p(px(3.)).bg(rgb(t.active)).children(
-            ["Flow", "Daily"].into_iter().enumerate().map(|(i, name)| {
-                let active = state.daily == (i == 1);
-                row()
-                    .id(("chart", i))
-                    .justify_center()
-                    .w(px(66.))
-                    .h(px(28.))
-                    .text_size(px(13.))
-                    .font_weight(FontWeight::MEDIUM)
-                    .rounded(px(7.))
-                    .cursor_pointer()
-                    .aria_label(name)
-                    .when(active, |r| r.bg(rgb(t.paper)))
-                    .when(!active, |r| {
-                        r.text_color(rgb(t.muted))
-                            .hover(|h| h.text_color(rgb(t.ink)))
-                    })
-                    .child(name)
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.filters.dismiss();
-                        this.filters.spending.daily = i == 1;
-                        cx.notify();
-                    }))
-            }),
-        );
-        page = page.child(
+        let mut panel = div()
+            .mt_4()
+            .rounded(px(20.))
+            .bg(rgb(t.rail))
+            .border_1()
+            .border_color(rgb(t.ink).alpha(0.065))
+            .px(px(24.))
+            .py(px(18.));
+        if !booked {
+            return page.child(panel.child(empty("No booked transactions this month")));
+        }
+        panel = panel.child(
             row()
-                .mt_5()
-                .justify_between()
-                .child(
-                    row()
-                        .flex_wrap()
-                        .gap_3()
-                        .child(
-                            div()
-                                .text_size(px(36.))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .child(money(current.spent)),
-                        )
-                        .child(
-                            t.caption(period.comparison(current.spent, prior))
-                                .text_size(px(13.)),
-                        ),
-                )
-                .when(current.spent > 0, |row| row.child(switch)),
+                .gap_2()
+                .child(total(
+                    t,
+                    current.spent,
+                    period.comparison(current.spent, prior),
+                ))
+                .when(current.spent > 0, |row| row.child(self.chart_switch(t, cx))),
         );
         if current.spent == 0 {
-            page = page.child(empty("No spending this month"));
-        } else if state.daily {
-            page = page.child(daily_chart(
-                t,
-                &current,
-                period.month.max(period.start),
-                end,
-            ));
+            panel = panel.child(empty("No spending this month"));
         } else {
-            page = page.child(self.spending_flow(t, &current, month, cx));
+            panel = panel.child(self.spending_chart(t, &current, &period, cx));
         }
+        page = page.child(panel);
         page = page.child(
-            row()
-                .mt_6()
-                .pt_5()
-                .border_t_1()
-                .border_color(rgb(t.rule))
-                .gap_3()
-                .children(
-                    [
-                        ("Income", money(current.incoming)),
-                        ("Refunds", money(current.refunds)),
-                        ("Net cash flow", money(current.net())),
-                        (
-                            "Savings rate",
-                            current
-                                .savings_rate()
-                                .map(|r| format!("{r:.0}%"))
-                                .unwrap_or("—".into()),
-                        ),
-                    ]
-                    .into_iter()
-                    .map(|(label, value)| {
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .child(t.caption(label).text_size(px(13.)))
-                            .child(
-                                div()
-                                    .mt_1()
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_size(px(17.))
-                                    .truncate()
-                                    .child(value),
-                            )
-                    }),
-                ),
+            row().mt_6().px_1().gap_3().children(
+                [
+                    ("Income", money(current.incoming)),
+                    ("Refunds", money(current.refunds)),
+                    ("Net cash flow", money(current.net())),
+                    (
+                        "Savings rate",
+                        current
+                            .savings_rate()
+                            .map(|r| format!("{r:.0}%"))
+                            .unwrap_or("—".into()),
+                    ),
+                ]
+                .into_iter()
+                .map(|(label, value)| {
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(t.caption(label).text_size(px(13.)))
+                        .child(
+                            div()
+                                .mt_1()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_size(px(17.))
+                                .truncate()
+                                .child(value),
+                        )
+                }),
+            ),
         );
         if current.spent == 0 {
             return page;
         }
-        let merchants = state.merchants;
+        let merchants = state.breakdown.to == 1.;
         page =
             page.child(
                 row()
-                    .mt_9()
+                    .mt_8()
+                    .relative()
                     .gap_5()
+                    .child(
+                        div()
+                            .absolute()
+                            .bottom_0()
+                            .left(px(state.breakdown.value() * 100.))
+                            .h(px(2.))
+                            .w(px(80.))
+                            .rounded_full()
+                            .bg(rgb(t.ink)),
+                    )
                     .border_b_1()
                     .border_color(rgb(t.rule))
                     .children(["Categories", "Merchants"].into_iter().enumerate().map(
@@ -244,18 +413,31 @@ impl Dashboard {
                             div()
                                 .id(("breakdown", i))
                                 .pb_3()
+                                .w(px(80.))
+                                .text_center()
+                                .focusable()
+                                .tab_stop(true)
+                                .role(Role::Tab)
+                                .aria_selected(active)
+                                .aria_label(label)
+                                .focus_visible(|r| r.text_color(rgb(t.ink)).underline())
                                 .cursor_pointer()
                                 .font_weight(FontWeight::SEMIBOLD)
-                                .border_b_2()
-                                .border_color(rgb(if active { t.ink } else { t.paper }))
                                 .when(!active, |r| {
                                     r.text_color(rgb(t.muted))
                                         .hover(|h| h.text_color(rgb(t.ink)))
                                 })
                                 .child(label)
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.filters.spending.merchants = i == 1;
-                                    cx.notify();
+                                .on_click(cx.listener(move |this, ev: &ClickEvent, _, cx| {
+                                    if !active {
+                                        let animate =
+                                            !this.reduced && !matches!(ev, ClickEvent::Keyboard(_));
+                                        this.filters
+                                            .spending
+                                            .breakdown
+                                            .set(i == 1, if animate { 0.17 } else { 0. });
+                                        cx.notify();
+                                    }
                                 }))
                         },
                     )),
@@ -367,50 +549,6 @@ impl Render for ChartHint {
     }
 }
 
-fn daily_chart(t: Theme, summary: &Summary, first: NaiveDate, end: NaiveDate) -> Div {
-    let peak = summary.daily.values().copied().max().unwrap_or(1).max(1);
-    let mut bars = div().flex().mt_6().h(px(208.));
-    for day in first.day()..=end.day() {
-        let amount = summary.daily.get(&day).copied().unwrap_or_default();
-        let label = format!("{} {day}  ·  {}", first.format("%b"), money(amount));
-        bars = bars.child(
-            div()
-                .id(("day", day as usize))
-                .flex_1()
-                .min_w_0()
-                .h_full()
-                .flex()
-                .items_end()
-                .px(px(2.))
-                .rounded(px(4.))
-                .hover(|r| r.bg(rgb(t.rail)))
-                .aria_label(label.clone())
-                .tooltip(move |_, cx| cx.new(|_| ChartHint(label.clone(), t)).into())
-                .child(
-                    div()
-                        .w_full()
-                        .h(px((200. * amount as f32 / peak as f32).max(3.)))
-                        .rounded(px(4.))
-                        .bg(rgb(if amount == 0 { t.rule } else { t.ink })),
-                ),
-        );
-    }
-    let days = end.day() - first.day() + 1;
-    div()
-        .w_full()
-        .max_w(px(days as f32 * 60.))
-        .child(bars)
-        .child(
-            row()
-                .mt_2()
-                .justify_between()
-                .child(t.caption(first.format("%-d %b").to_string()))
-                .when(first != end, |r| {
-                    r.child(t.caption(end.format("%-d %b").to_string()))
-                }),
-        )
-}
-
 #[cfg(test)]
 mod tests {
     use super::{Entry, Period, Selection};
@@ -423,15 +561,51 @@ mod tests {
             today: "2026-03-21".parse().unwrap(),
             start: "2025-12-23".parse().unwrap(),
         };
-        assert_eq!(period.comparison(120, 100), "+20% vs Feb 1–21");
+        assert_eq!(
+            period.comparison(120, 100),
+            (Some(20), "vs Feb 1–21".into())
+        );
         period.today = "2026-03-31".parse().unwrap();
-        assert_eq!(period.comparison(90, 100), "-10% vs February");
+        assert_eq!(
+            period.comparison(90, 100),
+            (Some(-10), "vs February".into())
+        );
         period.month = "2026-02-01".parse().unwrap();
-        assert_eq!(period.comparison(100, 100), "0% vs January");
+        assert_eq!(period.comparison(100, 100), (Some(0), "vs January".into()));
         period.month = "2026-01-01".parse().unwrap();
-        assert_eq!(period.comparison(70, 100), "1 Jan – 31 Jan");
+        assert_eq!(period.comparison(70, 100), (None, "1 Jan – 31 Jan".into()));
         period.month = "2025-12-01".parse().unwrap();
-        assert_eq!(period.comparison(70, 0), "23 Dec – 31 Dec");
+        assert_eq!(period.comparison(70, 0), (None, "23 Dec – 31 Dec".into()));
+    }
+
+    #[test]
+    fn daily_selection_only_matches_booked_spending_on_that_date() {
+        let day = "2026-03-05".parse().unwrap();
+        let filter = Selection {
+            day: Some(day),
+            ..Default::default()
+        };
+        let matches = |date, category: &str, settled, cents| {
+            let row = Activity {
+                cents,
+                settled,
+                ..Default::default()
+            };
+            filter.matches(&Entry {
+                bank: 0,
+                slot: 0,
+                label: "",
+                date,
+                category,
+                row: &row,
+            })
+        };
+        assert!(matches(day, "Dining", true, -500));
+        assert!(!matches(day.pred_opt().unwrap(), "Dining", true, -500));
+        assert!(!matches(day, "Transfer", true, -500));
+        assert!(!matches(day, "Dining", false, -500));
+        assert!(!matches(day, "Refund", true, 500));
+        assert_eq!(filter.label(), "Spending  /  5 March");
     }
 
     #[test]
@@ -439,6 +613,7 @@ mod tests {
         let filter = Selection {
             categories: vec!["Fuel".into(), "Transport".into()],
             merchants: vec!["Petrol".into(), "Shell".into()],
+            ..Default::default()
         };
         let matches = |title: &str, category: &str, settled, cents| {
             let row = Activity {

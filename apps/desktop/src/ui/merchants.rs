@@ -138,6 +138,8 @@ impl Marks {
             &"ChevronUp",
             &"Wallet",
             &"Calendar",
+            &"Flow",
+            &"Daily",
             &"Tags",
             &"Check",
             &"ATM",
@@ -169,6 +171,8 @@ impl Marks {
                 "Chevron" => "M6 9l6 6 6-6",
                 "ChevronUp" => "M6 15l6-6 6 6",
                 "Check" => "M4 12l5 5L20 6",
+                "Flow" => "M3 7v10 M21 2v7 M21 15v7 M3 10c9 0 9-5 18-5 M3 14c9 0 9 5 18 5",
+                "Daily" => "M3 20h18 M5 16v-6 M12 16V4 M19 16V8",
                 "Wallet" => {
                     "M4 7h15a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h12v4 M21 12h-5a2 2 0 0 0 0 4h5 M16 14h.1"
                 }

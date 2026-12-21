@@ -20,6 +20,12 @@ pub struct Choice {
 
 pub trait CashAccount: Send {
     fn read(&mut self) -> Result<Balance>;
+    fn transaction_access(&self) -> bool {
+        false
+    }
+    fn activity_error(&self) -> Option<&'static str> {
+        None
+    }
     fn activity(&self) -> Option<&[momoni_core::Activity]> {
         None
     }

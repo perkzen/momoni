@@ -1,3 +1,4 @@
+mod transactions;
 use crate::{Authorization, CashAccount, Choice, Result};
 use chrono::Utc;
 use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
@@ -17,6 +18,7 @@ struct Api {
 struct Pending {
     api: Api,
     state: String,
+    transactions: bool,
     path: std::path::PathBuf,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -25,6 +27,10 @@ struct Account {
     session_id: Uuid,
     valid_until: i64,
     uid: Uuid,
+    #[serde(default)]
+    transactions: bool,
+    #[serde(skip)]
+    history: Option<Result<Vec<momoni_core::Activity>>>,
 }
 impl Api {
     fn request(&self, path: &str, body: Option<Value>) -> Result<Value> {
@@ -125,7 +131,11 @@ pub fn start(
         })
         .ok_or("Personal banking unavailable for this provider in Slovenia.")?;
     let state = Uuid::new_v4().to_string();
-    let auth = api.request("auth", Some(consent(&state, provider.country, bank)?))?;
+    let transactions = matches!(provider.id, "revolut" | "otp");
+    let auth = api.request(
+        "auth",
+        Some(consent(&state, provider.country, bank, transactions)?),
+    )?;
     let url = Url::parse(auth["url"].as_str().unwrap_or_default())
         .map_err(|_| "Missing bank redirect.")?;
     if url.scheme() != "https" {
@@ -135,13 +145,14 @@ pub fn start(
         Box::new(Pending {
             api,
             state,
+            transactions,
             path: path.to_owned(),
         }),
         url.to_string(),
     ))
 }
 
-fn consent(state: &str, country: &str, bank: &Value) -> Result<Value> {
+fn consent(state: &str, country: &str, bank: &Value, transactions: bool) -> Result<Value> {
     let until = bank["maximum_consent_validity"]
         .as_i64()
         .filter(|v| *v > 0)
@@ -151,7 +162,7 @@ fn consent(state: &str, country: &str, bank: &Value) -> Result<Value> {
     Ok(json!({
         "access": {
             "balances": true,
-            "transactions": false,
+            "transactions": transactions,
             "valid_until": until.to_rfc3339_opts(chrono::SecondsFormat::Secs,true)
         },
         "aspsp": {"country": country, "name": bank["name"]},
@@ -207,6 +218,11 @@ impl Authorization for Pending {
         )
         .map_err(|_| "Missing consent expiry.")?
         .timestamp();
+        if self.transactions && session["access"]["transactions"] == false {
+            return Err(
+                "Transaction access was declined. Approve transaction history at your bank.",
+            );
+        }
         Ok(eur_accounts(&session)?
             .into_iter()
             .map(|(uid, label)| Choice {
@@ -216,6 +232,8 @@ impl Authorization for Pending {
                     session_id,
                     valid_until,
                     uid,
+                    transactions: self.transactions,
+                    history: None,
                 }),
             })
             .collect())
@@ -270,12 +288,30 @@ impl CashAccount for Account {
     fn expired(&self) -> bool {
         Utc::now().timestamp() >= self.valid_until
     }
+    fn transaction_access(&self) -> bool {
+        self.transactions
+    }
+    fn activity(&self) -> Option<&[momoni_core::Activity]> {
+        self.history.as_ref()?.as_deref().ok()
+    }
+    fn activity_error(&self) -> Option<&'static str> {
+        self.history.as_ref()?.as_ref().err().copied()
+    }
     fn read(&mut self) -> Result<Balance> {
+        self.history = None;
         if self.expired() {
             return Err(crate::CONSENT_EXPIRED);
         }
         let api = client(&self.path)?;
-        balance(&api.request(&format!("accounts/{}/balances", self.uid), None)?)
+        let current = balance(&api.request(&format!("accounts/{}/balances", self.uid), None)?)?;
+        if self.transactions {
+            self.history = Some(transactions::fetch(
+                self.uid,
+                Utc::now().date_naive(),
+                |path| api.request(path, None),
+            ));
+        }
+        Ok(current)
     }
 }
 fn balance(response: &Value) -> Result<Balance> {
@@ -333,6 +369,7 @@ mod tests {
                 "test",
                 bank.country,
                 &json!({"name":bank.name,"maximum_consent_validity":15552000}),
+                matches!(bank.id, "otp" | "revolut"),
             )
             .unwrap();
             let end = chrono::DateTime::parse_from_rfc3339(
@@ -344,7 +381,7 @@ mod tests {
             assert_eq!(body["aspsp"]["name"], bank.name);
             assert_eq!(body["psu_type"], "personal");
             assert_eq!(body["redirect_url"], CALLBACK);
-            assert_eq!(body["access"]["transactions"], false);
+            assert_eq!(body["access"]["transactions"], bank.id != "trade-republic");
             assert_eq!(body["access"]["balances"], true);
             assert_eq!(body["aspsp"]["country"], "SI");
         }
@@ -356,6 +393,8 @@ mod tests {
             session_id: Uuid::new_v4(),
             uid: Uuid::new_v4(),
             valid_until: 0,
+            transactions: false,
+            history: None,
         };
         let mut saved = restore(&account.credentials().unwrap()).unwrap();
         assert!(saved.expired());

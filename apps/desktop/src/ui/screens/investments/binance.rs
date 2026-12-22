@@ -24,6 +24,22 @@ fn price(price: Amount) -> String {
     format!("€0.{:0<2}", shown.trim_end_matches('0'))
 }
 
+/// Every decimal of an amount, with commas between thousands.
+fn amount(amount: Amount) -> String {
+    let text = amount.to_string();
+    let whole = text
+        .split_once('.')
+        .map_or(text.len(), |(whole, _)| whole.len());
+    let mut shown = String::new();
+    for (i, c) in text.char_indices() {
+        if i > 0 && i < whole && (whole - i).is_multiple_of(3) {
+            shown.push(',');
+        }
+        shown.push(c);
+    }
+    shown
+}
+
 /// Why the total is not everything, if it is not.
 fn missing(unpriced: usize, left_out: &str) -> Option<String> {
     let coins = match unpriced {
@@ -92,7 +108,7 @@ impl Dashboard {
                 ("coin", i).into(),
                 self.icons.marks.coin(&coin.asset, t, 38.),
                 self.icons.marks.coin_name(&coin.asset).to_owned(),
-                format!("{} {}", coin.amount, coin.asset),
+                format!("{} {}", amount(coin.amount), coin.asset),
                 bar,
                 worth,
                 t,
@@ -105,9 +121,8 @@ impl Dashboard {
             self.icons.marks.binance(38.),
             "Binance",
             self.binance_state(),
-            (value, t.caption("Value only")),
+            amounts.then(|| (value, t.caption("Value only"))),
             parts,
-            amounts,
             t,
         )
         .children(lines)
@@ -122,7 +137,7 @@ impl Dashboard {
 
 #[cfg(test)]
 mod tests {
-    use super::{Amount, missing, price};
+    use super::{Amount, amount, missing, price};
 
     #[test]
     fn small_prices_keep_their_digits() {
@@ -133,6 +148,15 @@ mod tests {
         assert_eq!(shown("0.123456"), "€0.1234");
         assert_eq!(shown("0.00000385"), "€0.00000385");
         assert_eq!(shown("0.000000341880341880"), "€0.0000003418");
+    }
+
+    #[test]
+    fn amounts_keep_every_decimal() {
+        let shown = |text| amount(Amount::parse(text).unwrap());
+        assert_eq!(shown("0.112233445566778899"), "0.112233445566778899");
+        assert_eq!(shown("999.0001"), "999.0001");
+        assert_eq!(shown("1210.5"), "1,210.5");
+        assert_eq!(shown("15000000.12"), "15,000,000.12");
     }
 
     #[test]

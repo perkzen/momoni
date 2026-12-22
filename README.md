@@ -70,7 +70,9 @@ Momoni spots regular charges in your history and shows the price, the account an
 
 ## Your investments
 
-Shares at Trade Republic come from the same export as its payments. Investments also tracks an OTP individual investment account (INR). Deposits come from your OTP payments, you add your trades, and closing prices come from [EODHD](https://eodhd.com) or from you. OTP shares no INR data with other apps, so its own statements stay the reference. [How it works](docs/guide.md#investments).
+Shares at Trade Republic come from the same export as its payments. Investments also tracks an OTP individual investment account (INR). Deposits come from your OTP payments, you add your trades, and closing prices come from [EODHD](https://eodhd.com) or from you. OTP shares no INR data with other apps, so its own statements stay the reference.
+
+Coins at Binance show with their amount, price and value in EUR, from spot, Earn and staking. The key you add can only read, and Momoni refuses one that can trade, transfer or withdraw. [How it works](docs/guide.md#investments).
 
 ## Supported banks
 
@@ -96,11 +98,11 @@ This builds Momoni, signs it for your Mac and opens it. To connect Revolut or OT
 
 ## Your data
 
-- **Read-only.** Momoni asks for balances and transactions. It never requests payments.
+- **Read-only.** Momoni asks for balances and transactions. It never requests payments or trades.
 - **Local.** There is no Momoni server, account or analytics.
 - **Assistants are your choice.** Claude, Codex and other AI assistants can read your data only after you turn it on in Settings. What they read goes to their provider.
 - **Locked if you want.** Set a PIN in Settings and unlock with Touch ID.
-- **Prices are your choice.** Momoni asks EODHD for closing prices only after you add your own key. It sends the ISINs you hold, never how much.
+- **Prices are your choice.** Momoni asks EODHD for closing prices only after you add your own key. It sends the ISINs you hold, never how much. Coin prices come from Binance, in one request that does not say which coins you hold.
 - **Yours to remove.** Disconnecting a bank deletes its session, balances and history from this Mac.
 - **Not encrypted separately.** The local database is private to your macOS user, but it is a plain SQLite file, and the app lock does not encrypt it. Use FileVault to protect it.
 

@@ -102,10 +102,12 @@ impl CoinJob {
         let outcome = fetch(&key);
         // Binance shows a secret only once, so an accepted key is kept even
         // when the balances could not be read yet.
-        if new && outcome.accepted && self.persistent {
-            if let Err(error) = keychain::save_binance(&key.export()) {
-                return failed(error);
-            }
+        if new
+            && outcome.accepted
+            && self.persistent
+            && let Err(error) = keychain::save_binance(&key.export())
+        {
+            return failed(error);
         }
         CoinCompletion { outcome, new }
     }

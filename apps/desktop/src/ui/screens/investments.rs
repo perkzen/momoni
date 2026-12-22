@@ -662,11 +662,12 @@ impl Dashboard {
         tile: Div,
         name: &'static str,
         below: String,
-        (value, note): (String, Div),
+        figures: Option<(String, Div)>,
         parts: &[Part],
-        amounts: bool,
         t: Theme,
     ) -> Div {
+        // Binance has no parts until its first values arrive.
+        let filled = !parts.is_empty();
         card(t)
             .p(px(6.))
             .child(
@@ -688,8 +689,8 @@ impl Dashboard {
                             )
                             .child(t.caption(below).text_size(px(12.5))),
                     )
-                    .when(amounts, |d| {
-                        d.child(share_bar(parts, t)).child(
+                    .when_some(figures, |d, (value, note)| {
+                        d.children(filled.then(|| share_bar(parts, t))).child(
                             div()
                                 .flex_shrink_0()
                                 .min_w(px(128.))
@@ -699,13 +700,13 @@ impl Dashboard {
                         )
                     }),
             )
-            .child(
+            .children(filled.then(|| {
                 div()
                     .mx(px(12.))
                     .mb(px(6.))
                     .h(px(1.))
-                    .bg(rgb(t.ink).alpha(0.075)),
-            )
+                    .bg(rgb(t.ink).alpha(0.075))
+            }))
     }
 
     fn start_tracking(&self, t: Theme, cx: &mut Context<Self>) -> Div {
@@ -775,9 +776,8 @@ impl Dashboard {
             self.icons.marks.tile_size("OTP banka", "Bank", t, 38.),
             INR_NAME,
             format!("{} paid in", money(p.paid_in)),
-            (money(p.value), gain_note(t, p.gain(), p.paid_in)),
+            amounts.then(|| (money(p.value), gain_note(t, p.gain(), p.paid_in))),
             parts,
-            amounts,
             t,
         )
         .children(self.holding_lines("holding", &p.holdings, parts, first, t, cx))
@@ -876,9 +876,8 @@ impl Dashboard {
             self.icons.marks.tile_size(name, "Bank", t, 38.),
             name,
             format!("{} invested", money(cost)),
-            (money(value), gain_note(t, value - cost, cost)),
+            amounts.then(|| (money(value), gain_note(t, value - cost, cost))),
             parts,
-            amounts,
             t,
         )
             .children(self.holding_lines("share", holdings, parts, 0, t, cx))

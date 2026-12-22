@@ -699,26 +699,22 @@ impl Dashboard {
                     .hover(|r| r.bg(rgb(t.ink).alpha(0.055)))
                     .active(|r| r.opacity(0.8))
                     .child(
-                        row()
-                            .w(relative(0.31))
-                            .min_w(px(144.))
-                            .gap_3()
-                            .child(if merchants {
-                                self.icons.marks.tile_size(name, kind, t, 28.)
-                            } else {
-                                row()
-                                    .justify_center()
-                                    .w(px(20.))
-                                    .flex_shrink_0()
-                                    .child(self.icons.marks.symbol(name, 19.))
-                            })
-                            .child(
-                                div()
-                                    .min_w_0()
-                                    .truncate()
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .child(label),
-                            ),
+                        if merchants {
+                            row()
+                                .gap_3()
+                                .child(self.icons.marks.tile_size(name, kind, t, 28.))
+                                .child(
+                                    div()
+                                        .min_w_0()
+                                        .truncate()
+                                        .font_weight(FontWeight::MEDIUM)
+                                        .child(label),
+                                )
+                        } else {
+                            self.icons.marks.category_label(name)
+                        }
+                        .w(relative(0.31))
+                        .min_w(px(144.)),
                     )
                     .child(
                         div()

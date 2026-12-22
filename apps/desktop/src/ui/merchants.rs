@@ -7,8 +7,6 @@ use std::{collections::HashMap, sync::Arc};
 pub(super) struct Marks {
     logos: HashMap<&'static str, (Arc<RenderImage>, u32, f32)>,
     symbols: HashMap<&'static str, Arc<RenderImage>>,
-    // Category artwork in its own hue, for dark and light surfaces.
-    tinted: HashMap<(&'static str, bool), Arc<RenderImage>>,
     pngs: HashMap<&'static str, Arc<Image>>,
 }
 
@@ -196,17 +194,10 @@ impl Marks {
                 "Tags" => "M3 3h9l9 9-9 9-9-9Z M8 7a1 1 0 1 0 0 2 1 1 0 0 0 0-2",
                 _ => "M5 5h14q2 0 2 2v10q0 2-2 2H5q-2 0-2-2V7q0-2 2-2 M3 10h18 M7 15h3",
             };
-            let draw = |color: u32| {
-                let svg = format!(
-                    r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="{path}" fill="none" stroke="#{color:06x}" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/></svg>"##
-                );
-                render(svg.as_bytes(), 22.)
-            };
-            self.symbols.insert(name, draw(0x929298));
-            for light in [false, true] {
-                self.tinted
-                    .insert((name, light), draw(Theme::new(!light).category(hue(name))));
-            }
+            let svg = format!(
+                r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="{path}" fill="none" stroke="#929298" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/></svg>"##
+            );
+            self.symbols.insert(name, render(svg.as_bytes(), 22.));
         }
     }
 
@@ -220,19 +211,27 @@ impl Marks {
         .flex_shrink_0()
     }
 
-    /// A category's own icon on a quiet wash of its colour.
-    pub(super) fn badge(&self, category: &str, t: Theme, size: f32) -> Div {
-        let image = |name| self.tinted.get(&(name, t.light()));
+    // Keep the transaction logo column aligned even for an unboxed symbol.
+    fn category_icon(&self, name: &str, size: f32) -> Div {
         row()
             .size(px(size))
             .flex_shrink_0()
             .justify_center()
-            .rounded(px(size * 0.3))
-            .bg(rgb(t.category(hue(category))).alpha(0.16))
-            .children(
-                image(category)
-                    .or_else(|| image("Other"))
-                    .map(|src| img(src.clone()).size(px(size * 0.525))),
+            .child(self.symbol(name, (size * 0.95).min(22.)))
+    }
+
+    pub(super) fn category_label(&self, name: &str) -> Div {
+        row()
+            .gap_3()
+            .min_w_0()
+            .child(self.category_icon(name, 20.))
+            .child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .text_size(px(14.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(momoni_core::insights::pretty(name).into_owned()),
             )
     }
 
@@ -322,7 +321,7 @@ impl Marks {
             }
         }
         if title == "ATM withdrawal" {
-            return self.badge("ATM", t, size);
+            return self.category_icon("ATM", size);
         }
         if matches!(category, "Other" | "People") && !matches!(title, "Debit" | "Credit") {
             let initials: String = title
@@ -341,10 +340,6 @@ impl Marks {
                     .child(initials);
             }
         }
-        self.badge(category, t, size)
+        self.category_icon(category, size)
     }
-}
-
-fn hue(symbol: &str) -> &str {
-    if symbol == "ATM" { "Cash" } else { symbol }
 }

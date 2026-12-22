@@ -482,15 +482,13 @@ impl Dashboard {
                 .h(px(36.))
                 .px(px(12.))
                 .when(hovered == Some(i), |r| r.bg(rgb(t.ink).alpha(0.07)))
-                .child(self.icons.marks.badge(name, t, 24.))
+                .child(self.icons.marks.category_label(name).flex_1())
                 .child(
                     div()
-                        .flex_1()
-                        .min_w_0()
-                        .truncate()
-                        .child(pretty(name).into_owned()),
+                        .text_size(px(14.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(money(*cents)),
                 )
-                .child(div().font_weight(FontWeight::MEDIUM).child(money(*cents)))
                 .on_hover(
                     cx.listener(move |this, over: &bool, _, cx| this.hover_part(i, *over, cx)),
                 )

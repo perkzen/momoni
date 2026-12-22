@@ -1,11 +1,14 @@
 //! Session state and bank workflows shared by clients. No UI or clipboard access.
 pub mod gmail;
+pub mod investments;
 pub mod lock;
 mod session;
 use chrono::{Days, NaiveDate};
 use momoni_core::Balance;
 use momoni_integrations::{Authorization, Choice, Integration};
-pub use momoni_integrations::{BANKS, trade_republic::Login as TradeLogin};
+pub use momoni_integrations::{
+    BANKS, eodhd::SETUP_URL as PRICES_URL, trade_republic::Login as TradeLogin,
+};
 use momoni_storage::{ReadError, Store};
 use std::{
     collections::{HashMap, HashSet},
@@ -98,6 +101,7 @@ pub struct Finance {
     persistent: bool,
     assistants: bool,
     gmail: gmail::Gmail,
+    investments: investments::Investments,
     activity_revision: u64,
 }
 
@@ -217,6 +221,7 @@ impl Default for Finance {
             persistent: false,
             assistants: false,
             gmail: Default::default(),
+            investments: Default::default(),
             activity_revision: 0,
             store: Store::session().expect("initialize session database"),
         }
@@ -235,15 +240,19 @@ impl Finance {
         let links = Self::restore(&store, banks).map_err(|_| error)?;
         let assistants = store.setting(ASSISTANTS).map_err(|_| error)?;
         let gmail = gmail::Gmail::restore(&store).map_err(|_| error)?;
-        Ok(Self {
+        let investments = investments::Investments::load(&store).map_err(|_| error)?;
+        let mut finance = Self {
             banks,
             links,
             store,
             persistent: true,
             assistants,
             gmail,
+            investments,
             activity_revision: 0,
-        })
+        };
+        finance.detect_inr();
+        Ok(finance)
     }
 
     /// What an assistant may see: a copy of the saved accounts, without a
@@ -448,7 +457,9 @@ impl Finance {
     ) -> Option<momoni_core::insights::Route<'a>> {
         let here = self.banks[bank].id;
         let title = row.title.trim().to_lowercase();
-        let other = if let Some(&index) = row.counterparty.as_deref().and_then(|id| owned.get(id)) {
+        let other = if investments::is_inr(row) {
+            momoni_core::investments::INR
+        } else if let Some(&index) = row.counterparty.as_deref().and_then(|id| owned.get(id)) {
             self.banks[index].id
         } else if let (true, Some(id)) = (own_name, row.counterparty_bank.as_deref()) {
             id
@@ -532,7 +543,10 @@ impl Finance {
                         .get(&(key(&row.title), row.cents < 0))
                         .map(String::as_str)
                         .unwrap_or_else(|| {
-                            if own_name || self.matched_top_up(bank, row) {
+                            if own_name
+                                || investments::is_inr(row)
+                                || self.matched_top_up(bank, row)
+                            {
                                 "Transfer"
                             } else {
                                 classify(row, &ids)
@@ -896,6 +910,7 @@ impl Finance {
                 }
             }
         }
+        self.detect_inr();
         if updated {
             Effect::BalanceUpdated
         } else {

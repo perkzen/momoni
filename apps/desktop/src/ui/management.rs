@@ -249,9 +249,14 @@ impl Dashboard {
     }
 
     fn confirm_disconnect(&self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let kept = if BANKS[i].id == "otp" && self.finance.investments().tracking {
+            " Your INR deposits stay in Investments."
+        } else {
+            ""
+        };
         let answer=window.prompt(PromptLevel::Warning,
             &format!("Disconnect {} from Momoni?", BANKS[i].name),
-            Some("This removes the saved session, activity and balance history from this Mac. To revoke access, use your bank or Enable Banking."),
+            Some(&format!("This removes the saved session, activity and balance history from this Mac.{kept} To revoke access, use your bank or Enable Banking.")),
             &["Cancel","Disconnect"],cx);
         cx.spawn(async move |this, cx| {
             if let Ok(1) = answer.await {

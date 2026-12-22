@@ -9,14 +9,16 @@ pub(crate) enum Page {
     Overview,
     Transactions,
     Spending,
+    Investments,
     #[default]
     Settings,
 }
 impl Page {
-    const ALL: [(Self, &'static str); 4] = [
+    const ALL: [(Self, &'static str); 5] = [
         (Self::Overview, "Overview"),
         (Self::Transactions, "Transactions"),
         (Self::Spending, "Spending"),
+        (Self::Investments, "Investments"),
         (Self::Settings, "Settings"),
     ];
 }
@@ -95,6 +97,7 @@ impl Render for Dashboard {
         } else {
             match self.page {
                 Page::Overview => self.home(t, cx),
+                Page::Investments => self.investments(t, cx),
                 Page::Settings => self.settings(t, cx),
                 Page::Spending | Page::Transactions => self.insights(t, window, cx),
             }
@@ -200,6 +203,7 @@ impl Dashboard {
             self.filters.dismiss();
         }
         self.overlay = None;
+        self.investing = None;
         self.overview.clear_hover();
         self.selection = None;
         self.returning = None;

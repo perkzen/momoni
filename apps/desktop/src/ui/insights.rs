@@ -17,6 +17,7 @@ use gpui::{prelude::*, *};
 use momoni_core::{
     euro,
     insights::{CATEGORIES, Entry, Route},
+    investments::{INR, INR_NAME},
 };
 
 #[derive(Default)]
@@ -37,6 +38,9 @@ pub(super) fn money(n: i128) -> String {
     i64::try_from(n).map(euro).unwrap_or_else(|_| "—".into())
 }
 pub(super) fn bank_name(id: &str) -> &'static str {
+    if id == INR {
+        return INR_NAME;
+    }
     BANKS.iter().find(|b| b.id == id).map_or("Bank", |b| b.name)
 }
 /// Say where the user's own money went instead of repeating their name.

@@ -1,4 +1,5 @@
 mod callback;
+mod form;
 mod gmail_login;
 mod touch_id;
 mod trade_login;
@@ -17,6 +18,8 @@ struct Dashboard {
     assistants: ui::Assistants,
     overlay: Option<ui::BankOverlay>,
     startup_error: Option<&'static str>,
+    /// Why the last change to the investments was refused.
+    investing: Option<&'static str>,
     receiver: Option<Task<()>>,
     page: ui::Page,
     filters: ui::Filters,
@@ -42,6 +45,7 @@ impl Dashboard {
                     .await;
                 tick = (tick + 1) % 12;
                 let Ok(jobs) = this.update(cx, |this, cx| {
+                    this.check_prices(cx);
                     let mut jobs: Vec<_> = this.finance.scheduled_activity().into_iter().collect();
                     if tick == 0 {
                         jobs.extend(this.finance.scheduled_banks());
@@ -79,6 +83,7 @@ impl Dashboard {
         if let Some(job) = self.finance.check_gmail(false) {
             self.run_gmail(job, cx);
         }
+        self.check_prices(cx);
         for job in self.finance.startup_checks() {
             let work = cx.background_spawn(async move { job.run(None) });
             cx.spawn(async move |this, cx| {

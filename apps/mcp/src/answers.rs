@@ -2,6 +2,7 @@
 //! account hashes and bank references are never included.
 use chrono::{DateTime, Datelike, Days, Local, NaiveDate, SecondsFormat};
 use momoni_core::insights::{CATEGORIES, Entry, Kind, Summary, pretty, ranked};
+use momoni_core::investments::{INR, INR_NAME};
 use momoni_services::{BANKS, Finance};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -19,6 +20,9 @@ fn eur(cents: impl Into<i128>) -> String {
 }
 
 fn bank(id: &str) -> String {
+    if id == INR {
+        return INR_NAME.into();
+    }
     let known = BANKS.iter().find(|b| b.id == id);
     known.map_or(id, |b| b.name).to_owned()
 }

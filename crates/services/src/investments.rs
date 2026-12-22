@@ -1,0 +1,682 @@
+//! The owner's OTP INR. OTP shares no INR data, so deposits come from bank
+//! activity, trades are typed in and prices come from a service or the owner.
+//! Nothing here counts as cash, and assistants do not see it.
+use super::{Finance, Result};
+use chrono::NaiveDate;
+use momoni_core::investments::{
+    Cash, CashKind, INR_ACCOUNT, Instrument, Portfolio, Trade, consistent, portfolio,
+};
+use momoni_integrations::eodhd::{self, Quote};
+use momoni_storage::Store;
+use std::collections::{BTreeMap, HashMap};
+
+const TRACKING: &str = "investments";
+const PRICES: &str = "investment_prices";
+const SAVE: &str = "Could not save your changes.";
+const BUSY: &str = "Prices are updating. Try again in a moment.";
+
+#[derive(Default)]
+pub struct Investments {
+    /// Off until the owner starts tracking, and again after deleting everything.
+    pub tracking: bool,
+    pub trades: Vec<Trade>,
+    pub cash: Vec<Cash>,
+    instruments: BTreeMap<String, Instrument>,
+    /// A key for the price service is saved in Keychain.
+    pub prices: bool,
+    pub busy: bool,
+    pub message: Option<&'static str>,
+    /// The service refused today. Only a manual refresh asks again.
+    paused: Option<NaiveDate>,
+}
+
+impl Investments {
+    pub(super) fn load(store: &Store) -> std::result::Result<Self, momoni_storage::Error> {
+        Ok(Self {
+            tracking: store.setting(TRACKING)?,
+            prices: store.setting(PRICES)?,
+            trades: store.trades()?,
+            cash: store.investment_cash()?,
+            instruments: store.instruments()?,
+            ..Self::default()
+        })
+    }
+
+    pub fn portfolio(&self) -> Portfolio {
+        portfolio(&self.trades, &self.cash, &self.instruments)
+    }
+
+    /// The name to show for an ISIN, including one that is already sold.
+    pub fn name<'a>(&'a self, isin: &'a str) -> &'a str {
+        self.instruments
+            .get(isin)
+            .map(|i| i.name.as_str())
+            .filter(|name| !name.is_empty())
+            .unwrap_or(isin)
+    }
+}
+
+/// A price request. Run it on a worker thread.
+pub struct PriceJob {
+    isins: Vec<String>,
+    key: Option<String>,
+    persistent: bool,
+}
+pub struct PriceCompletion {
+    found: Vec<(String, Option<Quote>)>,
+    result: Result<()>,
+    saved: bool,
+}
+impl PriceJob {
+    pub fn run(self) -> PriceCompletion {
+        let failed = |error| PriceCompletion {
+            found: vec![],
+            result: Err(error),
+            saved: false,
+        };
+        let new = self.key.is_some();
+        let key = match self
+            .key
+            .map_or_else(momoni_storage::keychain::load_price_key, Ok)
+        {
+            Ok(key) => key,
+            Err(error) => return failed(error),
+        };
+        let (found, result) = eodhd::quotes(&key, &self.isins);
+        // A key that was refused is not worth keeping. Any other failure is
+        // temporary, so keep the key and try again later.
+        let save = new && result != Err(eodhd::KEY_REJECTED);
+        if save && self.persistent {
+            if let Err(error) = momoni_storage::keychain::save_price_key(&key) {
+                return failed(error);
+            }
+        }
+        PriceCompletion {
+            found,
+            result,
+            saved: save,
+        }
+    }
+}
+
+/// Keys are letters, digits and dots. Anything else on the clipboard is not one.
+fn price_key(text: &str) -> Result<String> {
+    let key = text.trim();
+    if !(10..=80).contains(&key.len())
+        || !key.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'.')
+    {
+        return Err("Copy your EODHD API key first, then paste it here.");
+    }
+    Ok(key.to_owned())
+}
+
+pub(super) fn is_inr(row: &momoni_core::Activity) -> bool {
+    row.counterparty.as_deref() == Some(INR_ACCOUNT)
+}
+
+impl Finance {
+    pub fn investments(&self) -> &Investments {
+        &self.investments
+    }
+
+    /// Booked payments to and from the INR in the saved bank activity. The key
+    /// is the bank, day, amount and count. References can change between syncs.
+    fn inr_movements(&self) -> Vec<(String, Cash)> {
+        let mut seen: HashMap<(usize, NaiveDate, i64), u32> = HashMap::new();
+        self.links
+            .iter()
+            .enumerate()
+            .flat_map(|(bank, link)| link.accounts.iter().map(move |a| (bank, a)))
+            .flat_map(|(bank, a)| self.payments(bank, a).iter().map(move |row| (bank, row)))
+            .filter(|(_, row)| row.settled && row.cents != 0 && is_inr(row))
+            .filter_map(|(bank, row)| {
+                let date = momoni_core::insights::booking_date(row)?;
+                let count = seen.entry((bank, date, row.cents)).or_default();
+                *count += 1;
+                let key = format!("{}:{date}:{}:{count}", self.banks[bank].id, row.cents);
+                let cash = Cash {
+                    id: 0,
+                    date,
+                    kind: if row.cents < 0 {
+                        CashKind::Deposit
+                    } else {
+                        CashKind::Withdrawal
+                    },
+                    cents: row.cents.checked_neg()?,
+                    detected: true,
+                };
+                Some((key, cash))
+            })
+            .collect()
+    }
+
+    pub fn inr_payments(&self) -> usize {
+        self.inr_movements().len()
+    }
+
+    /// Bank activity only covers 90 days, so copy new INR payments right away.
+    pub(super) fn detect_inr(&mut self) {
+        if !self.investments.tracking {
+            return;
+        }
+        let rows = self.inr_movements();
+        let saved = self
+            .store
+            .detect_investment_cash(&rows)
+            .and_then(|_| self.store.investment_cash());
+        match saved {
+            Ok(cash) => self.investments.cash = cash,
+            Err(_) => self.investments.message = Some("Could not save new INR deposits."),
+        }
+    }
+
+    pub fn track_investments(&mut self) -> Result<()> {
+        self.store.set_setting(TRACKING, true).map_err(|_| SAVE)?;
+        self.investments.tracking = true;
+        self.detect_inr();
+        Ok(())
+    }
+
+    /// Delete every trade, deposit and price, and the saved price key.
+    pub fn delete_investments(&mut self) -> Result<()> {
+        self.remove_key_from_keychain()?;
+        self.store
+            .clear_investments(&[TRACKING, PRICES])
+            .map_err(|_| "Could not delete your investments.")?;
+        self.investments = Investments::default();
+        Ok(())
+    }
+
+    pub fn add_trade(&mut self, trade: Trade, name: &str, today: NaiveDate) -> Result<()> {
+        if trade.date > today {
+            return Err("Use a date up to today.");
+        }
+        let mut trades = self.investments.trades.clone();
+        // Not saved yet, so sort it after everything else on that day.
+        trades.push(Trade {
+            id: i64::MAX,
+            ..trade.clone()
+        });
+        if !consistent(&trades) {
+            return Err("You did not hold that many units on this day.");
+        }
+        let id = self.store.add_trade(&trade).map_err(|_| SAVE)?;
+        let isin = trade.isin.clone();
+        self.investments.trades.push(Trade { id, ..trade });
+        if name.is_empty() {
+            return Ok(());
+        }
+        self.update_instrument(&isin, |known| known.name = name.to_owned())
+    }
+
+    pub fn remove_trade(&mut self, id: i64) -> Result<()> {
+        let mut trades = self.investments.trades.clone();
+        trades.retain(|t| t.id != id);
+        if !consistent(&trades) {
+            return Err("Remove the later sale first.");
+        }
+        self.store.remove_trade(id).map_err(|_| SAVE)?;
+        self.investments.trades = trades;
+        Ok(())
+    }
+
+    /// `cents` is the amount without a sign. The kind decides the direction.
+    pub fn add_cash(
+        &mut self,
+        kind: CashKind,
+        cents: i64,
+        date: NaiveDate,
+        today: NaiveDate,
+    ) -> Result<()> {
+        if cents <= 0 {
+            return Err("Enter an amount above zero.");
+        }
+        if date > today {
+            return Err("Use a date up to today.");
+        }
+        self.save_cash(kind, if kind.outgoing() { -cents } else { cents }, date)
+    }
+
+    /// Fees and dividends that were not typed in add up. Record the difference
+    /// to the cash OTP shows, so it stays visible in the history.
+    pub fn correct_cash(&mut self, shown: i64, today: NaiveDate) -> Result<()> {
+        let difference = i128::from(shown) - self.investments.portfolio().cash;
+        match i64::try_from(difference).map_err(|_| SAVE)? {
+            0 => Ok(()),
+            cents => self.save_cash(CashKind::Correction, cents, today),
+        }
+    }
+
+    fn save_cash(&mut self, kind: CashKind, cents: i64, date: NaiveDate) -> Result<()> {
+        let row = Cash {
+            id: 0,
+            date,
+            kind,
+            cents,
+            detected: false,
+        };
+        self.store.add_investment_cash(&row).map_err(|_| SAVE)?;
+        self.investments.cash = self.store.investment_cash().map_err(|_| SAVE)?;
+        Ok(())
+    }
+
+    pub fn remove_cash(&mut self, id: i64) -> Result<()> {
+        self.store.remove_investment_cash(id).map_err(|_| SAVE)?;
+        self.investments.cash.retain(|c| c.id != id);
+        Ok(())
+    }
+
+    /// Name an investment and, for one without automatic prices, set its price.
+    pub fn set_instrument(
+        &mut self,
+        isin: &str,
+        name: &str,
+        price: Option<(i64, NaiveDate)>,
+        today: NaiveDate,
+    ) -> Result<()> {
+        if price.is_some_and(|(_, date)| date > today) {
+            return Err("Use a date up to today.");
+        }
+        self.update_instrument(isin, |known| {
+            known.name = name.to_owned();
+            known.price = price.or(known.price);
+        })
+    }
+
+    fn update_instrument(&mut self, isin: &str, edit: impl FnOnce(&mut Instrument)) -> Result<()> {
+        let mut known = self
+            .investments
+            .instruments
+            .get(isin)
+            .cloned()
+            .unwrap_or_default();
+        edit(&mut known);
+        self.store.set_instrument(isin, &known).map_err(|_| SAVE)?;
+        self.investments.instruments.insert(isin.to_owned(), known);
+        Ok(())
+    }
+
+    /// Prices the service was not asked for today. Closing prices change once
+    /// a day and a free plan allows few requests.
+    pub fn scheduled_prices(&mut self, today: NaiveDate) -> Option<PriceJob> {
+        let i = &self.investments;
+        if !i.tracking || !i.prices || i.busy || i.paused == Some(today) {
+            return None;
+        }
+        let isins: Vec<_> = self
+            .held()
+            .into_iter()
+            .filter(|isin| {
+                let known = self.investments.instruments.get(isin);
+                known.and_then(|i| i.checked) != Some(today)
+            })
+            .collect();
+        (!isins.is_empty()).then(|| self.price_job(isins, None))
+    }
+
+    /// Ask for every price now.
+    pub fn refresh_prices(&mut self) -> Option<PriceJob> {
+        let i = &self.investments;
+        if !i.tracking || !i.prices || i.busy {
+            return None;
+        }
+        let isins = self.held();
+        (!isins.is_empty()).then(|| self.price_job(isins, None))
+    }
+
+    /// Try a pasted key. It is saved in Keychain unless the service refuses it.
+    pub fn connect_prices(&mut self, text: &str) -> Option<PriceJob> {
+        if self.investments.busy || !self.investments.tracking {
+            return None;
+        }
+        match price_key(text) {
+            Ok(key) => {
+                let isins = self.held();
+                Some(self.price_job(isins, Some(key)))
+            }
+            Err(error) => {
+                self.investments.message = Some(error);
+                None
+            }
+        }
+    }
+
+    fn held(&self) -> Vec<String> {
+        let holdings = self.investments.portfolio().holdings;
+        holdings.into_iter().map(|h| h.isin).collect()
+    }
+
+    fn price_job(&mut self, isins: Vec<String>, key: Option<String>) -> PriceJob {
+        self.investments.busy = true;
+        self.investments.message = None;
+        PriceJob {
+            isins,
+            key,
+            persistent: self.persistent,
+        }
+    }
+
+    pub fn finish_prices(&mut self, done: PriceCompletion, today: NaiveDate) {
+        self.investments.busy = false;
+        self.investments.paused = done.result.is_err().then_some(today);
+        self.investments.message = done.result.err();
+        if done.saved {
+            match self.store.set_setting(PRICES, true) {
+                Ok(()) => self.investments.prices = true,
+                Err(_) => self.investments.message = Some(SAVE),
+            }
+        }
+        for (isin, quote) in done.found {
+            if quote.is_none() {
+                self.investments.message.get_or_insert(
+                    "EODHD has no EUR price for some investments. Click one to type it in.",
+                );
+            }
+            let saved = self.update_instrument(&isin, |known| {
+                known.checked = Some(today);
+                let Some(quote) = quote else { return };
+                if known.name.is_empty() {
+                    known.name = quote.name;
+                }
+                if known.price.is_none_or(|(_, date)| date <= quote.date) {
+                    known.price = Some((quote.price, quote.date));
+                }
+            });
+            if let Err(error) = saved {
+                self.investments.message = Some(error);
+            }
+        }
+    }
+
+    /// Stop automatic prices. The last known prices stay.
+    pub fn forget_price_key(&mut self) -> Result<()> {
+        self.remove_key_from_keychain()?;
+        self.store.set_setting(PRICES, false).map_err(|_| SAVE)?;
+        self.investments.prices = false;
+        self.investments.message = None;
+        Ok(())
+    }
+
+    fn remove_key_from_keychain(&self) -> Result<()> {
+        if self.investments.busy {
+            return Err(BUSY);
+        }
+        if self.persistent && self.investments.prices {
+            momoni_storage::keychain::remove_price_key()?;
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{AccountSnapshot, BANKS};
+    use super::*;
+    use momoni_core::{Activity, Balance, investments::MICROS};
+    const FUND: &str = "IE00B4L5Y983";
+    const OTHER: &str = "US0378331005";
+
+    fn day(text: &str) -> NaiveDate {
+        text.parse().unwrap()
+    }
+    fn today() -> NaiveDate {
+        day("2026-03-31")
+    }
+    fn payment(date: &str, cents: i64, account: &str) -> Activity {
+        Activity {
+            title: "OTP BANKA D.D.".into(),
+            timestamp: day(date)
+                .and_hms_opt(12, 0, 0)
+                .unwrap()
+                .and_utc()
+                .timestamp(),
+            cents,
+            settled: true,
+            counterparty: Some(account.into()),
+            ..Default::default()
+        }
+    }
+    fn otp() -> usize {
+        BANKS.iter().position(|b| b.id == "otp").unwrap()
+    }
+    fn with_activity(activity: Vec<Activity>) -> Finance {
+        let mut f = Finance::default();
+        f.links[otp()].accounts.push(AccountSnapshot {
+            balance: Some(Balance {
+                cents: 10_000,
+                kind: "Booked".into(),
+            }),
+            activity,
+            ..Default::default()
+        });
+        f
+    }
+    fn trade(isin: &str, date: &str, units: i64, price: i64) -> Trade {
+        Trade {
+            id: 0,
+            isin: isin.into(),
+            date: day(date),
+            units: units * MICROS,
+            price: price * MICROS,
+            fee: 0,
+        }
+    }
+    fn total(f: &Finance) -> (i128, i128) {
+        let p = f.investments.portfolio();
+        (p.paid_in, p.cash)
+    }
+
+    #[test]
+    fn deposits_are_transfers_but_fees_with_the_same_name_are_not() {
+        let mut f = with_activity(vec![
+            payment("2026-03-01", -5_000, INR_ACCOUNT),
+            payment("2026-03-02", -33, "fees"),
+            payment("2026-03-03", 700, INR_ACCOUNT),
+        ]);
+        let entries = f.entries();
+        let find = |cents| entries.iter().find(|e| e.row.cents == cents).unwrap();
+        assert_eq!(find(-5_000).category, "Transfer");
+        let ends = |cents| find(cents).route.map(|r| (r.from, r.to));
+        assert_eq!(ends(-5_000), Some(("otp", "otp-inr")));
+        assert_eq!(find(700).category, "Transfer");
+        assert_eq!(ends(700), Some(("otp-inr", "otp")));
+        assert_eq!((find(-33).category, ends(-33)), ("Bank", None));
+        // A category the owner chose still wins.
+        f.categorize(otp(), 0, "OTP BANKA D.D.", true, Some("Other"))
+            .unwrap();
+        let entries = f.entries();
+        assert!(
+            entries
+                .iter()
+                .filter(|e| e.row.cents < 0)
+                .all(|e| e.category == "Other")
+        );
+        // It changes the category only. The deposit is still found.
+        assert_eq!(f.inr_payments(), 2);
+    }
+
+    #[test]
+    fn deposits_are_kept_once_after_they_leave_the_bank_history() {
+        let mut pending = payment("2026-03-04", -1, INR_ACCOUNT);
+        pending.settled = false;
+        let mut f = with_activity(vec![
+            payment("2026-03-01", -5_000, INR_ACCOUNT),
+            payment("2026-03-01", -5_000, INR_ACCOUNT),
+            payment("2026-03-02", -33, "fees"),
+            payment("2026-03-03", 700, INR_ACCOUNT),
+            pending,
+        ]);
+        assert_eq!(f.inr_payments(), 3);
+        f.detect_inr();
+        assert_eq!(total(&f), (0, 0), "nothing is saved before tracking starts");
+        f.track_investments().unwrap();
+        assert_eq!(total(&f), (9_300, 9_300));
+        assert_eq!(f.total_cents(), Some(10_000), "not part of total cash");
+
+        // The next refresh has new references, one new payment and no old ones.
+        let rows = &mut f.links[otp()].accounts[0].activity;
+        rows.remove(0);
+        rows.iter_mut().for_each(|r| r.id = "changed".into());
+        rows.push(payment("2026-03-05", -100, INR_ACCOUNT));
+        f.detect_inr();
+        assert_eq!(total(&f), (9_400, 9_400));
+        f.clear(otp());
+        assert_eq!(total(&f), (9_400, 9_400));
+    }
+
+    #[test]
+    fn a_deposit_from_trade_republic_is_found_in_its_statements() {
+        let mut f = Finance::default();
+        let bank = BANKS.iter().position(|b| b.id == "trade-republic").unwrap();
+        f.links[bank].accounts.push(AccountSnapshot {
+            // The unofficial sync may list the same payment. Only one counts.
+            activity: vec![payment("2026-03-01", -5_000, INR_ACCOUNT)],
+            statements: vec![payment("2026-03-01", -5_000, INR_ACCOUNT)],
+            ..Default::default()
+        });
+        f.track_investments().unwrap();
+        assert_eq!(total(&f), (5_000, 5_000));
+    }
+
+    #[test]
+    fn a_removed_deposit_and_deleted_investments_do_not_return() {
+        let mut f = with_activity(vec![payment("2026-03-01", -5_000, INR_ACCOUNT)]);
+        f.track_investments().unwrap();
+        let id = f.investments.cash[0].id;
+        f.remove_cash(id).unwrap();
+        f.detect_inr();
+        assert_eq!(total(&f), (0, 0));
+
+        f.add_trade(trade(FUND, "2026-03-02", 1, 10), "", today())
+            .unwrap();
+        f.delete_investments().unwrap();
+        f.detect_inr();
+        assert!(f.investments.trades.is_empty() && f.investments.cash.is_empty());
+        f.track_investments().unwrap();
+        assert_eq!(total(&f), (5_000, 5_000));
+    }
+
+    #[test]
+    fn mistakes_are_refused_and_change_nothing() {
+        let mut f = Finance::default();
+        f.track_investments().unwrap();
+        let now = today();
+        f.add_trade(trade(FUND, "2026-03-02", 2, 10), "World", now)
+            .unwrap();
+        for bad in [
+            trade(FUND, "2026-03-03", -3, 10),
+            trade(FUND, "2026-03-01", -1, 10),
+            trade(OTHER, "2026-03-03", -1, 10),
+            trade(FUND, "2026-04-01", 1, 10),
+        ] {
+            assert!(f.add_trade(bad, "", now).is_err());
+        }
+        f.add_trade(trade(FUND, "2026-03-02", -2, 12), "", now)
+            .unwrap();
+        assert_eq!(f.investments.trades.len(), 2);
+        assert!(f.remove_trade(f.investments.trades[0].id).is_err());
+        f.remove_trade(f.investments.trades[1].id).unwrap();
+        assert_eq!(f.investments.portfolio().holdings[0].name, "World");
+        assert!(f.add_cash(CashKind::Fee, 0, now, now).is_err());
+        assert!(
+            f.add_cash(CashKind::Fee, 5, day("2026-04-01"), now)
+                .is_err()
+        );
+
+        f.add_cash(CashKind::Deposit, 5_000, now, now).unwrap();
+        f.add_cash(CashKind::Fee, 5, now, now).unwrap();
+        assert_eq!(total(&f), (5_000, 2_995));
+        f.correct_cash(2_900, now).unwrap();
+        f.correct_cash(2_900, now).unwrap();
+        assert_eq!(total(&f), (5_000, 2_900));
+        assert_eq!(f.investments.cash.last().unwrap().cents, -95);
+        assert_eq!(f.investments.cash.len(), 3);
+    }
+
+    #[test]
+    fn prices_are_asked_once_a_day_and_never_go_back_in_time() {
+        let mut f = Finance::default();
+        f.track_investments().unwrap();
+        let now = today();
+        f.add_trade(trade(FUND, "2026-03-02", 1, 10), "", now)
+            .unwrap();
+        f.add_trade(trade(OTHER, "2026-03-02", 1, 10), "Mine", now)
+            .unwrap();
+        assert!(f.scheduled_prices(now).is_none(), "no key, no request");
+        assert!(f.connect_prices("two words").is_none());
+        assert!(f.investments.message.is_some());
+        let job = f.connect_prices(" 65f0a1b2c3d4e5.12345678\n").unwrap();
+        assert_eq!((job.isins.len(), job.persistent), (2, false));
+        assert_eq!(job.key.as_deref(), Some("65f0a1b2c3d4e5.12345678"));
+        assert!(f.delete_investments().is_err(), "not during a request");
+
+        let quote = |price: i64, date| {
+            Some(Quote {
+                name: "Service".into(),
+                price: price * MICROS,
+                date: day(date),
+            })
+        };
+        let done = |found, result, saved| PriceCompletion {
+            found,
+            result,
+            saved,
+        };
+        f.finish_prices(done(vec![], Err(eodhd::KEY_REJECTED), false), now);
+        assert!(!f.investments.prices && !f.investments.busy);
+
+        let first = vec![(FUND.into(), quote(11, "2026-03-30")), (OTHER.into(), None)];
+        f.finish_prices(done(first, Ok(()), true), now);
+        assert!(f.investments.prices && f.investments.message.is_some());
+        assert_eq!(f.investments.name(FUND), "Service");
+        assert!(f.scheduled_prices(now).is_none(), "both were asked today");
+
+        // A typed price stays until a newer close arrives.
+        f.set_instrument(OTHER, "Mine", Some((20 * MICROS, now)), now)
+            .unwrap();
+        assert!(
+            f.set_instrument(OTHER, "Mine", Some((1, day("2026-04-01"))), now)
+                .is_err()
+        );
+        let tomorrow = day("2026-04-01");
+        assert_eq!(f.scheduled_prices(tomorrow).unwrap().isins.len(), 2);
+        assert!(f.scheduled_prices(tomorrow).is_none(), "one at a time");
+        let second = vec![(OTHER.into(), quote(5, "2026-03-30"))];
+        f.finish_prices(done(second, Err("limit"), false), tomorrow);
+        let price = |f: &Finance, isin: &str| {
+            let holdings = f.investments.portfolio().holdings;
+            holdings.iter().find(|h| h.isin == isin).unwrap().price / MICROS
+        };
+        assert_eq!((price(&f, FUND), price(&f, OTHER)), (11, 20));
+        assert_eq!(f.investments.name(OTHER), "Mine");
+        assert!(f.scheduled_prices(tomorrow).is_none(), "paused today");
+        assert_eq!(f.refresh_prices().unwrap().isins.len(), 2);
+        f.finish_prices(done(vec![], Ok(()), false), tomorrow);
+        f.forget_price_key().unwrap();
+        assert!(f.refresh_prices().is_none());
+        assert_eq!(price(&f, FUND), 11);
+    }
+
+    #[test]
+    fn investments_reopen_from_disk_and_assistants_do_not_see_them() {
+        let dir = std::env::temp_dir().join(format!("momoni-inr-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut f = Finance::open(&dir).unwrap();
+        assert!(!f.investments.tracking);
+        f.track_investments().unwrap();
+        f.set_assistants(true).unwrap();
+        f.add_cash(CashKind::Deposit, 5_000, today(), today())
+            .unwrap();
+        f.add_trade(trade(FUND, "2026-03-02", 1, 10), "World", today())
+            .unwrap();
+        let before = f.investments.portfolio();
+        drop(f);
+        let f = Finance::open(&dir).unwrap();
+        assert!(f.investments.tracking);
+        assert_eq!(f.investments.portfolio(), before);
+        drop(f);
+        let shared = Finance::shared(&dir).unwrap();
+        assert!(!shared.investments.tracking && shared.investments.trades.is_empty());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+}

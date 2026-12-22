@@ -1,5 +1,5 @@
 //! Coins at Binance. Values only: Momoni does not know what they cost.
-use super::{Part, plain_line, share_bar};
+use super::{Part, line, share_bar};
 use crate::{
     Dashboard,
     ui::{insights::money, theme::Theme},
@@ -104,13 +104,13 @@ impl Dashboard {
                 _ => ("No price".into(), t.caption("Not in the total")),
             };
             let bar = coin.price.is_some().then(|| share_bar(&parts[i..=i], t));
-            let line = plain_line(
+            let line = line(
                 ("coin", i).into(),
                 self.icons.marks.coin(&coin.asset, t, 38.),
                 self.icons.marks.coin_name(&coin.asset).to_owned(),
                 format!("{} {}", amount(coin.amount), coin.asset),
                 bar,
-                worth,
+                (worth.0, Some(worth.1)),
                 t,
             );
             self.link_part(line, first + i, t, cx)

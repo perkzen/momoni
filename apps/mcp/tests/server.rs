@@ -224,6 +224,7 @@ fn reports_what_the_app_shows_and_keeps_the_rest_private() {
             ("subscriptions", json!({})),
             ("cash_history", json!({"days": 4})),
             ("transactions", json!({"limit": 200})),
+            ("inr", json!({})),
         ],
     );
     assert_eq!(std::fs::read(&file).unwrap(), before, "nothing was written");

@@ -70,7 +70,7 @@ Momoni spots regular charges in your history and shows the price, the account an
 
 ## Your investments
 
-Shares at Trade Republic come from the same export as its payments. Investments also tracks an OTP individual investment account (INR). Deposits come from your OTP payments, you add your trades, and closing prices come from [EODHD](https://eodhd.com) or from you. OTP shares no INR data with other apps, so its own statements stay the reference.
+Shares at Trade Republic come from the same export as its payments. Investments also tracks an OTP individual investment account (INR). Deposits come from your OTP payments, your AI assistant adds the rest from a screenshot, and closing prices come from [EODHD](https://eodhd.com) or from you. OTP shares no INR data with other apps, so its own statements stay the reference.
 
 Coins at Binance show with their amount, price and value in EUR, from spot, Earn and staking. The key you add can only read, and Momoni refuses one that can trade, transfer or withdraw. [How it works](docs/guide.md#investments).
 

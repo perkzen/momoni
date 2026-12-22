@@ -1,0 +1,42 @@
+apps/desktop/src/ui/insights/transactions.rs
+  s_db419be0620daf::t_60063b86b0008d 7,142,220
+  s_db419be0620daf::t_f1cfd1161d148b 2-6,8,10-56,81-109,111-114,117-132,134-141,143-153,156-219,221-225,271-272
+  s_db419be0620daf::t_c4afb35e935f38 57-80,110,133,154-155,226-270
+  s_db419be0620daf::t_887ac10714d941 1,9,115-116
+apps/desktop/src/ui/insights/editor.rs
+  s_db419be0620daf::t_60063b86b0008d 27-33,67,127-134,206-217,256-268
+  s_db419be0620daf::t_887ac10714d941 1-26,34-66,68-75,77-113,115-126,135-205,218-251,253-255,269-270
+  s_db419be0620daf::t_2d0026e5832071 76,114,252
+apps/desktop/src/ui/mod.rs
+  s_db419be0620daf::t_887ac10714d941 140
+README.md
+  s_db419be0620daf::t_60063b86b0008d 59
+apps/desktop/src/ui/insights/spending.rs
+  s_db419be0620daf::t_60063b86b0008d 198,230
+apps/desktop/src/ui/screens/overview.rs
+  s_db419be0620daf::t_f1cfd1161d148b 6,50,127
+  s_db419be0620daf::t_60063b86b0008d 549,571
+apps/desktop/src/ui/insights/spending/scope.rs
+  s_db419be0620daf::t_60063b86b0008d 202,244,246,249
+apps/desktop/src/ui/insights.rs
+  s_db419be0620daf::t_f1cfd1161d148b 4,7,32-33,63-64,414-418
+  s_db419be0620daf::t_c4afb35e935f38 410,413,419
+  s_db419be0620daf::t_887ac10714d941 1,31,101,111,113
+  s_db419be0620daf::t_60063b86b0008d 102,109-110
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e9c061fa2d2b6c6e1f31a6b01970196b1385536f",
+  "prompts": {},
+  "sessions": {
+    "s_db419be0620daf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29418-19f7-72a1-b3f4-cc41756ed1d1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

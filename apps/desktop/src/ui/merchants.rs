@@ -292,6 +292,11 @@ impl Marks {
             .overflow_hidden();
         if let Some(m) = merchant::identify(title) {
             if let Some(src) = self.pngs.get(m.logo) {
+                if m.logo == "grok" {
+                    return tile
+                        .bg(rgb(0x040404))
+                        .child(img(src.clone()).size(px(36. * scale)));
+                }
                 if m.logo == "buns" {
                     return tile
                         .bg(rgb(0x161719))

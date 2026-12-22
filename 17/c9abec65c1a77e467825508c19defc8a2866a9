@@ -1,0 +1,21 @@
+LICENSE
+  s_e04bf1a9414865::t_46a0f99b06d416 1-21
+README.md
+  s_e04bf1a9414865::t_da200fced11399 126-129
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "17c9abec65c1a77e467825508c19defc8a2866a9",
+  "prompts": {},
+  "sessions": {
+    "s_e04bf1a9414865": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fc061905-4014-4c49-a4ce-e206a95be7d4",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

@@ -95,7 +95,7 @@ impl Dashboard {
             section_card(t)
                 .child(
                     setting(
-                        marks.assistants(),
+                        marks.assistants(t),
                         "Assistant access",
                         if copied {
                             "Paste it into your assistant"

@@ -3,22 +3,24 @@ use gpui::{prelude::*, *};
 use momoni_core::{insights::CATEGORIES, merchant};
 use std::{collections::HashMap, sync::Arc};
 
-const ASSISTANT_MARK: f32 = 14.;
+const ASSISTANT_MARK: f32 = 11.;
 
 /// The same shape as a bank logo in Settings.
-fn lit_tile(top: u32, bottom: u32) -> Div {
+fn tile_shape() -> Div {
     row()
         .size(px(42.))
         .flex_shrink_0()
         .justify_center()
         .rounded(px(42. * 0.28))
-        .bg(linear_gradient(
-            180.,
-            linear_color_stop(rgb(top), 0.),
-            linear_color_stop(rgb(bottom), 1.),
-        ))
         .border_1()
-        .border_color(rgba(0x00000014))
+}
+
+fn vertical(top: Rgba, bottom: Rgba) -> Background {
+    linear_gradient(
+        180.,
+        linear_color_stop(top, 0.),
+        linear_color_stop(bottom, 1.),
+    )
 }
 
 #[derive(Default)]
@@ -252,7 +254,11 @@ impl Marks {
             ),
             (
                 "More",
-                br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 5v14 M5 12h14" fill="none" stroke="#8b8f9a" stroke-linecap="round" stroke-width="3"/></svg>"##.as_slice(),
+                br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 4v16 M4 12h16" fill="none" stroke="#5b5e66" stroke-linecap="round" stroke-width="3.2"/></svg>"##.as_slice(),
+            ),
+            (
+                "MoreDark",
+                br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 4v16 M4 12h16" fill="none" stroke="#d3d5da" stroke-linecap="round" stroke-width="3.2"/></svg>"##.as_slice(),
             ),
         ] {
             self.glyphs.insert(name, render(bytes, ASSISTANT_MARK));
@@ -272,22 +278,48 @@ impl Marks {
             "Fingerprint" => (0xf58097, 0xdb4c68),
             _ => (0x4cc79d, 0x23966f),
         };
-        lit_tile(top, bottom).child(self.glyph(name, 23.))
+        tile_shape()
+            .bg(vertical(rgb(top), rgb(bottom)))
+            .border_color(rgba(0x00000014))
+            .child(self.glyph(name, 23.))
     }
 
-    /// A few assistants and a plus for any other, as one icon.
-    pub(super) fn assistants(&self) -> Div {
-        lit_tile(0xffffff, 0xf6f6f7).child(
-            div()
-                .flex()
-                .flex_wrap()
-                .w(px(2. * ASSISTANT_MARK + 3.))
-                .gap(px(3.))
-                .children(
-                    ["Claude", "Antigravity", "Codex", "More"]
-                        .map(|name| self.glyph(name, ASSISTANT_MARK)),
-                ),
-        )
+    /// A few assistants and a plus for any other, like apps in a folder.
+    pub(super) fn assistants(&self, t: Theme) -> Div {
+        let ink = rgb(t.ink);
+        let app = |name, top: u32, bottom: u32, edge: Rgba| {
+            row()
+                .size(px(16.))
+                .justify_center()
+                .rounded(px(5.))
+                .bg(vertical(rgb(top), rgb(bottom)))
+                .border(px(0.5))
+                .border_color(edge)
+                .child(self.glyph(name, ASSISTANT_MARK))
+        };
+        let shade = rgba(0x0000001f);
+        let plus = if t.light() { "More" } else { "MoreDark" };
+        tile_shape()
+            .bg(ink.alpha(if t.light() { 0.055 } else { 0.09 }))
+            .border_color(ink.alpha(if t.light() { 0.05 } else { 0.08 }))
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .w(px(34.))
+                    .gap(px(2.))
+                    .child(app("Claude", 0xe58f70, 0xcf6847, rgba(0)))
+                    .child(app("Antigravity", 0xffffff, 0xffffff, shade))
+                    .child(app("Codex", 0x26272b, 0x08080a, rgba(0)))
+                    .child(
+                        row()
+                            .size(px(16.))
+                            .justify_center()
+                            .rounded(px(5.))
+                            .bg(ink.alpha(if t.light() { 0.07 } else { 0.12 }))
+                            .child(self.glyph(plus, ASSISTANT_MARK)),
+                    ),
+            )
     }
 
     pub(super) fn symbol(&self, name: &str, edge: f32) -> impl IntoElement {

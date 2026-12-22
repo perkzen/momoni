@@ -88,16 +88,13 @@ impl Api {
                 .map_err(|_| Failure::Other("Invalid provider response."));
         }
         let body = res.json::<Value>().unwrap_or_default();
-        let code = body["error"].as_str();
-        if code == Some("PSU_HEADER_NOT_PROVIDED") {
-            return Err(Failure::Presence);
-        }
-        Err(Failure::Other(request_error(status, code)))
+        Err(failure(status, body["error"].as_str()))
     }
 }
 
+#[derive(Debug, PartialEq)]
 enum Failure {
-    /// The bank wants more proof that the owner is there.
+    /// The bank may want more proof that the owner is there.
     Presence,
     Other(&'static str),
 }
@@ -108,6 +105,16 @@ impl Failure {
             Self::Presence => request_error(422, None),
             Self::Other(message) => message,
         }
+    }
+}
+
+fn failure(status: u16, code: Option<&str>) -> Failure {
+    match request_error(status, code) {
+        crate::CONSENT_EXPIRED | crate::CONSENT_ENDED => {
+            Failure::Other(request_error(status, code))
+        }
+        _ if status == 422 || code == Some("PSU_HEADER_NOT_PROVIDED") => Failure::Presence,
+        message => Failure::Other(message),
     }
 }
 
@@ -437,7 +444,7 @@ mod tests {
         let strict = |present: bool| {
             asked.borrow_mut().push(present);
             if present {
-                Err(Failure::Presence)
+                Err(failure(422, None))
             } else {
                 Ok(json!(1))
             }
@@ -447,10 +454,18 @@ mod tests {
         assert_eq!(asked.take(), [true, false, false]);
         let limited = |present: bool| {
             asked.borrow_mut().push(present);
-            Err(Failure::Other(request_error(429, None)))
+            Err(failure(429, Some("ASPSP_RATE_LIMIT_EXCEEDED")))
         };
         assert_eq!(with_presence(true, limited), Err(crate::LIMITED));
         assert_eq!(asked.take(), [true], "a limit is never asked twice");
+        assert_eq!(
+            failure(400, Some("PSU_HEADER_NOT_PROVIDED")),
+            Failure::Presence
+        );
+        assert_eq!(
+            failure(422, Some("EXPIRED_SESSION")),
+            Failure::Other(crate::CONSENT_EXPIRED)
+        );
     }
     #[test]
     fn read_only() {

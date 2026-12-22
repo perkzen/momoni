@@ -1,0 +1,69 @@
+apps/desktop/src/ui/screens/settings.rs
+  s_e04bf1a9414865::t_6bd4900c97657c 2
+  s_e04bf1a9414865::t_9cb2f9dbaf181b 406-408,457
+crates/storage/src/keychain.rs
+  s_e04bf1a9414865::t_3051f93846a57f 7-8,34-55
+  s_e04bf1a9414865::t_ae541e1ac7930c 56
+crates/services/src/lock.rs
+  s_e04bf1a9414865::t_3051f93846a57f 1-166,168-206,212-230,232-347,352-398,400-401,403-404,406,408,441,447-448,579-580
+  s_e04bf1a9414865::t_eb7ce2404080c9 167,231,348-351,399,402,405,407,409-440,442-446,449-578
+  s_e04bf1a9414865::t_9cb2f9dbaf181b 207-211
+privacy.md
+  s_e04bf1a9414865::t_6eb7d41d5fa172 11
+apps/desktop/src/ui/management.rs
+  s_e04bf1a9414865::t_9cb2f9dbaf181b 215-217,236-238
+apps/desktop/Cargo.toml
+  s_e04bf1a9414865::t_9cb2f9dbaf181b 9
+  s_e04bf1a9414865::t_3051f93846a57f 7,30-33
+crates/services/src/lib.rs
+  s_e04bf1a9414865::t_eb7ce2404080c9 2
+apps/desktop/src/main.rs
+  s_e04bf1a9414865::t_9cb2f9dbaf181b 2,15,173,187,205-207,212-214,227,236,248-250
+  s_e04bf1a9414865::t_fe2bd7516fa2a5 251-254
+apps/desktop/src/ui/lock.rs
+  s_e04bf1a9414865::t_7b133dc7c2c4c2 197
+  s_e04bf1a9414865::t_681077106e4824 927-929
+  s_e04bf1a9414865::t_9cb2f9dbaf181b 3,272,753
+  s_e04bf1a9414865::t_937ebd6501042c 1-2,4-196,198-271,273-376,378,380-388,392-469,475,480-486,491-752,754-891,893-926,930-979
+  s_e04bf1a9414865::t_6bd4900c97657c 377,379,389-391,892
+  s_e04bf1a9414865::t_5f5d85fdafe9be 470-474,476-479,487-490
+Cargo.toml
+  s_e04bf1a9414865::t_937ebd6501042c 17-20
+apps/desktop/src/ui/components.rs
+  s_e04bf1a9414865::t_9cb2f9dbaf181b 127-135
+apps/desktop/src/ui/mod.rs
+  s_e04bf1a9414865::t_9cb2f9dbaf181b 23-24,43-45,57-59,119,150,154,177-181
+apps/desktop/src/touch_id.rs
+  s_e04bf1a9414865::t_937ebd6501042c 1-56
+crates/services/Cargo.toml
+  s_e04bf1a9414865::t_3051f93846a57f 11
+apps/desktop/src/ui/sidebar.rs
+  s_e04bf1a9414865::t_9cb2f9dbaf181b 67-69
+README.md
+  s_e04bf1a9414865::t_6eb7d41d5fa172 100,102,125
+docs/guide.md
+  s_e04bf1a9414865::t_6eb7d41d5fa172 8,14,30-37,40
+  s_e04bf1a9414865::t_2f1f81d02d3fec 41
+apps/desktop/src/ui/merchants.rs
+  s_e04bf1a9414865::t_9cb2f9dbaf181b 149-150,180-185
+docs/architecture.md
+  s_e04bf1a9414865::t_6eb7d41d5fa172 44-51
+Cargo.lock
+  s_e04bf1a9414865::t_15a0431173d584 3113,3115,3124,3161,3628-3638
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e34b961723954ca2b9f70fb46e01fee0982ec93c",
+  "prompts": {},
+  "sessions": {
+    "s_e04bf1a9414865": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fc061905-4014-4c49-a4ce-e206a95be7d4",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

@@ -192,17 +192,10 @@ impl Dashboard {
                 }),
             ));
         }
-        let note = if debit {
-            "Applies to matching payments on this account. Transfers are excluded from spending."
-        } else {
-            "Applies to matching incoming payments on this account."
-        };
         let panel = panel
-            .child(
-                t.caption(editor.error.unwrap_or(note))
-                    .text_size(px(12.))
-                    .mt_2(),
-            )
+            .when_some(editor.error, |panel, error| {
+                panel.child(t.caption(error).text_size(px(12.)).mt_2())
+            })
             .on_action(cx.listener(move |this, _: &crate::FocusNext, _, cx| {
                 if let Some(editor) = &mut this.filters.edit {
                     editor.cursor = Some((cursor.unwrap_or(selected) + 1) % count);

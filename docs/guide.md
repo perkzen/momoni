@@ -67,7 +67,7 @@ Momoni asks Binance what the key may do before it reads anything, and again at e
 
 **What is counted.** Each coin adds up your spot wallet, flexible and locked Simple Earn, and on-chain staking. Binance also puts receipts for flexible Earn in the spot wallet. Momoni leaves those out, so the same coins are not counted twice. Staked coins that Binance pays out as a coin of their own, such as WBETH, count as that coin. The Funding wallet, margin, futures and other products are not included. If Binance refuses to share one kind of Earn, the rest still shows, and a note says what is missing.
 
-**Prices** are Binance's own last prices. A coin without a EUR pair is converted through another pair, such as USDT. A coin without any route to EUR shows its amount and **No price**, and the total leaves it out. Amounts keep all their decimals.
+**Prices** are Binance's own last prices. A coin without a EUR pair is converted through another pair, such as USDT. Coins worth less than a cent, or that Binance has no current price for, are not shown or counted. Amounts keep all their decimals.
 
 Binance shows values only. Momoni does not know what you paid, so the gain and the amount put in at the top of Investments leave Binance out and say so.
 

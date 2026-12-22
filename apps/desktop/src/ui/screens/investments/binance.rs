@@ -41,18 +41,9 @@ fn amount(amount: Amount) -> String {
 }
 
 /// Why the total is not everything, if it is not.
-fn missing(unpriced: usize, left_out: &str) -> Option<String> {
-    let coins = match unpriced {
-        0 => None,
-        1 => Some("1 coin has no price, so the total leaves it out.".to_owned()),
-        n => Some(format!(
-            "{n} coins have no price, so the total leaves them out."
-        )),
-    };
-    let earn = (!left_out.is_empty())
-        .then(|| format!("Binance did not share {left_out}, so the total can be too low."));
-    let notes: Vec<_> = coins.into_iter().chain(earn).collect();
-    (!notes.is_empty()).then(|| notes.join(" "))
+fn missing(left_out: &str) -> Option<String> {
+    (!left_out.is_empty())
+        .then(|| format!("Binance did not share {left_out}, so the total can be too low."))
 }
 
 impl Dashboard {
@@ -77,9 +68,7 @@ impl Dashboard {
             return None;
         }
         match data.total() {
-            Some(total) => {
-                missing(total.unpriced, data.left_out()).map(|note| format!("Binance: {note}"))
-            }
+            Some(_) => missing(data.left_out()).map(|note| format!("Binance: {note}")),
             None => Some("Binance has not sent any values yet.".into()),
         }
     }
@@ -95,22 +84,19 @@ impl Dashboard {
     ) -> Div {
         let data = self.finance.binance();
         let total = data.total();
-        let value = total.map_or_else(|| "Unavailable".into(), |total| money(total.value));
+        let value = total.map_or_else(|| "Unavailable".into(), money);
         let lines = data.coins().into_iter().enumerate().map(|(i, coin)| {
-            let worth = match (coin.value(), coin.price) {
-                (Some(value), Some(each)) => {
-                    (money(value), t.caption(format!("{} each", price(each))))
-                }
-                _ => ("No price".into(), t.caption("Not in the total")),
-            };
-            let bar = coin.price.is_some().then(|| share_bar(&parts[i..=i], t));
+            let each = coin.price.map(|each| format!("{} each", price(each)));
             let line = line(
                 ("coin", i).into(),
                 self.icons.marks.coin(&coin.asset, t, 38.),
                 self.icons.marks.coin_name(&coin.asset).to_owned(),
                 format!("{} {}", amount(coin.amount), coin.asset),
-                bar,
-                (worth.0, Some(worth.1)),
+                Some(share_bar(&parts[i..=i], t)),
+                (
+                    money(coin.value().unwrap_or_default()),
+                    each.map(|each| t.caption(each)),
+                ),
                 t,
             );
             self.link_part(line, first + i, t, cx)
@@ -128,8 +114,8 @@ impl Dashboard {
         .children(lines)
         .children(
             empty
-                .then(|| "No coins in spot or Earn.".to_owned())
-                .or_else(|| missing(total?.unpriced, data.left_out()))
+                .then(|| "No coins with a value in spot or Earn.".to_owned())
+                .or_else(|| missing(data.left_out()))
                 .map(|note| t.caption(note).text_size(px(13.)).px(px(12.)).py(px(8.))),
         )
     }
@@ -137,7 +123,7 @@ impl Dashboard {
 
 #[cfg(test)]
 mod tests {
-    use super::{Amount, amount, missing, price};
+    use super::{Amount, amount, price};
 
     #[test]
     fn small_prices_keep_their_digits() {
@@ -157,13 +143,5 @@ mod tests {
         assert_eq!(shown("999.0001"), "999.0001");
         assert_eq!(shown("1210.5"), "1,210.5");
         assert_eq!(shown("15000000.12"), "15,000,000.12");
-    }
-
-    #[test]
-    fn says_what_the_total_misses() {
-        assert_eq!(missing(0, ""), None);
-        assert!(missing(1, "").unwrap().contains("leaves it out"));
-        let both = missing(2, "Locked Earn").unwrap();
-        assert!(both.contains("2 coins") && both.contains("Locked Earn"));
     }
 }

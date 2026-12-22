@@ -441,11 +441,7 @@ impl Dashboard {
         let change = value - base;
         let known = !shares.is_empty() || portfolio.is_some();
         let crypto = self.finance.binance().connected;
-        value += self
-            .finance
-            .binance()
-            .total()
-            .map_or(0, |total| total.value);
+        value += self.finance.binance().total().unwrap_or_default();
         feature_card(t).py(px(24.)).child(
             row()
                 .justify_between()
@@ -831,11 +827,7 @@ impl Dashboard {
         }
         let binance = self.finance.binance();
         if binance.connected {
-            values.push((
-                "Binance",
-                binance.total().map(|total| total.value),
-                "Dining",
-            ));
+            values.push(("Binance", binance.total(), "Dining"));
         }
         values
     }
@@ -855,7 +847,7 @@ impl Dashboard {
         let binance = self.finance.binance();
         if binance.connected {
             let total = binance.total();
-            let value = total.map_or_else(|| "Unavailable".into(), |total| money(total.value));
+            let value = total.map_or_else(|| "Unavailable".into(), money);
             let tile = self.icons.marks.binance(38.);
             lines.push((
                 tile,

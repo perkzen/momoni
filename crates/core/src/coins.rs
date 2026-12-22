@@ -102,19 +102,9 @@ impl Coin {
     }
 }
 
-/// The value of the coins that have a price, and how many have none.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Total {
-    pub value: i128,
-    pub unpriced: usize,
-}
-
-pub fn total(coins: &[Coin]) -> Total {
-    let values = coins.iter().map(Coin::value);
-    Total {
-        value: values.clone().flatten().sum(),
-        unpriced: values.filter(Option::is_none).count(),
-    }
+/// The value of the coins that have a price.
+pub fn total(coins: &[Coin]) -> i128 {
+    coins.iter().filter_map(Coin::value).sum()
 }
 
 #[cfg(test)]
@@ -188,6 +178,6 @@ mod tests {
             ..coin("5", "1")
         };
         let sum = total(&[coin("2", "10"), unknown, coin("1", "0.5")]);
-        assert_eq!((sum.value, sum.unpriced), (2050, 1));
+        assert_eq!(sum, 2050);
     }
 }

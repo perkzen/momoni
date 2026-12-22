@@ -155,6 +155,7 @@ impl Marks {
             "ada" "ADA" "Cardano",
             "doge" "DOGE" "Dogecoin",
             "usdt" "USDT" "Tether",
+            "eur" "EUR" "Euro",
             "usdc" "USDC" "USD Coin",
             "fdusd" "FDUSD" "First Digital USD",
             "dot" "DOT" "Polkadot",

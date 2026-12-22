@@ -1,7 +1,7 @@
 //! Crypto at Binance. It is not a bank: nothing here counts as cash, there are
 //! no payments, and assistants never see it.
 use super::{Finance, Result, now};
-use momoni_core::coins::{Coin, Total, total};
+use momoni_core::coins::{Coin, total};
 pub use momoni_integrations::binance::SETUP_URL;
 use momoni_integrations::binance::{self, Key, LIMITED, Outcome};
 use momoni_storage::{Store, keychain};
@@ -27,15 +27,17 @@ impl Binance {
         })
     }
 
-    /// The most valuable first, then the ones without a price.
+    /// The most valuable first. One that is worth nothing, or that Binance
+    /// cannot price, is left out.
     pub fn coins(&self) -> Vec<&Coin> {
         let mut coins: Vec<_> = self.saved.coins.iter().collect();
+        coins.retain(|coin| coin.value() > Some(0));
         coins.sort_by_key(|coin| std::cmp::Reverse(coin.value()));
         coins
     }
 
     /// Missing until the balances were read once.
-    pub fn total(&self) -> Option<Total> {
+    pub fn total(&self) -> Option<i128> {
         self.saved.updated_at.map(|_| total(&self.saved.coins))
     }
 
@@ -251,14 +253,14 @@ mod tests {
         let coins = vec![
             coin("ADA", "10", Some("0.5")),
             coin("BTC", "0.5", Some("80000")),
+            coin("DUST", "0.001", Some("0.5")),
             coin("MYSTERY", "3", None),
         ];
         assert!(connect(&mut f, found(coins)));
         assert!(f.binance().connected && !f.binance().busy);
         let names: Vec<_> = f.binance().coins().iter().map(|c| &*c.asset).collect();
-        assert_eq!(names, ["BTC", "ADA", "MYSTERY"]);
-        let total = f.binance().total().unwrap();
-        assert_eq!((total.value, total.unpriced), (4_000_500, 1));
+        assert_eq!(names, ["BTC", "ADA"]);
+        assert_eq!(f.binance().total(), Some(4_000_500));
         // Reading it back gives the same.
         let again = Binance::load(&f.store).unwrap();
         assert_eq!(again.saved, f.binance.saved);
@@ -293,7 +295,7 @@ mod tests {
         // Unknown, and not zero.
         assert_eq!(f.binance().total(), None);
         refresh(&mut f, found(vec![]));
-        assert_eq!(f.binance().total(), Some(Total::default()));
+        assert_eq!(f.binance().total(), Some(0));
         assert_eq!(f.binance().message, None);
     }
 
@@ -318,7 +320,7 @@ mod tests {
         refresh(&mut f, failed(true, LIMITED, Some(600)));
         assert!(!f.binance().failed() && f.binance().paused().is_some());
         assert!(f.refresh_binance().is_none());
-        assert_eq!(f.binance().total().unwrap().value, 8_000_000);
+        assert_eq!(f.binance().total(), Some(8_000_000));
         // Also after the app is opened again.
         assert!(Binance::load(&f.store).unwrap().paused().is_some());
         let key = ["a1", "b2"].map(|part| part.repeat(32));

@@ -1,0 +1,100 @@
+README.md
+  s_d620c5dd29921b::t_0cba69f48820ce 71,73
+assets/merchants/README.md
+  s_d620c5dd29921b::t_b1cd6f497c01af 73-76
+apps/desktop/src/ui/insights/transactions.rs
+  s_d620c5dd29921b::t_b1cd6f497c01af 3,16,31-37,191
+  s_d620c5dd29921b::t_9bead6fde8e533 237,256
+crates/core/src/investments.rs
+  s_d620c5dd29921b::t_14f7bdcb5816c2 90,143-147,152
+  s_d620c5dd29921b::t_c273aa04eb8da7 80-89,91,188-191,346-360
+docs/guide.md
+  s_d620c5dd29921b::t_5652d6d31c0656 42
+  s_d620c5dd29921b::t_0cba69f48820ce 34-41,43-46,53-57,59,63
+apps/mcp/tests/server.rs
+  s_d620c5dd29921b::t_787e45daf46c51 176
+privacy.md
+  s_d620c5dd29921b::t_5652d6d31c0656 13
+crates/services/src/investments.rs
+  s_d620c5dd29921b::t_c4698750e8ad59 409-415,495-496
+  s_d620c5dd29921b::t_b1cd6f497c01af 443-444,446-448
+  s_d620c5dd29921b::t_ea0dba4e059b01 3,13,139-142,144-147,153-161,166-183,365,382,391,407-408,416-420,454,458,497-498,741-776
+  s_d620c5dd29921b::t_14f7bdcb5816c2 8-9,47-54,127-133,143,148-152,162-165,777-809
+  s_d620c5dd29921b::t_613eaacaffd2b6 810
+apps/desktop/src/ui/insights/editor.rs
+  s_d620c5dd29921b::t_b1cd6f497c01af 72
+assets/merchants/nvidia.svg
+  s_d620c5dd29921b::t_b1cd6f497c01af 1
+docs/architecture.md
+  s_d620c5dd29921b::t_5652d6d31c0656 54
+  s_d620c5dd29921b::t_0cba69f48820ce 36-37,52
+  s_d620c5dd29921b::t_293d2be538eeb4 53
+apps/desktop/src/ui/import.rs
+  s_d620c5dd29921b::t_75530ba9a0d77c 18,28,68,73-76,213-219,221-223
+crates/core/src/insights.rs
+  s_d620c5dd29921b::t_b1cd6f497c01af 169-172,175-177
+  s_d620c5dd29921b::t_e9bf91968a5dff 178
+assets/merchants/anthropic.svg
+  s_d620c5dd29921b::t_b1cd6f497c01af 1
+apps/desktop/src/ui/screens/overview.rs
+  s_d620c5dd29921b::t_b1cd6f497c01af 553
+crates/core/src/merchant.rs
+  s_d620c5dd29921b::t_b1cd6f497c01af 9-23,304-318
+crates/services/src/import.rs
+  s_d620c5dd29921b::t_14f7bdcb5816c2 81,91,100-106,306-309,312-313,315-332
+  s_d620c5dd29921b::t_ea0dba4e059b01 7,25-26,35,62-66,70-75,95-99,107-109,121,123,140-145,154,202,236-271,276-288,293-305,310-311,314,422-430
+  s_d620c5dd29921b::t_c4698750e8ad59 5,272-275,289-292
+  s_d620c5dd29921b::t_75530ba9a0d77c 338
+  s_d620c5dd29921b::t_e4b1dd730e3f26 333
+apps/desktop/src/ui/management.rs
+  s_d620c5dd29921b::t_75530ba9a0d77c 252
+apps/desktop/src/ui/merchants.rs
+  s_d620c5dd29921b::t_6857fe958ec079 359
+  s_d620c5dd29921b::t_9bead6fde8e533 462
+  s_d620c5dd29921b::t_b1cd6f497c01af 1,18-26,35-44,93-95,136,423-438,441,445-456,458-461,463-500
+  s_d620c5dd29921b::t_a388905ce53b3f 505-509
+crates/integrations/src/trade_republic.rs
+  s_d620c5dd29921b::t_14f7bdcb5816c2 14-28,32,40-41,58-59,66-67,103-174,229,264-265,268,279-282,284,287-288,291,294-298,301-305,310-318,323,341-346,355,366,368,435-443,446-455,470-474,478-488,490,509
+  s_d620c5dd29921b::t_c4698750e8ad59 373-377,380-383,385-434,444-445,463-469,493-508
+  s_d620c5dd29921b::t_a388905ce53b3f 378-379,384
+  s_d620c5dd29921b::t_b1cd6f497c01af 475-477
+  s_d620c5dd29921b::t_004464152bbae8 6-9,353-354,356-365,367,369-372,456-462,489,491-492,510
+apps/desktop/src/ui/screens/investments.rs
+  s_d620c5dd29921b::t_75530ba9a0d77c 1-2,4,12,105-154,156-175,177-192,287-289,387-390,402-439,490-491,502-503,512,518-543,545-546,549-590,602,759,776,780,783-789,791-799,801-802,824
+  s_d620c5dd29921b::t_b1cd6f497c01af 155,176,507,544,547-548,790,805-823
+  s_d620c5dd29921b::t_6857fe958ec079 800
+crates/services/src/lib.rs
+  s_d620c5dd29921b::t_14f7bdcb5816c2 700
+  s_d620c5dd29921b::t_ea0dba4e059b01 130-131,242-246,255,274-277,285,698-699,701
+crates/storage/src/lib.rs
+  s_d620c5dd29921b::t_ea0dba4e059b01 5,554-555,557-578
+  s_d620c5dd29921b::t_14f7bdcb5816c2 300-305,307-308
+  s_d620c5dd29921b::t_c4698750e8ad59 531-543,545-549,552
+  s_d620c5dd29921b::t_ed1d64a17c4dd0 24,228,234,243,306
+docs/setup.md
+  s_d620c5dd29921b::t_0cba69f48820ce 55,57,59
+assets/merchants/tsmc.svg
+  s_d620c5dd29921b::t_b1cd6f497c01af 1-236
+crates/storage/src/investments.rs
+  s_d620c5dd29921b::t_14f7bdcb5816c2 16-28,30-32
+  s_d620c5dd29921b::t_f3836d335a4340 306-311
+  s_d620c5dd29921b::t_fba3ea532149d8 1-2,4-5,33-51,276
+crates/storage/migrations/015_imported_trades.sql
+  s_d620c5dd29921b::t_fda85a251b2ea9 1-14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "98213ce62bfc902667bb5b86f133fe142e502eb3",
+  "prompts": {},
+  "sessions": {
+    "s_d620c5dd29921b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "96bfce51-f7cf-4061-bd69-81e0a1235ae7",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

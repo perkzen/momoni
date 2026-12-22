@@ -28,7 +28,7 @@ Every euro you spend runs from your monthly total to a category and then to a sh
 
 ## Everything at a glance
 
-The overview shows your total cash over 30 or 90 days, each account, this month's spending and the next expected charges.
+The overview shows your net worth with investments included, your total cash over 30 or 90 days, each account, this month's spending and the next expected charges.
 
 <p>
 <picture>

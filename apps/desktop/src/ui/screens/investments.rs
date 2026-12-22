@@ -84,7 +84,7 @@ fn tint(t: Theme, cents: i128) -> Rgba {
 }
 
 /// A share of the whole. Something small is never shown as nothing.
-fn percent(share: f32) -> String {
+pub(super) fn percent(share: f32) -> String {
     let value = share * 100.;
     if value > 0. && value < 0.1 {
         "<0.1%".into()
@@ -992,6 +992,20 @@ impl Dashboard {
     }
 
     /// Lines on Overview, apart from the cash accounts.
+    /// Each investment account with its value and hue, for net worth.
+    pub(super) fn investment_values(&self) -> Vec<(&'static str, i128, &'static str)> {
+        let shares = self.finance.shares();
+        let data = self.finance.investments();
+        let mut values = vec![];
+        if !shares.is_empty() {
+            values.push(("Trade Republic shares", totals(&shares).0, "Taxes"));
+        }
+        if data.tracking {
+            values.push((INR_NAME, data.portfolio().value, "Groceries"));
+        }
+        values
+    }
+
     pub(super) fn investment_summary(&self, t: Theme, cx: &mut Context<Self>) -> Option<Div> {
         let data = self.finance.investments();
         let shares = self.finance.shares();
@@ -999,18 +1013,11 @@ impl Dashboard {
         if !shares.is_empty() {
             let (value, cost) = totals(&shares);
             let name = BANKS[bank()].name;
-            lines.push((
-                name,
-                name,
-                "Shares, not part of total cash",
-                value,
-                value - cost,
-                cost,
-            ));
+            lines.push((name, name, "Shares", value, value - cost, cost));
         }
         if data.tracking {
             let p = data.portfolio();
-            let below = "Investments, not part of total cash";
+            let below = "Investment account";
             lines.push(("OTP banka", INR_NAME, below, p.value, p.gain(), p.paid_in));
         }
         if lines.is_empty() {

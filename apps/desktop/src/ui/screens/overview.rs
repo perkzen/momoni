@@ -1,7 +1,8 @@
 mod chart;
 
+use super::investments::percent;
 use crate::ui::{
-    Motion,
+    Motion, Page,
     components::{card, feature_card, figure, heading, link, row, segment, segments},
     insights::{Glance, Transaction, change_note, due, money, plan},
     theme::Theme,
@@ -26,6 +27,8 @@ pub(crate) struct Overview {
     hover: Option<usize>,
     /// The part of this month's spending under the pointer, in bar order.
     part: Option<usize>,
+    /// The part of net worth under the pointer, in bar order.
+    asset: Option<usize>,
     bounds: Rc<Cell<Bounds<Pixels>>>,
     report: Option<Rc<Report>>,
 }
@@ -37,7 +40,30 @@ impl Overview {
     pub(in crate::ui) fn clear_hover(&mut self) {
         self.hover = None;
         self.part = None;
+        self.asset = None;
     }
+}
+
+/// One part of net worth. The amount is missing while a balance is.
+struct Asset {
+    name: &'static str,
+    value: Option<i128>,
+    color: Rgba,
+}
+
+/// The sum, unless a part of it is unknown.
+fn net_worth(values: &[Option<i128>]) -> Option<i128> {
+    values.iter().copied().sum()
+}
+
+/// How much of the sum each part is. A debt has no share of a whole, so there
+/// are none when any part is below zero.
+fn split(values: &[Option<i128>]) -> Option<Vec<f32>> {
+    let total = net_worth(values).filter(|total| *total > 0)?;
+    values
+        .iter()
+        .map(|value| value.filter(|v| *v >= 0).map(|v| v as f32 / total as f32))
+        .collect()
 }
 
 /// Everything derived from activity, so a hover never classifies it again.
@@ -152,6 +178,8 @@ impl Dashboard {
         if empty || accounts.all(|a| a.hidden) {
             return div()
                 .child(header)
+                .children(self.net_worth(false, t, cx))
+                .children(self.investment_summary(t, cx).map(|d| d.mb_4()))
                 .child(self.nothing_to_show(empty, t, cx));
         }
         let mut enabled = false;
@@ -190,7 +218,9 @@ impl Dashboard {
                 }),
             ))
         }));
-        let mut page = page.child(self.balance(&data, t, cx)).child(
+        let net_worth = self.net_worth(true, t, cx);
+        let balance = self.balance(&data, net_worth.is_some(), t, cx);
+        let mut page = page.children(net_worth).children(balance).child(
             // Two columns while both fit, otherwise one above the other.
             div()
                 .mt_4()
@@ -233,7 +263,148 @@ impl Dashboard {
             .child(self.settings_button(action, t, cx).mt_5())
     }
 
-    fn balance(&self, data: &Report, t: Theme, cx: &mut Context<Self>) -> Div {
+    fn hover_asset(&mut self, asset: usize, over: bool, cx: &mut Context<Self>) {
+        let next = over.then_some(asset);
+        // Leaving one part must not clear the one just entered.
+        if self.overview.asset != next && (over || self.overview.asset == Some(asset)) {
+            self.overview.asset = next;
+            cx.notify();
+        }
+    }
+
+    /// Cash and all investments in one total. None without investments, when
+    /// total cash already says everything.
+    fn net_worth(&self, cash: bool, t: Theme, cx: &mut Context<Self>) -> Option<Div> {
+        let investments = self.investment_values();
+        if investments.is_empty() {
+            return None;
+        }
+        // Cash has the colour of its line in the chart below.
+        let mut assets = vec![];
+        if cash {
+            assets.push(Asset {
+                name: "Cash",
+                value: self.finance.total_cents().map(i128::from),
+                color: rgb(t.accent()),
+            });
+        }
+        assets.extend(investments.into_iter().map(|(name, value, hue)| Asset {
+            name,
+            value: Some(value),
+            color: rgb(t.category(hue)),
+        }));
+        let values: Vec<_> = assets.iter().map(|a| a.value).collect();
+        let total = net_worth(&values);
+        let shares = split(&values);
+        let hovered = self.overview.asset.filter(|i| *i < assets.len());
+        let faded = move |i: usize| hovered.is_some_and(|h| h != i);
+        let bar = shares.as_ref().map(|shares| {
+            let shown: Vec<_> = (0..assets.len()).filter(|i| shares[*i] > 0.).collect();
+            let last = shown.last().copied();
+            row().mt_4().children(shown.into_iter().map(|i| {
+                let on = hovered == Some(i);
+                // The target is taller than the bar and leaves no gap to fall into.
+                row()
+                    .id(("asset-part", i))
+                    .h(px(24.))
+                    .min_w(px(7.))
+                    .flex_basis(relative(shares[i]))
+                    .flex_shrink(1.)
+                    .when(Some(i) != last, |d| d.pr(px(3.)))
+                    .child(
+                        div()
+                            .w_full()
+                            .h(px(if on { 14. } else { 10. }))
+                            .rounded(px(if on { 4. } else { 3. }))
+                            .bg(assets[i].color)
+                            .when(faded(i), |d| d.opacity(0.35)),
+                    )
+                    .on_hover(
+                        cx.listener(move |this, over: &bool, _, cx| this.hover_asset(i, *over, cx)),
+                    )
+            }))
+        });
+        let legend = assets.iter().enumerate().map(|(i, asset)| {
+            let share = shares.as_ref().map(|shares| percent(shares[i]));
+            div()
+                .id(("asset", i))
+                .flex_1()
+                .min_w(px(180.))
+                .px(px(12.))
+                .py(px(9.))
+                .rounded(px(11.))
+                .when(hovered == Some(i), |d| d.bg(rgb(t.ink).alpha(0.07)))
+                .child(
+                    row()
+                        .gap_2()
+                        .child(
+                            div()
+                                .flex_shrink_0()
+                                .size(px(8.))
+                                .rounded_full()
+                                .bg(asset.color),
+                        )
+                        .child(t.caption(asset.name).truncate().text_size(px(13.))),
+                )
+                .child(
+                    row()
+                        .mt(px(3.))
+                        .gap_2()
+                        .child(
+                            div()
+                                .text_size(px(17.))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(asset.value.map_or_else(|| "Unavailable".into(), money)),
+                        )
+                        .children(share.map(|s| t.caption(s).text_size(px(12.5)))),
+                )
+                .on_hover(
+                    cx.listener(move |this, over: &bool, _, cx| this.hover_asset(i, *over, cx)),
+                )
+                // Cash is already open right below.
+                .when(!cash || i > 0, |d| {
+                    d.cursor_pointer()
+                        .active(|d| d.opacity(0.8))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.go(Page::Investments);
+                            cx.notify();
+                        }))
+                })
+        });
+        Some(
+            feature_card(t)
+                .mb_4()
+                .child(t.caption("Net worth"))
+                .child(
+                    row()
+                        .flex_wrap()
+                        .gap_x_3()
+                        .child(figure(
+                            t,
+                            total.map_or_else(|| "Unavailable".into(), money),
+                            46.,
+                        ))
+                        .when(total.is_none(), |r| {
+                            r.child(t.caption("Waiting for a balance from every account"))
+                        }),
+                )
+                .children(bar)
+                .child(
+                    // The text lines up with the total, the highlight goes past it.
+                    div()
+                        .mt_2()
+                        .mx(px(-12.))
+                        .flex()
+                        .flex_wrap()
+                        .gap_x_2()
+                        .children(legend),
+                ),
+        )
+    }
+
+    /// Total cash and its line. Under net worth there is no card without a
+    /// line, because the amount is already above.
+    fn balance(&self, data: &Report, below: bool, t: Theme, cx: &mut Context<Self>) -> Option<Div> {
         let state = &self.overview;
         let all = data.history.len();
         let span = if state.range.to == 1. { LONG } else { SHORT };
@@ -261,7 +432,15 @@ impl Dashboard {
             (None, _, None) => row().child(t.caption("Waiting for a balance from every account")),
             _ => row(),
         };
-        let mut hero = feature_card(t).child(
+        if below && days.is_empty() {
+            return None;
+        }
+        let hero = if below {
+            card(t).px(px(24.)).py(px(18.))
+        } else {
+            feature_card(t)
+        };
+        let hero = hero.child(
             div().min_w_0().child(t.caption("Total cash")).child(
                 row()
                     .flex_wrap()
@@ -269,30 +448,29 @@ impl Dashboard {
                     .child(figure(
                         t,
                         total.map(euro).unwrap_or_else(|| "Unavailable".into()),
-                        40.,
+                        if below { 28. } else { 40. },
                     ))
                     .child(note),
             ),
         );
         if days.is_empty() {
-            return hero;
+            return Some(hero);
         }
         let fade = (state.range.to - state.range.value()).abs();
-        hero = hero
-            .child(
+        let note = if below {
+            "Cash in connected accounts, without investments. Past days are estimated from booked transactions."
+        } else {
+            "Connected accounts only. Past days are estimated from booked transactions."
+        };
+        Some(
+            hero.child(
                 div()
                     .mt_6()
                     .opacity(1. - fade * 0.6)
                     .child(chart::chart(state, days, span, t, cx)),
             )
-            .child(
-                t.caption(
-                    "Connected accounts only. Past days are estimated from booked transactions.",
-                )
-                .text_size(px(12.))
-                .mt_2(),
-            );
-        hero
+            .child(t.caption(note).text_size(px(12.)).mt_2()),
+        )
     }
 
     fn accounts(&self, t: Theme, cx: &mut Context<Self>) -> Div {
@@ -573,7 +751,22 @@ impl Dashboard {
 
 #[cfg(test)]
 mod tests {
-    use super::{day_name, signed};
+    use super::{day_name, net_worth, signed, split};
+
+    #[test]
+    fn net_worth_adds_cash_and_investments() {
+        let all = [Some(50_000), Some(30_000), Some(20_000)];
+        assert_eq!(net_worth(&all), Some(100_000));
+        assert_eq!(split(&all), Some(vec![0.5, 0.3, 0.2]));
+        // One missing balance makes the sum unknown, not smaller.
+        let waiting = [None, Some(30_000)];
+        assert_eq!((net_worth(&waiting), split(&waiting)), (None, None));
+        // An overdraft counts against the sum, and there is no whole to split.
+        let overdrawn = [Some(-10_000), Some(30_000)];
+        assert_eq!(net_worth(&overdrawn), Some(20_000));
+        assert_eq!(split(&overdrawn), None);
+        assert_eq!(split(&[Some(0), Some(0)]), None);
+    }
 
     #[test]
     fn dates_and_changes_read_naturally() {

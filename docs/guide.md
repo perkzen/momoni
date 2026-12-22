@@ -13,9 +13,11 @@
 
 ## Overview
 
-Click the Momoni logo or press **⌘B** to expand or collapse the sidebar. Overview, Transactions, Spending and Investments are at the top, with Settings at the bottom. Settings groups bank integrations, security and assistants. [App lock](#app-lock) adds a PIN and Touch ID, and [AI assistants](#ai-assistants) lets Claude, Codex and others read your data. The first successful balance fetch or import opens Overview. Totals include each selected EUR cash account once. Investments are shown on their own line and never count as cash.
+Click the Momoni logo or press **⌘B** to expand or collapse the sidebar. Overview, Transactions, Spending and Investments are at the top, with Settings at the bottom. Settings groups bank integrations, security and assistants. [App lock](#app-lock) adds a PIN and Touch ID, and [AI assistants](#ai-assistants) lets Claude, Codex and others read your data. The first successful balance fetch or import opens Overview. Totals include each selected EUR cash account once. Investments count toward net worth and never toward total cash.
 
-Overview charts total cash over the last 30 or 90 days. The chart leaves earlier dates blank when the shared history starts later. Hover over the chart to read a day. Past days are estimates, worked back from the current balances through booked transactions. The chart is hidden when a visible account has no balance or no matching activity, or when there are fewer than 14 days of history. Below it are your accounts, this month's spending, expected subscription charges and the latest transactions. Click a category, charge or transaction to open it in Spending or Transactions.
+With investments, Overview opens with your net worth: total cash, Trade Republic shares and the OTP INR added together. Point at the bar or an amount to match them up. Investments use their last known prices. Net worth is unavailable until every visible account has a balance.
+
+Overview charts total cash over the last 30 or 90 days. There is no line for net worth, because Momoni does not keep past prices. The chart leaves earlier dates blank when the shared history starts later. Hover over the chart to read a day. Past days are estimates, worked back from the current balances through booked transactions. The chart is hidden when a visible account has no balance or no matching activity, or when there are fewer than 14 days of history. Below it are your accounts, this month's spending, expected subscription charges and the latest transactions. Click a category, charge or transaction to open it in Spending or Transactions.
 
 ## Transactions
 
@@ -39,7 +41,7 @@ Investments shows two things apart: the shares in your Trade Republic export, an
 
 The export has no current prices. Until you add [daily prices](#prices) or click a holding to type its price, Momoni uses your last trade and says so. The cost includes purchase fees. If the export has a change that does not say how many shares you gained or lost, such as a split, Momoni asks you to check that holding in the Trade Republic app.
 
-The shares have their own line on Overview and never count as cash. **Remove** in the Trade Republic **•••** menu deletes them with the payments and their saved prices.
+The shares count toward net worth on Overview and never toward total cash. **Remove** in the Trade Republic **•••** menu deletes them with the payments and their saved prices.
 
 ### OTP INR
 

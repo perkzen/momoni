@@ -31,20 +31,36 @@ Spending opens on **Flow**, a Sankey chart of booked EUR spending by category an
 
 ## Investments
 
-Investments follows one OTP individual investment account (INR). OTP does not share its cash or holdings with other apps, so Momoni works them out from what it can see and what you add.
+Investments shows two things apart: the shares in your Trade Republic export, and one OTP individual investment account (INR).
+
+### Trade Republic shares
+
+[Import the transaction export](setup.md#import-trade-republic) and your shares appear, with their number, value and gain. There is nothing to type in. Import a newer export after you buy or sell.
+
+The export has no current prices. Until you add [daily prices](#prices) or click a holding to type its price, Momoni uses your last trade and says so. The cost includes purchase fees. If the export has a change that does not say how many shares you gained or lost, such as a split, Momoni asks you to check that holding in the Trade Republic app.
+
+The shares have their own line on Overview and never count as cash. **Remove** in the Trade Republic **•••** menu deletes them with the payments and their saved prices.
+
+### OTP INR
+
+Momoni follows one INR. OTP does not share its cash or holdings with other apps, so Momoni works them out from what it can see and what you add.
 
 1. Click **Start tracking**. Momoni adds the payments between your connected accounts and the account OTP publishes for INR deposits. New ones are added after each refresh or import.
 2. Use **Add cash** for deposits older than the saved bank history, dividends and separate fees. Money that returns from another OTP account is not recognized, so add those withdrawals too.
 3. Use **Add trade** for each purchase and sale, copied from OTP's trade confirmation. Use EUR prices per unit. Bonds are quoted in percent, so enter the EUR price of one bond instead.
 4. Click a holding to name it or type its price. Click **Uninvested cash** and enter what OTP shows to correct small differences. The correction stays in the history.
 
-For daily prices, create a key at EODHD, copy it and click **Paste key**. Momoni normally asks once a day while it is open, one request for each holding, and uses the newest close in EUR. Listings in other currencies are not converted, and the Ljubljana exchange is not on EODHD's list, so type those prices in. Until a price is known, Momoni uses your last trade and says so.
+### Prices
 
-**Value** is holdings at their last known price plus uninvested cash. **Gain** is that value minus what you paid in. The gain of a holding compares its value with the average cost, including purchase fees. Taxes and costs of selling are not included.
+Both lists use the same prices. For daily prices, create a key at EODHD, copy it and click **Paste key**. Momoni normally asks once a day while it is open, one request for each holding, and uses the newest close in EUR. Listings in other currencies are not converted, and the Ljubljana exchange is not on EODHD's list, so type those prices in. Until a price is known, Momoni uses your last trade and says so.
+
+### Value and gain
+
+For the INR, **Value** is holdings at their last known price plus uninvested cash. **Gain** is that value minus what you paid in. The gain of a holding compares its value with the average cost, including purchase fees. Taxes and costs of selling are not included.
 
 INR payments count as transfers, not as spending or income, unless you chose a category for that name. The account they go to is matched by its number. If OTP uses the same number for other investment accounts, remove the wrong entries with **×**. They do not come back.
 
-Disconnecting OTP keeps your investments. **Delete all** removes them and the EODHD key. Assistants cannot read them, although INR payments appear in transactions with the name OTP INR.
+Disconnecting OTP keeps your INR. **Delete all** removes it, all prices and the EODHD key, and keeps imported shares. Assistants cannot read holdings or prices, although INR payments and Trade Republic purchases and sales appear in transactions.
 
 ## App lock
 

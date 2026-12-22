@@ -127,6 +127,8 @@ pub struct Finance {
     persistent: bool,
     assistants: bool,
     investments: investments::Investments,
+    /// Trades from the export of the bank that has no connection.
+    shares: Vec<momoni_core::investments::ShareTrade>,
     activity_revision: u64,
 }
 
@@ -237,6 +239,11 @@ impl Job {
     }
 }
 
+/// The bank whose payments come from an export.
+fn import_bank(banks: &[Integration]) -> Option<usize> {
+    banks.iter().position(|bank| bank.provider.is_none())
+}
+
 impl Default for Finance {
     fn default() -> Self {
         Self {
@@ -245,6 +252,7 @@ impl Default for Finance {
             persistent: false,
             assistants: false,
             investments: Default::default(),
+            shares: vec![],
             activity_revision: 0,
             store: Store::session().expect("initialize session database"),
         }
@@ -263,6 +271,10 @@ impl Finance {
         let links = Self::restore(&store, banks).map_err(|_| error)?;
         let assistants = store.setting(ASSISTANTS).map_err(|_| error)?;
         let investments = investments::Investments::load(&store).map_err(|_| error)?;
+        let shares = match import_bank(banks) {
+            Some(bank) => store.shares(banks[bank].id).map_err(|_| error)?,
+            None => vec![],
+        };
         let mut finance = Self {
             banks,
             links,
@@ -270,6 +282,7 @@ impl Finance {
             persistent: true,
             assistants,
             investments,
+            shares,
             activity_revision: 0,
         };
         finance.detect_inr();
@@ -682,6 +695,10 @@ impl Finance {
             Ok(()) => {
                 *link = Connection::default();
                 self.activity_revision += 1;
+                if import_bank(self.banks) == Some(index) {
+                    self.shares.clear();
+                    self.investments.reload_instruments(&self.store);
+                }
             }
             Err(_) => link.message = Some("Could not clear local balances."),
         }

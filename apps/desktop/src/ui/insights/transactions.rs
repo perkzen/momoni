@@ -1,5 +1,6 @@
 //! Variable-height rows keep each date heading with its payment.
 use super::{BANKS, Dashboard, Entry, Theme, bank_name, entry_name, row, spending::Selection};
+use crate::ui::merchants::Mark;
 use chrono::{Days, NaiveDate};
 use gpui::{prelude::*, *};
 use momoni_core::euro;
@@ -12,6 +13,7 @@ pub(in crate::ui) struct Transaction {
     pub(in crate::ui) label: String,
     pub(in crate::ui) category: String,
     pub(in crate::ui) route: Option<(&'static str, &'static str)>,
+    pub(in crate::ui) mark: Mark,
     pub(in crate::ui) account: String,
     pub(in crate::ui) date: NaiveDate,
     pub(in crate::ui) cents: i64,
@@ -26,6 +28,13 @@ impl From<&Entry<'_>> for Transaction {
             label: entry_name(e),
             category: e.category.to_owned(),
             route: e.route.map(|r| (bank_name(r.from), bank_name(r.to))),
+            mark: if e.of_shares() {
+                Mark::Shares
+            } else if matches!(e.row.kind.as_str(), "Interest" | "Reward") {
+                Mark::Bank(BANKS[e.bank].name)
+            } else {
+                Mark::Payee
+            },
             account: format!(
                 "{}  {}",
                 BANKS[e.bank].name,
@@ -179,10 +188,7 @@ impl Dashboard {
                 .rounded(px(10.))
                 .cursor_pointer()
                 .hover(|r| r.bg(rgb(t.ink).alpha(0.055)))
-                .child(match e.route {
-                    Some((from, to)) => self.icons.marks.route(from, to, t, t.rail),
-                    None => self.icons.marks.tile(&e.name, &e.category, t),
-                })
+                .child(self.icons.marks.payment(e, t, t.rail))
                 .child(
                     div()
                         .flex_1()
@@ -228,7 +234,7 @@ impl Dashboard {
 
 #[cfg(test)]
 mod tests {
-    use super::{Feed, FilterKey, Transaction};
+    use super::{Feed, FilterKey, Mark, Transaction};
     use gpui::{ListOffset, px};
     fn feed(start: usize, query: &str, old: Option<&Feed>) -> Feed {
         let key = FilterKey {
@@ -247,6 +253,7 @@ mod tests {
                 title: "Cafe".into(),
                 category: "Dining".into(),
                 route: None,
+                mark: Mark::Payee,
                 account: String::new(),
                 date: Default::default(),
                 cents: -350,

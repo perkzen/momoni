@@ -15,7 +15,7 @@ pub(crate) struct Notice {
 }
 
 /// The one bank without a connection.
-fn bank() -> usize {
+pub(super) fn bank() -> usize {
     BANKS
         .iter()
         .position(|bank| bank.provider.is_none())
@@ -25,6 +25,7 @@ fn bank() -> usize {
 fn result(imported: &Imported) -> String {
     let payments = |n| if n == 1 { "payment" } else { "payments" };
     match imported.new {
+        0 if imported.shares => "Added your shares".into(),
         0 => "Nothing new in this file".into(),
         n if imported.first => format!(
             "Imported {n} {}. Check that the balance matches {}.",
@@ -64,12 +65,15 @@ impl Dashboard {
         }
         let work = cx.background_spawn(async move { read(&path) });
         cx.spawn(async move |this, cx| {
-            let rows = work.await;
+            let export = work.await;
             let _ = this.update(cx, |this, cx| {
                 if this.guard.locked() {
                     return;
                 }
-                let imported = rows.and_then(|rows| this.finance.import(rows));
+                let imported = export.and_then(|export| this.finance.import(export));
+                if imported.as_ref().is_ok_and(|done| done.shares) {
+                    this.check_prices(cx);
+                }
                 if imported.as_ref().is_ok_and(|done| done.first) {
                     this.navigate(true);
                 }
@@ -206,10 +210,17 @@ mod tests {
 
     #[test]
     fn the_result_says_what_changed() {
-        let text = |new, first| {
-            let bank = bank();
-            result(&Imported { bank, new, first })
+        let imported = |new, first, shares| {
+            result(&Imported {
+                bank: bank(),
+                new,
+                first,
+                shares,
+            })
         };
+        let text = |new, first| imported(new, first, false);
+        assert_eq!(imported(0, false, true), "Added your shares");
+        assert_eq!(imported(2, false, true), "2 new payments");
         assert_eq!(
             text(28, true),
             "Imported 28 payments. Check that the balance matches Trade Republic."

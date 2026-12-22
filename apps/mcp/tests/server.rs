@@ -173,6 +173,7 @@ fn an_old_export_does_not_make_old_spending_look_complete() {
             "trade-republic",
             "Cash",
             &[row("1", 400, "Ana", 100)],
+            &[],
             &balance,
         )
         .unwrap();

@@ -166,7 +166,15 @@ impl Entry<'_> {
     }
     /// The name to show. Selections and totals keep using `display_name`.
     pub fn label(&self) -> Cow<'_, str> {
+        // The bank writes these names well, such as "TSMC (ADR)".
+        if self.of_shares() {
+            return Cow::Borrowed(self.row.title.trim());
+        }
         pretty(self.display_name())
+    }
+    /// About an investment, so the title is the name of a company or a fund.
+    pub fn of_shares(&self) -> bool {
+        matches!(self.row.kind.as_str(), "Trade" | "Dividend")
     }
     pub fn outflow(&self) -> bool {
         self.row.cents < 0 && self.category != "Transfer"

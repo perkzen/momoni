@@ -69,10 +69,7 @@ impl Dashboard {
             .iter()
             .position(|&name| name == e.category)
             .unwrap_or(0);
-        let icon = match e.route {
-            Some((from, to)) => self.icons.marks.route(from, to, t, t.rail),
-            None => self.icons.marks.tile(&e.name, &e.category, t),
-        };
+        let icon = self.icons.marks.payment(e, t, t.rail);
         let close = |this: &mut Self, _: &ClickEvent, _: &mut Window, cx: &mut Context<Self>| {
             this.filters.edit = None;
             cx.notify();

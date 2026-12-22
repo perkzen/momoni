@@ -1,6 +1,7 @@
-//! The OTP INR: its value, what it holds and how it got there.
+//! Shares from the Trade Republic export, and the OTP INR: its value, what it
+//! holds and how it got there.
 use crate::{
-    Dashboard,
+    BANKS, Dashboard,
     form::{Field, Form},
     ui::{
         Page,
@@ -8,6 +9,7 @@ use crate::{
             card, empty_card, feature_card, figure, heading, link, pill, row, rule, section,
             section_card, setting,
         },
+        import::bank,
         insights::money,
         theme::Theme,
     },
@@ -98,6 +100,94 @@ fn trade(values: &[&str]) -> Result<(Trade, String), &'static str> {
         fee,
     };
     Ok((trade, name.chars().take(80).collect()))
+}
+
+/// What holdings are worth, and what they cost.
+fn totals(holdings: &[Holding]) -> (i128, i128) {
+    holdings
+        .iter()
+        .fold((0, 0), |(value, cost), h| (value + h.value, cost + h.cost))
+}
+
+fn value_card(
+    name: String,
+    value: i128,
+    change: i128,
+    base: i128,
+    base_name: &str,
+    t: Theme,
+) -> Div {
+    feature_card(t).child(t.caption(name)).child(
+        row()
+            .flex_wrap()
+            .gap_x_3()
+            .child(figure(t, money(value), 40.))
+            .child(
+                div()
+                    .px_2()
+                    .py(px(3.))
+                    .rounded_full()
+                    .bg(rgb(t.ink).alpha(0.07))
+                    .text_size(px(12.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(tint(t, change))
+                    .child(gain(change, base)),
+            )
+            .child(t.caption(format!("{} {base_name}", money(base)))),
+    )
+}
+
+fn holdings_card(t: Theme) -> Div {
+    card(t).p(px(6.)).pb(px(8.)).child(
+        div()
+            .px(px(12.))
+            .pt(px(10.))
+            .pb(px(6.))
+            .text_size(px(16.))
+            .font_weight(FontWeight::SEMIBOLD)
+            .child("Holdings"),
+    )
+}
+
+/// A row that opens a form.
+fn line(
+    id: ElementId,
+    icon: Div,
+    name: String,
+    below: String,
+    amount: String,
+    note: Div,
+    t: Theme,
+) -> Stateful<Div> {
+    row()
+        .id(id)
+        .role(Role::Button)
+        .aria_label(name.clone())
+        .focusable()
+        .tab_stop(true)
+        .focus_visible(|r| r.bg(rgb(t.active)))
+        .h(px(60.))
+        .px(px(12.))
+        .gap_3()
+        .rounded(px(11.))
+        .cursor_pointer()
+        .hover(|r| r.bg(rgb(t.ink).alpha(0.07)))
+        .active(|r| r.opacity(0.8))
+        .child(icon)
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .child(div().truncate().font_weight(FontWeight::MEDIUM).child(name))
+                .child(t.caption(below).truncate().text_size(px(12.5)).mt(px(1.))),
+        )
+        .child(
+            div()
+                .flex_shrink_0()
+                .text_right()
+                .child(div().font_weight(FontWeight::MEDIUM).child(amount))
+                .child(note.text_size(px(12.5)).mt(px(1.))),
+        )
 }
 
 enum Item {
@@ -194,9 +284,9 @@ impl Dashboard {
         self.investment_form(form, Box::new(apply), cx);
     }
 
-    fn edit_holding(&self, holding: &Holding, cx: &mut Context<Self>) {
-        let isin = holding.isin.clone();
-        let name = self.finance.investments().name(&isin);
+    fn edit_holding(&self, isin: &str, cx: &mut Context<Self>) {
+        let isin = isin.to_owned();
+        let name = self.finance.investment_name(&isin);
         let form = Form {
             title: name.to_owned(),
             detail: format!(
@@ -294,13 +384,10 @@ impl Dashboard {
 
     pub(in crate::ui) fn investments(&self, t: Theme, cx: &mut Context<Self>) -> Div {
         let data = self.finance.investments();
-        if !data.tracking {
-            return div()
-                .child(heading("Investments"))
-                .child(self.start_tracking(t, cx));
-        }
-        let portfolio = data.portfolio();
-        let head = heading("Investments").child(
+        let shares = self.finance.shares();
+        // Without shares the INR is the whole page.
+        let alone = shares.is_empty() && self.finance.unclear_shares().is_empty();
+        let actions = data.tracking.then(|| {
             row()
                 .gap_2()
                 .child(
@@ -312,13 +399,44 @@ impl Dashboard {
                     pill(t, "add-trade", "Add trade")
                         .child("Add trade")
                         .on_click(cx.listener(|this, _, _, cx| this.add_trade(cx))),
-                ),
-        );
-        div()
-            .flex()
-            .flex_col()
-            .child(head)
-            .child(self.investment_value(&portfolio, t))
+                )
+        });
+        let page = div().flex().flex_col();
+        let page = if alone {
+            page.child(heading("Investments").children(actions))
+        } else {
+            page.child(heading("Investments"))
+                .child(self.shares(&shares, t, cx))
+                .when(data.tracking, |d| {
+                    d.child(
+                        row()
+                            .mt(px(34.))
+                            .mb_4()
+                            .justify_between()
+                            .gap_2()
+                            .flex_wrap()
+                            .child(
+                                div()
+                                    .text_size(px(21.))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child(INR_NAME),
+                            )
+                            .children(actions),
+                    )
+                })
+        };
+        if !data.tracking {
+            return page
+                .when(!alone || data.prices, |d| {
+                    d.child(self.price_settings(t, cx).mt(px(26.)))
+                })
+                .child(
+                    self.start_tracking(t, cx)
+                        .when(!alone || data.prices, |d| d.mt(px(26.))),
+                );
+        }
+        let portfolio = data.portfolio();
+        page.child(self.investment_value(&portfolio, t))
             .children(
                 self.investing
                     .map(|error| t.caption(error).px(px(18.)).mt_3()),
@@ -369,26 +487,8 @@ impl Dashboard {
     }
 
     fn investment_value(&self, p: &Portfolio, t: Theme) -> Div {
-        feature_card(t)
-            .child(t.caption(format!("{INR_NAME} value")))
-            .child(
-                row()
-                    .flex_wrap()
-                    .gap_x_3()
-                    .child(figure(t, money(p.value), 40.))
-                    .child(
-                        div()
-                            .px_2()
-                            .py(px(3.))
-                            .rounded_full()
-                            .bg(rgb(t.ink).alpha(0.07))
-                            .text_size(px(12.))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(tint(t, p.gain()))
-                            .child(gain(p.gain(), p.paid_in)),
-                    )
-                    .child(t.caption(format!("{} paid in", money(p.paid_in)))),
-            )
+        let name = format!("{INR_NAME} value");
+        value_card(name, p.value, p.gain(), p.paid_in, "paid in", t)
             .when(p.cash < 0, |d| {
                 d.child(
                     t.caption("Purchases are higher than deposits. Add older deposits, or correct the cash below.")
@@ -399,86 +499,92 @@ impl Dashboard {
     }
 
     fn holdings(&self, p: &Portfolio, t: Theme, cx: &mut Context<Self>) -> Div {
-        let line = |id: ElementId, name: String, below: String, amount: String, note: Div| {
-            row()
-                .id(id)
-                .role(Role::Button)
-                .aria_label(name.clone())
-                .focusable()
-                .tab_stop(true)
-                .focus_visible(|r| r.bg(rgb(t.active)))
-                .h(px(60.))
-                .px(px(12.))
-                .gap_3()
-                .rounded(px(11.))
-                .cursor_pointer()
-                .hover(|r| r.bg(rgb(t.ink).alpha(0.07)))
-                .active(|r| r.opacity(0.8))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .child(div().truncate().font_weight(FontWeight::MEDIUM).child(name))
-                        .child(t.caption(below).truncate().text_size(px(12.5)).mt(px(1.))),
-                )
-                .child(
-                    div()
-                        .flex_shrink_0()
-                        .text_right()
-                        .child(div().font_weight(FontWeight::MEDIUM).child(amount))
-                        .child(note.text_size(px(12.5)).mt(px(1.))),
-                )
-        };
-        card(t)
-            .p(px(6.))
-            .pb(px(8.))
-            .child(
-                div()
-                    .px(px(12.))
-                    .pt(px(10.))
-                    .pb(px(6.))
-                    .text_size(px(16.))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child("Holdings"),
-            )
-            .children(p.holdings.iter().enumerate().map(|(i, h)| {
-                let source = if h.from_trade {
-                    "your last trade, "
-                } else {
-                    ""
-                };
-                let below = format!(
-                    "{}  ·  {}, {source}{}",
-                    units(h.units),
-                    price(h.price),
-                    day(h.priced)
-                );
-                let change = h.value - h.cost;
-                let note = t.caption(gain(change, h.cost)).text_color(tint(t, change));
-                let isin = h.isin.clone();
-                line(
-                    ("holding", i).into(),
-                    h.name.clone(),
-                    below,
-                    money(h.value),
-                    note,
-                )
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    let holdings = this.finance.investments().portfolio().holdings;
-                    if let Some(h) = holdings.iter().find(|h| h.isin == isin) {
-                        this.edit_holding(h, cx);
-                    }
-                }))
-            }))
+        holdings_card(t)
+            .children(self.holding_lines("holding", &p.holdings, t, cx))
             .child(
                 line(
                     "inr-cash".into(),
+                    self.icons.marks.category_icon("Cash", 38.),
                     "Uninvested cash".into(),
                     "Worked out from the history below".into(),
                     money(p.cash),
                     t.caption("Adjust"),
+                    t,
                 )
                 .on_click(cx.listener(|this, _, _, cx| this.correct_investment_cash(cx))),
+            )
+    }
+
+    fn holding_lines(
+        &self,
+        id: &'static str,
+        holdings: &[Holding],
+        t: Theme,
+        cx: &mut Context<Self>,
+    ) -> Vec<Stateful<Div>> {
+        let rows = holdings.iter().enumerate().map(|(i, h)| {
+            let source = if h.from_trade {
+                "your last trade, "
+            } else {
+                ""
+            };
+            let below = if h.price > 0 {
+                format!(
+                    "{}  ·  {}, {source}{}",
+                    units(h.units),
+                    price(h.price),
+                    day(h.priced)
+                )
+            } else {
+                format!("{}  ·  Click to type the price", units(h.units))
+            };
+            let change = h.value - h.cost;
+            let note = t.caption(gain(change, h.cost)).text_color(tint(t, change));
+            let isin = h.isin.clone();
+            let name = self.finance.investment_name(&h.isin);
+            line(
+                (id, i).into(),
+                self.icons.marks.company(name, t, 38.),
+                name.to_owned(),
+                below,
+                money(h.value),
+                note,
+                t,
+            )
+            .on_click(cx.listener(move |this, _, _, cx| this.edit_holding(&isin, cx)))
+        });
+        rows.collect()
+    }
+
+    /// Shares from the export of the bank that has one.
+    fn shares(&self, holdings: &[Holding], t: Theme, cx: &mut Context<Self>) -> Div {
+        let (value, cost) = totals(holdings);
+        let unclear = self.finance.unclear_shares();
+        div()
+            .child(value_card(
+                format!("{} shares", BANKS[bank()].name),
+                value,
+                value - cost,
+                cost,
+                "invested",
+                t,
+            ))
+            .child(
+                holdings_card(t)
+                    .mt_4()
+                    .children(self.holding_lines("share", holdings, t, cx))
+                    .when(!unclear.is_empty(), |d| {
+                        d.child(
+                            t.caption(format!(
+                                "Check the number of shares in {}: {}. The export has a change that Momoni cannot read.",
+                                BANKS[bank()].name,
+                                unclear.join(", ")
+                            ))
+                            .text_size(px(13.))
+                            .px(px(12.))
+                            .py(px(8.)),
+                        )
+                    }),
             )
     }
 
@@ -493,7 +599,7 @@ impl Dashboard {
                 (
                     trade.date,
                     Item::Trade(trade.id),
-                    format!("{kind} {}", data.name(&trade.isin)),
+                    format!("{kind} {}", self.finance.investment_name(&trade.isin)),
                     format!("{} at {}", units(count), price(trade.price)),
                     -trade.amount() - i128::from(trade.fee),
                 )
@@ -650,7 +756,7 @@ impl Dashboard {
                     this.confirm_investment(
                         (
                             "Delete all investment data?",
-                            "This removes every trade, deposit and price and your EODHD key from this Mac. Your bank connections stay.",
+                            "This removes every trade and deposit you added, all prices and your EODHD key from this Mac. Your bank connections and imported shares stay.",
                             "Delete all",
                         ),
                         PromptLevel::Warning,
@@ -667,59 +773,55 @@ impl Dashboard {
                 .when_some(data.message, |d, message| {
                     d.child(t.caption(message).text_size(px(13.)).px(px(70.)).pb_3())
                 })
-                .child(rule(t))
-                .child(delete),
+                .when(data.tracking, |d| d.child(rule(t)).child(delete)),
         )
     }
 
-    /// One line on Overview, apart from the cash accounts.
+    /// Lines on Overview, apart from the cash accounts.
     pub(super) fn investment_summary(&self, t: Theme, cx: &mut Context<Self>) -> Option<Div> {
         let data = self.finance.investments();
-        if !data.tracking {
+        let shares = self.finance.shares();
+        let mut lines = vec![];
+        if !shares.is_empty() {
+            let (value, cost) = totals(&shares);
+            let name = BANKS[bank()].name;
+            lines.push((
+                name,
+                name,
+                "Shares, not part of total cash",
+                value,
+                value - cost,
+                cost,
+            ));
+        }
+        if data.tracking {
+            let p = data.portfolio();
+            let below = "Investments, not part of total cash";
+            lines.push(("OTP banka", INR_NAME, below, p.value, p.gain(), p.paid_in));
+        }
+        if lines.is_empty() {
             return None;
         }
-        let p = data.portfolio();
-        let line = row()
-            .id("open-investments")
-            .role(Role::Button)
-            .aria_label("Open investments")
-            .focusable()
-            .tab_stop(true)
-            .focus_visible(|r| r.bg(rgb(t.active)))
-            .px(px(12.))
-            .py(px(10.))
-            .gap_3()
-            .rounded(px(13.))
-            .cursor_pointer()
-            .hover(|r| r.bg(rgb(t.ink).alpha(0.07)))
-            .active(|r| r.opacity(0.8))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .child(div().font_weight(FontWeight::MEDIUM).child(INR_NAME))
-                    .child(
-                        t.caption("Investments, not part of total cash")
-                            .text_size(px(12.5))
-                            .mt(px(1.)),
-                    ),
-            )
-            .child(
-                div()
-                    .text_right()
-                    .child(div().font_weight(FontWeight::MEDIUM).child(money(p.value)))
-                    .child(
-                        t.caption(gain(p.gain(), p.paid_in))
-                            .text_color(tint(t, p.gain()))
-                            .text_size(px(12.5))
-                            .mt(px(1.)),
-                    ),
-            )
-            .on_click(cx.listener(|this, _, _, cx| {
-                this.go(Page::Investments);
-                cx.notify();
-            }));
-        Some(card(t).mt_4().p(px(6.)).child(line))
+        let lines =
+            lines
+                .into_iter()
+                .enumerate()
+                .map(|(i, (bank, name, below, value, change, base))| {
+                    line(
+                        ("open-investments", i).into(),
+                        self.icons.marks.tile_size(bank, "Bank", t, 38.),
+                        name.into(),
+                        below.into(),
+                        money(value),
+                        t.caption(gain(change, base)).text_color(tint(t, change)),
+                        t,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.go(Page::Investments);
+                        cx.notify();
+                    }))
+                });
+        Some(card(t).mt_4().p(px(6.)).children(lines))
     }
 }
 

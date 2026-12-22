@@ -2,8 +2,9 @@
 use super::{AccountSnapshot, Finance, Result};
 use momoni_core::{Activity, Balance, insights::booking_date};
 use momoni_integrations::trade_republic;
+pub use momoni_integrations::trade_republic::Export;
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, HashMap, HashSet},
     path::Path,
 };
 
@@ -21,6 +22,8 @@ pub struct Imported {
     pub bank: usize,
     pub new: usize,
     pub first: bool,
+    /// It brought trades that were not saved before.
+    pub shares: bool,
 }
 
 /// Run on a worker thread.
@@ -29,7 +32,7 @@ pub fn forget_old_sign_ins() {
 }
 
 /// Run on a worker thread.
-pub fn read(path: &Path) -> Result<Vec<Activity>> {
+pub fn read(path: &Path) -> Result<Export> {
     let file = std::fs::metadata(path).map_err(|_| FAILED)?;
     if !file.is_file() || file.len() > LARGEST {
         return Err(FAILED);
@@ -56,20 +59,26 @@ fn balance(rows: &[Activity], first: bool) -> Result<i64> {
     })
 }
 
+/// A payment for shares. The part after the id is the type of the booking.
+fn needs_trade(row: &Activity) -> bool {
+    matches!(row.id.split(':').nth(1), Some("BUY" | "SELL"))
+}
+
 impl Finance {
     /// Add an export to the payments from earlier ones. Exports may overlap,
     /// because every payment has its own id. A refused one changes nothing.
-    pub fn import(&mut self, rows: Vec<Activity>) -> Result<Imported> {
-        let bank = self
-            .banks
-            .iter()
-            .position(|b| b.provider.is_none())
-            .ok_or(FAILED)?;
+    pub fn import(&mut self, export: impl Into<Export>) -> Result<Imported> {
+        let Export {
+            payments: rows,
+            trades,
+        } = export.into();
+        let bank = super::import_bank(self.banks).ok_or(FAILED)?;
         if rows.is_empty() {
             return Err(EMPTY);
         }
         let account = self.links[bank].accounts.first();
         let first = account.is_none();
+        let oldest = account.and_then(|a| a.activity.iter().map(|r| r.timestamp).min());
         let mut all: HashMap<String, Activity> = account
             .into_iter()
             .flat_map(|a| &a.activity)
@@ -79,9 +88,25 @@ impl Finance {
         if !all.is_empty() && !rows.iter().any(|row| all.contains_key(&row.id)) {
             return Err(GAP);
         }
+        let start = rows.iter().map(|row| row.timestamp).min();
         let before = all.len();
         all.extend(rows.into_iter().map(|row| (row.id.clone(), row)));
         let new = all.len() - before;
+        let mut known: HashSet<&str> = self.shares.iter().map(|s| s.id.as_str()).collect();
+        let before = known.len();
+        known.extend(trades.iter().map(|s| s.id.as_str()));
+        let shares = known.len() > before;
+        // Payments saved before Momoni read shares. Their trades are in an
+        // export that goes back further. The first shares need all of it,
+        // because some change without a payment.
+        let late = self.shares.is_empty() && !trades.is_empty() && oldest < start;
+        if late && oldest.is_some()
+            || all
+                .values()
+                .any(|row| needs_trade(row) && !known.contains(row.id.as_str()))
+        {
+            return Err(INCOMPLETE);
+        }
         let mut rows: Vec<_> = all.into_values().collect();
         rows.sort_by(|a, b| (b.timestamp, &a.id).cmp(&(a.timestamp, &b.id)));
         let balance = Balance {
@@ -93,8 +118,9 @@ impl Finance {
         let rules = self.store.rules(id, 0).map_err(|_| UNSAVED)?;
         let updated_at = self
             .store
-            .import(id, LABEL, &rows, &balance)
+            .import(id, LABEL, &rows, &trades, &balance)
             .map_err(|_| UNSAVED)?;
+        self.shares = self.store.shares(id).map_err(|_| UNSAVED)?;
         let link = &mut self.links[bank];
         if first {
             link.accounts.push(AccountSnapshot {
@@ -111,7 +137,12 @@ impl Finance {
         link.message = None;
         self.activity_revision += 1;
         self.detect_inr();
-        Ok(Imported { bank, new, first })
+        Ok(Imported {
+            bank,
+            new,
+            first,
+            shares,
+        })
     }
 }
 
@@ -120,6 +151,7 @@ mod tests {
     use super::*;
     use crate::{BANKS, ConnectionStatus};
     use chrono::NaiveDate;
+    use momoni_core::investments::{MICROS, ShareTrade, Trade};
 
     fn day(text: &str) -> NaiveDate {
         text.parse().unwrap()
@@ -167,6 +199,7 @@ mod tests {
                 bank: trade,
                 new,
                 first,
+                shares: false,
             })
         };
         let revision = f.activity_revision();
@@ -200,11 +233,109 @@ mod tests {
         assert_eq!(f.import(december()), done(3, true));
     }
 
+    fn share(id: &str, date: &str, units: i64) -> ShareTrade {
+        ShareTrade {
+            id: id.into(),
+            name: "World".into(),
+            trade: Trade {
+                id: 0,
+                isin: "IE00B4L5Y983".into(),
+                date: day(date),
+                units: units * MICROS,
+                price: 100 * MICROS,
+                fee: 100,
+            },
+            unclear: false,
+        }
+    }
+
+    #[test]
+    fn an_export_brings_shares_once_until_the_bank_is_removed() {
+        let mut payments = december();
+        payments[0].id = "1:BUY".into();
+        let export = |trades: Vec<ShareTrade>| Export {
+            payments: payments.clone(),
+            trades,
+        };
+        let bought = vec![share("1:BUY", "2026-12-22", 2)];
+        let held = |f: &Finance| f.shares().iter().map(|h| h.units / MICROS).sum::<i64>();
+        let dir = std::env::temp_dir().join(format!("momoni-shares-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut f = Finance::open(&dir).unwrap();
+        assert_eq!(f.import(export(vec![])), Err(INCOMPLETE));
+        let done = f.import(export(bought.clone())).unwrap();
+        assert!(done.shares && done.new == 3);
+        let done = f.import(export(bought.clone())).unwrap();
+        assert!(!done.shares && done.new == 0);
+        assert_eq!(held(&f), 2);
+        let h = f.shares().remove(0);
+        assert_eq!(
+            (h.name.as_str(), h.cost, h.value),
+            ("World", 20_100, 20_000)
+        );
+        assert_eq!(f.total_cents(), Some(33_900), "not part of total cash");
+
+        let mut later = bought.clone();
+        later.push(share("2:SELL", "2026-12-23", -1));
+        assert!(f.import(export(later)).unwrap().shares);
+        drop(f);
+        let mut f = Finance::open(&dir).unwrap();
+        assert_eq!(held(&f), 1);
+        assert!(f.unclear_shares().is_empty());
+        let mut split = share("3:SPLIT:shares", "2026-12-24", 0);
+        split.unclear = true;
+        let sold = share("4:SELL", "2026-12-24", -5);
+        f.import(export(vec![split])).unwrap();
+        assert_eq!(
+            (held(&f), f.unclear_shares()),
+            (1, vec!["World".to_owned()])
+        );
+        f.import(export(vec![sold])).unwrap();
+        assert_eq!(f.unclear_shares(), ["World"], "sold more than was bought");
+        drop(f);
+        f = Finance::open(&dir).unwrap();
+        f.set_assistants(true).unwrap();
+        drop(f);
+        assert!(Finance::shared(&dir).unwrap().shares.is_empty());
+        std::fs::remove_dir_all(dir).unwrap();
+
+        let mut f = Finance::default();
+        f.import(export(bought)).unwrap();
+        f.delete_investments().unwrap();
+        assert_eq!(held(&f), 2, "they belong to the bank");
+        let fund = "IE00B4L5Y983";
+        let today = day("2026-12-24");
+        f.set_instrument(fund, "Mine", Some((MICROS, today)), today)
+            .unwrap();
+        f.clear(bank("trade-republic"));
+        assert!(f.shares().is_empty());
+        assert_eq!(f.investment_name(fund), fund, "its name and price go too");
+        assert!(f.store.instruments().unwrap().is_empty());
+        assert!(f.store.shares("trade-republic").unwrap().is_empty());
+    }
+
+    #[test]
+    fn the_first_shares_need_an_export_from_the_start() {
+        let mut f = Finance::default();
+        f.import(december()).unwrap();
+        let gift = vec![share("gift:FREE_RECEIPT:shares", "2026-12-20", 1)];
+        let export = |payments| Export {
+            payments,
+            trades: gift.clone(),
+        };
+        let late = december().drain(..2).collect();
+        assert_eq!(f.import(export(late)), Err(INCOMPLETE));
+        assert!(f.shares().is_empty());
+        assert!(f.import(export(december())).unwrap().shares);
+        let late = december().drain(..2).collect();
+        assert!(f.import(export(late)).is_ok(), "later ones can be shorter");
+    }
+
     #[test]
     fn an_incomplete_export_changes_nothing() {
         let mut f = Finance::default();
         assert_eq!(f.import(vec![]), Err(EMPTY));
-        let late = december().drain(..2).collect();
+        let late: Vec<_> = december().drain(..2).collect();
         assert_eq!(f.import(late), Err(INCOMPLETE));
         assert_eq!(f.total_cents(), None);
         assert!(!f.links[bank("trade-republic")].linked());
@@ -288,8 +419,15 @@ mod tests {
         let mut f = Finance::open(&path("MOMONI_COPY")).unwrap();
         println!("before {:?}", f.total_cents());
         let first = f.import(rows.clone()).unwrap();
-        assert_eq!(first.new, rows.len());
-        assert_eq!(f.import(rows).unwrap().new, 0);
+        println!("{first:?}, {} payments", rows.payments.len());
+        assert!(first.shares);
+        let again = f.import(rows).unwrap();
+        assert!(again.new == 0 && !again.shares);
+        for h in f.shares() {
+            let known = momoni_core::investments::parse_isin(&h.isin).is_some();
+            println!("{} {} {} {} {known}", h.name, h.units, h.cost, h.value);
+        }
+        assert!(f.unclear_shares().is_empty());
         println!("after {:?}", f.total_cents());
         println!("{:?}", f.links[first.bank].accounts[0].balance);
         for e in f.entries().iter().filter(|e| e.bank == first.bank) {

@@ -550,10 +550,7 @@ impl Dashboard {
                     let green = if t.light() { 0x19744e } else { 0x79c6a1 };
                     list_row(("recent", i), t)
                         .h(px(58.))
-                        .child(match item.route {
-                            Some((from, to)) => self.icons.marks.route(from, to, t, t.rail),
-                            None => self.icons.marks.tile(&item.name, &item.category, t),
-                        })
+                        .child(self.icons.marks.payment(item, t, t.rail))
                         .child(labels(
                             t,
                             item.label.clone(),

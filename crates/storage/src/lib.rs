@@ -2,7 +2,7 @@
 mod investments;
 #[cfg(target_os = "macos")]
 pub mod keychain;
-use momoni_core::{Activity, Balance};
+use momoni_core::{Activity, Balance, investments::ShareTrade};
 pub use rusqlite::Error;
 use rusqlite::{Connection, OpenFlags, OptionalExtension, Result, params};
 
@@ -21,6 +21,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/012_remove_statements.sql"),
     include_str!("../migrations/013_statements.sql"),
     include_str!("../migrations/014_imports.sql"),
+    include_str!("../migrations/015_imported_trades.sql"),
 ];
 
 pub struct Store(Connection);
@@ -224,12 +225,13 @@ impl Store {
     }
 
     /// Save what an export brought: the only account of this bank, its complete
-    /// payments and its balance. All of it or nothing.
+    /// payments, its new trades and its balance. All of it or nothing.
     pub fn import(
         &mut self,
         bank: &str,
         label: &str,
         rows: &[Activity],
+        trades: &[ShareTrade],
         balance: &Balance,
     ) -> Result<i64> {
         let tx = self.0.transaction()?;
@@ -238,6 +240,7 @@ impl Store {
             params![bank, label],
         )?;
         replace(&tx, bank, 0, rows)?;
+        investments::save_shares(&tx, bank, trades)?;
         let at = record(&tx, bank, 0, balance)?;
         tx.commit()?;
         Ok(at)
@@ -294,6 +297,15 @@ impl Store {
             [bank],
         )?;
         tx.execute("DELETE FROM activity WHERE integration_id = ?", [bank])?;
+        // Names and prices of these shares, unless the INR has them too.
+        tx.execute(
+            "DELETE FROM instruments WHERE isin IN (SELECT isin FROM imported_trades WHERE integration_id = ?) AND isin NOT IN (SELECT isin FROM investment_trades)",
+            [bank],
+        )?;
+        tx.execute(
+            "DELETE FROM imported_trades WHERE integration_id = ?",
+            [bank],
+        )?;
         tx.execute("DELETE FROM selections WHERE integration_id = ?", [bank])?;
         tx.execute("DELETE FROM bank_checks WHERE integration_id = ?", [bank])?;
         tx.execute(
@@ -516,14 +528,54 @@ fn an_import_saves_everything_or_nothing() -> Result<()> {
         cents,
         kind: "Calculated".into(),
     };
+    let shares = [ShareTrade {
+        id: "buy".into(),
+        name: "World".into(),
+        trade: momoni_core::investments::Trade {
+            id: 0,
+            isin: "IE00B4L5Y983".into(),
+            date: "2026-02-03".parse().unwrap(),
+            units: 1_500_000,
+            price: 84_255_000,
+            fee: 25,
+        },
+        unclear: false,
+    }];
     let twice = [row("a", 5), row("a", 5)];
-    assert!(store.import("tr", "Cash", &twice, &balance(10)).is_err());
+    assert!(
+        store
+            .import("tr", "Cash", &twice, &shares, &balance(10))
+            .is_err()
+    );
     assert!(store.selections("tr")?.is_empty() && store.activity("tr", 0)?.is_empty());
     assert_eq!(store.latest("tr", 0)?, None);
+    assert!(store.shares("tr")?.is_empty());
 
-    store.import("tr", "Cash", &[row("a", 5)], &balance(5))?;
+    store.import("tr", "Cash", &[row("a", 5)], &shares, &balance(5))?;
+    assert_eq!(store.shares("tr")?.len(), 1);
     store.set_hidden("tr", &[true])?;
-    store.import("tr", "Cash", &[row("a", 5), row("b", -2)], &balance(3))?;
+    let more = [
+        ShareTrade {
+            name: "Renamed".into(),
+            ..shares[0].clone()
+        },
+        ShareTrade {
+            id: "other".into(),
+            unclear: true,
+            ..shares[0].clone()
+        },
+    ];
+    store.import(
+        "tr",
+        "Cash",
+        &[row("a", 5), row("b", -2)],
+        &more,
+        &balance(3),
+    )?;
+    let saved = store.shares("tr")?;
+    let names: Vec<_> = saved.iter().map(|s| (s.name.as_str(), s.unclear)).collect();
+    assert_eq!(names, [("Renamed", false), ("World", true)]);
+    assert_eq!(saved[0].trade.units, 1_500_000);
     assert_eq!(store.selections("tr")?, [("Cash".into(), true)]);
     assert_eq!(store.activity("tr", 0)?.len(), 2);
     assert_eq!(store.latest("tr", 0)?, Some(balance(3)));

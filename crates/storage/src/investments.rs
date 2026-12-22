@@ -1,7 +1,8 @@
-//! Trades, cash and prices of the OTP INR. Nothing here belongs to a bank.
+//! Trades, cash and prices of the OTP INR, which belong to no bank, and shares
+//! from an export, which do.
 use super::Store;
-use momoni_core::investments::{Cash, CashKind, Instrument, Trade};
-use rusqlite::{Result, Row, params, types::Type};
+use momoni_core::investments::{Cash, CashKind, Instrument, ShareTrade, Trade};
+use rusqlite::{Connection, Result, Row, params, types::Type};
 use std::collections::BTreeMap;
 
 /// A damaged row is an error. Leaving it out would quietly change the totals.
@@ -12,7 +13,42 @@ fn read<T>(row: &Row<'_>, column: usize, parse: impl Fn(&str) -> Option<T>) -> R
     })
 }
 
+/// Adds to earlier exports. The newest one is right about a trade. A replaced
+/// row gets a new rowid, so trades of one day keep the order of the export.
+pub(crate) fn save_shares(db: &Connection, bank: &str, rows: &[ShareTrade]) -> Result<()> {
+    for row in rows {
+        let t = &row.trade;
+        db.execute(
+            "INSERT OR REPLACE INTO imported_trades(integration_id,id,name,isin,traded_on,units,price,fee_cents,unclear) VALUES (?,?,?,?,?,?,?,?,?)",
+            params![bank, row.id, row.name, t.isin, t.date.to_string(), t.units, t.price, t.fee, row.unclear],
+        )?;
+    }
+    Ok(())
+}
+
 impl Store {
+    pub fn shares(&self, bank: &str) -> Result<Vec<ShareTrade>> {
+        let mut q = self.0.prepare(
+            "SELECT id,name,rowid,isin,traded_on,units,price,fee_cents,unclear FROM imported_trades WHERE integration_id=? ORDER BY traded_on,rowid",
+        )?;
+        q.query_map([bank], |r| {
+            Ok(ShareTrade {
+                id: r.get(0)?,
+                name: r.get(1)?,
+                trade: Trade {
+                    id: r.get(2)?,
+                    isin: r.get(3)?,
+                    date: read(r, 4, |s| s.parse().ok())?,
+                    units: r.get(5)?,
+                    price: r.get(6)?,
+                    fee: r.get(7)?,
+                },
+                unclear: r.get(8)?,
+            })
+        })?
+        .collect()
+    }
+
     pub fn trades(&self) -> Result<Vec<Trade>> {
         let mut q = self.0.prepare(
             "SELECT id,isin,traded_on,units,price,fee_cents FROM investment_trades ORDER BY id",
@@ -237,7 +273,7 @@ fn investments_survive_a_bank_disconnect_and_removed_deposits_stay_removed() -> 
 
 #[test]
 fn files_from_before_investments_upgrade_and_keep_their_data() -> Result<()> {
-    for from in [8, 9, 12, 13] {
+    for from in [8, 9, 12, 13, 14] {
         let dir =
             std::env::temp_dir().join(format!("momoni-upgrade-{from}-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -267,8 +303,12 @@ fn files_from_before_investments_upgrade_and_keep_their_data() -> Result<()> {
             assert_eq!(version as usize, crate::MIGRATIONS.len());
             assert!(store.setting("assistants")?);
             assert_eq!(store.latest("otp", 0)?.unwrap().cents, 4200);
-            assert!(store.selections("trade-republic")?.is_empty());
-            assert_eq!(store.latest("trade-republic", 0)?, None);
+            // From version 14 on it comes from an import and stays.
+            let kept = store.latest("trade-republic", 0)?.map(|b| b.cents);
+            assert_eq!(kept, (from >= 14).then_some(77));
+            let accounts = store.selections("trade-republic")?.len();
+            assert_eq!(accounts, usize::from(from >= 14));
+            assert!(store.shares("trade-republic")?.is_empty());
             assert!(store.trades()?.is_empty() && store.investment_cash()?.is_empty());
             assert!(store.instruments()?.is_empty());
         }

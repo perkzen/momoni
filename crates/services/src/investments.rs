@@ -1,14 +1,16 @@
 //! The owner's OTP INR. OTP shares no INR data, so deposits come from bank
 //! activity, trades are typed in and prices come from a service or the owner.
+//! Shares from an export are kept apart from it and only use the same prices.
 //! Nothing here counts as cash, and assistants do not see it.
 use super::{Finance, Result};
 use chrono::NaiveDate;
 use momoni_core::investments::{
-    Cash, CashKind, INR_ACCOUNT, Instrument, Portfolio, Trade, consistent, portfolio,
+    Cash, CashKind, Holding, INR_ACCOUNT, Instrument, Portfolio, Trade, consistent,
+    consistent_within, parse_isin, portfolio,
 };
 use momoni_integrations::eodhd::{self, Quote};
 use momoni_storage::Store;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 const TRACKING: &str = "investments";
 const PRICES: &str = "investment_prices";
@@ -40,6 +42,14 @@ impl Investments {
             instruments: store.instruments()?,
             ..Self::default()
         })
+    }
+
+    /// After storage removed the ones that belonged to a bank.
+    pub(super) fn reload_instruments(&mut self, store: &Store) {
+        match store.instruments() {
+            Ok(instruments) => self.instruments = instruments,
+            Err(_) => self.message = Some("Could not read the saved prices."),
+        }
     }
 
     pub fn portfolio(&self) -> Portfolio {
@@ -114,9 +124,61 @@ pub(super) fn is_inr(row: &momoni_core::Activity) -> bool {
     row.counterparty.as_deref() == Some(INR_ACCOUNT)
 }
 
+/// Nothing is left after a sale. An export has more decimals than Momoni keeps,
+/// so every trade can leave a millionth behind.
+fn sold_out(trades: &[Trade]) -> bool {
+    let left: i128 = trades.iter().map(|t| i128::from(t.units)).sum();
+    trades.iter().any(|t| t.units < 0) && left.unsigned_abs() <= trades.len() as u128
+}
+
 impl Finance {
     pub fn investments(&self) -> &Investments {
         &self.investments
+    }
+
+    /// Shares from the export, at their last known price.
+    pub fn shares(&self) -> Vec<Holding> {
+        let trades: Vec<_> = self.shares.iter().map(|s| s.trade.clone()).collect();
+        let mut held = portfolio(&trades, &[], &self.investments.instruments).holdings;
+        held.retain(|holding| !sold_out(&self.trades_of(&holding.isin)));
+        for holding in &mut held {
+            holding.name = self.investment_name(&holding.isin).to_owned();
+        }
+        held
+    }
+
+    fn trades_of(&self, isin: &str) -> Vec<Trade> {
+        let rows = self.shares.iter().filter(|s| s.trade.isin == isin);
+        rows.map(|s| s.trade.clone()).collect()
+    }
+
+    /// Names whose number of shares can be wrong, because the export has a
+    /// change that Momoni cannot read.
+    pub fn unclear_shares(&self) -> Vec<String> {
+        let isins: BTreeSet<&str> = self.shares.iter().map(|s| s.trade.isin.as_str()).collect();
+        isins
+            .into_iter()
+            .filter(|isin| {
+                let mut rows = self.shares.iter().filter(|s| s.trade.isin == **isin);
+                let trades = self.trades_of(isin);
+                !sold_out(&trades)
+                    && (rows.any(|s| s.unclear) || !consistent_within(&trades, trades.len()))
+            })
+            .map(|isin| self.investment_name(isin).to_owned())
+            .collect()
+    }
+
+    /// The name the owner chose, else the one in the export, else the ISIN.
+    pub fn investment_name<'a>(&'a self, isin: &'a str) -> &'a str {
+        let name = self.investments.name(isin);
+        if name != isin {
+            return name;
+        }
+        let rows = self.shares.iter().rev();
+        rows.filter(|s| s.trade.isin == isin)
+            .map(|s| s.name.as_str())
+            .find(|name| !name.is_empty())
+            .unwrap_or(isin)
     }
 
     /// Booked payments to and from the INR in the saved bank activity. The key
@@ -300,7 +362,7 @@ impl Finance {
     /// a day and a free plan allows few requests.
     pub fn scheduled_prices(&mut self, today: NaiveDate) -> Option<PriceJob> {
         let i = &self.investments;
-        if !i.tracking || !i.prices || i.busy || i.paused == Some(today) {
+        if !i.prices || i.busy || i.paused == Some(today) {
             return None;
         }
         let isins: Vec<_> = self
@@ -317,7 +379,7 @@ impl Finance {
     /// Ask for every price now.
     pub fn refresh_prices(&mut self) -> Option<PriceJob> {
         let i = &self.investments;
-        if !i.tracking || !i.prices || i.busy {
+        if !i.prices || i.busy {
             return None;
         }
         let isins = self.held();
@@ -326,7 +388,7 @@ impl Finance {
 
     /// Try a pasted key. It is saved in Keychain unless the service refuses it.
     pub fn connect_prices(&mut self, text: &str) -> Option<PriceJob> {
-        if self.investments.busy || !self.investments.tracking {
+        if self.investments.busy || !(self.investments.tracking || !self.shares.is_empty()) {
             return None;
         }
         match price_key(text) {
@@ -342,8 +404,20 @@ impl Finance {
     }
 
     fn held(&self) -> Vec<String> {
-        let holdings = self.investments.portfolio().holdings;
-        holdings.into_iter().map(|h| h.isin).collect()
+        let mut isins = BTreeSet::new();
+        if self.investments.tracking {
+            isins.extend(
+                self.investments
+                    .portfolio()
+                    .holdings
+                    .into_iter()
+                    .map(|h| h.isin),
+            );
+        }
+        // Crypto has no ISIN, so the service could answer with something else.
+        let shares = self.shares().into_iter().map(|h| h.isin);
+        isins.extend(shares.filter(|isin| parse_isin(isin).is_some()));
+        isins.into_iter().collect()
     }
 
     fn price_job(&mut self, isins: Vec<String>, key: Option<String>) -> PriceJob {
@@ -366,16 +440,22 @@ impl Finance {
                 Err(_) => self.investments.message = Some(SAVE),
             }
         }
+        // Something can be sold or removed while the service answers.
+        let held = self.held();
         for (isin, quote) in done.found {
+            if !held.contains(&isin) {
+                continue;
+            }
             if quote.is_none() {
                 self.investments.message.get_or_insert(
                     "EODHD has no EUR price for some investments. Click one to type it in.",
                 );
             }
+            let named = self.investment_name(&isin) != isin;
             let saved = self.update_instrument(&isin, |known| {
                 known.checked = Some(today);
                 let Some(quote) = quote else { return };
-                if known.name.is_empty() {
+                if !named {
                     known.name = quote.name;
                 }
                 if known.price.is_none_or(|(_, date)| date <= quote.date) {
@@ -412,7 +492,10 @@ impl Finance {
 mod tests {
     use super::super::{AccountSnapshot, BANKS};
     use super::*;
-    use momoni_core::{Activity, Balance, investments::MICROS};
+    use momoni_core::{
+        Activity, Balance,
+        investments::{MICROS, ShareTrade},
+    };
     const FUND: &str = "IE00B4L5Y983";
     const OTHER: &str = "US0378331005";
 
@@ -653,6 +736,76 @@ mod tests {
         f.forget_price_key().unwrap();
         assert!(f.refresh_prices().is_none());
         assert_eq!(price(&f, FUND), 11);
+    }
+
+    #[test]
+    fn shares_from_an_export_get_prices_without_an_inr() {
+        let now = today();
+        let mut f = Finance::default();
+        let key = "65f0a1b2c3d4e5.12345678";
+        assert!(f.connect_prices(key).is_none(), "nothing to price");
+        let share = |id: &str, isin: &str| ShareTrade {
+            id: id.into(),
+            name: "From the export".into(),
+            trade: trade(isin, "2026-03-02", 1, 10),
+            unclear: false,
+        };
+        f.shares = vec![share("a", FUND), share("b", "BTC")];
+        let job = f.connect_prices(key).unwrap();
+        assert_eq!(job.isins, [FUND], "only ISINs are sent");
+        let quote = Quote {
+            name: "Service".into(),
+            price: 11 * MICROS,
+            date: day("2026-03-30"),
+        };
+        let done = PriceCompletion {
+            found: vec![(FUND.into(), Some(quote))],
+            result: Ok(()),
+            saved: true,
+        };
+        f.finish_prices(done, now);
+        let shares = f.shares();
+        assert_eq!((shares[0].isin.as_str(), shares[0].value), (FUND, 1_100));
+        assert!(!shares[0].from_trade && shares[1].from_trade);
+        assert_eq!(f.investment_name(FUND), "From the export");
+        assert!(f.scheduled_prices(now).is_none(), "asked today");
+        assert!(f.refresh_prices().is_some());
+        f.investments.busy = false;
+        f.set_instrument(FUND, "Mine", None, now).unwrap();
+        assert_eq!(f.shares()[0].name, "Mine");
+        assert!(f.investments.portfolio().holdings.is_empty());
+    }
+
+    #[test]
+    fn a_sold_share_leaves_no_rest_and_no_warning() {
+        let mut f = Finance::default();
+        let share = |id: &str, units: i64, unclear: bool| ShareTrade {
+            id: id.into(),
+            name: "World".into(),
+            trade: Trade {
+                units,
+                ..trade(FUND, "2026-03-02", 1, 10)
+            },
+            unclear,
+        };
+        let split = share("split", 0, true);
+        // A third three times is one millionth short of the sale.
+        let bought = ["a", "b", "c"].map(|id| share(id, 333_333, false));
+        f.shares = [&bought[..], &[split]].concat();
+        assert_eq!((f.shares().len(), f.unclear_shares().len()), (1, 1));
+        for sold in [-1_000_000, -999_998] {
+            let sale = share("sale", sold, false);
+            f.shares = [&bought[..], &[sale]].concat();
+            assert!(f.shares().is_empty() && f.unclear_shares().is_empty());
+        }
+        f.shares.push(share("again", 5_000_000, false));
+        assert_eq!((f.shares().len(), f.unclear_shares().len()), (1, 0));
+        f.shares.truncate(3);
+        f.shares.push(share("too many", -2_000_000, false));
+        assert_eq!(f.unclear_shares(), ["World"]);
+        // Far less than a cent, but never sold.
+        f.shares = vec![share("tiny", 1, false)];
+        assert_eq!(f.shares().len(), 1);
     }
 
     #[test]

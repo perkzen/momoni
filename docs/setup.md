@@ -52,8 +52,8 @@ Trade Republic has no connection that works for every account, so Momoni reads t
 2. Send the file to your Mac and drop it anywhere on the Momoni window. You can also choose **Import** next to Trade Republic in Settings → Integrations.
 3. To update later, export again and drop the new file. Exports may overlap, because each payment has its own ID and counts once.
 
-The export has no balance, so Momoni adds up all payments and labels the result **Calculated**. Compare it with your cash in the Trade Republic app after the first import. Choose all transactions, because an export that starts later gives a balance that is too low or too high. Momoni refuses a first export when the account would be overdrawn, and a later one that shares no payment with those already imported. A refused file changes nothing.
+The export has no balance, so Momoni adds up all payments and labels the result **Calculated**. Compare it with your cash in the Trade Republic app after the first import. Choose all transactions, because an export that starts later gives a balance that is too low or too high. Momoni refuses a first export when the account would be overdrawn, and a later one that shares no payment with those already imported or misses older purchases. A refused file changes nothing.
 
-Card payments, transfers and interest appear in Transactions and Spending. Buying and selling investments counts as a transfer, not as spending. Holdings are not imported.
+Card payments, transfers and interest appear in Transactions and Spending. Buying and selling investments counts as a transfer, not as spending. The shares themselves appear in Investments, worked out from the purchases and sales in the export. [How it works](guide.md#trade-republic-shares).
 
-Momoni reads the file on your Mac and does not keep a copy. The payments are saved in the same local database as the rest. **Remove** in the **•••** menu deletes them.
+Momoni reads the file on your Mac and does not keep a copy. The payments and trades are saved in the same local database as the rest. **Remove** in the **•••** menu deletes them.

@@ -249,7 +249,7 @@ impl Dashboard {
                 ),
             )
         } else {
-            ("Remove", "This removes its payments and balance history from this Mac. You can import the export again.".into())
+            ("Remove", "This removes its payments, shares and balance history from this Mac. You can import the export again.".into())
         };
         let answer = window.prompt(
             PromptLevel::Warning,

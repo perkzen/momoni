@@ -77,6 +77,18 @@ impl Trade {
     }
 }
 
+/// A change in shares from a bank's export.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ShareTrade {
+    /// Stays the same in every export.
+    pub id: String,
+    pub name: String,
+    /// `isin` is what the export calls the symbol. Crypto has a short code.
+    pub trade: Trade,
+    /// The export does not say everything that the holding depends on.
+    pub unclear: bool,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Instrument {
     pub name: String,
@@ -128,11 +140,16 @@ fn ordered(trades: &[Trade]) -> Vec<&Trade> {
 
 /// No investment is ever sold before it is bought.
 pub fn consistent(trades: &[Trade]) -> bool {
+    consistent_within(trades, 0)
+}
+
+/// The same for units that were rounded and can be off by `slack` millionths.
+pub fn consistent_within(trades: &[Trade], slack: usize) -> bool {
     let mut held: BTreeMap<&str, i128> = BTreeMap::new();
     ordered(trades).into_iter().all(|t| {
         let units = held.entry(&t.isin).or_default();
         *units += i128::from(t.units);
-        *units >= 0
+        *units >= -(slack as i128)
     })
 }
 
@@ -168,7 +185,10 @@ pub fn portfolio(
             entry.cost += entry.cost * i128::from(t.units) / i128::from(entry.units);
         }
         entry.units += t.units;
-        entry.last = (t.price, t.date);
+        // An export can miss a price. That is not a new one.
+        if t.price > 0 {
+            entry.last = (t.price, t.date);
+        }
     }
     for (isin, entry) in open.into_iter().filter(|(_, e)| e.units > 0) {
         let known = instruments.get(isin);
@@ -321,6 +341,21 @@ mod tests {
         );
         assert_eq!(p.holdings[0].name, "World");
         assert!(!p.holdings[0].from_trade);
+    }
+
+    #[test]
+    fn a_trade_without_a_price_keeps_the_last_one() {
+        let buy = trade(1, "2026-01-10", "1", "100", 0);
+        let more = Trade {
+            id: 2,
+            date: day("2026-01-11"),
+            price: 0,
+            ..buy.clone()
+        };
+        let p = portfolio(&[buy, more], &[], &BTreeMap::new());
+        let h = &p.holdings[0];
+        assert_eq!((h.units, h.value, h.cost), (2 * MICROS, 20_000, 10_000));
+        assert_eq!(h.priced, day("2026-01-10"));
     }
 
     #[test]

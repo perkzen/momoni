@@ -1,4 +1,4 @@
-use super::{components::row, theme::Theme};
+use super::{components::row, insights::Transaction, theme::Theme};
 use gpui::{prelude::*, *};
 use momoni_core::{insights::CATEGORIES, merchant};
 use std::{collections::HashMap, sync::Arc};
@@ -15,12 +15,31 @@ fn tile_shape() -> Div {
         .border_1()
 }
 
+fn blank(size: f32) -> Div {
+    row()
+        .size(px(size))
+        .flex_shrink_0()
+        .justify_center()
+        .rounded(px(12. * size / 40.))
+        .overflow_hidden()
+}
+
 fn vertical(top: Rgba, bottom: Rgba) -> Background {
     linear_gradient(
         180.,
         linear_color_stop(top, 0.),
         linear_color_stop(bottom, 1.),
     )
+}
+
+/// Whose logo a payment gets.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Mark {
+    Payee,
+    /// The company or fund in the title.
+    Shares,
+    /// The bank itself pays interest and rewards.
+    Bank(&'static str),
 }
 
 #[derive(Default)]
@@ -71,6 +90,9 @@ impl Marks {
         logo!("posta", 0xffd500, 33.);
         logo!("patricks", 0x103f31, 31.);
         logo!("apple", 0xffffff, 24.);
+        logo!("anthropic", 0xf0eee6, 24.);
+        logo!("nvidia", 0xffffff, 30.);
+        logo!("tsmc", 0xffffff, 36.);
         logo!("openai", 0xffffff, 25.);
         logo!("netflix", 0x080808, 26.);
         logo!("spotify", 0x101010, 31.);
@@ -111,6 +133,7 @@ impl Marks {
             };
         }
         pngs!(
+            "disney",
             "springer",
             "loccitane",
             "billa",
@@ -333,7 +356,7 @@ impl Marks {
     }
 
     // Keep the transaction logo column aligned even for an unboxed symbol.
-    fn category_icon(&self, name: &str, size: f32) -> Div {
+    pub(super) fn category_icon(&self, name: &str, size: f32) -> Div {
         row()
             .size(px(size))
             .flex_shrink_0()
@@ -397,75 +420,92 @@ impl Marks {
             .child(front.rounded(px(10.)).child(mark(to, 26.)))
     }
 
-    pub(super) fn tile(&self, title: &str, category: &str, t: Theme) -> Div {
-        self.tile_size(title, category, t, 40.)
+    /// The icon of a payment. `surface` is the colour behind it.
+    pub(super) fn payment(&self, e: &Transaction, t: Theme, surface: u32) -> Div {
+        match (e.route, e.mark) {
+            (Some((from, to)), _) => self.route(from, to, t, surface),
+            (None, Mark::Shares) => self.company(&e.label, t, 40.),
+            (None, Mark::Bank(name)) => self.tile_size(name, "Bank", t, 40.),
+            (None, Mark::Payee) => self.tile_size(&e.name, &e.category, t, 40.),
+        }
     }
 
-    pub(super) fn tile_size(&self, title: &str, category: &str, t: Theme, size: f32) -> Div {
+    /// A company or a fund. Without a logo it gets its initials.
+    pub(super) fn company(&self, name: &str, t: Theme, size: f32) -> Div {
+        merchant::company(name)
+            .and_then(|logo| self.logo(logo, size))
+            .or_else(|| self.initials(name, "Other", t, size))
+            .unwrap_or_else(|| self.category_icon("Transfer", size))
+    }
+
+    fn logo(&self, logo: &str, size: f32) -> Option<Div> {
         let scale = size / 40.;
         // GPUI clips child overflow to a rectangle. Round full-bleed images directly.
         let radius = px(12. * scale);
-        let tile = row()
-            .size(px(size))
-            .flex_shrink_0()
-            .justify_center()
-            .rounded(radius)
-            .overflow_hidden();
-        if let Some(m) = merchant::identify(title) {
-            if let Some(src) = self.pngs.get(m.logo) {
-                if m.logo == "grok" {
-                    return tile
-                        .bg(rgb(0x040404))
-                        .child(img(src.clone()).size(px(36. * scale)));
-                }
-                if m.logo == "buns" {
-                    return tile
-                        .bg(rgb(0x161719))
-                        .child(img(src.clone()).w(px(36. * scale)).h(px(33.5 * scale)));
-                }
-                if m.logo == "lush" {
-                    return tile
-                        .bg(rgb(0x080808))
-                        .child(img(src.clone()).w(px(32. * scale)).h(px(8.5 * scale)));
-                }
-                // Matching the image edges avoids a white halo under the antialiased corners.
-                let bg = match m.logo {
-                    "bagsandmore" | "smashljubljana" => 0x000000,
-                    "booking" => 0x003b95,
-                    _ => 0xffffff,
-                };
-                return tile
-                    .bg(rgb(bg))
-                    .child(img(src.clone()).size(px(size)).rounded(radius));
+        let tile = blank(size);
+        if let Some(src) = self.pngs.get(logo) {
+            // Smaller than the tile, on the colour of the artwork.
+            let inset = match logo {
+                "grok" => Some((0x040404, 36., 36.)),
+                "buns" => Some((0x161719, 36., 33.5)),
+                "lush" => Some((0x080808, 32., 8.5)),
+                _ => None,
+            };
+            if let Some((bg, w, h)) = inset {
+                let image = img(src.clone()).w(px(w * scale)).h(px(h * scale));
+                return Some(tile.bg(rgb(bg)).child(image));
             }
-            if let Some((src, bg, edge)) = self.logos.get(m.logo) {
-                return tile.bg(rgb(*bg)).child(
-                    img(src.clone())
-                        .size(px(*edge * scale))
-                        .when(*edge == 40., |image| image.rounded(radius)),
-                );
-            }
+            // Matching the image edges avoids a white halo under the antialiased corners.
+            let bg = match logo {
+                "bagsandmore" | "smashljubljana" => 0x000000,
+                "booking" => 0x003b95,
+                "disney" => 0xfaf9f6,
+                _ => 0xffffff,
+            };
+            return Some(
+                tile.bg(rgb(bg))
+                    .child(img(src.clone()).size(px(size)).rounded(radius)),
+            );
+        }
+        let (src, bg, edge) = self.logos.get(logo)?;
+        Some(
+            tile.bg(rgb(*bg)).child(
+                img(src.clone())
+                    .size(px(*edge * scale))
+                    .when(*edge == 40., |image| image.rounded(radius)),
+            ),
+        )
+    }
+
+    fn initials(&self, title: &str, category: &str, t: Theme, size: f32) -> Option<Div> {
+        let initials: String = title
+            .split_whitespace()
+            .filter_map(|s| s.chars().next())
+            .filter(|c| c.is_alphabetic())
+            .take(2)
+            .flat_map(char::to_uppercase)
+            .collect();
+        (!initials.is_empty()).then(|| {
+            blank(size)
+                .bg(rgb(t.category(category)).alpha(0.18))
+                .text_size(px(14. * size / 40.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(rgb(t.ink))
+                .child(initials)
+        })
+    }
+
+    pub(super) fn tile_size(&self, title: &str, category: &str, t: Theme, size: f32) -> Div {
+        if let Some(tile) = merchant::identify(title).and_then(|m| self.logo(m.logo, size)) {
+            return tile;
         }
         if title == "ATM withdrawal" {
             return self.category_icon("ATM", size);
         }
-        if matches!(category, "Other" | "People") && !matches!(title, "Debit" | "Credit") {
-            let initials: String = title
-                .split_whitespace()
-                .filter_map(|s| s.chars().next())
-                .filter(|c| c.is_alphabetic())
-                .take(2)
-                .flat_map(char::to_uppercase)
-                .collect();
-            if !initials.is_empty() {
-                return tile
-                    .bg(rgb(t.category(category)).alpha(0.18))
-                    .text_size(px(14. * scale))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(rgb(t.ink))
-                    .child(initials);
-            }
-        }
-        self.category_icon(category, size)
+        let named = matches!(category, "Other" | "People") && !matches!(title, "Debit" | "Credit");
+        named
+            .then(|| self.initials(title, category, t, size))
+            .flatten()
+            .unwrap_or_else(|| self.category_icon(category, size))
     }
 }

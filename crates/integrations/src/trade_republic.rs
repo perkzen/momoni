@@ -3,14 +3,33 @@
 use crate::Result;
 use crate::enable_banking::{iban_bank, iban_hash};
 use chrono::NaiveDate;
-use momoni_core::Activity;
+use momoni_core::{
+    Activity,
+    investments::{MICROS, ShareTrade, Trade, worth},
+};
 use serde::Deserialize;
 use serde_json::json;
 use std::collections::HashMap;
 
+/// What an export says about cash, newest first, and shares, oldest first.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Export {
+    pub payments: Vec<Activity>,
+    pub trades: Vec<ShareTrade>,
+}
+impl From<Vec<Activity>> for Export {
+    fn from(payments: Vec<Activity>) -> Self {
+        Self {
+            payments,
+            trades: vec![],
+        }
+    }
+}
+
 /// Columns can be added or move without breaking this. A missing one stops it.
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 struct Booking {
+    datetime: String,
     date: NaiveDate,
     account_type: String,
     category: String,
@@ -18,6 +37,8 @@ struct Booking {
     kind: String,
     name: String,
     symbol: String,
+    shares: String,
+    price: String,
     amount: String,
     fee: String,
     tax: String,
@@ -34,13 +55,16 @@ const LINE: &str = "The export has a line that Momoni cannot read.";
 const CURRENCY: &str = "The export has another currency than EUR.";
 const AMOUNT: &str = "The export has an amount that Momoni cannot read.";
 const CATEGORY: &str = "The export has a category that Momoni does not know yet.";
-const NEEDED: [&str; 15] = [
+const NEEDED: [&str; 18] = [
+    "datetime",
     "date",
     "account_type",
     "category",
     "type",
     "name",
     "symbol",
+    "shares",
+    "price",
     "amount",
     "fee",
     "tax",
@@ -74,6 +98,78 @@ fn cents(row: &Booking) -> Result<i64> {
     let sum = micros(&row.amount)? + micros(&row.fee)? + micros(&row.tax)?;
     let half = if sum < 0 { -5_000 } else { 5_000 };
     i64::try_from((sum + half) / 10_000).map_err(|_| AMOUNT)
+}
+
+/// Shares and prices have more decimals than Momoni keeps. The sign is dropped,
+/// because the type of a trade says its direction.
+fn rounded(text: &str) -> Result<i64> {
+    let value = match text.split_once('.') {
+        Some((whole, part)) if part.len() > 6 && part.bytes().all(|c| c.is_ascii_digit()) => {
+            let kept = micros(&format!("{whole}.{}", &part[..6]))?;
+            kept.abs() + i128::from(part.as_bytes()[6] >= b'5')
+        }
+        _ => micros(text)?.abs(),
+    };
+    i64::try_from(value).map_err(|_| AMOUNT)
+}
+
+fn has(kind: &str, part: &str) -> bool {
+    kind.split('_').any(|word| word == part)
+}
+
+/// What a booking changed in the shares held, if anything. Numbers that Momoni
+/// cannot read make it unclear. They never stop the payments.
+fn share_trade(row: &Booking, id: &str) -> Option<ShareTrade> {
+    // A bond that ends, or a product that is closed, pays out what was held.
+    let ended = has(&row.kind, "MATURITY") || has(&row.kind, "LIQUIDATION");
+    // A dividend names its shares too, but does not change them.
+    if row.category == "CASH" && !ended {
+        return None;
+    }
+    let direction = match row.kind.as_str() {
+        "BUY" | "FREE_RECEIPT" => 1,
+        "SELL" => -1,
+        _ if row.category == "CASH" => -1,
+        // A split or a transfer. The export does not say which way it goes.
+        _ => 0,
+    };
+    let read = rounded(&row.shares);
+    let units = read.unwrap_or(0);
+    let moves_cash = matches!(row.category.as_str(), "TRADING" | "CASH");
+    if read == Ok(0) && (direction == 0 || !moves_cash) {
+        return None;
+    }
+    let euro = matches!(row.currency.as_str(), "" | "EUR");
+    let number = |text| rounded(text).ok().filter(|_| euro).unwrap_or(0);
+    let amount = number(&row.amount);
+    let mut price = number(&row.price);
+    if units > 0 && amount > 0 {
+        // Some prices are not for one unit, as with bonds. The amount decides.
+        let cents = i128::from(amount) / 10_000;
+        if (worth(units, price) - cents).abs() > cents / 100 + 1 {
+            let each = i128::from(amount) * i128::from(MICROS) / i128::from(units);
+            price = i64::try_from(each).unwrap_or(0);
+        }
+    }
+    let charges = micros(&row.fee).unwrap_or(0) + micros(&row.tax).unwrap_or(0);
+    let half = if charges < 0 { -5_000 } else { 5_000 };
+    let symbol = [&row.symbol, &row.name, &row.kind]
+        .into_iter()
+        .map(|s| plain(s))
+        .find(|s| !s.is_empty())?;
+    Some(ShareTrade {
+        id: id.to_owned(),
+        name: plain(&row.name),
+        trade: Trade {
+            id: 0,
+            isin: symbol,
+            date: row.date,
+            units: units * direction,
+            price,
+            fee: i64::try_from(-(charges + half) / 10_000).unwrap_or(0),
+        },
+        unclear: direction == 0 || units == 0 || price == 0,
+    })
 }
 
 fn plain(text: &str) -> String {
@@ -130,7 +226,7 @@ fn meaning(row: &Booking, cents: i64) -> (&'static str, String) {
         .map(|s| plain(s))
         .find(|s| readable(s))
         .unwrap_or_else(|| words(&row.kind));
-    let has = |part: &str| row.kind.split('_').any(|word| word == part);
+    let has = |part: &str| has(&row.kind, part);
     if row.category == "TRADING" || has("MATURITY") || has("LIQUIDATION") || has("MARKET") {
         ("Trade", title)
     } else if has("FEE") {
@@ -165,10 +261,11 @@ fn meaning(row: &Booking, cents: i64) -> (&'static str, String) {
     }
 }
 
-/// Every booking that moved cash, newest first.
-pub fn read(data: &[u8]) -> Result<Vec<Activity>> {
+/// Every booking that moved cash or shares.
+pub fn read(data: &[u8]) -> Result<Export> {
     let mut seen = HashMap::<String, Vec<Booking>>::new();
     let mut rows = vec![];
+    let mut trades = vec![];
     let mut file = csv::Reader::from_reader(data);
     let columns = file.headers().map_err(|_| COLUMNS)?;
     if !NEEDED.iter().all(|name| columns.iter().any(|c| c == *name)) {
@@ -179,41 +276,51 @@ pub fn read(data: &[u8]) -> Result<Vec<Activity>> {
         if row.account_type != "DEFAULT" {
             continue;
         }
-        match row.category.as_str() {
-            "CASH" | "TRADING" => {}
+        let moves_cash = match row.category.as_str() {
+            "CASH" => true,
+            // Units of a private fund were paid for earlier.
+            "TRADING" => !row.amount.is_empty(),
             // Shares that arrive or leave have a value but move no cash.
-            "DELIVERY" | "CORPORATE_ACTION" => continue,
+            "DELIVERY" | "CORPORATE_ACTION" => false,
             // It could move cash, and then the balance would be wrong.
             _ => return Err(CATEGORY),
-        }
-        if row.amount.is_empty() {
-            // Units of a private fund, which were paid for earlier.
-            if row.category == "TRADING" {
-                continue;
-            }
+        };
+        if moves_cash && row.amount.is_empty() {
             return Err(AMOUNT);
         }
-        if row.currency != "EUR" {
+        if moves_cash && row.currency != "EUR" {
             return Err(CURRENCY);
         }
-        if row.transaction_id.is_empty() {
-            return Err(LINE);
-        }
+        let reference = match row.transaction_id.as_str() {
+            "" if moves_cash => return Err(LINE),
+            "" => format!("{}/{}", row.datetime, row.symbol),
+            reference => reference.to_owned(),
+        };
         // A trade and its tax can share an id. The amount is not part of it,
         // because a card payment can still change.
-        let id = format!("{}:{}", row.transaction_id, row.kind);
+        let mut id = format!("{reference}:{}", row.kind);
+        if !moves_cash {
+            // Never count these with a payment, or its id could change.
+            id += ":shares";
+        }
         let same = seen.entry(id.clone()).or_default();
         if same.contains(&row) {
+            continue;
+        }
+        let id = match same.len() {
+            0 => id,
+            n => format!("{id}:{n}"),
+        };
+        trades.extend(share_trade(&row, &id).map(|trade| (row.datetime.clone(), trade)));
+        if !moves_cash {
+            same.push(row);
             continue;
         }
         let cents = cents(&row)?;
         let (kind, title) = meaning(&row, cents);
         let iban = json!(row.counterparty_iban);
         rows.push(Activity {
-            id: match same.len() {
-                0 => id,
-                n => format!("{id}:{n}"),
-            },
+            id,
             timestamp: row
                 .date
                 .and_hms_opt(12, 0, 0)
@@ -231,12 +338,175 @@ pub fn read(data: &[u8]) -> Result<Vec<Activity>> {
         same.push(row);
     }
     rows.sort_by_key(|r| std::cmp::Reverse(r.timestamp));
-    Ok(rows)
+    // Storage keeps this order for trades on one day.
+    trades.sort_by(|a, b| a.0.cmp(&b.0));
+    Ok(Export {
+        payments: rows,
+        trades: trades.into_iter().map(|(_, trade)| trade).collect(),
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn read(data: &[u8]) -> Result<Vec<Activity>> {
+        super::read(data).map(|export| export.payments)
+    }
+
+    /// category, type, symbol, shares, price, amount, fee, tax
+    fn trades(rows: &[[&str; 8]]) -> Vec<ShareTrade> {
+        let rows = rows.iter().enumerate().map(|(i, r)| {
+            let [category, kind, symbol, shares, price, amount, fee, tax] = r;
+            let currency = if amount.is_empty() { "" } else { "EUR" };
+            format!("2026-12-01T10:00:00Z,2026-12-02,DEFAULT,{category},{kind},STOCK,Example,{symbol},{shares},{price},{amount},{fee},{tax},{currency},,,,,id-{i},,,,\n")
+        });
+        let text = HEAD.to_owned() + &rows.collect::<String>();
+        super::read(text.as_bytes()).unwrap().trades
+    }
+
+    #[test]
+    fn shares_come_with_their_units_price_and_costs() {
+        let isin = "IE00B4L5Y983";
+        // units, price, fee, unclear
+        let cases = [
+            (
+                [
+                    "TRADING",
+                    "BUY",
+                    isin,
+                    "0.0456780000",
+                    "218.9237598406",
+                    "-10.00",
+                    "",
+                    "",
+                ],
+                (45_678, 218_923_760, 0, false),
+            ),
+            (
+                [
+                    "TRADING",
+                    "BUY",
+                    isin,
+                    "2.0000000000",
+                    "50.0000005000",
+                    "-100.00",
+                    "-1.00",
+                    "-0.30",
+                ],
+                (2_000_000, 50_000_001, 130, false),
+            ),
+            (
+                ["TRADING", "SELL", isin, "2", "60", "120.00", "-1.00", ""],
+                (-2_000_000, 60_000_000, 100, false),
+            ),
+            (
+                ["TRADING", "SELL", isin, "-2", "60", "120.00", "", ""],
+                (-2_000_000, 60_000_000, 0, false),
+            ),
+            // A price in percent, and one that is missing.
+            (
+                ["TRADING", "BUY", isin, "100", "98.5", "-98.50", "", ""],
+                (100_000_000, 985_000, 0, false),
+            ),
+            (
+                [
+                    "DELIVERY",
+                    "FREE_RECEIPT",
+                    "BTC",
+                    "0.5",
+                    "",
+                    "20.00",
+                    "",
+                    "",
+                ],
+                (500_000, 40_000_000, 0, false),
+            ),
+            (
+                ["TRADING", "BUY", isin, "3", "", "", "", ""],
+                (3_000_000, 0, 0, true),
+            ),
+            (
+                ["TRADING", "BUY", isin, "", "", "-10.00", "", ""],
+                (0, 0, 0, true),
+            ),
+            (
+                ["CORPORATE_ACTION", "SPLIT", isin, "9", "", "", "", ""],
+                (0, 0, 0, true),
+            ),
+            // A bond that ends leaves the account.
+            (
+                ["CASH", "FINAL_MATURITY", isin, "100", "", "100.00", "", ""],
+                (-100_000_000, 1_000_000, 0, false),
+            ),
+            (
+                ["CASH", "LIQUIDATION", isin, "", "", "100.00", "", ""],
+                (0, 0, 0, true),
+            ),
+            // Unreadable shares never stop the payments.
+            (
+                ["TRADING", "BUY", isin, "1E-7", "", "-10.00", "", ""],
+                (0, 0, 0, true),
+            ),
+            (
+                ["DELIVERY", "FREE_RECEIPT", isin, "1E-7", "x", "", "x", ""],
+                (0, 0, 0, true),
+            ),
+        ];
+        for (row, wanted) in cases {
+            let found = trades(&[row]).remove(0);
+            let t = &found.trade;
+            assert_eq!((t.units, t.price, t.fee, found.unclear), wanted, "{row:?}");
+            assert_eq!((t.isin.as_str(), found.name.as_str()), (row[2], "Example"));
+            assert_eq!(t.date.to_string(), "2026-12-02");
+        }
+        assert!(
+            trades(&[
+                ["CASH", "DIVIDEND", isin, "2", "0.5", "1.00", "", ""],
+                ["CORPORATE_ACTION", "NOTICE", isin, "", "", "", "", ""],
+            ])
+            .is_empty()
+        );
+    }
+
+    #[test]
+    fn trades_are_in_order_and_need_no_id_without_cash() {
+        let line = |time: &str, kind: &str, id: &str| {
+            format!(
+                "2026-12-02T{time}Z,2026-12-02,DEFAULT,DELIVERY,{kind},STOCK,Example,BTC,1,2,,,,,,,,,{id},,,,\n"
+            )
+        };
+        let text = [
+            HEAD,
+            &line("12:00:00", "FREE_RECEIPT", "a"),
+            &line("09:00:00", "FREE_RECEIPT", ""),
+        ];
+        let export = super::read(text.concat().as_bytes()).unwrap();
+        let ids: Vec<_> = export.trades.iter().map(|t| t.id.as_str()).collect();
+        let named = "2026-12-02T09:00:00Z/BTC:FREE_RECEIPT:shares";
+        assert_eq!(ids, [named, "a:FREE_RECEIPT:shares"]);
+    }
+
+    #[test]
+    fn shares_without_cash_never_change_the_id_of_a_payment() {
+        let line = |category: &str, amount: &str| {
+            format!(
+                "2026-12-01T10:00:00Z,2026-12-02,DEFAULT,{category},FINAL_MATURITY,BOND,Example,IE00B4L5Y983,1,,{amount},,,EUR,,,,,same,,,,\n"
+            )
+        };
+        let text = format!(
+            "{HEAD}{}{}",
+            line("CORPORATE_ACTION", ""),
+            line("CASH", "5.00")
+        );
+        let export = super::read(text.as_bytes()).unwrap();
+        assert_eq!(export.payments[0].id, "same:FINAL_MATURITY");
+        assert_eq!(export.trades[0].id, "same:FINAL_MATURITY:shares");
+        assert_eq!(
+            super::read((text + &line("CORPORATE_ACTION", "")).as_bytes()),
+            Ok(export)
+        );
+    }
 
     const HEAD: &str = "datetime,date,account_type,category,type,asset_class,name,symbol,shares,price,amount,fee,tax,currency,original_amount,original_currency,fx_rate,description,transaction_id,counterparty_name,counterparty_iban,payment_reference,mcc_code\n";
 

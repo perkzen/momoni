@@ -33,6 +33,8 @@ Clicking narrows a `Selection`. `ui/insights/spending/scope.rs` keeps the path o
 
 The INR is not in `BANKS`, because every connection counts as cash and would hide `cash_history`. `Finance` keeps it in `Investments`, saved in its own tables. `Finance::shared` does not load it, so assistants never see it.
 
+Shares from an export are in `Finance::shares`, not in `Investments`, because they belong to a bank and go when it is removed. `Finance::shared` leaves them empty too. They use the same `portfolio` arithmetic without cash, and the same saved prices. Only valid ISINs are sent to the price service, since crypto has a short code instead.
+
 `detect_inr` runs after each refresh and import. It copies matching payments, because bank activity only covers 90 days. It compares the hashed counterparty with `INR_ACCOUNT`. The key of a detected payment is its bank, day, amount and count, since bank references can change. A removed payment stays in the table with a flag, so a sync cannot add it again. A payment the owner already typed in, with the same day and amount, is not added either.
 
 `eodhd::quotes` makes one search request per ISIN, which returns the last close with its currency. It uses EUR listings only and stops at the first failure. `scheduled_prices` asks once per day and pauses until the next day after a failure. The key is part of the request address, so never show or log a request error.
@@ -47,7 +49,9 @@ For another browser-based provider using a local key, define a `Provider` and im
 
 ## Import
 
-A bank in `BANKS` without a provider is imported from a file. It has no session, so startup, scheduled checks and Refresh skip it. `trade_republic::read` parses the export and accepts only known columns. `import::read` runs it on a worker, and `Finance::import` merges the rows with the saved ones by transaction ID and type, then saves payments and balance in one SQLite transaction.
+A bank in `BANKS` without a provider is imported from a file. It has no session, so startup, scheduled checks and Refresh skip it. `trade_republic::read` parses the export and accepts only known columns. `import::read` runs it on a worker, and `Finance::import` merges the rows with the saved ones by transaction ID and type, then saves payments, trades and balance in one SQLite transaction.
+
+`read` also returns a `ShareTrade` for each booking that changed the shares held. The type gives the direction, because the export has no sign that can be trusted. A type with an unknown direction is saved with zero units and `unclear`, and the page asks the owner to check it. A purchase or sale among the saved payments without its trade means that the file starts too late, so it is refused. So is the first file with trades when it starts after the oldest saved payment. Numbers about shares that cannot be read make a trade `unclear` and never stop the payments. Units are rounded to millionths, so a position with a sale and at most one millionth left per trade counts as sold.
 
 The balance is the sum of all rows. Two checks protect it. In the first file, the running total may not be negative at the end of a day. A later file must share a payment with the saved ones. A refused file changes nothing.
 

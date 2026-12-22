@@ -70,3 +70,7 @@ Marks belong to their respective owners. Momoni embeds them locally for identifi
 - [Pošta Slovenije](https://www.posta.si/Style%20Library/PostaSI/img/posta-logo.svg) — postal horn from the header logo.
 - [Turkish Airlines](https://www.google.com/s2/favicons?domain=turkishairlines.com&sz=128)
 - Patrick’s Pub — custom shamrock illustration.
+- [Anthropic](https://cdn.jsdelivr.net/npm/simple-icons@v14/icons/anthropic.svg)
+- [NVIDIA](https://cdn.jsdelivr.net/npm/simple-icons@v14/icons/nvidia.svg)
+- [TSMC](https://upload.wikimedia.org/wikipedia/en/6/63/Tsmc.svg)
+- [Disney](https://www.google.com/s2/favicons?domain=thewaltdisneycompany.com&sz=128)

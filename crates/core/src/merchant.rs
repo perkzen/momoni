@@ -6,6 +6,21 @@ pub struct Merchant {
     pub category: &'static str,
 }
 
+/// The logo of a company whose shares are held. A company is not a shop, so
+/// this gives no name or category.
+pub fn company(name: &str) -> Option<&'static str> {
+    let name = name.to_lowercase();
+    name.split(|c: char| !c.is_alphanumeric())
+        .find_map(|word| match word {
+            "anthropic" => Some("anthropic"),
+            "nvidia" => Some("nvidia"),
+            "tsmc" => Some("tsmc"),
+            "disney" => Some("disney"),
+            _ => None,
+        })
+        .or_else(|| identify(&name).map(|m| m.logo))
+}
+
 pub fn identify(title: &str) -> Option<Merchant> {
     let normalized = title.to_lowercase().replace(['\'', '’'], "");
     let words = normalized
@@ -285,4 +300,19 @@ fn additional_brands_match_statement_and_display_names() {
         assert_eq!(display(raw), name);
         assert_eq!(identify(raw), identify(name), "{name}");
     }
+}
+
+#[test]
+fn companies_have_a_logo_without_becoming_shops() {
+    for (name, logo) in [
+        ("Anthropic", "anthropic"),
+        ("NVIDIA", "nvidia"),
+        ("TSMC (ADR)", "tsmc"),
+        ("Walt Disney", "disney"),
+        ("Apple", "apple"),
+    ] {
+        assert_eq!(company(name), Some(logo));
+    }
+    assert_eq!(company("Core MSCI World"), None);
+    assert_eq!(identify("NVIDIA"), None);
 }

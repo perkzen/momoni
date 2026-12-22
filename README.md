@@ -68,9 +68,9 @@ Momoni spots regular charges in your history and shows the price, the account an
 
 <sub>All screenshots use made-up accounts and payments. Dark and light mode follow your Mac.</sub>
 
-## Your OTP INR
+## Your investments
 
-Investments tracks an OTP individual investment account (INR). Deposits come from your OTP payments, you add your trades, and closing prices come from [EODHD](https://eodhd.com) or from you. OTP shares no INR data with other apps, so its own statements stay the reference. [How it works](docs/guide.md#investments).
+Shares at Trade Republic come from the same export as its payments. Investments also tracks an OTP individual investment account (INR). Deposits come from your OTP payments, you add your trades, and closing prices come from [EODHD](https://eodhd.com) or from you. OTP shares no INR data with other apps, so its own statements stay the reference. [How it works](docs/guide.md#investments).
 
 ## Supported banks
 

@@ -123,4 +123,8 @@ The [architecture guide](docs/architecture.md) explains how it fits together and
 
 Momoni is a personal project and an early prototype. Investments, Touch ID and PIN lock are planned and not available yet. See the [build plan](BUILD_PLAN.md).
 
+## License
+
+Momoni's code is available under the [MIT License](LICENSE). Bank and merchant logos are not covered by it.
+
 <sub>Bank and merchant logos belong to their owners and are used only to identify them. Sources: [Revolut](https://simpleicons.org/?q=revolut), [OTP banka](https://www.otpbanka.si/), [Trade Republic](https://traderepublic.com/favicon.ico), [merchants](assets/merchants/README.md). The experimental Trade Republic sync was written with reference to [pytr](https://github.com/pytr-org/pytr).</sub>

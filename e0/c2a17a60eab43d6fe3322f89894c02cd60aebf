@@ -1,0 +1,46 @@
+crates/storage/src/binance.rs
+  s_b40acc5c94a7ca::t_c78dba6e5bd092 1-143
+crates/storage/src/investments.rs
+  s_b40acc5c94a7ca::t_c78dba6e5bd092 3,5,268,306
+crates/services/src/lib.rs
+  s_b40acc5c94a7ca::t_c78dba6e5bd092 2,131,257,277,289
+crates/integrations/src/binance.rs
+  s_b40acc5c94a7ca::t_91706069d6e543 1-835
+crates/integrations/src/lib.rs
+  s_b40acc5c94a7ca::t_91706069d6e543 1
+crates/storage/src/lib.rs
+  s_b40acc5c94a7ca::t_c78dba6e5bd092 2,6,9,27,322-327
+  s_b40acc5c94a7ca::t_e4090eab4dda17 328-329
+crates/storage/src/keychain.rs
+  s_b40acc5c94a7ca::t_c78dba6e5bd092 11-12,89-105,107
+  s_b40acc5c94a7ca::t_e2af5931834b22 106,108
+crates/core/src/coins.rs
+  s_b40acc5c94a7ca::t_c1e1007e029f83 1-63,66-67,69,71-193
+  s_b40acc5c94a7ca::t_91706069d6e543 64-65,68,70
+crates/core/src/lib.rs
+  s_b40acc5c94a7ca::t_c1e1007e029f83 81
+crates/integrations/Cargo.toml
+  s_b40acc5c94a7ca::t_91706069d6e543 16
+crates/services/src/binance.rs
+  s_b40acc5c94a7ca::t_c78dba6e5bd092 1-331
+crates/storage/migrations/016_binance.sql
+  s_b40acc5c94a7ca::t_c78dba6e5bd092 1-17
+Cargo.lock
+  s_b40acc5c94a7ca::t_38d281f41816a4 3205
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e0c2a17a60eab43d6fe3322f89894c02cd60aebf",
+  "prompts": {},
+  "sessions": {
+    "s_b40acc5c94a7ca": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f5ba7368-e2e6-4d88-ad52-f2c99a34ca90",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

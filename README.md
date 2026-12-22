@@ -74,13 +74,13 @@ Investments tracks an OTP individual investment account (INR). Deposits come fro
 
 ## Supported banks
 
-Personal EUR cash accounts in Slovenia, connected through [Enable Banking](https://enablebanking.com), with up to 90 days of payments.
+Revolut and OTP banka connect through [Enable Banking](https://enablebanking.com), with up to 90 days of payments from personal EUR accounts in Slovenia. Trade Republic comes from the transaction export in its app. Drop the CSV file on the Momoni window.
 
 | | Bank | Balances | Transactions |
 | :---: | --- | :---: | :---: |
 | <img src="docs/images/revolut.svg" width="28" alt=""> | **Revolut** | ✓ | ✓ |
 | <img src="docs/images/otp.svg" width="28" alt=""> | **OTP banka** | ✓ | ✓ |
-| <img src="docs/images/trade-republic.svg" width="28" alt=""> | **Trade Republic** | ✓ | [From Gmail](docs/setup.md#trade-republic-statements-from-gmail) |
+| <img src="docs/images/trade-republic.svg" width="28" alt=""> | **Trade Republic** | ✓ | [From a CSV file](docs/setup.md#import-trade-republic) |
 
 ## Quick start
 
@@ -92,7 +92,7 @@ cd momoni
 ./scripts/macos-app.sh
 ```
 
-This builds Momoni, signs it for your Mac and opens it. To connect a bank you need your own Enable Banking application and key. The [setup guide](docs/setup.md) walks through it.
+This builds Momoni, signs it for your Mac and opens it. To connect Revolut or OTP banka you need your own Enable Banking application and key. Trade Republic needs neither. The [setup guide](docs/setup.md) walks through it.
 
 ## Your data
 
@@ -113,7 +113,7 @@ More in the [privacy notice](privacy.md) and [terms of use](terms.md).
 | [`apps/desktop`](apps/desktop) | The Mac app and its charts, drawn with GPUI |
 | [`apps/mcp`](apps/mcp) | Read-only access for AI assistants over MCP |
 | [`crates/services`](crates/services) | Connecting, refreshing and totals |
-| [`crates/integrations`](crates/integrations) | Bank connections |
+| [`crates/integrations`](crates/integrations) | Bank connections and the Trade Republic import |
 | [`crates/storage`](crates/storage) | SQLite and Keychain |
 | [`crates/core`](crates/core) | Money, merchants, categories and subscriptions |
 
@@ -132,4 +132,4 @@ Momoni is a personal project and an early prototype. See the [build plan](BUILD_
 
 Momoni's code is available under the [MIT License](LICENSE). Bank and merchant logos are not covered by it.
 
-<sub>Bank, merchant and assistant logos belong to their owners and are used only to identify them. Sources: [Revolut](https://simpleicons.org/?q=revolut), [OTP banka](https://www.otpbanka.si/), [Trade Republic](https://traderepublic.com/favicon.ico), [Gmail](https://github.com/gilbarbara/logos/blob/main/logos/google-gmail.svg), [merchants](assets/merchants/README.md), [assistants](assets/assistants/README.md).</sub>
+<sub>Bank, merchant and assistant logos belong to their owners and are used only to identify them. Sources: [Revolut](https://simpleicons.org/?q=revolut), [OTP banka](https://www.otpbanka.si/), [Trade Republic](https://traderepublic.com/favicon.ico), [merchants](assets/merchants/README.md), [assistants](assets/assistants/README.md).</sub>

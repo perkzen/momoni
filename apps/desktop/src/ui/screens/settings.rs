@@ -4,7 +4,7 @@ use crate::ui::{
 };
 use crate::{BANKS, Dashboard};
 use gpui::{prelude::*, *};
-use momoni_services::ConnectionStatus;
+use momoni_services::{Connection, ConnectionStatus};
 use std::time::Instant;
 /// Sits on the window itself, without a card.
 fn connect_page() -> Div {
@@ -14,6 +14,12 @@ fn connect_page() -> Div {
 impl Dashboard {
     fn integration(&self, i: usize, t: Theme, cx: &mut Context<Self>) -> Div {
         let link = &self.finance.connections()[i];
+        let provider = BANKS[i].provider;
+        let action = if provider.is_some() {
+            "Connect"
+        } else {
+            "Import"
+        };
         if !link.busy && !link.linked() && !link.pending() {
             return div()
                 .child(
@@ -23,9 +29,13 @@ impl Dashboard {
                         .tab_stop(true)
                         .focus_visible(|r| r.bg(rgb(t.active)))
                         .cursor_pointer()
-                        .aria_label(format!("Connect {}", BANKS[i].name))
+                        .aria_label(format!("{action} {}", BANKS[i].name))
                         .active(|s| s.opacity(0.65))
-                        .child(provider_name(i, BANKS[i].provider.name, t))
+                        .child(provider_name(
+                            i,
+                            provider.map_or("Transaction export", |p| p.name),
+                            t,
+                        ))
                         .child(
                             row()
                                 .gap_2()
@@ -35,7 +45,7 @@ impl Dashboard {
                                 .px_4()
                                 .text_size(px(13.))
                                 .font_weight(FontWeight::SEMIBOLD)
-                                .child("Connect")
+                                .child(action)
                                 .child(
                                     div()
                                         .relative()
@@ -50,22 +60,30 @@ impl Dashboard {
                         })),
                 )
                 .when_some(link.message, |d, m| {
-                    d.child(t.caption(m).px_3()).child(
-                        t.caption(format!("{} setup ↗", BANKS[i].provider.name))
-                            .id(("setup", i))
-                            .px_3()
-                            .py_2()
-                            .cursor_pointer()
-                            .hover(|s| s.text_color(rgb(t.ink)))
-                            .on_click(move |_, _, cx| cx.open_url(BANKS[i].provider.setup_url)),
-                    )
+                    d.child(t.caption(m).px_3())
+                        .children(provider.map(|provider| {
+                            t.caption(format!("{} setup ↗", provider.name))
+                                .id(("setup", i))
+                                .px_3()
+                                .py_2()
+                                .cursor_pointer()
+                                .hover(|s| s.text_color(rgb(t.ink)))
+                                .on_click(move |_, _, cx| cx.open_url(provider.setup_url))
+                        }))
                 });
         }
         let count = link.accounts.len();
         let light = t.light();
         let (name, color) = match link.status() {
             ConnectionStatus::Checking => ("Checking…", t.muted),
-            ConnectionStatus::Connected => ("Connected", if light { 0x16814c } else { 0x50c88a }),
+            ConnectionStatus::Connected => (
+                if provider.is_some() {
+                    "Connected"
+                } else {
+                    "Imported"
+                },
+                if light { 0x16814c } else { 0x50c88a },
+            ),
             ConnectionStatus::Reconnect => ("Reconnect", if light { 0xb85806 } else { 0xffb454 }),
             ConnectionStatus::Limited => ("Paused", t.muted),
             ConnectionStatus::Error => {
@@ -73,8 +91,7 @@ impl Dashboard {
             }
         };
         let unit = if count == 1 { "account" } else { "accounts" };
-        let imported = link.accounts.iter().any(|a| !a.statements.is_empty());
-        let access = if link.transactions_enabled || imported {
+        let access = if link.transactions_enabled {
             "Balances and transactions"
         } else {
             "Balances only"
@@ -89,6 +106,7 @@ impl Dashboard {
                 }
             }
             (_, Some(message)) => message.into(),
+            _ if provider.is_none() => last_payment(link).unwrap_or_default(),
             _ => format!("{count} {unit}  ·  {access}"),
         };
         let label = format!("{} options", BANKS[i].name);
@@ -336,40 +354,44 @@ impl Dashboard {
     }
 
     fn confirmation(&self, i: usize, start: Instant, t: Theme, cx: &mut Context<Self>) -> Div {
-        let logos = self.logos(i, start, t, false);
+        let (title, detail, action) = match BANKS[i].provider {
+            Some(provider) => (
+                format!("Connect {}", BANKS[i].name),
+                format!(
+                    "Read-only access to your EUR balances and transactions via {}.",
+                    provider.name
+                ),
+                "Continue ↗",
+            ),
+            None => (
+                format!("Import {}", BANKS[i].name),
+                "In the Trade Republic app, open Profile → Statements → Transaction export and choose all transactions. Then drop the CSV file here.".into(),
+                "Choose CSV file",
+            ),
+        };
         connect_page()
             .py_8()
-            .child(logos)
+            .child(self.logos(i, start, t, false))
             .child(
                 div()
                     .mt_5()
                     .text_size(px(25.))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child(format!("Connect {}", BANKS[i].name)),
+                    .child(title),
             )
-            .child(
-                t.caption(format!(
-                    "Read-only access to your EUR {} via {}.",
-                    if matches!(BANKS[i].id, "otp" | "revolut") {
-                        "balances and transactions"
-                    } else {
-                        "cash balances"
-                    },
-                    BANKS[i].provider.name
-                ))
-                .mt_2()
-                .max_w(px(275.))
-                .text_center(),
-            )
+            .child(t.caption(detail).mt_2().max_w(px(330.)).text_center())
             .child(
                 t.button(true)
                     .id("continue")
                     .mt_6()
                     .px_6()
                     .py_3()
-                    .child("Continue ↗")
+                    .child(action)
                     .active(|s| s.opacity(0.7))
                     .on_click(cx.listener(move |this, _, _, cx| {
+                        if BANKS[i].provider.is_none() {
+                            return this.choose_export(cx);
+                        }
                         this.selection = None;
                         this.connect(i, cx);
                     })),
@@ -399,7 +421,6 @@ impl Dashboard {
                 .when(i > 0, |d| d.child(rule(t)))
                 .child(self.integration(i, t, cx))
         }));
-        let banks = banks.child(rule(t)).child(self.gmail(t, cx));
         div()
             .flex()
             .flex_col()
@@ -408,6 +429,14 @@ impl Dashboard {
             .child(self.security(t, cx))
             .child(self.assistant_access(t, cx))
     }
+}
+
+/// An import is as recent as its last payment.
+fn last_payment(link: &Connection) -> Option<String> {
+    let rows = link.accounts.iter().flat_map(|a| &a.activity);
+    let last = rows.map(|row| row.timestamp).max()?;
+    let day = chrono::DateTime::from_timestamp(last, 0)?;
+    Some(day.format("Payments up to %-d %b %Y").to_string())
 }
 
 fn provider_name(i: usize, detail: impl Into<SharedString>, t: Theme) -> Div {

@@ -13,13 +13,13 @@
 
 ## Overview
 
-Click the Momoni logo or press **⌘B** to expand or collapse the sidebar. Overview, Transactions, Spending and Investments are at the top, with Settings at the bottom. Settings groups bank integrations, security and assistants. [App lock](#app-lock) adds a PIN and Touch ID, and [AI assistants](#ai-assistants) lets Claude, Codex and others read your data. The first successful balance fetch opens Overview. Totals include each selected EUR cash account once. Investments are shown on their own line and never count as cash.
+Click the Momoni logo or press **⌘B** to expand or collapse the sidebar. Overview, Transactions, Spending and Investments are at the top, with Settings at the bottom. Settings groups bank integrations, security and assistants. [App lock](#app-lock) adds a PIN and Touch ID, and [AI assistants](#ai-assistants) lets Claude, Codex and others read your data. The first successful balance fetch or import opens Overview. Totals include each selected EUR cash account once. Investments are shown on their own line and never count as cash.
 
-Overview charts total cash over the last 30 or 90 days. The chart leaves earlier dates blank when the shared history starts later. Hover over the chart to read a day. Past days are estimates, worked back from the current balances through booked transactions. The chart is hidden when a visible account has no balance or no matching OTP or Revolut activity, or when there are fewer than 14 days of history. Below it are your accounts, this month's spending, expected subscription charges and the latest transactions. Click a category, charge or transaction to open it in Spending or Transactions.
+Overview charts total cash over the last 30 or 90 days. The chart leaves earlier dates blank when the shared history starts later. Hover over the chart to read a day. Past days are estimates, worked back from the current balances through booked transactions. The chart is hidden when a visible account has no balance or no matching activity, or when there are fewer than 14 days of history. Below it are your accounts, this month's spending, expected subscription charges and the latest transactions. Click a category, charge or transaction to open it in Spending or Transactions.
 
 ## Transactions
 
-Use Transactions to enable each bank separately, filter by account or month, and search by title, amount or category. Scroll to browse all matching saved transactions. Only nearby rows are rendered, and scrolling does not contact the bank. Select a row to change the category for matching names and payment direction on that account. Use the arrow keys and Enter or click a category. **Reset to automatic** removes the correction. Escape closes the picker without saving. Rules survive refreshes and are deleted when disconnecting that bank.
+Use Transactions to enable OTP and Revolut separately, filter by account or month, and search by title, amount or category. Scroll to browse all matching saved transactions. Only nearby rows are rendered, and scrolling does not contact the bank. Select a row to change the category for matching names and payment direction on that account. Use the arrow keys and Enter or click a category. **Reset to automatic** removes the correction. Escape closes the picker without saving. Rules survive refreshes and are deleted when disconnecting that bank.
 
 ## Spending
 
@@ -33,7 +33,7 @@ Spending opens on **Flow**, a Sankey chart of booked EUR spending by category an
 
 Investments follows one OTP individual investment account (INR). OTP does not share its cash or holdings with other apps, so Momoni works them out from what it can see and what you add.
 
-1. Click **Start tracking**. Momoni adds the payments between your connected accounts and the account OTP publishes for INR deposits. New ones are added after each refresh or imported statement.
+1. Click **Start tracking**. Momoni adds the payments between your connected accounts and the account OTP publishes for INR deposits. New ones are added after each refresh or import.
 2. Use **Add cash** for deposits older than the saved bank history, dividends and separate fees. Money that returns from another OTP account is not recognized, so add those withdrawals too.
 3. Use **Add trade** for each purchase and sale, copied from OTP's trade confirmation. Use EUR prices per unit. Bonds are quoted in percent, so enter the EUR price of one bond instead.
 4. Click a holding to name it or type its price. Click **Uninvested cash** and enter what OTP shows to correct small differences. The correction stays in the history.
@@ -64,7 +64,7 @@ Momoni includes a read-only [MCP](https://modelcontextprotocol.io) server, so an
 
 To add it by hand, use the path in that prompt as the server command, without arguments. If you move Momoni, copy the prompt again.
 
-The assistant can read visible accounts with their balances, transactions from Revolut and OTP banka, spending, subscriptions and cash history. It sees what Momoni last saved, even while Momoni is closed. It cannot refresh a bank, change anything or move money. Hidden accounts are left out, although a transfer to one can still name its bank.
+The assistant can read visible accounts with their balances, their transactions, spending, subscriptions and cash history. It sees what Momoni last saved, even while Momoni is closed. It cannot refresh a bank, change anything or move money. Hidden accounts are left out, although a transfer to one can still name its bank.
 
 **What an assistant reads leaves your Mac** and goes to its provider, such as Anthropic or OpenAI. The app lock does not stop an assistant. Turn off **Assistant access** to stop new questions right away. To remove Momoni from an assistant, ask it to or delete `momoni` from its MCP servers.
 
@@ -76,4 +76,4 @@ On Spending and Transactions, Tab moves between filters. Enter or Space opens th
 
 ## How the numbers are worked out
 
-The first and current months in the rolling 90-day window may be partial. The current month compares spending through today with the same period last month when available. Identified transfers are excluded and refunds are shown separately. Net cash flow equals income, refunds and money from people minus spending. Savings rate divides net cash flow by income. Money received from people is shown separately from income. Transfers are detected when the counterparty IBAN matches an imported account, or when the payee has the same name as the holder of your linked accounts. Trade Republic is identified by its German bank code. Missing identifiers, transfers to unlinked accounts and unlabeled refunds may require manual corrections.
+The first and current months in the rolling 90-day window may be partial. An imported Trade Republic account keeps its whole history, and its balance is the sum of its payments. The current month compares spending through today with the same period last month when available. Identified transfers are excluded and refunds are shown separately. Net cash flow equals income, refunds and money from people minus spending. Savings rate divides net cash flow by income. Money received from people is shown separately from income. Transfers are detected when the counterparty IBAN matches an imported account, or when the payee has the same name as the holder of your linked accounts. Trade Republic is identified by its German bank code. Missing identifiers, transfers to unlinked accounts and unlabeled refunds may require manual corrections.

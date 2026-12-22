@@ -58,8 +58,9 @@ struct Account {
     name: String,
     balance: Option<String>,
     /// Booked balances leave out pending payments. Available balances include them.
+    /// Calculated balances are the sum of all imported payments.
     balance_type: Option<String>,
-    /// When Momoni last read this balance from the bank.
+    /// When Momoni last read this balance from the bank or imported it.
     updated_at: Option<String>,
 }
 
@@ -131,7 +132,8 @@ pub struct Transactions {
     transactions: Vec<Transaction>,
     /// Pass this as `offset` to read on. Null on the last page.
     next_offset: Option<usize>,
-    /// The oldest saved transaction. Nothing before this day can be found.
+    /// The oldest saved transaction of any bank. Nothing before this day can be found. Other banks
+    /// can start later.
     data_from: Option<NaiveDate>,
 }
 
@@ -153,6 +155,12 @@ struct Transaction {
 
 fn data_from(entries: &[Entry<'_>]) -> Option<NaiveDate> {
     entries.iter().map(|e| e.date).min()
+}
+
+/// An imported export can reach back years before the connected banks do.
+fn complete_from(entries: &[Entry<'_>]) -> Option<NaiveDate> {
+    let live = entries.iter().filter(|e| BANKS[e.bank].provider.is_some());
+    live.map(|e| e.date).min().or_else(|| data_from(entries))
 }
 
 pub fn transactions(finance: &Finance, query: &TransactionQuery) -> Result<Transactions, String> {
@@ -252,7 +260,8 @@ pub struct Spending {
     categories: Vec<Amount>,
     /// The merchants with the most spending, at most 20.
     top_merchants: Vec<Amount>,
-    /// The oldest saved transaction. A period that starts earlier is incomplete.
+    /// The first day with transactions from the connected banks. A period that starts earlier is
+    /// incomplete, even if an imported export goes back further.
     data_from: Option<NaiveDate>,
 }
 
@@ -290,7 +299,7 @@ pub fn spending(finance: &Finance, period: &Period, today: NaiveDate) -> Result<
         net: eur(sum.net()),
         categories: amounts(ranked(&sum.categories), usize::MAX),
         top_merchants: amounts(ranked(&sum.merchants), MERCHANTS),
-        data_from: data_from(&entries),
+        data_from: complete_from(&entries),
     })
 }
 

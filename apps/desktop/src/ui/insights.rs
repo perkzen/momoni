@@ -146,12 +146,12 @@ impl Dashboard {
         let mut needs = vec![];
         let mut stale = false;
         for (i, l) in self.finance.connections().iter().enumerate() {
-            let live = matches!(BANKS[i].id, "otp" | "revolut");
+            let live = BANKS[i].provider.is_some();
             if live && l.linked() && !l.transactions_enabled && !l.busy {
                 needs.push(i)
             }
             for (slot, a) in l.accounts.iter().enumerate().filter(|(_, a)| !a.hidden) {
-                if l.transactions_enabled || !self.finance.payments(i, a).is_empty() {
+                if l.transactions_enabled || !a.activity.is_empty() {
                     banks.push((
                         i,
                         slot,

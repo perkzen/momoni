@@ -7,13 +7,13 @@ The Cargo workspace has two executables and four libraries. Only the desktop app
 | `apps/desktop` | Window, clipboard, key picker, browser launch and background scheduling |
 | `apps/mcp` | Read-only MCP server for AI assistants |
 | `crates/services` | Session state, authorization workflow, refresh, clearing and checked cash totals |
-| `crates/integrations` | Bank registry, provider interfaces and Enable Banking HTTP requests |
+| `crates/integrations` | Bank registry, provider interfaces, Enable Banking HTTP requests and the Trade Republic export reader |
 | `crates/storage` | SQLite schema, migrations and balance history |
 | `crates/core` | EUR amounts in integer cents, parsing, formatting, balances, merchant aliases and spending summaries |
 
 ## Overview
 
-`Finance::cash_history` starts from the current total and subtracts settled activity day by day, by booking date. It starts at the latest first-activity date among visible accounts, so every day covers all of them. It returns nothing for a missing balance, an account without settled activity, a bank without this activity or a balance recorded without its activity. The result is an estimate because a bank's available balance can include payments that are not booked yet.
+`Finance::cash_history` starts from the current total and subtracts settled activity day by day, by booking date. It starts at the latest first-activity date among visible connected accounts, so every day covers all of them. An imported account has its whole history and counts as zero before it, so it does not shorten the chart. It returns nothing for a missing balance, an account without settled activity, an account without synced activity or a balance recorded without its activity. The result is an estimate because a bank's available balance can include payments that are not booked yet.
 
 `ui/screens/overview.rs` caches its report by activity revision and date, so hovering never classifies activity again. `ui/screens/overview/chart.rs` draws the line and maps the pointer to a day.
 
@@ -33,7 +33,7 @@ Clicking narrows a `Selection`. `ui/insights/spending/scope.rs` keeps the path o
 
 The INR is not in `BANKS`, because every connection counts as cash and would hide `cash_history`. `Finance` keeps it in `Investments`, saved in its own tables. `Finance::shared` does not load it, so assistants never see it.
 
-`detect_inr` runs after each refresh and statement import. It copies matching payments, because bank activity only covers 90 days. It compares the hashed counterparty with `INR_ACCOUNT`. The key of a detected payment is its bank, day, amount and count, since bank references can change. A removed payment stays in the table with a flag, so a sync cannot add it again.
+`detect_inr` runs after each refresh and import. It copies matching payments, because bank activity only covers 90 days. It compares the hashed counterparty with `INR_ACCOUNT`. The key of a detected payment is its bank, day, amount and count, since bank references can change. A removed payment stays in the table with a flag, so a sync cannot add it again. A payment the owner already typed in, with the same day and amount, is not added either.
 
 `eodhd::quotes` makes one search request per ISIN, which returns the last close with its currency. It uses EUR listings only and stops at the first failure. `scheduled_prices` asks once per day and pauses until the next day after a failure. The key is part of the request address, so never show or log a request error.
 
@@ -44,6 +44,14 @@ The INR is not in `BANKS`, because every connection counts as cash and would hid
 For a personal EUR cash account supported by Enable Banking, add its SVG to `assets` and one entry to `BANKS` in `crates/integrations/src/lib.rs`. Use a unique stable ID, the provider's exact institution name, the country code, the SVG bytes and the shared provider. The picker, icons, overview and session slots follow registry order. The database uses the stable ID. Keep the ID unchanged if the display name changes.
 
 For another browser-based provider using a local key, define a `Provider` and implement `Authorization` and `CashAccount`. Validate the callback against the pending request before exchanging the code. Return one choice per accessible EUR account. A single choice connects directly. With multiple choices, the user selects which balances to read. A provider with a different credential flow will need an extension to key selection.
+
+## Import
+
+A bank in `BANKS` without a provider is imported from a file. It has no session, so startup, scheduled checks and Refresh skip it. `trade_republic::read` parses the export and accepts only known columns. `import::read` runs it on a worker, and `Finance::import` merges the rows with the saved ones by transaction ID and type, then saves payments and balance in one SQLite transaction.
+
+The balance is the sum of all rows. Two checks protect it. In the first file, the running total may not be negative at the end of a day. A later file must share a payment with the saved ones. A refused file changes nothing.
+
+`ui/import.rs` in `apps/desktop` holds the file picker, the drop target and the result message. The lock screen replaces the dashboard, so a locked window takes no files. Never put a real export in the repository.
 
 ## Session flow
 

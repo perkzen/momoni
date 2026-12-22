@@ -7,7 +7,6 @@ use gpui::{prelude::*, *};
 
 pub(crate) enum BankOverlay {
     Menu(usize, Point<Pixels>),
-    Gmail(Point<Pixels>),
     Manage {
         bank: usize,
         hidden: Vec<bool>,
@@ -78,37 +77,24 @@ impl Dashboard {
                 .child(name)
         };
         match overlay {
-            BankOverlay::Gmail(point) => {
-                let actions = self.gmail_actions();
-                let menu = menu(panel, point, 86.).children(actions.into_iter().enumerate().map(
-                    |(index, name)| {
-                        item(("gmail-action", index).into(), name, index == 1).on_click(
-                            cx.listener(move |this, _, _, cx| {
-                                this.overlay = None;
-                                this.gmail_action(index, cx);
-                                cx.notify();
-                            }),
-                        )
-                    },
-                ));
-                root.child(backdrop).child(menu)
-            }
             BankOverlay::Menu(index, point) => {
                 let i = *index;
-                let menu = menu(panel, point, 172.).children(
+                let live = BANKS[i].provider.is_some();
+                let height = if live { 172. } else { 129. };
+                let menu = menu(panel, point, height).children(
                     [
                         "Manage accounts",
-                        "Refresh",
+                        if live { "Refresh" } else { "Import CSV" },
                         if self.finance.connections()[i].transactions_enabled {
                             "Renew access"
                         } else {
                             "Enable transactions"
                         },
-                        "Disconnect",
+                        if live { "Disconnect" } else { "Remove" },
                     ]
                     .into_iter()
                     .enumerate()
-                    .filter(move |(n, _)| *n != 2 || matches!(BANKS[i].id, "otp" | "revolut"))
+                    .filter(move |(n, _)| *n != 2 || live)
                     .map(|(index, name)| {
                         item(("bank-action", index).into(), name, index == 3).on_click(cx.listener(
                             move |this, _, window, cx| {
@@ -125,7 +111,8 @@ impl Dashboard {
                                             error: None,
                                         })
                                     }
-                                    1 => this.connect(i, cx),
+                                    1 if live => this.connect(i, cx),
+                                    1 => this.choose_export(cx),
                                     2 => this.confirm_transactions(i, window, cx),
                                     _ => this.confirm_disconnect(i, window, cx),
                                 }
@@ -254,10 +241,23 @@ impl Dashboard {
         } else {
             ""
         };
-        let answer=window.prompt(PromptLevel::Warning,
-            &format!("Disconnect {} from Momoni?", BANKS[i].name),
-            Some(&format!("This removes the saved session, activity and balance history from this Mac.{kept} To revoke access, use your bank or Enable Banking.")),
-            &["Cancel","Disconnect"],cx);
+        let (action, detail) = if BANKS[i].provider.is_some() {
+            (
+                "Disconnect",
+                format!(
+                    "This removes the saved session, activity and balance history from this Mac.{kept} To revoke access, use your bank or Enable Banking."
+                ),
+            )
+        } else {
+            ("Remove", "This removes its payments and balance history from this Mac. You can import the export again.".into())
+        };
+        let answer = window.prompt(
+            PromptLevel::Warning,
+            &format!("{action} {} from Momoni?", BANKS[i].name),
+            Some(&detail),
+            &["Cancel", action],
+            cx,
+        );
         cx.spawn(async move |this, cx| {
             if let Ok(1) = answer.await {
                 let _ = this.update(cx, |this, cx| {

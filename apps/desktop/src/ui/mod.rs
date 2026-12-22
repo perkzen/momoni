@@ -23,8 +23,9 @@ impl Page {
     ];
 }
 mod assistants;
-mod gmail;
 pub(crate) use assistants::Assistants;
+mod import;
+pub(crate) use import::Notice;
 mod lock;
 pub(crate) use lock::Guard;
 mod management;
@@ -45,7 +46,7 @@ use theme::Theme;
 impl Render for Dashboard {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.icons.prepare(window.scale_factor(), cx);
-        if self.guard.animating() || self.assistants.animating() {
+        if self.guard.animating() || self.assistants.animating() || self.notice_moves() {
             window.request_animation_frame();
         }
         // Keep Tab dispatch on the dashboard even before the first click and
@@ -152,11 +153,14 @@ impl Render for Dashboard {
                         ),
                     ),
             )
+            .on_drop(cx.listener(|this, paths, _, cx| this.drop_files(paths, cx)))
+            .child(self.drop_hint(t))
             .children(self.category_editor(t, window, cx))
             .children(self.pin_dialog(t, window, cx))
             .when_some(self.overlay.as_ref(), |root, overlay| {
                 root.child(self.bank_overlay(overlay, t, window, cx))
             })
+            .children(self.toast(t, cx))
             .into_any_element()
     }
 }

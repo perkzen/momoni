@@ -12,6 +12,7 @@ pub(super) fn save(bank: &str, handles: &[Choice]) -> Result<()> {
 }
 
 pub(super) fn restore(bank: &Integration, labels: &[String]) -> Result<Vec<Choice>> {
+    let provider = bank.provider.ok_or(super::NO_CONNECTION)?;
     let data = keychain::load(bank.id)?;
     let invalid = "Saved accounts do not match. Disconnect and reconnect.";
     let accounts: Vec<(String, Vec<u8>)> = serde_json::from_slice(&data).map_err(|_| invalid)?;
@@ -21,7 +22,7 @@ pub(super) fn restore(bank: &Integration, labels: &[String]) -> Result<Vec<Choic
     accounts
         .into_iter()
         .map(|(label, data)| {
-            let account = (bank.provider.restore)(&data)?;
+            let account = (provider.restore)(&data)?;
             if account.expired() {
                 return Err(momoni_integrations::CONSENT_EXPIRED);
             }

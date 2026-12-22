@@ -70,15 +70,35 @@ impl Store {
     }
 
     /// Save movements found in bank activity once each, by key. Returns how
-    /// many were new. A movement the owner removed stays removed.
+    /// many were new. A movement the owner removed stays removed. One that the
+    /// owner already typed in is not added again.
     pub fn detect_investment_cash(&mut self, rows: &[(String, Cash)]) -> Result<usize> {
         let tx = self.0.transaction()?;
         let mut added = 0;
+        let mut unsaved = BTreeMap::new();
         for (key, row) in rows {
-            added += tx.execute(
-                "INSERT INTO investment_cash(moved_on,kind,cents,detected) VALUES (?,?,?,?) ON CONFLICT(detected) DO NOTHING",
-                params![row.date.to_string(), row.kind.name(), row.cents, key],
+            let known: bool = tx.query_row(
+                "SELECT EXISTS (SELECT 1 FROM investment_cash WHERE detected=?)",
+                [key],
+                |r| r.get(0),
             )?;
+            if known {
+                continue;
+            }
+            let (date, kind) = (row.date.to_string(), row.kind.name());
+            let typed: i64 = tx.query_row(
+                "SELECT COUNT(*) FROM investment_cash WHERE detected IS NULL AND moved_on=? AND kind=? AND cents=?",
+                params![date, kind, row.cents],
+                |r| r.get(0),
+            )?;
+            let count = unsaved.entry((row.date, kind, row.cents)).or_insert(0);
+            *count += 1;
+            if *count > typed {
+                added += tx.execute(
+                    "INSERT INTO investment_cash(moved_on,kind,cents,detected) VALUES (?,?,?,?)",
+                    params![date, kind, row.cents, key],
+                )?;
+            }
         }
         tx.commit()?;
         Ok(added)
@@ -170,6 +190,13 @@ fn investments_survive_a_bank_disconnect_and_removed_deposits_stay_removed() -> 
     assert_eq!(store.detect_investment_cash(&found)?, 2);
     assert_eq!(store.detect_investment_cash(&found)?, 0);
     store.add_investment_cash(&row(50))?;
+    let typed = [("c".to_owned(), row(50))];
+    assert_eq!(store.detect_investment_cash(&typed)?, 0, "typed in before");
+    let twice = [typed[0].clone(), ("d".to_owned(), row(50))];
+    assert_eq!(store.detect_investment_cash(&twice)?, 1, "a second payment");
+    assert_eq!(store.detect_investment_cash(&twice)?, 0);
+    let extra = store.investment_cash()?.pop().unwrap();
+    store.remove_investment_cash(extra.id)?;
     store.clear("otp")?;
     let cash = store.investment_cash()?;
     assert_eq!(cash.iter().map(|c| c.cents).sum::<i64>(), 350);
@@ -210,7 +237,7 @@ fn investments_survive_a_bank_disconnect_and_removed_deposits_stay_removed() -> 
 
 #[test]
 fn files_from_before_investments_upgrade_and_keep_their_data() -> Result<()> {
-    for from in [8, 9, 12] {
+    for from in [8, 9, 12, 13] {
         let dir =
             std::env::temp_dir().join(format!("momoni-upgrade-{from}-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -223,11 +250,13 @@ fn files_from_before_investments_upgrade_and_keep_their_data() -> Result<()> {
              INSERT INTO balance_history(integration_id, account_slot, cents, kind)
              VALUES ('otp', 0, 4200, 'Booked');",
         )?;
-        if from == 9 {
-            old.execute_batch(
-                "INSERT INTO statement_emails VALUES ('trade-republic', 7, 1, 'imported');",
-            )?;
-        }
+        // What the former bank connection of Trade Republic left behind.
+        old.execute_batch(
+            "INSERT INTO selections(integration_id, account_slot, label)
+             VALUES ('trade-republic', 0, 'Old');
+             INSERT INTO balance_history(integration_id, account_slot, cents, kind)
+             VALUES ('trade-republic', 0, 77, 'Booked');",
+        )?;
         old.pragma_update(None, "user_version", from as u32)?;
         drop(old);
         for _ in 0..2 {
@@ -238,9 +267,8 @@ fn files_from_before_investments_upgrade_and_keep_their_data() -> Result<()> {
             assert_eq!(version as usize, crate::MIGRATIONS.len());
             assert!(store.setting("assistants")?);
             assert_eq!(store.latest("otp", 0)?.unwrap().cents, 4200);
-            // Version 12 dropped the emails, so they are read again.
-            assert!(store.statement_emails("trade-republic")?.is_empty());
-            assert!(store.statements("trade-republic", 0)?.is_empty());
+            assert!(store.selections("trade-republic")?.is_empty());
+            assert_eq!(store.latest("trade-republic", 0)?, None);
             assert!(store.trades()?.is_empty() && store.investment_cash()?.is_empty());
             assert!(store.instruments()?.is_empty());
         }

@@ -161,6 +161,29 @@ fn answers_old_and_new_clients_with_read_only_tools() {
 }
 
 #[test]
+fn an_old_export_does_not_make_old_spending_look_complete() {
+    let data = seed("export", true);
+    let balance = Balance {
+        cents: 100,
+        kind: "Calculated".into(),
+    };
+    Store::open(&data.0)
+        .unwrap()
+        .import(
+            "trade-republic",
+            "Cash",
+            &[row("1", 400, "Ana", 100)],
+            &balance,
+        )
+        .unwrap();
+    let calls = [("transactions", json!({})), ("spending", json!({}))];
+    let replies = ask(&data, &calls);
+    let from = |i: usize| &replies[i]["structuredContent"]["data_from"];
+    assert_eq!(from(0), &json!(day(400)));
+    assert_eq!(from(1), &json!(day(50)));
+}
+
+#[test]
 fn reports_what_the_app_shows_and_keeps_the_rest_private() {
     let data = seed("answers", true);
     let file = data.0.join("balances.sqlite3");

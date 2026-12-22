@@ -1,0 +1,221 @@
+//! Import a transaction export, from the file picker or dropped on the window.
+use super::{Motion, components::row, theme::Theme};
+use crate::{BANKS, Dashboard};
+use gpui::{prelude::*, *};
+use momoni_services::import::{Imported, read};
+use std::{path::PathBuf, time::Duration};
+
+/// How an import went. It goes away by itself or with a click.
+pub(crate) struct Notice {
+    text: SharedString,
+    failed: bool,
+    position: Motion,
+    /// Dropping it stops the timer of a notice that was replaced.
+    _timer: Task<()>,
+}
+
+/// The one bank without a connection.
+fn bank() -> usize {
+    BANKS
+        .iter()
+        .position(|bank| bank.provider.is_none())
+        .expect("a bank that imports files")
+}
+
+fn result(imported: &Imported) -> String {
+    let payments = |n| if n == 1 { "payment" } else { "payments" };
+    match imported.new {
+        0 => "Nothing new in this file".into(),
+        n if imported.first => format!(
+            "Imported {n} {}. Check that the balance matches {}.",
+            payments(n),
+            BANKS[imported.bank].name
+        ),
+        n => format!("{n} new {}", payments(n)),
+    }
+}
+
+impl Dashboard {
+    pub(super) fn choose_export(&mut self, cx: &mut Context<Self>) {
+        let picker = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some("Import".into()),
+        });
+        cx.spawn(async move |this, cx| {
+            if let Ok(Ok(Some(paths))) = picker.await {
+                let _ = this.update(cx, |this, cx| this.import_files(paths, cx));
+            }
+        })
+        .detach();
+    }
+
+    fn import_files(&mut self, mut paths: Vec<PathBuf>, cx: &mut Context<Self>) {
+        // Without the saved data an import would be lost when Momoni quits.
+        if self.startup_error.is_some() || self.guard.locked() {
+            return;
+        }
+        let Some(path) = paths.pop() else {
+            return;
+        };
+        if !paths.is_empty() {
+            return self.notify_import(Err("Drop one file at a time."), cx);
+        }
+        let work = cx.background_spawn(async move { read(&path) });
+        cx.spawn(async move |this, cx| {
+            let rows = work.await;
+            let _ = this.update(cx, |this, cx| {
+                if this.guard.locked() {
+                    return;
+                }
+                let imported = rows.and_then(|rows| this.finance.import(rows));
+                if imported.as_ref().is_ok_and(|done| done.first) {
+                    this.navigate(true);
+                }
+                this.notify_import(imported.map(|done| result(&done)), cx);
+            });
+        })
+        .detach();
+    }
+
+    fn notify_import(&mut self, outcome: Result<String, &'static str>, cx: &mut Context<Self>) {
+        let failed = outcome.is_err();
+        let mut position = Motion::default();
+        position.set(true, if self.reduced { 0. } else { 0.22 });
+        self.notice = Some(Notice {
+            text: outcome.unwrap_or_else(Into::into).into(),
+            failed,
+            position,
+            _timer: cx.spawn(async move |this, cx| {
+                let time = Duration::from_secs(if failed { 9 } else { 5 });
+                cx.background_executor().timer(time).await;
+                let _ = this.update(cx, |this, cx| this.dismiss_notice(cx));
+            }),
+        });
+        cx.notify();
+    }
+
+    fn dismiss_notice(&mut self, cx: &mut Context<Self>) {
+        if let Some(notice) = &mut self.notice {
+            notice
+                .position
+                .set(false, if self.reduced { 0. } else { 0.15 });
+        }
+        cx.notify();
+    }
+
+    /// Whether the notice still moves. One that has left is removed.
+    pub(super) fn notice_moves(&mut self) -> bool {
+        let moves = self.notice.as_ref().is_some_and(|n| n.position.running());
+        if !moves && self.notice.as_ref().is_some_and(|n| n.position.to == 0.) {
+            self.notice = None;
+        }
+        moves
+    }
+
+    pub(super) fn drop_files(&mut self, paths: &ExternalPaths, cx: &mut Context<Self>) {
+        self.import_files(paths.paths().to_vec(), cx);
+    }
+
+    /// Covers the window while a file is over it. Place it below the dialogs,
+    /// which block a drop.
+    pub(super) fn drop_hint(&self, t: Theme) -> impl IntoElement {
+        div()
+            .invisible()
+            .drag_over::<ExternalPaths>(|hint, _, _, _| hint.visible())
+            .absolute()
+            .inset_0()
+            .p(px(14.))
+            .bg(rgb(t.paper))
+            .child(
+                div()
+                    .size_full()
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .justify_center()
+                    .rounded(px(18.))
+                    .border_2()
+                    .border_dashed()
+                    .border_color(rgb(t.ink).alpha(0.28))
+                    .child(self.icons.tile_size(bank(), 56.))
+                    .child(
+                        div()
+                            .mt_5()
+                            .text_size(px(25.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child("Drop to import"),
+                    )
+                    .child(
+                        t.caption(format!("Transaction export from {}", BANKS[bank()].name))
+                            .mt_2(),
+                    ),
+            )
+    }
+
+    pub(super) fn toast(&self, t: Theme, cx: &mut Context<Self>) -> Option<Div> {
+        let notice = self.notice.as_ref()?;
+        let position = notice.position.value();
+        let red = if t.light() { 0xbd3535 } else { 0xff8585 };
+        let toast = row()
+            .absolute()
+            .bottom(px(24. - 10. * (1. - position)))
+            .left_0()
+            .right_0()
+            .justify_center()
+            .opacity(position)
+            .child(
+                row()
+                    .id("notice")
+                    .role(Role::Status)
+                    .aria_label(notice.text.clone())
+                    .occlude()
+                    .gap(px(10.))
+                    .max_w(px(560.))
+                    .px(px(16.))
+                    .py(px(11.))
+                    .rounded(px(14.))
+                    .bg(rgb(t.rail))
+                    .border_1()
+                    .border_color(rgb(t.rule))
+                    .shadow_lg()
+                    .text_size(px(14.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .cursor_pointer()
+                    .child(if notice.failed {
+                        div()
+                            .flex_shrink_0()
+                            .size(px(7.))
+                            .rounded_full()
+                            .bg(rgb(red))
+                            .into_any_element()
+                    } else {
+                        self.icons.marks.glyph("Check", 18.).into_any_element()
+                    })
+                    .child(notice.text.clone())
+                    .on_click(cx.listener(|this, _, _, cx| this.dismiss_notice(cx))),
+            );
+        Some(toast)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Imported, bank, result};
+
+    #[test]
+    fn the_result_says_what_changed() {
+        let text = |new, first| {
+            let bank = bank();
+            result(&Imported { bank, new, first })
+        };
+        assert_eq!(
+            text(28, true),
+            "Imported 28 payments. Check that the balance matches Trade Republic."
+        );
+        assert_eq!(text(1, false), "1 new payment");
+        assert_eq!(text(4, false), "4 new payments");
+        assert_eq!(text(0, false), "Nothing new in this file");
+    }
+}

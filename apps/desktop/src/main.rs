@@ -1,6 +1,5 @@
 mod callback;
 mod form;
-mod gmail_login;
 mod touch_id;
 use momoni_services::{BANKS, Effect, Finance};
 mod ui;
@@ -16,6 +15,7 @@ struct Dashboard {
     guard: ui::Guard,
     assistants: ui::Assistants,
     overlay: Option<ui::BankOverlay>,
+    notice: Option<ui::Notice>,
     startup_error: Option<&'static str>,
     /// Why the last change to the investments was refused.
     investing: Option<&'static str>,
@@ -50,11 +50,6 @@ impl Dashboard {
                 }) else {
                     break;
                 };
-                let _ = this.update(cx, |this, cx| {
-                    if let Some(job) = this.finance.check_gmail(false) {
-                        this.run_gmail(job, cx);
-                    }
-                });
                 for job in jobs {
                     let result = cx
                         .background_executor()
@@ -73,9 +68,6 @@ impl Dashboard {
             }
         })
         .detach();
-        if let Some(job) = self.finance.check_gmail(false) {
-            self.run_gmail(job, cx);
-        }
         self.check_prices(cx);
         for job in self.finance.startup_checks() {
             let work = cx.background_spawn(async move { job.run(None) });
@@ -117,7 +109,9 @@ impl Dashboard {
                 files: true,
                 directories: false,
                 multiple: false,
-                prompt: Some(format!("Choose {} PEM", BANKS[index].provider.name).into()),
+                prompt: BANKS[index]
+                    .provider
+                    .map(|provider| format!("Choose {} PEM", provider.name).into()),
             })
         });
         cx.notify();
@@ -248,6 +242,8 @@ fn main() {
                     dashboard
                 });
                 dashboard.update(cx, |this, cx| this.check_connections(cx));
+                cx.background_spawn(async { momoni_services::import::forget_old_sign_ins() })
+                    .detach();
                 let weak = dashboard.downgrade();
                 cx.on_action(move |_: &DismissOverlay, cx| {
                     let _ = weak.update(cx, |this, cx| {

@@ -34,8 +34,9 @@ impl Momoni {
         Ok(Json(answers::accounts(&self.finance()?)))
     }
 
-    /// Search booked and pending transactions of the last 90 days, newest first. `net` adds up
-    /// every match, not only the returned page. Covers Revolut and OTP banka.
+    /// Search booked and pending transactions, newest first. `net` adds up every match, not only
+    /// the returned page. Revolut and OTP banka cover about the last 90 days. Trade Republic covers
+    /// everything in the transaction exports that the owner imported.
     #[tool(annotations(title = "Transactions", read_only_hint = true, open_world_hint = false))]
     fn transactions(
         &self,

@@ -1,5 +1,5 @@
 //! Session state and bank workflows shared by clients. No UI or clipboard access.
-pub mod gmail;
+pub mod import;
 pub mod investments;
 pub mod lock;
 mod session;
@@ -16,6 +16,7 @@ use std::{
 type Result<T> = std::result::Result<T, &'static str>;
 
 const ASSISTANTS: &str = "assistants";
+const NO_CONNECTION: &str = "This bank has no connection.";
 
 #[derive(Default)]
 pub struct Connection {
@@ -43,8 +44,6 @@ pub struct AccountSnapshot {
     identity: Option<String>,
     rules: std::collections::BTreeMap<(String, bool), String>,
     pub activity: Vec<momoni_core::Activity>,
-    /// Payments from emailed statements. Only Trade Republic has them.
-    pub statements: Vec<momoni_core::Activity>,
     pub balance: Option<Balance>,
     pub cached: bool,
     pub updated_at: Option<i64>,
@@ -127,7 +126,6 @@ pub struct Finance {
     store: Store,
     persistent: bool,
     assistants: bool,
-    gmail: gmail::Gmail,
     investments: investments::Investments,
     activity_revision: u64,
 }
@@ -206,7 +204,8 @@ impl Job {
                 let Some(path) = key else {
                     return Ok(Step::Cancel);
                 };
-                let (pending, url) = (bank.provider.start)(&path, bank)?;
+                let provider = bank.provider.ok_or(NO_CONNECTION)?;
+                let (pending, url) = (provider.start)(&path, bank)?;
                 return Ok(Step::Open(pending, url));
             }
             Request::Exchange(pending, code, labels) => {
@@ -245,7 +244,6 @@ impl Default for Finance {
             links: BANKS.iter().map(|_| Connection::default()).collect(),
             persistent: false,
             assistants: false,
-            gmail: Default::default(),
             investments: Default::default(),
             activity_revision: 0,
             store: Store::session().expect("initialize session database"),
@@ -264,7 +262,6 @@ impl Finance {
         let store = Store::open(dir).map_err(|_| error)?;
         let links = Self::restore(&store, banks).map_err(|_| error)?;
         let assistants = store.setting(ASSISTANTS).map_err(|_| error)?;
-        let gmail = gmail::Gmail::restore(&store).map_err(|_| error)?;
         let investments = investments::Investments::load(&store).map_err(|_| error)?;
         let mut finance = Self {
             banks,
@@ -272,7 +269,6 @@ impl Finance {
             store,
             persistent: true,
             assistants,
-            gmail,
             investments,
             activity_revision: 0,
         };
@@ -339,7 +335,9 @@ impl Finance {
                 link.transactions_enabled = check.transactions;
                 link.message = check.limited.then_some(momoni_integrations::LIMITED);
             }
-            let cached = link.due() || link.limited();
+            let live = bank.provider.is_some();
+            link.transactions_enabled |= !live;
+            let cached = live && (link.due() || link.limited());
             for (slot, (label, hidden)) in store.selections(bank.id)?.into_iter().enumerate() {
                 let (balance, updated_at) = store.latest_observation(bank.id, slot as u32)?.unzip();
                 link.accounts.push(AccountSnapshot {
@@ -347,7 +345,6 @@ impl Finance {
                     identity: store.identity(bank.id, slot as u32)?,
                     rules: store.rules(bank.id, slot as u32)?,
                     activity: store.activity(bank.id, slot as u32)?,
-                    statements: store.statements(bank.id, slot as u32)?,
                     balance,
                     updated_at,
                     error: None,
@@ -515,20 +512,6 @@ impl Finance {
         Some(momoni_core::insights::Route { from, to })
     }
 
-    /// Where the payments of an account come from: the bank, or the statements
-    /// that Trade Republic emails.
-    pub fn payments<'a>(
-        &self,
-        bank: usize,
-        account: &'a AccountSnapshot,
-    ) -> &'a [momoni_core::Activity] {
-        if matches!(self.banks[bank].id, "otp" | "revolut") {
-            &account.activity
-        } else {
-            &account.statements
-        }
-    }
-
     pub fn entries(&self) -> Vec<momoni_core::insights::Entry<'_>> {
         use momoni_core::insights::{Entry, classify, key, name_key};
         let owned: HashMap<&str, usize> = self
@@ -545,7 +528,7 @@ impl Finance {
             .links
             .iter()
             .flat_map(|l| &l.accounts)
-            .flat_map(|a| a.activity.iter().chain(&a.statements))
+            .flat_map(|a| &a.activity)
             .filter(|row| {
                 row.counterparty
                     .as_deref()
@@ -556,7 +539,7 @@ impl Finance {
         let mut out = vec![];
         for (bank, link) in self.links.iter().enumerate() {
             for (slot, a) in link.accounts.iter().enumerate().filter(|(_, a)| !a.hidden) {
-                for row in self.payments(bank, a) {
+                for row in &a.activity {
                     let Some(date) = momoni_core::insights::booking_date(row) else {
                         continue;
                     };
@@ -640,11 +623,13 @@ impl Finance {
     /// account cannot be walked back.
     pub fn cash_history(&self, today: NaiveDate) -> Option<Vec<(NaiveDate, i64)>> {
         let mut total = self.total_cents()?;
-        let mut start = today - Days::new(89);
+        let earliest = today - Days::new(89);
+        let mut start = None;
+        let mut opened = None;
         let mut moved: HashMap<NaiveDate, i64> = HashMap::new();
         for (bank, link) in self.links.iter().enumerate() {
             for account in link.accounts.iter().filter(|a| !a.hidden) {
-                if !matches!(self.banks[bank].id, "otp" | "revolut") || account.detached {
+                if account.detached {
                     return None;
                 }
                 let mut first = None;
@@ -654,11 +639,17 @@ impl Finance {
                     let sum = moved.entry(date).or_default();
                     *sum = sum.checked_add(row.cents)?;
                 }
-                // A bank may return less than 90 days, which looks the same as
-                // a quiet account. Only cover days every account can prove.
-                start = start.max(first?);
+                if self.banks[bank].provider.is_none() {
+                    // An import reaches back to the opening, when it held zero.
+                    opened = [opened, first].into_iter().flatten().min();
+                } else {
+                    // A bank may return less than 90 days, which looks the same as
+                    // a quiet account. Only cover days every account can prove.
+                    start = start.max(Some(first?));
+                }
             }
         }
+        let start = start.or(opened)?.max(earliest);
         let mut days = vec![(today, total)];
         for date in start
             .iter_days()
@@ -690,7 +681,6 @@ impl Finance {
         match self.store.clear(self.banks[index].id) {
             Ok(()) => {
                 *link = Connection::default();
-                self.reset_statements(self.banks[index].id);
                 self.activity_revision += 1;
             }
             Err(_) => link.message = Some("Could not clear local balances."),
@@ -750,7 +740,7 @@ impl Finance {
 
     pub fn prepare(&mut self, index: usize, callback: Option<&str>) -> Option<Job> {
         let link = self.links.get_mut(index)?;
-        if link.busy || !link.choices.is_empty() {
+        if link.busy || !link.choices.is_empty() || self.banks[index].provider.is_none() {
             return None;
         }
         link.message = None;
@@ -989,7 +979,7 @@ mod tests {
         };
         let mut f = Finance::default();
         let bank = |id: &str| BANKS.iter().position(|b| b.id == id).unwrap();
-        let (otp, revolut, trade) = (bank("otp"), bank("revolut"), bank("trade-republic"));
+        let (otp, revolut) = (bank("otp"), bank("revolut"));
         let today = day("2026-03-10");
         assert_eq!(f.cash_history(today), None);
         f.links[otp].accounts.push(account(
@@ -1031,11 +1021,6 @@ mod tests {
         assert_eq!(f.cash_history(today), None);
         f.links[otp].accounts[0].detached = false;
         assert!(f.cash_history(today).is_some());
-        f.links[trade]
-            .accounts
-            .push(account(5, vec![row("2026-01-01", 5, true)]));
-        assert_eq!(f.cash_history(today), None);
-        f.links[trade].accounts.clear();
         f.links[otp].accounts[0].balance = None;
         assert_eq!(f.cash_history(today), None);
     }
@@ -1244,12 +1229,12 @@ mod tests {
             name: "Test",
             country: "SI",
             icon: &[],
-            provider: &momoni_integrations::Provider {
+            provider: Some(&momoni_integrations::Provider {
                 name: "Test",
                 setup_url: "https://example.invalid",
                 restore: |_| Ok(Box::new(Fake)),
                 start: |_, _| Ok((Box::new(Fake), "https://example.invalid/auth".into())),
-            },
+            }),
         };
         let mut session = Finance::default();
         let job = Job {
@@ -1440,12 +1425,12 @@ mod tests {
             name: "Test",
             country: "SI",
             icon: &[],
-            provider: &momoni_integrations::Provider {
+            provider: Some(&momoni_integrations::Provider {
                 name: "Offline test",
                 setup_url: "https://example.invalid",
                 start: |_, _| panic!("unexpected bank authorization"),
                 restore: |data| Ok(Box::new(Fake(data[0]))),
-            },
+            }),
         }];
         let dir = std::env::temp_dir().join(format!(
             "momoni-restart-{}-{}",

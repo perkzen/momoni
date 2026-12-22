@@ -239,10 +239,6 @@ impl Marks {
             self.glyphs
                 .insert(name, render(svg.replace("#929298", color).as_bytes(), 23.));
         }
-        self.glyphs.insert(
-            "Gmail",
-            render(include_bytes!("../../../../assets/gmail.svg"), 25.),
-        );
         for (name, bytes) in [
             (
                 "Claude",
@@ -286,13 +282,6 @@ impl Marks {
             .bg(vertical(rgb(top), rgb(bottom)))
             .border_color(rgba(0x00000014))
             .child(self.glyph(name, 23.))
-    }
-
-    pub(super) fn gmail(&self) -> Div {
-        tile_shape()
-            .bg(rgb(0xffffff))
-            .border_color(rgba(0x00000014))
-            .child(self.glyph("Gmail", 25.))
     }
 
     /// A few assistants and a plus for any other, like apps in a folder.

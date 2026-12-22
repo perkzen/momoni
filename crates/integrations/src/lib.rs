@@ -1,7 +1,6 @@
 mod enable_banking;
 pub mod eodhd;
-pub mod gmail;
-pub mod statement;
+pub mod trade_republic;
 use momoni_core::Balance;
 use std::path::Path;
 
@@ -63,7 +62,8 @@ const ENABLE_BANKING: Provider = Provider {
 };
 
 pub struct Integration {
-    pub provider: &'static Provider,
+    /// None when the bank has no connection and the owner imports its export.
+    pub provider: Option<&'static Provider>,
     pub id: &'static str,
     pub name: &'static str,
     pub country: &'static str,
@@ -72,21 +72,21 @@ pub struct Integration {
 
 pub const BANKS: &[Integration] = &[
     Integration {
-        provider: &ENABLE_BANKING,
+        provider: Some(&ENABLE_BANKING),
         id: "revolut",
         name: "Revolut",
         country: "SI",
         icon: include_bytes!("../../../assets/revolut.svg"),
     },
     Integration {
-        provider: &ENABLE_BANKING,
+        provider: Some(&ENABLE_BANKING),
         id: "otp",
         name: "OTP banka",
         country: "SI",
         icon: include_bytes!("../../../assets/otp.svg"),
     },
     Integration {
-        provider: &ENABLE_BANKING,
+        provider: None,
         id: "trade-republic",
         name: "Trade Republic",
         country: "SI",

@@ -1,10 +1,12 @@
 //! SQLite storage for balance observations. Credentials never enter the database.
+mod binance;
 mod investments;
 #[cfg(target_os = "macos")]
 pub mod keychain;
+pub use binance::Binance;
 use momoni_core::{Activity, Balance, investments::ShareTrade};
 pub use rusqlite::Error;
-use rusqlite::{Connection, OpenFlags, OptionalExtension, Result, params};
+use rusqlite::{Connection, OpenFlags, OptionalExtension, Result, Row, params, types::Type};
 
 const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/001_balances.sql"),
@@ -22,6 +24,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/013_statements.sql"),
     include_str!("../migrations/014_imports.sql"),
     include_str!("../migrations/015_imported_trades.sql"),
+    include_str!("../migrations/016_binance.sql"),
 ];
 
 pub struct Store(Connection);
@@ -341,6 +344,14 @@ impl Store {
         )?;
         tx.commit()
     }
+}
+
+/// A damaged row is an error. Leaving it out would quietly change the totals.
+fn read<T>(row: &Row<'_>, column: usize, parse: impl Fn(&str) -> Option<T>) -> Result<T> {
+    let text: String = row.get(column)?;
+    parse(&text).ok_or_else(|| {
+        rusqlite::Error::FromSqlConversionFailure(column, Type::Text, "unknown value".into())
+    })
 }
 
 fn record(db: &Connection, bank: &str, slot: u32, balance: &Balance) -> Result<i64> {

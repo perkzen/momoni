@@ -1,4 +1,5 @@
 //! Session state and bank workflows shared by clients. No UI or clipboard access.
+pub mod binance;
 pub mod import;
 pub mod investments;
 pub mod lock;
@@ -127,6 +128,7 @@ pub struct Finance {
     persistent: bool,
     assistants: bool,
     investments: investments::Investments,
+    binance: binance::Binance,
     /// Trades from the export of the bank that has no connection.
     shares: Vec<momoni_core::investments::ShareTrade>,
     activity_revision: u64,
@@ -282,6 +284,7 @@ impl Default for Finance {
             persistent: false,
             assistants: false,
             investments: Default::default(),
+            binance: Default::default(),
             shares: vec![],
             activity_revision: 0,
             revision: store.revision().unwrap_or_default(),
@@ -303,6 +306,7 @@ impl Finance {
         let links = Self::restore(&store, banks).map_err(|_| error)?;
         let assistants = store.setting(ASSISTANTS).map_err(|_| error)?;
         let investments = investments::Investments::load(&store).map_err(|_| error)?;
+        let binance = binance::Binance::load(&store).map_err(|_| error)?;
         let shares = match import_bank(banks) {
             Some(bank) => store.shares(banks[bank].id).map_err(|_| error)?,
             None => vec![],
@@ -314,6 +318,7 @@ impl Finance {
             persistent: true,
             assistants,
             investments,
+            binance,
             shares,
             activity_revision: 0,
             revision,

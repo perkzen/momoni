@@ -78,6 +78,7 @@ pub struct Activity {
     pub settled: bool,
 }
 
+pub mod coins;
 pub mod insights;
 pub mod investments;
 pub mod merchant;

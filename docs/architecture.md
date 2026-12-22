@@ -7,9 +7,9 @@ The Cargo workspace has two executables and four libraries. Only the desktop app
 | `apps/desktop` | Window, clipboard, key picker, browser launch and background scheduling |
 | `apps/mcp` | MCP server for AI assistants. Reads, and changes only the OTP INR |
 | `crates/services` | Session state, authorization workflow, refresh, clearing and checked cash totals |
-| `crates/integrations` | Bank registry, provider interfaces, Enable Banking HTTP requests and the Trade Republic export reader |
+| `crates/integrations` | Bank registry, provider interfaces, Enable Banking, EODHD and Binance HTTP requests and the Trade Republic export reader |
 | `crates/storage` | SQLite schema, migrations and balance history |
-| `crates/core` | EUR amounts in integer cents, parsing, formatting, balances, merchant aliases and spending summaries |
+| `crates/core` | EUR amounts in integer cents, exact coin amounts, parsing, formatting, balances, merchant aliases and spending summaries |
 
 ## Overview
 
@@ -38,6 +38,20 @@ Shares from an export are in `Finance::shares`, not in `Investments`, because th
 `detect_inr` runs after each refresh and import. It copies matching payments, because bank activity only covers 90 days. It compares the hashed counterparty with `INR_ACCOUNT`. The key of a detected payment is its bank, day, amount and count, since bank references can change. A removed payment stays in the table with a flag, so a sync cannot add it again. A payment that was already added another way, with the same day and amount, is not added either.
 
 `eodhd::quotes` makes one search request per ISIN, which returns the last close with its currency. It uses EUR listings only and stops at the first failure. `scheduled_prices` asks once per day and pauses until the next day after a failure. The key is part of the request address, so never show or log a request error.
+
+## Binance
+
+`binance.rs` in `crates/integrations` can only read. `Read` lists every address it may call, and all of them are GET. Never add an address that changes anything, and never add another method. The Funding wallet is left out because its address needs POST.
+
+`fetch` checks the permissions of the key first, every time. `only_reads` fails closed: reading must be on, and any other permission that is on refuses the key, including one Momoni does not know. `Finance` saves a new key only after that check.
+
+`Amount` in `core::coins` holds 18 exact decimals, because the millionths used for shares cannot hold one satoshi. SQLite stores amounts and prices as text. `Coin::value` rounds once, to cents.
+
+`merge` adds up spot, Earn and staking per coin. Spot coins that start with `LD` are receipts for flexible Earn and are skipped, unless the coin itself trades, such as LDO. A receipt without its Earn position counts as the coin behind it. Binance does not document these receipts. `Prices::eur` uses the EUR pair or goes through one other coin. It only takes pairs that trade now, since closed ones keep an old price.
+
+A refresh replaces all coins in one transaction or changes nothing. The exception is an Earn product that Binance refuses for the account: the rest is saved and `left_out` names it. After a request limit, `retry_at` is saved and no job starts before it.
+
+Like the INR, Binance is not in `BANKS`, and `Finance::shared` and `Finance::shared_investments` do not load it, so assistants never see it. A test in `apps/mcp` checks that. The request address holds the signature, so never show or log a request error.
 
 `form.rs` in `apps/desktop` shows native dialogs. It adds an Edit menu while a dialog is open, because ⌘V needs one.
 

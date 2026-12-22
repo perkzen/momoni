@@ -7,6 +7,7 @@
 - [Connect Revolut or OTP banka](#connect-revolut-or-otp-banka)
 - [Transaction sync for OTP and Revolut](#transaction-sync-for-otp-and-revolut)
 - [Import Trade Republic](#import-trade-republic)
+- [Connect Binance](#connect-binance)
 
 ## Build and run
 
@@ -57,3 +58,7 @@ The export has no balance, so Momoni adds up all payments and labels the result 
 Card payments, transfers and interest appear in Transactions and Spending. Buying and selling investments counts as a transfer, not as spending. The shares themselves appear in Investments, worked out from the purchases and sales in the export. [How it works](guide.md#trade-republic-shares).
 
 Momoni reads the file on your Mac and does not keep a copy. The payments and trades are saved in the same local database as the rest. **Remove** in the **•••** menu deletes them.
+
+## Connect Binance
+
+Open **Settings → Integrations** and click **Connect** next to Binance. Momoni shows the steps for a key that can only read. Paste the key only into Momoni, never into a chat, an issue or a file in the repo. [How it works](guide.md#binance).

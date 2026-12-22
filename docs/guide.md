@@ -15,7 +15,7 @@
 
 Click the Momoni logo or press **⌘B** to expand or collapse the sidebar. Overview, Transactions, Spending and Investments are at the top, with Settings at the bottom. Settings groups bank integrations, security and assistants. [App lock](#app-lock) adds a PIN and Touch ID, and [AI assistants](#ai-assistants) lets Claude, Codex and others read your data. The first successful balance fetch or import opens Overview. Totals include each selected EUR cash account once. Investments count toward net worth and never toward total cash.
 
-With investments, Overview opens with your net worth: total cash, Trade Republic shares and the OTP INR added together. Point at the bar or an amount to match them up. Investments use their last known prices. Net worth is unavailable until every visible account has a balance.
+With investments, Overview opens with your net worth: total cash, Trade Republic shares, the OTP INR and Binance added together. Point at the bar or an amount to match them up. Investments use their last known prices. Net worth is unavailable until every visible account has a balance and Binance, if connected, has sent its first values.
 
 Overview charts total cash over the last 30 or 90 days. There is no line for net worth, because Momoni does not keep past prices. The chart leaves earlier dates blank when the shared history starts later. Hover over the chart to read a day. Past days are estimates, worked back from the current balances through booked transactions. The chart is hidden when a visible account has no balance or no matching activity, or when there are fewer than 14 days of history. Below it are your accounts, this month's spending, expected subscription charges and the latest transactions. Click a category, charge or transaction to open it in Spending or Transactions.
 
@@ -33,7 +33,7 @@ Spending opens on **Flow**, a Sankey chart of booked EUR spending by category an
 
 ## Investments
 
-Investments shows two things apart: the shares in your Trade Republic export, and one OTP individual investment account (INR). The card at the top adds them together. Its ring has one arc for each holding: point at an arc or a row to see its amount and share. Every percentage is a share of all investments, so the rows of an account add up to the percentage next to its name. Money going in and out is in Transactions.
+Investments shows three things apart: the shares in your Trade Republic export, one OTP individual investment account (INR), and your coins at Binance. The card at the top adds them together. Its ring has one arc for each holding or coin: point at an arc or a row to see its amount and share. Every percentage is a share of all investments, so the rows of an account add up to the percentage next to its name. Money going in and out is in Transactions.
 
 ### Trade Republic shares
 
@@ -55,9 +55,29 @@ Momoni compares the units and cash with what it has and saves only the differenc
 
 To take out a wrong trade, deposit or correction, or to delete the whole INR, ask the assistant too. Momoni has no buttons for changing the INR. You can still click a holding to name it or type its price. A change appears when you return to the Momoni window.
 
+### Binance
+
+Binance shows what each of your coins is worth now. Momoni can only read. It has no code that trades, transfers or withdraws.
+
+1. Open **Settings → Integrations**, click **Connect** next to Binance, then **Open Binance**.
+2. In Binance, create an API key and choose **System generated**. Leave **Enable Reading** as the only permission. A key that can only read does not need an IP restriction.
+3. Click **Paste key…** and paste both parts. Binance shows the secret key only once.
+
+Momoni asks Binance what the key may do before it reads anything, and again at every refresh. It refuses a key that can trade, transfer or withdraw and says which permission to turn off. The key is saved only in Keychain.
+
+**What is counted.** Each coin adds up your spot wallet, flexible and locked Simple Earn, and on-chain staking. Binance also puts receipts for flexible Earn in the spot wallet. Momoni leaves those out, so the same coins are not counted twice. Staked coins that Binance pays out as a coin of their own, such as WBETH, count as that coin. The Funding wallet, margin, futures and other products are not included. If Binance refuses to share one kind of Earn, the rest still shows, and a note says what is missing.
+
+**Prices** are Binance's own last prices. A coin without a EUR pair is converted through another pair, such as USDT. A coin without any route to EUR shows its amount and **No price**, and the total leaves it out. Amounts keep all their decimals.
+
+Binance shows values only. Momoni does not know what you paid, so the gain and the amount put in at the top of Investments leave Binance out and say so.
+
+Momoni refreshes Binance when it opens, about every 30 minutes while it is open and when you choose **Refresh** in the **•••** menu. If that fails, the last values stay and Momoni shows when they are from. When Binance asks for a pause, the row says **Paused** and until when. Momoni does not ask again before that.
+
+**Disconnect** in the **•••** menu removes the key and the saved coins and prices from this Mac after you confirm. The key itself stays at Binance until you delete it there in API Management.
+
 ### Prices
 
-Both lists use the same prices. For daily prices, open **Settings → Investments**, create a key at EODHD, copy it and click **Paste key**. Momoni normally asks once a day while it is open, one request for each holding, and uses the newest close in EUR. Listings in other currencies are not converted, and the Ljubljana exchange is not on EODHD's list, so type those prices in. Until a price is known, Momoni uses your last trade and says so.
+Trade Republic and the INR use the same prices. Coins use Binance's own. For daily prices, open **Settings → Investments**, create a key at EODHD, copy it and click **Paste key**. Momoni normally asks once a day while it is open, one request for each holding, and uses the newest close in EUR. Listings in other currencies are not converted, and the Ljubljana exchange is not on EODHD's list, so type those prices in. Until a price is known, Momoni uses your last trade and says so.
 
 ### Value and gain
 
@@ -65,7 +85,7 @@ For the INR, **Value** is holdings at their last known price plus uninvested cas
 
 INR payments count as transfers, not as spending or income, unless you chose a category for that name. The account they go to is matched by its number. If OTP uses the same number for other investment accounts, ask an assistant to remove the wrong ones. They do not come back.
 
-Disconnecting OTP keeps your INR. Deleting it through an assistant keeps imported shares and the EODHD key, which **Remove key** in Settings → Investments takes out. Assistants cannot read your Trade Republic holdings, although those purchases and sales appear in transactions.
+Disconnecting OTP keeps your INR. Deleting it through an assistant keeps imported shares, Binance and the EODHD key, which **Remove key** in Settings → Investments takes out. Assistants cannot read your Trade Republic holdings or your coins, although Trade Republic purchases and sales appear in transactions.
 
 ## App lock
 

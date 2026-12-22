@@ -23,7 +23,9 @@ impl Page {
     ];
 }
 mod assistants;
+mod binance;
 pub(crate) use assistants::Assistants;
+pub(crate) use binance::BinanceSetup;
 mod import;
 pub(crate) use import::Notice;
 mod lock;
@@ -94,6 +96,9 @@ impl Render for Dashboard {
             || self.allocation.animating()
             || self.hover.iter().any(Motion::running)
             || self.nav_hover.iter().any(Motion::running)
+            || (!self.reduced
+                && self.page == Page::Settings
+                && self.binance.animating(self.finance.binance().busy))
         {
             window.request_animation_frame();
         }
@@ -198,6 +203,7 @@ impl Dashboard {
         match self.page {
             Page::Spending => self.spending_back(false),
             Page::Settings => {
+                self.binance.close();
                 self.selection = None;
                 self.returning = None;
             }
@@ -214,6 +220,7 @@ impl Dashboard {
         self.investing = None;
         self.overview.clear_hover();
         self.allocation.clear_hover();
+        self.binance.close();
         self.selection = None;
         self.returning = None;
         if self.page == page {

@@ -75,7 +75,7 @@ struct Report {
     recent: Vec<Transaction>,
 }
 
-pub(super) fn updated_at(timestamp: i64) -> Option<String> {
+pub(in crate::ui) fn updated_at(timestamp: i64) -> Option<String> {
     let time = DateTime::from_timestamp(timestamp, 0)?.with_timezone(&Local);
     let format = if time.date_naive() == Local::now().date_naive() {
         "%H:%M"
@@ -290,7 +290,7 @@ impl Dashboard {
         }
         assets.extend(investments.into_iter().map(|(name, value, hue)| Asset {
             name,
-            value: Some(value),
+            value,
             color: rgb(t.category(hue)),
         }));
         let values: Vec<_> = assets.iter().map(|a| a.value).collect();
@@ -389,6 +389,10 @@ impl Dashboard {
                         }),
                 )
                 .children(bar)
+                .children(
+                    self.binance_note()
+                        .map(|note| t.caption(note).text_size(px(13.)).mt_3()),
+                )
                 .child(
                     // The text lines up with the total, the highlight goes past it.
                     div()

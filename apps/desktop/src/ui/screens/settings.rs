@@ -7,7 +7,7 @@ use gpui::{prelude::*, *};
 use momoni_services::{Connection, ConnectionStatus};
 use std::time::Instant;
 /// Sits on the window itself, without a card.
-fn connect_page() -> Div {
+pub(in crate::ui) fn connect_page() -> Div {
     div().flex().flex_col().items_center().py(px(56.)).px_5()
 }
 
@@ -153,6 +153,9 @@ impl Dashboard {
         if let Some((i, start)) = self.connecting {
             return self.progress(i, start, t, cx);
         }
+        if let Some(page) = self.binance_setup(t, cx) {
+            return page;
+        }
         let Some((i, start)) = self.selection else {
             return self.bank_list(t, cx);
         };
@@ -189,7 +192,7 @@ impl Dashboard {
             .child(div().absolute().inset_0().occlude())
     }
 
-    fn logos(&self, i: usize, start: Instant, t: Theme, active: bool) -> Div {
+    pub(in crate::ui) fn logos(&self, tile: Div, start: Instant, t: Theme, active: bool) -> Div {
         let time = if self.reduced {
             1.
         } else {
@@ -203,12 +206,7 @@ impl Dashboard {
         row()
             .justify_center()
             .gap(px(6.))
-            .child(
-                div()
-                    .relative()
-                    .left(px(-shift))
-                    .child(self.icons.tile_size(i, 56.)),
-            )
+            .child(div().relative().left(px(-shift)).child(tile))
             .children((0..5).map(|j| {
                 let time = if active && !self.reduced {
                     time % 1.35
@@ -250,7 +248,7 @@ impl Dashboard {
             format!("Connecting to {}", BANKS[i].name)
         };
         let mut page = connect_page()
-            .child(self.logos(i, start, t, !choosing))
+            .child(self.logos(self.icons.tile_size(i, 56.), start, t, !choosing))
             .child(
                 div()
                     .mt_5()
@@ -371,7 +369,7 @@ impl Dashboard {
         };
         connect_page()
             .py_8()
-            .child(self.logos(i, start, t, false))
+            .child(self.logos(self.icons.tile_size(i, 56.), start, t, false))
             .child(
                 div()
                     .mt_5()
@@ -421,6 +419,7 @@ impl Dashboard {
                 .when(i > 0, |d| d.child(rule(t)))
                 .child(self.integration(i, t, cx))
         }));
+        let banks = banks.child(rule(t)).child(self.binance_row(t, cx));
         div()
             .flex()
             .flex_col()

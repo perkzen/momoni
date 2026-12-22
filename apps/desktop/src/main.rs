@@ -24,6 +24,7 @@ struct Dashboard {
     filters: ui::Filters,
     overview: ui::Overview,
     allocation: ui::Allocation,
+    binance: ui::BinanceSetup,
     selected_accounts: std::collections::BTreeSet<usize>,
     connecting: Option<(usize, std::time::Instant)>,
     selection: Option<(usize, std::time::Instant)>,
@@ -44,6 +45,7 @@ impl Dashboard {
                     .await;
                 let Ok(jobs) = this.update(cx, |this, cx| {
                     this.check_prices(cx);
+                    this.refresh_binance(cx);
                     let jobs = this.finance.scheduled_banks();
                     if !jobs.is_empty() {
                         cx.notify()
@@ -71,6 +73,7 @@ impl Dashboard {
         })
         .detach();
         self.check_prices(cx);
+        self.refresh_binance(cx);
         for job in self.finance.startup_checks() {
             let work = cx.background_spawn(async move { job.run(None) });
             cx.spawn(async move |this, cx| {

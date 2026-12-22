@@ -7,6 +7,7 @@ use gpui::{prelude::*, *};
 
 pub(crate) enum BankOverlay {
     Menu(usize, Point<Pixels>),
+    Binance(Point<Pixels>),
     Manage {
         bank: usize,
         hidden: Vec<bool>,
@@ -120,6 +121,27 @@ impl Dashboard {
                             },
                         ))
                     }),
+                );
+                root.child(backdrop).child(menu)
+            }
+            BankOverlay::Binance(point) => {
+                let menu = menu(panel, point, 129.).children(
+                    ["Refresh", "Change key…", "Disconnect"]
+                        .into_iter()
+                        .enumerate()
+                        .map(|(index, name)| {
+                            item(("binance-action", index).into(), name, index == 2).on_click(
+                                cx.listener(move |this, _, window, cx| {
+                                    this.overlay = None;
+                                    match index {
+                                        0 => this.refresh_binance(cx),
+                                        1 => this.binance.open(),
+                                        _ => this.confirm_binance_disconnect(window, cx),
+                                    }
+                                    cx.notify();
+                                }),
+                            )
+                        }),
                 );
                 root.child(backdrop).child(menu)
             }

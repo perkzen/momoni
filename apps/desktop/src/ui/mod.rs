@@ -215,6 +215,7 @@ impl Dashboard {
         // The highlight only slides between adjacent rows in the top group.
         let slide = !self.reduced && self.page != Page::Settings && page != Page::Settings;
         self.page = page;
+        self.assistants.scroll_to_top();
         self.transition = (!self.reduced).then(Instant::now);
         self.highlight
             .target(page as usize as f32, if slide { 0.18 } else { 0. });

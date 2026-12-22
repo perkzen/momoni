@@ -59,6 +59,10 @@ impl Assistants {
     pub(super) fn animating(&self) -> bool {
         self.switch.running() || self.confirm.running()
     }
+    /// Settings opens at the top, like every other page.
+    pub(super) fn scroll_to_top(&self) {
+        self.scroll.set_offset(Point::default());
+    }
     /// Settings follows the rows down while they open at the end of the page.
     pub(super) fn scroll(&self) -> &ScrollHandle {
         if self.switch.running() && self.switch.to == 1. {
@@ -165,7 +169,9 @@ impl Dashboard {
             section_card(t)
                 .child(
                     setting(
-                        self.icons.marks.assistants(t.rail),
+                        self.icons
+                            .marks
+                            .assistants(if t.light() { t.rail } else { 0x24262b }),
                         "Assistant access",
                         "Assistants read your data and send it to their AI provider",
                         t,

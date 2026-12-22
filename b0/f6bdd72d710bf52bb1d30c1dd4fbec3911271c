@@ -1,0 +1,73 @@
+apps/desktop/src/ui/mod.rs
+  s_db419be0620daf::t_58a110c74d9e41 13,20,64,87,163
+  s_db419be0620daf::t_48b841a91392c2 3,111
+  s_db419be0620daf::t_bb9973d57c3ebe 132-140
+  s_db419be0620daf::t_33fa28ae564836 150-158,219,226,230
+  s_db419be0620daf::t_99be676257f067 2,168-177,199,205-218,220-225,227-229,231
+apps/desktop/src/ui/insights/select.rs
+  s_db419be0620daf::t_bb9973d57c3ebe 167-168,176,308,314
+apps/desktop/src/ui/insights/spending/scope.rs
+  s_db419be0620daf::t_bb9973d57c3ebe 174,217-218
+apps/desktop/src/ui/screens/mod.rs
+  s_db419be0620daf::t_58a110c74d9e41 2
+apps/desktop/src/ui/screens/settings.rs
+  s_db419be0620daf::t_58a110c74d9e41 1-509
+apps/desktop/src/main.rs
+  s_db419be0620daf::t_48b841a91392c2 11
+  s_db419be0620daf::t_33fa28ae564836 225
+apps/desktop/src/ui/insights/spending.rs
+  s_db419be0620daf::t_bb9973d57c3ebe 11,552,577-589,591-619,625-626,628,703-704,712,754-756
+apps/desktop/src/ui/insights/spending/sankey.rs
+  s_db419be0620daf::t_48b841a91392c2 88-90,336,472
+apps/desktop/src/ui/sidebar.rs
+  s_db419be0620daf::t_94627eb74500c6 62-65,159
+  s_db419be0620daf::t_bb9973d57c3ebe 122-128
+  s_db419be0620daf::t_48b841a91392c2 2
+  s_db419be0620daf::t_58a110c74d9e41 3,8-37,149
+  s_db419be0620daf::t_f4aedc0cbe7b62 162,164,197
+apps/desktop/src/ui/backdrop.rs
+  s_db419be0620daf::t_94627eb74500c6 42,46-47
+  s_db419be0620daf::t_48b841a91392c2 23-33,35,37-41,43-45,49-108,110-126,128-130,132-133
+  s_db419be0620daf::t_bb9973d57c3ebe 34,36,48,109,127,131
+  s_db419be0620daf::t_41cb66b1f396b1 1-22
+README.md
+  s_db419be0620daf::t_58a110c74d9e41 3,17,35,41,51
+apps/desktop/src/ui/merchants.rs
+  s_db419be0620daf::t_58a110c74d9e41 149-150,176-179
+apps/desktop/src/ui/insights.rs
+  s_db419be0620daf::t_48b841a91392c2 291,314-318
+  s_db419be0620daf::t_94627eb74500c6 292
+  s_db419be0620daf::t_bb9973d57c3ebe 228-229,247-248,263-264,281,326-327,330,355,362,369,444-450,483-484,503-504,536-537,542,628
+  s_db419be0620daf::t_892e72c2c039ea 8,231-241
+apps/desktop/src/ui/screens/overview.rs
+  s_db419be0620daf::t_bb9973d57c3ebe 172,181-183,199-222,252,261-262,293-301,303-304
+  s_db419be0620daf::t_553d524a8b1160 5
+apps/desktop/src/ui/components.rs
+  s_db419be0620daf::t_58a110c74d9e41 22,60
+  s_db419be0620daf::t_bb9973d57c3ebe 110-115,117,120-121,123-124,126-137
+  s_db419be0620daf::t_67037c0601a61f 102-109,138-179
+apps/desktop/src/ui/insights/spending/subscriptions.rs
+  s_db419be0620daf::t_bb9973d57c3ebe 96
+Cargo.lock
+  s_db419be0620daf::t_43ec18262ef3eb 3116
+apps/desktop/Cargo.toml
+  s_db419be0620daf::t_d80a47e14b37b3 8
+apps/desktop/src/ui/theme.rs
+  s_db419be0620daf::t_bdb897bf0748e9 15-20,25,27-28,60
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b0f6bdd72d710bf52bb1d30c1dd4fbec3911271c",
+  "prompts": {},
+  "sessions": {
+    "s_db419be0620daf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29418-19f7-72a1-b3f4-cc41756ed1d1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

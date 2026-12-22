@@ -17,6 +17,8 @@ crates/services/src/investments.rs
   s_4197519f6af329::t_8a45cffcf69801 113
   s_4197519f6af329::t_4b657d167a84af 494-495
   s_4197519f6af329::t_26fbd7a53167c7 1-112,114-129,131-493,496-526,541-682
+  s_4197519f6af329::t_4b8f427883f73f 130,527-538
+  s_4197519f6af329::t_f948edd9e210e3 539-540
 crates/core/src/merchant.rs
   s_4197519f6af329::t_26fbd7a53167c7 123-124
 apps/mcp/src/answers.rs
@@ -25,6 +27,7 @@ crates/integrations/src/lib.rs
   s_4197519f6af329::t_256f8d1025aab2 2
 crates/storage/src/lib.rs
   s_4197519f6af329::t_256f8d1025aab2 2
+  s_4197519f6af329::t_06fbd8e4ad0391 19
 crates/storage/src/keychain.rs
   s_4197519f6af329::t_256f8d1025aab2 12,85-102,104
   s_4197519f6af329::t_7196d6dc3fddee 103,105
@@ -57,6 +60,7 @@ crates/services/src/lib.rs
   s_4197519f6af329::t_26fbd7a53167c7 3,9-11,104,224,243-244,251,253-255,460-462,546-549,913
 apps/desktop/src/form.rs
   s_4197519f6af329::t_ec7e8897ce0044 1-64,66-171
+  s_4197519f6af329::t_4b8f427883f73f 65
 docs/guide.md
   s_4197519f6af329::t_e31877289057d0 8,16,32-48
 crates/core/src/investments.rs
@@ -66,8 +70,13 @@ crates/storage/src/investments.rs
   s_4197519f6af329::t_26fbd7a53167c7 181-187
   s_4197519f6af329::t_fbbc65460d4cc8 210-211,246,247-248
   s_4197519f6af329::t_256f8d1025aab2 1-180,188-209
+  s_4197519f6af329::t_4b8f427883f73f 212-245
 apps/desktop/src/ui/mod.rs
   s_4197519f6af329::t_ce2ba2c13e82fb 12,17,21,100,206
+crates/services/src/gmail.rs
+  s_4197519f6af329::t_4b8f427883f73f 311
+apps/desktop/src/gmail_login.rs
+  s_4197519f6af329::t_4b8f427883f73f 3-4,38
 ---
 {
   "schema_version": "authorship/3.0.0",

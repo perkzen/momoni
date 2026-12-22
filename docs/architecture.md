@@ -35,7 +35,7 @@ The INR is not in `BANKS`, because every connection counts as cash and would hid
 
 Shares from an export are in `Finance::shares`, not in `Investments`, because they belong to a bank and go when it is removed. `Finance::shared` leaves them empty. They use the same `portfolio` arithmetic without cash, and the same saved prices. Only valid ISINs are sent to the price service, since crypto has a short code instead.
 
-`detect_inr` runs after each refresh and import. It copies matching payments, because bank activity only covers 90 days. It compares the hashed counterparty with `INR_ACCOUNT`. The key of a detected payment is its bank, day, amount and count, since bank references can change. A removed payment stays in the table with a flag, so a sync cannot add it again. A payment the owner already typed in, with the same day and amount, is not added either.
+`detect_inr` runs after each refresh and import. It copies matching payments, because bank activity only covers 90 days. It compares the hashed counterparty with `INR_ACCOUNT`. The key of a detected payment is its bank, day, amount and count, since bank references can change. A removed payment stays in the table with a flag, so a sync cannot add it again. A payment that was already added another way, with the same day and amount, is not added either.
 
 `eodhd::quotes` makes one search request per ISIN, which returns the last close with its currency. It uses EUR listings only and stops at the first failure. `scheduled_prices` asks once per day and pauses until the next day after a failure. The key is part of the request address, so never show or log a request error.
 

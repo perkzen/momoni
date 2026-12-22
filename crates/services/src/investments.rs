@@ -1,5 +1,5 @@
 //! The owner's OTP INR. OTP shares no INR data, so deposits come from bank
-//! activity, trades are typed in and prices come from a service or the owner.
+//! activity, trades from an assistant, and prices from a service or the owner.
 //! Shares from an export are kept apart from it and only use the same prices.
 //! Nothing here counts as cash. Assistants can read and change the INR
 //! from another process, so read those changes before saving anything.
@@ -326,34 +326,6 @@ impl Finance {
         self.store.remove_trade(id).map_err(|_| SAVE)?;
         self.investments.trades = trades;
         Ok(())
-    }
-
-    /// `cents` is the amount without a sign. The kind decides the direction.
-    pub fn add_cash(
-        &mut self,
-        kind: CashKind,
-        cents: i64,
-        date: NaiveDate,
-        today: NaiveDate,
-    ) -> Result<()> {
-        if cents <= 0 {
-            return Err("Enter an amount above zero.");
-        }
-        if date > today {
-            return Err("Use a date up to today.");
-        }
-        self.save_cash(kind, if kind.outgoing() { -cents } else { cents }, date)
-    }
-
-    /// Fees and dividends that were not typed in add up. Record the difference
-    /// to the cash OTP shows, so it can be removed again.
-    pub fn correct_cash(&mut self, shown: i64, today: NaiveDate) -> Result<()> {
-        self.sync_investments();
-        let difference = i128::from(shown) - self.investments.portfolio().cash;
-        match i64::try_from(difference).map_err(|_| SAVE)? {
-            0 => Ok(()),
-            cents => self.save_cash(CashKind::Correction, cents, today),
-        }
     }
 
     /// Bring the INR in line with what OTP shows on `date` by adding only the
@@ -894,17 +866,14 @@ mod tests {
         assert!(f.remove_trade(f.investments.trades[0].id).is_err());
         f.remove_trade(f.investments.trades[1].id).unwrap();
         assert_eq!(f.investments.portfolio().holdings[0].name, "World");
-        assert!(f.add_cash(CashKind::Fee, 0, now, now).is_err());
-        assert!(
-            f.add_cash(CashKind::Fee, 5, day("2026-04-01"), now)
-                .is_err()
-        );
 
-        f.add_cash(CashKind::Deposit, 5_000, now, now).unwrap();
-        f.add_cash(CashKind::Fee, 5, now, now).unwrap();
+        f.save_cash(CashKind::Deposit, 5_000, now).unwrap();
+        f.save_cash(CashKind::Fee, -5, now).unwrap();
         assert_eq!(total(&f), (5_000, 2_995));
-        f.correct_cash(2_900, now).unwrap();
-        f.correct_cash(2_900, now).unwrap();
+        for _ in 0..2 {
+            f.match_investments(&[], Some(2_900), None, now, now)
+                .unwrap();
+        }
         assert_eq!(total(&f), (5_000, 2_900));
         assert_eq!(f.investments.cash.last().unwrap().cents, -95);
         assert_eq!(f.investments.cash.len(), 3);
@@ -1052,8 +1021,7 @@ mod tests {
         assert!(!f.investments.tracking);
         f.track_investments().unwrap();
         f.set_assistants(true).unwrap();
-        f.add_cash(CashKind::Deposit, 5_000, today(), today())
-            .unwrap();
+        f.save_cash(CashKind::Deposit, 5_000, today()).unwrap();
         f.add_trade(trade(FUND, "2026-03-02", 1, 10), "World", today())
             .unwrap();
         let before = f.investments.portfolio();

@@ -24,8 +24,6 @@ pub enum CashKind {
     Correction,
 }
 impl CashKind {
-    pub const TYPED: [Self; 4] = [Self::Deposit, Self::Withdrawal, Self::Dividend, Self::Fee];
-
     pub fn name(self) -> &'static str {
         match self {
             Self::Deposit => "Deposit",
@@ -36,13 +34,15 @@ impl CashKind {
         }
     }
     pub fn parse(name: &str) -> Option<Self> {
-        Self::TYPED
-            .into_iter()
-            .chain([Self::Correction])
-            .find(|kind| kind.name() == name)
-    }
-    pub fn outgoing(self) -> bool {
-        matches!(self, Self::Withdrawal | Self::Fee)
+        [
+            Self::Deposit,
+            Self::Withdrawal,
+            Self::Dividend,
+            Self::Fee,
+            Self::Correction,
+        ]
+        .into_iter()
+        .find(|kind| kind.name() == name)
     }
     /// The owner's own money, rather than a gain or a loss.
     fn contribution(self) -> bool {

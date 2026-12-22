@@ -1,8 +1,6 @@
 //! Small native forms. Text fields get paste, undo and VoiceOver from macOS.
 use objc2::{MainThreadMarker, MainThreadOnly, rc::Retained, sel};
-use objc2_app_kit::{
-    NSAlert, NSApplication, NSControl, NSMenu, NSMenuItem, NSPopUpButton, NSTextField, NSView,
-};
+use objc2_app_kit::{NSAlert, NSApplication, NSMenu, NSMenuItem, NSTextField, NSView};
 use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
 
 const WIDTH: f64 = 320.;
@@ -12,8 +10,6 @@ const ROW: f64 = 34.;
 pub struct Field {
     label: &'static str,
     hint: &'static str,
-    /// A menu instead of a text field when there are any.
-    options: Vec<String>,
     value: String,
 }
 impl Field {
@@ -21,20 +17,7 @@ impl Field {
         Self {
             label,
             hint,
-            options: vec![],
             value: value.into(),
-        }
-    }
-    pub fn choice(
-        label: &'static str,
-        options: impl IntoIterator<Item = impl Into<String>>,
-    ) -> Self {
-        let options: Vec<String> = options.into_iter().map(Into::into).collect();
-        Self {
-            label,
-            hint: "",
-            value: options.first().cloned().unwrap_or_default(),
-            options,
         }
     }
 }
@@ -46,19 +29,6 @@ pub struct Form {
     pub fields: Vec<Field>,
     /// Shown instead of the detail when the last answer was refused.
     pub error: Option<&'static str>,
-}
-
-enum Input {
-    Text(Retained<NSTextField>),
-    Menu(Retained<NSPopUpButton>),
-}
-impl Input {
-    fn control(&self) -> &NSControl {
-        match self {
-            Self::Text(field) => field,
-            Self::Menu(menu) => menu,
-        }
-    }
 }
 
 fn rect(x: f64, y: f64, width: f64, height: f64) -> NSRect {
@@ -104,7 +74,7 @@ impl Form {
         };
         let height = ROW * self.fields.len() as f64;
         let view = NSView::initWithFrame(NSView::alloc(mtm), rect(0., 0., WIDTH, height));
-        let inputs: Vec<Input> = self
+        let inputs: Vec<Retained<NSTextField>> = self
             .fields
             .iter()
             .enumerate()
@@ -116,41 +86,24 @@ impl Form {
                 view.addSubview(&label);
                 let frame = rect(LABEL, y, WIDTH - LABEL, 24.);
                 let value = NSString::from_str(&field.value);
-                let input = if field.options.is_empty() {
-                    let text = NSTextField::initWithFrame(NSTextField::alloc(mtm), frame);
-                    text.setPlaceholderString(Some(&NSString::from_str(field.hint)));
-                    text.setStringValue(&value);
-                    Input::Text(text)
-                } else {
-                    let menu = NSPopUpButton::initWithFrame_pullsDown(
-                        NSPopUpButton::alloc(mtm),
-                        frame,
-                        false,
-                    );
-                    for option in &field.options {
-                        menu.addItemWithTitle(&NSString::from_str(option));
-                    }
-                    menu.selectItemWithTitle(&value);
-                    Input::Menu(menu)
-                };
-                view.addSubview(input.control());
+                let input = NSTextField::initWithFrame(NSTextField::alloc(mtm), frame);
+                input.setPlaceholderString(Some(&NSString::from_str(field.hint)));
+                input.setStringValue(&value);
+                view.addSubview(&input);
                 input
             })
             .collect();
         for pair in inputs.windows(2) {
             // SAFETY: both views live in `view` until the dialog closes.
-            unsafe { pair[0].control().setNextKeyView(Some(pair[1].control())) };
+            unsafe { pair[0].setNextKeyView(Some(&pair[1])) };
         }
 
         let alert = NSAlert::new(mtm);
         alert.setMessageText(&NSString::from_str(&self.title));
         alert.setInformativeText(&NSString::from_str(self.error.unwrap_or(&self.detail)));
         alert.setAccessoryView(Some(&view));
-        let first = inputs.iter().find(|i| matches!(i, Input::Text(_)));
-        if let Some(first) = first {
-            alert
-                .window()
-                .setInitialFirstResponder(Some(first.control()));
+        if let Some(first) = inputs.first() {
+            alert.window().setInitialFirstResponder(Some(first));
         }
         alert.addButtonWithTitle(&NSString::from_str(self.action));
         alert.addButtonWithTitle(&NSString::from_str("Cancel"));
@@ -162,13 +115,7 @@ impl Form {
         app.setMainMenu(previous.as_deref());
 
         for (field, input) in self.fields.iter_mut().zip(&inputs) {
-            field.value = match input {
-                Input::Text(text) => text.stringValue().to_string(),
-                Input::Menu(menu) => menu
-                    .titleOfSelectedItem()
-                    .map(|title| title.to_string())
-                    .unwrap_or_default(),
-            };
+            field.value = input.stringValue().to_string();
         }
         accepted
     }

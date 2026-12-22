@@ -1,5 +1,5 @@
 //! Shares from the Trade Republic export, and the OTP INR: its value, what it
-//! holds, and forms for what OTP does not share.
+//! holds, and a form for names and prices.
 mod ring;
 
 use crate::{
@@ -18,9 +18,7 @@ use crate::{
 };
 use chrono::{Datelike, Local, NaiveDate};
 use gpui::{prelude::*, *};
-use momoni_core::investments::{
-    CashKind, Holding, INR_NAME, Portfolio, Trade, micros, parse_amount, parse_isin, parse_micros,
-};
+use momoni_core::investments::{Holding, INR_NAME, Portfolio, micros, parse_isin, parse_micros};
 use momoni_services::PRICES_URL;
 pub(crate) use ring::Allocation;
 use ring::Part;
@@ -100,29 +98,6 @@ pub(super) fn percent(share: f32) -> String {
     }
 }
 
-fn trade(values: &[&str]) -> Result<(Trade, String), &'static str> {
-    let &[kind, isin, name, on, count, each, fee] = values else {
-        return Err("Fill in the trade.");
-    };
-    let isin = parse_isin(isin).ok_or("Check the ISIN. It has 12 letters and digits.")?;
-    let count = parse_micros(count).ok_or("Check the units, for example 5 or 0,25.")?;
-    let price = parse_micros(each).ok_or("Check the price for one unit, for example 84,25.")?;
-    let fee = if fee.is_empty() {
-        0
-    } else {
-        parse_amount(fee).ok_or("Check the fees, for example 1,20.")?
-    };
-    let trade = Trade {
-        id: 0,
-        isin,
-        date: date(on)?,
-        units: if kind == "Sell" { -count } else { count },
-        price,
-        fee,
-    };
-    Ok((trade, name.chars().take(80).collect()))
-}
-
 /// What holdings are worth, and what they cost.
 fn totals(holdings: &[Holding]) -> (i128, i128) {
     holdings
@@ -188,30 +163,22 @@ fn share_bar(parts: &[Part], t: Theme) -> Div {
         )
 }
 
-/// A row that opens a form.
+/// One holding, or the cash.
 fn line(
     id: ElementId,
     icon: Div,
     name: String,
     below: String,
     bar: Option<Div>,
-    (amount, note): (String, Div),
+    (amount, note): (String, Option<Div>),
     t: Theme,
 ) -> Stateful<Div> {
     row()
         .id(id)
-        .role(Role::Button)
-        .aria_label(name.clone())
-        .focusable()
-        .tab_stop(true)
-        .focus_visible(|r| r.bg(rgb(t.active)))
         .h(px(60.))
         .px(px(12.))
         .gap_3()
         .rounded(px(11.))
-        .cursor_pointer()
-        .hover(|r| r.bg(rgb(t.ink).alpha(0.07)))
-        .active(|r| r.opacity(0.8))
         .child(icon)
         .child(
             div()
@@ -227,8 +194,20 @@ fn line(
                 .min_w(px(128.))
                 .text_right()
                 .child(div().font_weight(FontWeight::MEDIUM).child(amount))
-                .child(note.text_size(px(12.5)).mt(px(1.))),
+                .children(note.map(|note| note.text_size(px(12.5)).mt(px(1.)))),
         )
+}
+
+/// Make a line something to click.
+fn pressable(line: Stateful<Div>, name: &str, t: Theme) -> Stateful<Div> {
+    line.role(Role::Button)
+        .aria_label(name.to_owned())
+        .focusable()
+        .tab_stop(true)
+        .focus_visible(|r| r.bg(rgb(t.active)))
+        .cursor_pointer()
+        .hover(|r| r.bg(rgb(t.ink).alpha(0.07)))
+        .active(|r| r.opacity(0.8))
 }
 
 impl Dashboard {
@@ -253,71 +232,6 @@ impl Dashboard {
             }
         })
         .detach();
-    }
-
-    fn add_trade(&self, cx: &mut Context<Self>) {
-        let form = Form {
-            title: "Add a trade".into(),
-            detail: "Copy it from the trade confirmation (obračun). Prices and fees are in EUR."
-                .into(),
-            action: "Add",
-            fields: vec![
-                Field::choice("Type", vec!["Buy", "Sell"]),
-                Field::text("ISIN", "IE00B4L5Y983", ""),
-                Field::text("Name", "Optional", ""),
-                Field::text("Date", "YYYY-MM-DD", today().to_string()),
-                Field::text("Units", "5", ""),
-                Field::text("Price per unit", "84,25", ""),
-                Field::text("Fees", "0", ""),
-            ],
-            error: None,
-        };
-        let apply = |this: &mut Self, values: &[&str]| {
-            let (trade, name) = trade(values)?;
-            this.finance.add_trade(trade, &name, today())
-        };
-        self.investment_form(form, Box::new(apply), cx);
-    }
-
-    fn add_investment_cash(&self, cx: &mut Context<Self>) {
-        let form = Form {
-            title: "Add cash".into(),
-            detail: "Deposits from your connected OTP account are added for you. Add older deposits, withdrawals, dividends and separate fees here."
-                .into(),
-            action: "Add",
-            fields: vec![
-                Field::choice("Type", CashKind::TYPED.map(CashKind::name).to_vec()),
-                Field::text("Amount", "100,00", ""),
-                Field::text("Date", "YYYY-MM-DD", today().to_string()),
-            ],
-            error: None,
-        };
-        let apply = |this: &mut Self, values: &[&str]| {
-            let &[kind, amount, on] = values else {
-                return Err("Fill in the amount.");
-            };
-            let kind = CashKind::parse(kind).ok_or("Choose a type.")?;
-            let cents = parse_amount(amount).ok_or("Check the amount, for example 100,00.")?;
-            this.finance.add_cash(kind, cents, date(on)?, today())
-        };
-        self.investment_form(form, Box::new(apply), cx);
-    }
-
-    fn correct_investment_cash(&self, cx: &mut Context<Self>) {
-        let form = Form {
-            title: "Correct the cash".into(),
-            detail: "Enter the cash OTP shows for your INR. Momoni saves the difference as a correction."
-                .into(),
-            action: "Save",
-            fields: vec![Field::text("Cash in OTP", "0,00", "")],
-            error: None,
-        };
-        let apply = |this: &mut Self, values: &[&str]| {
-            let shown = values.first().and_then(|v| parse_amount(v));
-            let shown = shown.ok_or("Check the amount, for example 12,40.")?;
-            this.finance.correct_cash(shown, today())
-        };
-        self.investment_form(form, Box::new(apply), cx);
     }
 
     fn edit_holding(&self, isin: &str, cx: &mut Context<Self>) {
@@ -584,7 +498,7 @@ impl Dashboard {
     fn start_tracking(&self, t: Theme, cx: &mut Context<Self>) -> Div {
         let found = match self.finance.inr_payments() {
             0 => {
-                "Momoni adds deposits from your connected OTP account. You add what you buy.".into()
+                "Momoni adds deposits from your connected OTP account. Your assistant adds the rest from a screenshot.".into()
             }
             1 => "Momoni found 1 payment to or from your INR and can add it for you.".into(),
             n => format!("Momoni found {n} payments to or from your INR and can add them for you."),
@@ -637,10 +551,9 @@ impl Dashboard {
             "Uninvested cash".into(),
             "Worked out from deposits and trades".into(),
             Some(share_bar(&parts[p.holdings.len()..], t)),
-            (money(p.cash), t.caption("Adjust")),
+            (money(p.cash), None),
             t,
-        )
-        .on_click(cx.listener(|this, _, _, cx| this.correct_investment_cash(cx)));
+        );
         let cash = self.link_part(cash, first + p.holdings.len(), t, cx);
         self.account_card(
             "OTP banka",
@@ -652,31 +565,25 @@ impl Dashboard {
         )
         .children(self.holding_lines("holding", &p.holdings, parts, first, t, cx))
         .child(cash)
-        .when(p.cash < 0, |d| {
+        .when(p.holdings.is_empty() || p.cash < 0, |d| {
+            let ask = if self.finance.assistants() {
+                "Share a screenshot of your INR in OTP with your assistant and ask it to update Momoni."
+            } else {
+                "Turn on Assistant access in Settings, then share a screenshot of your INR in OTP with your assistant."
+            };
+            let why = if p.cash < 0 {
+                "Purchases are higher than deposits. "
+            } else {
+                ""
+            };
             d.child(
-                t.caption("Purchases are higher than deposits. Add older deposits, or click the cash to correct it.")
+                t.caption(format!("{why}{ask}"))
                     .text_size(px(13.))
                     .px(px(12.))
-                    .pt(px(6.)),
+                    .pt(px(6.))
+                    .pb(px(12.)),
             )
         })
-        .child(
-            row()
-                .px(px(12.))
-                .pt(px(10.))
-                .pb(px(12.))
-                .gap_2()
-                .child(
-                    pill(t, "add-trade", "Add trade")
-                        .child("Add trade")
-                        .on_click(cx.listener(|this, _, _, cx| this.add_trade(cx))),
-                )
-                .child(
-                    pill(t, "add-cash", "Add cash")
-                        .child("Add cash")
-                        .on_click(cx.listener(|this, _, _, cx| this.add_investment_cash(cx))),
-                )
-        )
     }
 
     fn holding_lines(
@@ -714,9 +621,10 @@ impl Dashboard {
                 name.to_owned(),
                 below,
                 Some(share_bar(&parts[i..=i], t)),
-                (money(h.value), note),
+                (money(h.value), Some(note)),
                 t,
             )
+            .map(|r| pressable(r, name, t))
             .on_click(cx.listener(move |this, _, _, cx| this.edit_holding(&isin, cx)));
             self.link_part(line, first + i, t, cx)
         });
@@ -897,10 +805,11 @@ impl Dashboard {
                         None,
                         (
                             money(value),
-                            t.caption(gain(change, base)).text_color(tint(t, change)),
+                            Some(t.caption(gain(change, base)).text_color(tint(t, change))),
                         ),
                         t,
                     )
+                    .map(|r| pressable(r, name, t))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.go(Page::Investments);
                         cx.notify();
@@ -912,41 +821,7 @@ impl Dashboard {
 
 #[cfg(test)]
 mod tests {
-    use super::{day, gain, percent, price, trade, units};
-
-    #[test]
-    fn reads_a_trade_as_typed() {
-        let typed = [
-            "Buy",
-            " ie00b4l5y983",
-            "World",
-            "2026-03-02",
-            "2,5",
-            "84,255",
-            "",
-        ];
-        let (buy, name) = trade(&typed).unwrap();
-        assert_eq!((buy.units, buy.price, buy.fee), (2_500_000, 84_255_000, 0));
-        assert_eq!(
-            (buy.isin.as_str(), name.as_str()),
-            ("IE00B4L5Y983", "World")
-        );
-        let mut sale = typed;
-        (sale[0], sale[6]) = ("Sell", "1,2");
-        let sale = trade(&sale).unwrap().0;
-        assert_eq!((sale.units, sale.fee), (-2_500_000, 120));
-        for (field, wrong) in [
-            (1, "IE00B4L5Y984"),
-            (3, "2.3.2026"),
-            (4, "0"),
-            (5, ""),
-            (6, "-1"),
-        ] {
-            let mut bad = typed;
-            bad[field] = wrong;
-            assert!(trade(&bad).is_err(), "{wrong}");
-        }
-    }
+    use super::{day, gain, percent, price, units};
 
     #[test]
     fn days_are_short() {

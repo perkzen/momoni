@@ -45,16 +45,15 @@ The shares count toward net worth on Overview and never toward total cash. **Rem
 
 ### OTP INR
 
-Momoni follows one INR. OTP does not share its cash or holdings with other apps, so Momoni works them out from what it can see and what you add.
+Momoni follows one INR. OTP does not share its cash or holdings with other apps, so an [AI assistant](#ai-assistants) reads them from a screenshot.
 
 1. Click **Start tracking**. Momoni adds the payments between your connected accounts and the account OTP publishes for INR deposits. New ones are added after each refresh or import.
-2. Use **Add cash** for deposits older than the saved bank history, dividends and separate fees. Money that returns from another OTP account is not recognized, so add those withdrawals too.
-3. Use **Add trade** for each purchase and sale, copied from OTP's trade confirmation. Use EUR prices per unit. Bonds are quoted in percent, so enter the EUR price of one bond instead.
-4. Click a holding to name it or type its price. Click **Uninvested cash** and enter what OTP shows to correct small differences.
+2. Turn on [assistant access](#ai-assistants), share a screenshot of your INR in OTP and ask your assistant to update your INR in Momoni.
+3. Share a new screenshot after you buy or sell, or when the cash is different. If you made a deposit, refresh OTP in Momoni first.
 
-Or let an assistant do it. Turn on [assistant access](#ai-assistants), share a screenshot of your INR in OTP and ask it to update your INR in Momoni. Momoni compares the units and cash with what it has and saves only the difference, so the same screenshot twice changes nothing.
+Momoni compares the units and cash with what it has and saves only the difference, so the same screenshot twice changes nothing. Dividends, fees and small differences are saved as a correction.
 
-To take out a wrong trade, deposit or correction, or to delete the whole INR, ask the assistant too. Momoni has no button for it. A change appears when you return to the Momoni window.
+To take out a wrong trade, deposit or correction, or to delete the whole INR, ask the assistant too. Momoni has no buttons for changing the INR. You can still click a holding to name it or type its price. A change appears when you return to the Momoni window.
 
 ### Prices
 

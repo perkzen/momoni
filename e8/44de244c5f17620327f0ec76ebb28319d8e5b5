@@ -1,0 +1,30 @@
+crates/services/src/lib.rs
+  s_e04bf1a9414865::t_20f0d2b6defc7e 518-519,844,858,1185,1192,1211
+  s_e04bf1a9414865::t_cd0b2664cb07bd 9
+apps/desktop/src/main.rs
+  s_e04bf1a9414865::t_20f0d2b6defc7e 45
+README.md
+  s_e04bf1a9414865::t_20f0d2b6defc7e 135
+crates/services/src/investments.rs
+  s_e04bf1a9414865::t_20f0d2b6defc7e 532
+apps/desktop/src/ui/screens/overview.rs
+  s_e04bf1a9414865::t_20f0d2b6defc7e 215
+crates/integrations/src/lib.rs
+  s_e04bf1a9414865::t_20f0d2b6defc7e 89
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e844de244c5f17620327f0ec76ebb28319d8e5b5",
+  "prompts": {},
+  "sessions": {
+    "s_e04bf1a9414865": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fc061905-4014-4c49-a4ce-e206a95be7d4",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

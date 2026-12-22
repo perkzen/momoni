@@ -156,13 +156,11 @@ impl Dashboard {
         }
         let mut enabled = false;
         let mut stale = false;
-        for (i, link) in self.finance.connections().iter().enumerate() {
-            let live = matches!(BANKS[i].id, "otp" | "revolut");
+        for link in self.finance.connections() {
             for account in link.accounts.iter().filter(|a| !a.hidden) {
-                if link.transactions_enabled || !self.finance.payments(i, account).is_empty() {
+                if link.transactions_enabled || !account.activity.is_empty() {
                     enabled = true;
-                    stale |= live
-                        && (account.cached || link.message.is_some() || account.error.is_some());
+                    stale |= account.cached || link.message.is_some() || account.error.is_some();
                 }
             }
         }

@@ -7,7 +7,6 @@ use gpui::{prelude::*, *};
 
 pub(crate) enum BankOverlay {
     Menu(usize, Point<Pixels>),
-    Gmail(Point<Pixels>),
     Manage {
         bank: usize,
         hidden: Vec<bool>,
@@ -78,28 +77,16 @@ impl Dashboard {
                 .child(name)
         };
         match overlay {
-            BankOverlay::Gmail(point) => {
-                let actions = self.gmail_actions();
-                let menu = menu(panel, point, 86.).children(actions.into_iter().enumerate().map(
-                    |(index, name)| {
-                        item(("gmail-action", index).into(), name, index == 1).on_click(
-                            cx.listener(move |this, _, _, cx| {
-                                this.overlay = None;
-                                this.gmail_action(index, cx);
-                                cx.notify();
-                            }),
-                        )
-                    },
-                ));
-                root.child(backdrop).child(menu)
-            }
             BankOverlay::Menu(index, point) => {
                 let i = *index;
+                let renewable = matches!(BANKS[i].id, "otp" | "revolut") || self.finance.direct(i);
                 let menu = menu(panel, point, 172.).children(
                     [
                         "Manage accounts",
                         "Refresh",
-                        if self.finance.connections()[i].transactions_enabled {
+                        if self.finance.direct(i) {
+                            "Sign in again"
+                        } else if self.finance.connections()[i].transactions_enabled {
                             "Renew access"
                         } else {
                             "Enable transactions"
@@ -108,7 +95,7 @@ impl Dashboard {
                     ]
                     .into_iter()
                     .enumerate()
-                    .filter(move |(n, _)| *n != 2 || matches!(BANKS[i].id, "otp" | "revolut"))
+                    .filter(move |(n, _)| *n != 2 || renewable)
                     .map(|(index, name)| {
                         item(("bank-action", index).into(), name, index == 3).on_click(cx.listener(
                             move |this, _, window, cx| {
@@ -126,6 +113,7 @@ impl Dashboard {
                                         })
                                     }
                                     1 => this.connect(i, cx),
+                                    2 if this.finance.direct(i) => this.sign_in(i, cx),
                                     2 => this.confirm_transactions(i, window, cx),
                                     _ => this.confirm_disconnect(i, window, cx),
                                 }
@@ -254,9 +242,14 @@ impl Dashboard {
         } else {
             ""
         };
+        let revoke = if self.finance.direct(i) {
+            "Trade Republic ends the session itself within about a day."
+        } else {
+            "To revoke access, use your bank or Enable Banking."
+        };
         let answer=window.prompt(PromptLevel::Warning,
             &format!("Disconnect {} from Momoni?", BANKS[i].name),
-            Some(&format!("This removes the saved session, activity and balance history from this Mac.{kept} To revoke access, use your bank or Enable Banking.")),
+            Some(&format!("This removes the saved session, activity and balance history from this Mac.{kept} {revoke}")),
             &["Cancel","Disconnect"],cx);
         cx.spawn(async move |this, cx| {
             if let Ok(1) = answer.await {

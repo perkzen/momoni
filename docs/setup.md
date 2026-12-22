@@ -6,7 +6,7 @@
 - [Automatic return on macOS](#automatic-return-on-macos)
 - [Connect Revolut, OTP banka or Trade Republic](#connect-revolut-otp-banka-or-trade-republic)
 - [Transaction sync for OTP and Revolut](#transaction-sync-for-otp-and-revolut)
-- [Trade Republic statements from Gmail](#trade-republic-statements-from-gmail)
+- [Trade Republic payments](#trade-republic-payments)
 
 ## Build and run
 
@@ -44,16 +44,17 @@ Existing balance-only connections keep working. Choose **Settings → Integratio
 
 Overview lists the latest booked EUR transactions for visible accounts, including transfers. Transactions has the full list. A debit is not necessarily spending. The app requests a rolling 90-day snapshot at approval, on manual refresh and about every six hours while open. Reopening the app does not ask again sooner. [Many banks allow four automatic requests per day](https://enablebanking.com/docs/faq/). After a refusal, Settings shows **Paused** and Momoni waits six hours. **Refresh** tells the bank that you asked for it yourself, which may work sooner. Banks may return shorter histories. Each successful import replaces the previous snapshot per account. A failed page keeps the last snapshot. The database is local and unencrypted.
 
-## Trade Republic statements from Gmail
+## Trade Republic payments
 
-Trade Republic can email duplicate statements. Momoni reads the account statements among them, so card payments, transfers and interest appear in Transactions and Spending. Connect Trade Republic first.
+> [!WARNING]
+> This is unofficial. Section 2.3 of the [Slovenian agreement](https://assets.traderepublic.com/assets/files/CA_SI-en.pdf) prohibits access that Trade Republic does not provide, and it may close your account. Momoni only reads, but the session could also trade.
 
-1. In Gmail, create a label named `Momoni` and a filter that adds it to Trade Republic’s statement emails. Apply the filter to existing emails too.
-2. Turn on 2-Step Verification for the Google account and [create an app password](https://myaccount.google.com/apppasswords).
-3. In Settings → Integrations → Gmail, choose **Connect** and enter the address and app password. If the PDFs are locked, choose **Add password**.
+Enable Banking shares only the Trade Republic balance. To get payments as well, Momoni can sign in to Trade Republic itself.
 
-Momoni checks the label on startup, every 30 minutes while open and when you choose **Check now**. It opens the label read-only and accepts only emails whose Trade Republic signature Google confirmed. An app password opens the whole mailbox, so the limit to one label is Momoni’s own. Revoke the password in your Google account at any time.
+1. If Trade Republic is already connected through Enable Banking, disconnect it first.
+2. In Settings → Integrations → Trade Republic, choose **Connect**, then **Sync payments too · Unofficial**.
+3. Enter your phone number and PIN, then approve the sign-in in the Trade Republic app. Accounts with an authenticator app are not supported yet.
 
-A statement is imported only when every payment and all totals add up. Overlapping statements do not count a payment twice. Buying and selling investments counts as a transfer, not as spending. Trade confirmations are not imported. The reader knows the English, German, Italian and Spanish layouts and was built from public samples, so a new layout is refused, not guessed. It has not been tried with a real emailed statement yet.
+A session lasts about a day. After that Momoni keeps your saved data and shows **Sign in**. It never signs in by itself, because Trade Republic can lock an account after a few failed attempts.
 
-**Disconnect** removes the passwords from Keychain and keeps the imported payments. Disconnecting Trade Republic removes the payments.
+Momoni reads the EUR cash balance and the last 90 days of Trade Republic’s own transaction export, at most every six hours unless you choose **Refresh**. Buying and selling investments counts as a transfer, not as spending. Fees and taxes are included in each amount. An export with unknown columns or currencies is refused and changes nothing. The endpoints are undocumented and can stop working at any time. [pytr](https://github.com/pytr-org/pytr) was the reference.

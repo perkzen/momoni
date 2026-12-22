@@ -146,12 +146,15 @@ impl Dashboard {
         let mut needs = vec![];
         let mut stale = false;
         for (i, l) in self.finance.connections().iter().enumerate() {
-            let live = matches!(BANKS[i].id, "otp" | "revolut");
-            if live && l.linked() && !l.transactions_enabled && !l.busy {
+            if matches!(BANKS[i].id, "otp" | "revolut")
+                && l.linked()
+                && !l.transactions_enabled
+                && !l.busy
+            {
                 needs.push(i)
             }
             for (slot, a) in l.accounts.iter().enumerate().filter(|(_, a)| !a.hidden) {
-                if l.transactions_enabled || !self.finance.payments(i, a).is_empty() {
+                if l.transactions_enabled || !a.activity.is_empty() {
                     banks.push((
                         i,
                         slot,
@@ -161,7 +164,7 @@ impl Dashboard {
                             a.label.split(" · ").last().unwrap_or("")
                         ),
                     ));
-                    stale |= live && (a.cached || a.error.is_some() || l.message.is_some());
+                    stale |= a.cached || a.error.is_some() || l.message.is_some();
                 }
             }
         }

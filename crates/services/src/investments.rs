@@ -127,7 +127,7 @@ impl Finance {
             .iter()
             .enumerate()
             .flat_map(|(bank, link)| link.accounts.iter().map(move |a| (bank, a)))
-            .flat_map(|(bank, a)| self.payments(bank, a).iter().map(move |row| (bank, row)))
+            .flat_map(|(bank, a)| a.activity.iter().map(move |row| (bank, row)))
             .filter(|(_, row)| row.settled && row.cents != 0 && is_inr(row))
             .filter_map(|(bank, row)| {
                 let date = momoni_core::insights::booking_date(row)?;
@@ -525,13 +525,11 @@ mod tests {
     }
 
     #[test]
-    fn a_deposit_from_trade_republic_is_found_in_its_statements() {
+    fn a_deposit_from_trade_republic_is_found() {
         let mut f = Finance::default();
         let bank = BANKS.iter().position(|b| b.id == "trade-republic").unwrap();
         f.links[bank].accounts.push(AccountSnapshot {
-            // The bank may list the same payment. Only one counts.
             activity: vec![payment("2026-03-01", -5_000, INR_ACCOUNT)],
-            statements: vec![payment("2026-03-01", -5_000, INR_ACCOUNT)],
             ..Default::default()
         });
         f.track_investments().unwrap();

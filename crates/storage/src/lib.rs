@@ -18,6 +18,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/009_statements.sql"),
     include_str!("../migrations/010_investments.sql"),
     include_str!("../migrations/011_bank_checks.sql"),
+    include_str!("../migrations/012_remove_statements.sql"),
 ];
 
 pub struct Store(Connection);
@@ -199,16 +200,7 @@ impl Store {
     }
 
     pub fn activity(&self, bank: &str, slot: u32) -> Result<Vec<Activity>> {
-        self.rows("activity", bank, slot)
-    }
-
-    /// Payments from emailed statements.
-    pub fn statements(&self, bank: &str, slot: u32) -> Result<Vec<Activity>> {
-        self.rows("statement_activity", bank, slot)
-    }
-
-    fn rows(&self, table: &'static str, bank: &str, slot: u32) -> Result<Vec<Activity>> {
-        let mut q = self.0.prepare(&format!("SELECT event_id, occurred_at, title, kind, cents, settled,mcc,counterparty,counterparty_bank FROM {table} WHERE integration_id=? AND account_slot=? ORDER BY occurred_at DESC, event_id"))?;
+        let mut q = self.0.prepare("SELECT event_id, occurred_at, title, kind, cents, settled,mcc,counterparty,counterparty_bank FROM activity WHERE integration_id=? AND account_slot=? ORDER BY occurred_at DESC, event_id")?;
         q.query_map(params![bank, slot], |r| {
             Ok(Activity {
                 id: r.get(0)?,
@@ -236,53 +228,6 @@ impl Store {
             insert(&tx, "INSERT INTO activity", bank, slot, a)?;
         }
         tx.commit()
-    }
-
-    /// Save what one email brought. A payment that another statement already
-    /// brought has the same id and is left alone.
-    pub fn add_statement(
-        &mut self,
-        bank: &str,
-        slot: u32,
-        (label, email): (u32, u32),
-        outcome: &str,
-        rows: &[Activity],
-    ) -> Result<()> {
-        let tx = self.0.transaction()?;
-        for a in rows {
-            insert(
-                &tx,
-                "INSERT OR IGNORE INTO statement_activity",
-                bank,
-                slot,
-                a,
-            )?;
-        }
-        tx.execute(
-            "INSERT OR REPLACE INTO statement_emails VALUES (?,?,?,?)",
-            params![bank, label, email, outcome],
-        )?;
-        tx.commit()
-    }
-
-    pub fn statement_emails(
-        &self,
-        bank: &str,
-    ) -> Result<std::collections::HashMap<(u32, u32), String>> {
-        let mut q = self.0.prepare(
-            "SELECT label, email, outcome FROM statement_emails WHERE integration_id = ?",
-        )?;
-        q.query_map([bank], |r| Ok(((r.get(0)?, r.get(1)?), r.get(2)?)))?
-            .collect()
-    }
-
-    /// Read every email again next time. The payments stay.
-    pub fn forget_emails(&self, bank: &str) -> Result<()> {
-        self.0.execute(
-            "DELETE FROM statement_emails WHERE integration_id = ?",
-            [bank],
-        )?;
-        Ok(())
     }
 
     pub fn identity(&self, bank: &str, slot: u32) -> Result<Option<String>> {
@@ -336,14 +281,6 @@ impl Store {
             [bank],
         )?;
         tx.execute("DELETE FROM activity WHERE integration_id = ?", [bank])?;
-        tx.execute(
-            "DELETE FROM statement_activity WHERE integration_id = ?",
-            [bank],
-        )?;
-        tx.execute(
-            "DELETE FROM statement_emails WHERE integration_id = ?",
-            [bank],
-        )?;
         tx.execute("DELETE FROM selections WHERE integration_id = ?", [bank])?;
         tx.execute("DELETE FROM bank_checks WHERE integration_id = ?", [bank])?;
         tx.execute(
@@ -541,44 +478,6 @@ fn a_reader_changes_nothing_and_does_not_block_the_app() {
         .unwrap();
     assert_eq!(version, 7, "a reader must not migrate");
     std::fs::remove_dir_all(dir).unwrap();
-}
-
-#[test]
-fn statements_add_up_and_survive_a_refresh() -> Result<()> {
-    let mut store = Store::session()?;
-    let row = |id: &str, cents| Activity {
-        id: id.into(),
-        title: "Coffee".into(),
-        kind: "Purchase".into(),
-        cents,
-        settled: true,
-        ..Default::default()
-    };
-    store.add_statement("tr", 0, (7, 1), "imported", &[row("a", -1), row("b", -2)])?;
-    // The next statement overlaps the first one.
-    store.add_statement("tr", 0, (7, 2), "imported", &[row("b", -2), row("c", -3)])?;
-    store.add_statement("tr", 0, (7, 3), "locked", &[])?;
-    let ids = |store: &Store| -> Result<Vec<String>> {
-        Ok(store
-            .statements("tr", 0)?
-            .into_iter()
-            .map(|a| a.id)
-            .collect())
-    };
-    assert_eq!(ids(&store)?, ["a", "b", "c"]);
-    store.replace_activity("tr", 0, &[row("live", -9)])?;
-    store.clear("other")?;
-    assert_eq!(ids(&store)?, ["a", "b", "c"]);
-    assert_eq!(store.statement_emails("tr")?[&(7, 3)], "locked");
-    store.add_statement("tr", 0, (7, 3), "imported", &[row("d", -4)])?;
-    assert_eq!(store.statement_emails("tr")?[&(7, 3)], "imported");
-    store.forget_emails("tr")?;
-    assert!(store.statement_emails("tr")?.is_empty());
-    assert_eq!(ids(&store)?.len(), 4);
-    store.add_statement("tr", 0, (7, 1), "imported", &[row("a", -1)])?;
-    store.clear("tr")?;
-    assert!(ids(&store)?.is_empty() && store.statement_emails("tr")?.is_empty());
-    Ok(())
 }
 
 #[test]

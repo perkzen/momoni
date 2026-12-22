@@ -1,7 +1,6 @@
 mod enable_banking;
 pub mod eodhd;
-pub mod gmail;
-pub mod statement;
+pub mod trade_republic;
 use momoni_core::Balance;
 use std::path::Path;
 
@@ -11,6 +10,8 @@ pub const CONSENT_ENDED: &str = "Bank access ended. Disconnect and reconnect.";
 /// The bank allows only a few requests per day that its customer did not ask for.
 pub const LIMITED: &str = "Request limit reached. Try later.";
 pub const OFFLINE: &str = "Enable Banking could not be reached.";
+/// A direct sign-in that ended. The saved data stays.
+pub const SIGNED_OUT: &str = "Sign in again to update.";
 
 pub type Result<T> = std::result::Result<T, &'static str>;
 
@@ -45,6 +46,10 @@ pub trait CashAccount: Send {
     fn expired(&self) -> bool {
         false
     }
+    /// The session changes with every use, so it must be saved after each one.
+    fn renews_itself(&self) -> bool {
+        false
+    }
 }
 
 /// Browser-based, read-only providers that sign requests with a local key.
@@ -60,6 +65,11 @@ const ENABLE_BANKING: Provider = Provider {
     setup_url: "https://enablebanking.com/cp/applications",
     start: enable_banking::start,
     restore: enable_banking::restore,
+};
+
+const TRADE_REPUBLIC: Provider = Provider {
+    restore: trade_republic::restore,
+    ..ENABLE_BANKING
 };
 
 pub struct Integration {
@@ -86,7 +96,7 @@ pub const BANKS: &[Integration] = &[
         icon: include_bytes!("../../../assets/otp.svg"),
     },
     Integration {
-        provider: &ENABLE_BANKING,
+        provider: &TRADE_REPUBLIC,
         id: "trade-republic",
         name: "Trade Republic",
         country: "SI",

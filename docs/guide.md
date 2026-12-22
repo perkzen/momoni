@@ -33,7 +33,7 @@ Spending opens on **Flow**, a Sankey chart of booked EUR spending by category an
 
 Investments follows one OTP individual investment account (INR). OTP does not share its cash or holdings with other apps, so Momoni works them out from what it can see and what you add.
 
-1. Click **Start tracking**. Momoni adds the payments between your connected accounts and the account OTP publishes for INR deposits. New ones are added after each refresh or imported statement.
+1. Click **Start tracking**. Momoni adds the payments between your connected accounts and the account OTP publishes for INR deposits. New ones are added after each refresh.
 2. Use **Add cash** for deposits older than the saved bank history, dividends and separate fees. Money that returns from another OTP account is not recognized, so add those withdrawals too.
 3. Use **Add trade** for each purchase and sale, copied from OTP's trade confirmation. Use EUR prices per unit. Bonds are quoted in percent, so enter the EUR price of one bond instead.
 4. Click a holding to name it or type its price. Click **Uninvested cash** and enter what OTP shows to correct small differences. The correction stays in the history.

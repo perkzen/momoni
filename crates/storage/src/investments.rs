@@ -225,7 +225,8 @@ fn files_from_before_investments_upgrade_and_keep_their_data() -> Result<()> {
         )?;
         if from == 9 {
             old.execute_batch(
-                "INSERT INTO statement_emails VALUES ('trade-republic', 7, 1, 'imported');",
+                "INSERT INTO statement_emails VALUES ('trade-republic', 7, 1, 'imported');
+                 INSERT INTO settings VALUES ('gmail', 1);",
             )?;
         }
         old.pragma_update(None, "user_version", from as u32)?;
@@ -238,7 +239,13 @@ fn files_from_before_investments_upgrade_and_keep_their_data() -> Result<()> {
             assert_eq!(version as usize, crate::MIGRATIONS.len());
             assert!(store.setting("assistants")?);
             assert_eq!(store.latest("otp", 0)?.unwrap().cents, 4200);
-            assert_eq!(store.statement_emails("trade-republic")?.len(), from - 8);
+            let left: u32 = store.0.query_row(
+                "SELECT (SELECT count(*) FROM sqlite_master WHERE name LIKE 'statement%')
+                    + (SELECT count(*) FROM settings WHERE name = 'gmail')",
+                [],
+                |r| r.get(0),
+            )?;
+            assert_eq!(left, 0, "nothing stays from the email import");
             assert!(store.trades()?.is_empty() && store.investment_cash()?.is_empty());
             assert!(store.instruments()?.is_empty());
         }

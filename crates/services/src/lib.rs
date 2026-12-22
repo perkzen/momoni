@@ -1,12 +1,13 @@
 //! Session state and bank workflows shared by clients. No UI or clipboard access.
-pub mod gmail;
 pub mod investments;
 pub mod lock;
 mod session;
 use chrono::{Days, NaiveDate};
 use momoni_core::Balance;
 use momoni_integrations::{Authorization, Choice, Integration};
-pub use momoni_integrations::{BANKS, eodhd::SETUP_URL as PRICES_URL};
+pub use momoni_integrations::{
+    BANKS, eodhd::SETUP_URL as PRICES_URL, trade_republic::Login as TradeLogin,
+};
 use momoni_storage::{ReadError, Store};
 use std::{
     collections::{HashMap, HashSet},
@@ -16,6 +17,7 @@ use std::{
 type Result<T> = std::result::Result<T, &'static str>;
 
 const ASSISTANTS: &str = "assistants";
+const TRADE_REPUBLIC: &str = "trade-republic";
 
 #[derive(Default)]
 pub struct Connection {
@@ -28,6 +30,8 @@ pub struct Connection {
     pub message: Option<&'static str>,
     /// When the bank last answered.
     checked_at: Option<i64>,
+    /// A direct sign-in ended. Only the owner can start a new one.
+    signed_out: bool,
 }
 
 /// Many banks answer four automatic requests per day.
@@ -43,8 +47,6 @@ pub struct AccountSnapshot {
     identity: Option<String>,
     rules: std::collections::BTreeMap<(String, bool), String>,
     pub activity: Vec<momoni_core::Activity>,
-    /// Payments from emailed statements. Only Trade Republic has them.
-    pub statements: Vec<momoni_core::Activity>,
     pub balance: Option<Balance>,
     pub cached: bool,
     pub updated_at: Option<i64>,
@@ -69,7 +71,8 @@ impl Connection {
         if self.busy {
             return ConnectionStatus::Checking;
         }
-        if self.handles.iter().any(|h| h.account.expired())
+        if self.signed_out
+            || self.handles.iter().any(|h| h.account.expired())
             || self
                 .message
                 .into_iter()
@@ -127,7 +130,6 @@ pub struct Finance {
     store: Store,
     persistent: bool,
     assistants: bool,
-    gmail: gmail::Gmail,
     investments: investments::Investments,
     activity_revision: u64,
 }
@@ -139,6 +141,8 @@ pub enum Effect {
 }
 
 enum Request {
+    /// The label of the account that this signs in to again, if any.
+    Direct(TradeLogin, Vec<String>),
     Start(&'static Integration),
     Exchange(Box<dyn Authorization>, String, Vec<String>),
     Restore(&'static Integration, Vec<String>),
@@ -187,6 +191,11 @@ fn align_accounts(mut shared: Vec<Choice>, labels: &[String]) -> Result<Vec<Choi
 }
 
 impl Job {
+    /// The owner has to approve this on their phone.
+    pub fn direct_login(&self) -> bool {
+        matches!(self.request, Request::Direct(..))
+    }
+
     pub fn needs_key(&self) -> bool {
         matches!(self.request, Request::Start(_))
     }
@@ -200,8 +209,10 @@ impl Job {
 
     fn execute(self, key: Option<PathBuf>) -> Result<Step> {
         let present = self.present;
-        let renewal = matches!(&self.request, Request::Exchange(_,_,labels) if !labels.is_empty());
+        let renewal = matches!(&self.request,
+            Request::Exchange(_, _, labels) | Request::Direct(_, labels) if !labels.is_empty());
         let mut accounts = match self.request {
+            Request::Direct(login, _) => vec![login.authorize()?],
             Request::Start(bank) => {
                 let Some(path) = key else {
                     return Ok(Step::Cancel);
@@ -245,7 +256,6 @@ impl Default for Finance {
             links: BANKS.iter().map(|_| Connection::default()).collect(),
             persistent: false,
             assistants: false,
-            gmail: Default::default(),
             investments: Default::default(),
             activity_revision: 0,
             store: Store::session().expect("initialize session database"),
@@ -264,7 +274,6 @@ impl Finance {
         let store = Store::open(dir).map_err(|_| error)?;
         let links = Self::restore(&store, banks).map_err(|_| error)?;
         let assistants = store.setting(ASSISTANTS).map_err(|_| error)?;
-        let gmail = gmail::Gmail::restore(&store).map_err(|_| error)?;
         let investments = investments::Investments::load(&store).map_err(|_| error)?;
         let mut finance = Self {
             banks,
@@ -272,7 +281,6 @@ impl Finance {
             store,
             persistent: true,
             assistants,
-            gmail,
             investments,
             activity_revision: 0,
         };
@@ -347,7 +355,6 @@ impl Finance {
                     identity: store.identity(bank.id, slot as u32)?,
                     rules: store.rules(bank.id, slot as u32)?,
                     activity: store.activity(bank.id, slot as u32)?,
-                    statements: store.statements(bank.id, slot as u32)?,
                     balance,
                     updated_at,
                     error: None,
@@ -515,20 +522,6 @@ impl Finance {
         Some(momoni_core::insights::Route { from, to })
     }
 
-    /// Where the payments of an account come from: the bank, or the statements
-    /// that Trade Republic emails.
-    pub fn payments<'a>(
-        &self,
-        bank: usize,
-        account: &'a AccountSnapshot,
-    ) -> &'a [momoni_core::Activity] {
-        if matches!(self.banks[bank].id, "otp" | "revolut") {
-            &account.activity
-        } else {
-            &account.statements
-        }
-    }
-
     pub fn entries(&self) -> Vec<momoni_core::insights::Entry<'_>> {
         use momoni_core::insights::{Entry, classify, key, name_key};
         let owned: HashMap<&str, usize> = self
@@ -545,7 +538,7 @@ impl Finance {
             .links
             .iter()
             .flat_map(|l| &l.accounts)
-            .flat_map(|a| a.activity.iter().chain(&a.statements))
+            .flat_map(|a| &a.activity)
             .filter(|row| {
                 row.counterparty
                     .as_deref()
@@ -556,7 +549,7 @@ impl Finance {
         let mut out = vec![];
         for (bank, link) in self.links.iter().enumerate() {
             for (slot, a) in link.accounts.iter().enumerate().filter(|(_, a)| !a.hidden) {
-                for row in self.payments(bank, a) {
+                for row in &a.activity {
                     let Some(date) = momoni_core::insights::booking_date(row) else {
                         continue;
                     };
@@ -643,8 +636,10 @@ impl Finance {
         let mut start = today - Days::new(89);
         let mut moved: HashMap<NaiveDate, i64> = HashMap::new();
         for (bank, link) in self.links.iter().enumerate() {
+            let complete =
+                link.transactions_enabled || matches!(self.banks[bank].id, "otp" | "revolut");
             for account in link.accounts.iter().filter(|a| !a.hidden) {
-                if !matches!(self.banks[bank].id, "otp" | "revolut") || account.detached {
+                if !complete || account.detached {
                     return None;
                 }
                 let mut first = None;
@@ -690,7 +685,6 @@ impl Finance {
         match self.store.clear(self.banks[index].id) {
             Ok(()) => {
                 *link = Connection::default();
-                self.reset_statements(self.banks[index].id);
                 self.activity_revision += 1;
             }
             Err(_) => link.message = Some("Could not clear local balances."),
@@ -721,6 +715,51 @@ impl Finance {
             .filter_map(|(i, choice)| selected.contains(&i).then_some(choice))
             .collect();
         self.prepare(index, None)
+    }
+
+    /// This bank uses Momoni's own sign-in, not Enable Banking.
+    pub fn direct(&self, index: usize) -> bool {
+        self.links.get(index).is_some_and(|link| {
+            self.banks[index].id == TRADE_REPUBLIC && link.linked() && link.transactions_enabled
+        })
+    }
+
+    /// The phone number of the last direct sign-in.
+    pub fn direct_phone(&self, index: usize) -> Option<String> {
+        if !self.persistent || !self.direct(index) {
+            return None;
+        }
+        session::phone(self.banks[index].id)
+    }
+
+    /// Sign in to Trade Republic itself, for the first time or again.
+    pub fn trade_login(&mut self, index: usize, login: Result<TradeLogin>) -> Option<Job> {
+        let direct = self.direct(index);
+        let link = self.links.get_mut(index)?;
+        if self.banks[index].id != TRADE_REPUBLIC
+            || link.busy
+            || link.pending()
+            || !link.choices.is_empty()
+            || (link.linked() && !direct)
+        {
+            return None;
+        }
+        match login {
+            Err(error) => {
+                link.message = Some(error);
+                None
+            }
+            Ok(login) => {
+                link.busy = true;
+                link.message = None;
+                let labels = link.accounts.iter().map(|a| a.label.clone()).collect();
+                Some(Job {
+                    index,
+                    request: Request::Direct(login, labels),
+                    present: true,
+                })
+            }
+        }
     }
 
     pub fn upgrade_transactions(&mut self, index: usize) -> Option<Job> {
@@ -837,15 +876,40 @@ impl Finance {
                             ..Default::default()
                         })
                         .collect();
+                    // Remembered even when the first answer fails, so that the
+                    // owner can sign in again after a restart.
+                    if handles.iter().any(|h| h.account.renews_itself()) {
+                        let check = momoni_storage::Check {
+                            at: 0,
+                            limited: false,
+                            transactions: true,
+                        };
+                        if self.store.set_check(self.banks[index].id, check).is_err() {
+                            link.message = Some("Could not save your selection. Try again.");
+                        }
+                    }
                 }
                 link.transactions_enabled = enabled;
+                link.signed_out = results
+                    .iter()
+                    .any(|r| r.as_ref().err() == Some(&momoni_integrations::SIGNED_OUT));
+                let unsaved = self.persistent
+                    && !link.signed_out
+                    && handles.iter().any(|h| h.account.renews_itself());
+                let unsaved = unsaved
+                    .then(|| session::save(self.banks[index].id, &handles).err())
+                    .flatten();
                 link.handles = handles;
                 let effect = self.update_balances(index, results);
+                if let (Some(error), link) = (unsaved, &mut self.links[index]) {
+                    link.message = link.message.or(Some(error));
+                }
                 self.remember_check(index);
                 return effect;
             }
             Ok(Step::Cancel) => (),
             Err(message) => {
+                link.signed_out |= message == momoni_integrations::SIGNED_OUT;
                 link.message = Some(message);
                 link.checked_at = Some(now());
             }
@@ -857,7 +921,13 @@ impl Finance {
     /// until the next launch, and an unreachable service did not count at all.
     fn remember_check(&mut self, index: usize) {
         let link = &mut self.links[index];
-        if link.message == Some(momoni_integrations::OFFLINE) {
+        if link.message.is_some_and(|m| {
+            [
+                momoni_integrations::OFFLINE,
+                momoni_integrations::trade_republic::OFFLINE,
+            ]
+            .contains(&m)
+        }) {
             return;
         }
         let at = now();
@@ -1122,6 +1192,102 @@ mod tests {
         let otp = f.banks.iter().position(|b| b.id == "otp").unwrap();
         f.links[otp].accounts.clear();
         assert!(f.entries().iter().all(|e| e.category == "People"));
+    }
+
+    #[test]
+    fn a_direct_sign_in_brings_payments_and_can_be_renewed() {
+        use momoni_integrations::SIGNED_OUT;
+        struct Direct(&'static str, Vec<momoni_core::Activity>);
+        impl CashAccount for Direct {
+            fn read(&mut self, _: bool) -> Result<Balance> {
+                balance(700)
+            }
+            fn identity_hash(&self) -> Option<&str> {
+                Some(self.0)
+            }
+            fn transaction_access(&self) -> bool {
+                true
+            }
+            fn activity(&self) -> Option<&[momoni_core::Activity]> {
+                Some(&self.1)
+            }
+            fn renews_itself(&self) -> bool {
+                true
+            }
+        }
+        let login = || TradeLogin::new("+38640123456", "1234".into());
+        let account = |who| {
+            let coffee = momoni_core::Activity {
+                id: "1".into(),
+                timestamp: now(),
+                title: "Coffee".into(),
+                kind: "Purchase".into(),
+                cents: -120,
+                settled: true,
+                ..Default::default()
+            };
+            vec![Choice {
+                label: "Personal".into(),
+                account: Box::new(Direct(who, vec![coffee])),
+            }]
+        };
+        let mut f = Finance::default();
+        let index = BANKS.iter().position(|b| b.id == TRADE_REPUBLIC).unwrap();
+        assert!(f.trade_login(0, login()).is_none(), "only Trade Republic");
+        assert!(f.trade_login(index, Err("No number")).is_none());
+        assert_eq!(f.links[index].message, Some("No number"));
+        assert!(f.trade_login(index, login()).unwrap().direct_login());
+        assert!(f.trade_login(index, login()).is_none(), "one at a time");
+
+        // The first answer fails, but the connection is remembered.
+        let failed = Step::Read(account("me"), vec![Err("New format")]);
+        f.finish(Completion {
+            index,
+            result: Ok(failed),
+        });
+        assert!(f.direct(index) && f.entries().is_empty());
+        let check = f.store.check(TRADE_REPUBLIC).unwrap().unwrap();
+        assert!(check.transactions && check.at == 0);
+
+        let job = f.prepare(index, None).unwrap();
+        f.finish(job.run(None));
+        assert_eq!(f.links[index].status(), ConnectionStatus::Connected);
+        assert_eq!((f.entries().len(), f.total_cents()), (1, Some(700)));
+        assert!(f.scheduled_banks().is_empty(), "asked a moment ago");
+
+        // The session ends. Nothing is lost, and nothing is asked on its own.
+        let handles = std::mem::take(&mut f.links[index].handles);
+        f.finish(Completion {
+            index,
+            result: Ok(Step::Read(handles, vec![Err(SIGNED_OUT)])),
+        });
+        f.links[index].checked_at = None;
+        assert_eq!(f.links[index].status(), ConnectionStatus::Reconnect);
+        assert_eq!((f.entries().len(), f.total_cents()), (1, Some(700)));
+        assert!(f.scheduled_banks().is_empty());
+        assert!(f.trade_login(index, Err("No number")).is_none());
+        assert_eq!(f.links[index].status(), ConnectionStatus::Reconnect);
+
+        // Somebody else signs in, then the owner.
+        for (who, status) in [
+            ("other", ConnectionStatus::Reconnect),
+            ("me", ConnectionStatus::Connected),
+        ] {
+            let job = f.trade_login(index, login()).unwrap();
+            assert!(matches!(&job.request, Request::Direct(_, l) if l == &["Personal"]));
+            f.finish(Completion {
+                index,
+                result: Ok(Step::Renewed(account(who), vec![balance(900)])),
+            });
+            assert_eq!(f.links[index].status(), status);
+        }
+        assert_eq!((f.entries().len(), f.total_cents()), (1, Some(900)));
+
+        // A balance through Enable Banking has to be disconnected first.
+        f.clear(index);
+        assert!(!f.direct(index) && f.entries().is_empty());
+        f.links[index].accounts.push(AccountSnapshot::default());
+        assert!(f.trade_login(index, login()).is_none());
     }
 
     #[test]

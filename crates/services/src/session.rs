@@ -11,6 +11,13 @@ pub(super) fn save(bank: &str, handles: &[Choice]) -> Result<()> {
     keychain::save(bank, &data)
 }
 
+/// The phone number of a direct sign-in, even after its session ended.
+pub(super) fn phone(bank: &str) -> Option<String> {
+    let accounts: Vec<(String, Vec<u8>)> =
+        serde_json::from_slice(&keychain::load(bank).ok()?).ok()?;
+    momoni_integrations::trade_republic::phone(&accounts.first()?.1)
+}
+
 pub(super) fn restore(bank: &Integration, labels: &[String]) -> Result<Vec<Choice>> {
     let data = keychain::load(bank.id)?;
     let invalid = "Saved accounts do not match. Disconnect and reconnect.";

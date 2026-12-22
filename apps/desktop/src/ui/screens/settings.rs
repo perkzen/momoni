@@ -1,5 +1,5 @@
 use crate::ui::{
-    components::{empty_card, heading, mark, more, row, rule, section, section_card, status},
+    components::{empty_card, heading, mark, more, pill, row, rule, section, section_card, status},
     theme::Theme,
 };
 use crate::{BANKS, Dashboard};
@@ -45,7 +45,12 @@ impl Dashboard {
                         })),
                 )
                 .when_some(link.message, |d, m| {
-                    d.child(t.caption(m).px_3()).child(
+                    let d = d.child(t.caption(m).px_3().pb_2());
+                    // Its message can be about the direct sign-in instead.
+                    if BANKS[i].id == "trade-republic" {
+                        return d;
+                    }
+                    d.child(
                         t.caption(format!("{} setup ↗", BANKS[i].provider.name))
                             .id(("setup", i))
                             .px_3()
@@ -68,8 +73,7 @@ impl Dashboard {
             }
         };
         let unit = if count == 1 { "account" } else { "accounts" };
-        let imported = link.accounts.iter().any(|a| !a.statements.is_empty());
-        let access = if link.transactions_enabled || imported {
+        let access = if link.transactions_enabled {
             "Balances and transactions"
         } else {
             "Balances only"
@@ -99,7 +103,17 @@ impl Dashboard {
         div().child(
             self.provider_row(i, t, cx)
                 .child(provider_name(i, detail, t))
-                .child(status(name, color))
+                .map(|d| {
+                    if link.status() == ConnectionStatus::Reconnect && self.finance.direct(i) {
+                        d.child(
+                            pill(t, "sign-in-again", "Sign in to Trade Republic")
+                                .child("Sign in")
+                                .on_click(cx.listener(move |this, _, _, cx| this.sign_in(i, cx))),
+                        )
+                    } else {
+                        d.child(status(name, color))
+                    }
+                })
                 .child(trigger),
         )
     }
@@ -219,6 +233,8 @@ impl Dashboard {
         let choosing = !link.choices().is_empty();
         let title = if choosing {
             "Choose accounts".to_string()
+        } else if self.direct_login && link.busy {
+            "Approve in Trade Republic".to_string()
         } else if link.pending() {
             "Waiting for approval".to_string()
         } else if link.linked() {
@@ -369,6 +385,22 @@ impl Dashboard {
                         this.connect(i, cx);
                     })),
             )
+            .when(BANKS[i].id == "trade-republic", |d| {
+                d.child(
+                    t.caption("Sync payments too · Unofficial")
+                        .id("direct")
+                        .role(Role::Button)
+                        .focusable()
+                        .tab_stop(true)
+                        .focus_visible(|s| s.text_color(rgb(t.ink)))
+                        .cursor_pointer()
+                        .px_4()
+                        .pt_4()
+                        .pb_1()
+                        .hover(|s| s.text_color(rgb(t.ink)))
+                        .on_click(cx.listener(move |this, _, _, cx| this.sign_in(i, cx))),
+                )
+            })
             .child(
                 t.caption("Back")
                     .id("back")
@@ -394,7 +426,6 @@ impl Dashboard {
                 .when(i > 0, |d| d.child(rule(t)))
                 .child(self.integration(i, t, cx))
         }));
-        let banks = banks.child(rule(t)).child(self.gmail(t, cx));
         div()
             .flex()
             .flex_col()

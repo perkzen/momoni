@@ -1,0 +1,24 @@
+apps/desktop/src/main.rs
+  s_e04bf1a9414865::t_f6f9f18608cde7 206-209
+apps/desktop/src/touch_id.rs
+  s_e04bf1a9414865::t_f6f9f18608cde7 29-33,38,41,52,62-84
+  s_e04bf1a9414865::t_daec58e8abfa8c 85
+apps/desktop/src/ui/lock.rs
+  s_e04bf1a9414865::t_f6f9f18608cde7 235
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b24fe30863f8cbd3f0dc6daa1e46adf0bb2c4bb8",
+  "prompts": {},
+  "sessions": {
+    "s_e04bf1a9414865": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fc061905-4014-4c49-a4ce-e206a95be7d4",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

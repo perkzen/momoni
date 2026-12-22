@@ -52,7 +52,7 @@ Momoni follows one INR. OTP does not share its cash or holdings with other apps,
 
 ### Prices
 
-Both lists use the same prices. For daily prices, create a key at EODHD, copy it and click **Paste key**. Momoni normally asks once a day while it is open, one request for each holding, and uses the newest close in EUR. Listings in other currencies are not converted, and the Ljubljana exchange is not on EODHD's list, so type those prices in. Until a price is known, Momoni uses your last trade and says so.
+Both lists use the same prices. For daily prices, open **Settings → Investments**, create a key at EODHD, copy it and click **Paste key**. Momoni normally asks once a day while it is open, one request for each holding, and uses the newest close in EUR. Listings in other currencies are not converted, and the Ljubljana exchange is not on EODHD's list, so type those prices in. Until a price is known, Momoni uses your last trade and says so.
 
 ### Value and gain
 
@@ -60,7 +60,7 @@ For the INR, **Value** is holdings at their last known price plus uninvested cas
 
 INR payments count as transfers, not as spending or income, unless you chose a category for that name. The account they go to is matched by its number. If OTP uses the same number for other investment accounts, remove the wrong entries with **×**. They do not come back.
 
-Disconnecting OTP keeps your INR. **Delete all** removes it, all prices and the EODHD key, and keeps imported shares. Assistants cannot read holdings or prices, although INR payments and Trade Republic purchases and sales appear in transactions.
+Disconnecting OTP keeps your INR. **Delete all** in Settings → Investments removes it, all prices and the EODHD key, and keeps imported shares. Assistants cannot read holdings or prices, although INR payments and Trade Republic purchases and sales appear in transactions.
 
 ## App lock
 

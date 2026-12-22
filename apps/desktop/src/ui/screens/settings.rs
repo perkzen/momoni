@@ -426,6 +426,7 @@ impl Dashboard {
             .flex_col()
             .gap(px(26.))
             .child(section("Integrations", t).child(banks))
+            .children(self.investment_settings(t, cx))
             .child(self.security(t, cx))
             .child(self.assistant_access(t, cx))
     }

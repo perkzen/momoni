@@ -427,23 +427,18 @@ impl Dashboard {
         };
         if !data.tracking {
             return page
-                .when(!alone || data.prices, |d| {
-                    d.child(self.price_settings(t, cx).mt(px(26.)))
-                })
-                .child(
-                    self.start_tracking(t, cx)
-                        .when(!alone || data.prices, |d| d.mt(px(26.))),
-                );
+                .children(data.message.map(|m| t.caption(m).px(px(18.)).mt_3()))
+                .child(self.start_tracking(t, cx).when(!alone, |d| d.mt(px(26.))));
         }
         let portfolio = data.portfolio();
         page.child(self.investment_value(&portfolio, t))
             .children(
                 self.investing
+                    .or(data.message)
                     .map(|error| t.caption(error).px(px(18.)).mt_3()),
             )
             .child(self.holdings(&portfolio, t, cx).mt_4())
             .child(self.investment_history(t, cx))
-            .child(self.price_settings(t, cx).mt(px(26.)))
     }
 
     fn start_tracking(&self, t: Theme, cx: &mut Context<Self>) -> Div {
@@ -689,8 +684,12 @@ impl Dashboard {
             .child(section("History", t).child(card(t).p(px(6.)).children(list)))
     }
 
-    fn price_settings(&self, t: Theme, cx: &mut Context<Self>) -> Div {
+    /// For Settings, once there is something to price or delete.
+    pub(super) fn investment_settings(&self, t: Theme, cx: &mut Context<Self>) -> Option<Div> {
         let data = self.finance.investments();
+        if !data.tracking && !data.prices && self.finance.shares().is_empty() {
+            return None;
+        }
         let icon = |name| {
             row()
                 .size(px(42.))
@@ -730,7 +729,7 @@ impl Dashboard {
             setting(
                 icon("Daily"),
                 "Daily prices",
-                "Off. Add your own EODHD key, or click a holding to type its price.",
+                "Off. Add your own EODHD key, or type prices in Investments.",
                 t,
             )
             .child(
@@ -767,14 +766,15 @@ impl Dashboard {
                 },
             )),
         );
-        section("Prices and data", t).child(
+        let list = section("Investments", t).child(
             section_card(t)
                 .child(prices)
-                .when_some(data.message, |d, message| {
+                .when_some(self.investing.or(data.message), |d, message| {
                     d.child(t.caption(message).text_size(px(13.)).px(px(70.)).pb_3())
                 })
                 .when(data.tracking, |d| d.child(rule(t)).child(delete)),
-        )
+        );
+        Some(list)
     }
 
     /// Lines on Overview, apart from the cash accounts.

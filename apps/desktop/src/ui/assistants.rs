@@ -95,7 +95,7 @@ impl Dashboard {
             section_card(t)
                 .child(
                     setting(
-                        marks.assistants(if t.light() { t.rail } else { 0x24262b }),
+                        marks.assistants(),
                         "Assistant access",
                         if copied {
                             "Paste it into your assistant"

@@ -3,6 +3,24 @@ use gpui::{prelude::*, *};
 use momoni_core::{insights::CATEGORIES, merchant};
 use std::{collections::HashMap, sync::Arc};
 
+const ASSISTANT_MARK: f32 = 14.;
+
+/// The same shape as a bank logo in Settings.
+fn lit_tile(top: u32, bottom: u32) -> Div {
+    row()
+        .size(px(42.))
+        .flex_shrink_0()
+        .justify_center()
+        .rounded(px(42. * 0.28))
+        .bg(linear_gradient(
+            180.,
+            linear_color_stop(rgb(top), 0.),
+            linear_color_stop(rgb(bottom), 1.),
+        ))
+        .border_1()
+        .border_color(rgba(0x00000014))
+}
+
 #[derive(Default)]
 pub(super) struct Marks {
     logos: HashMap<&'static str, (Arc<RenderImage>, u32, f32)>,
@@ -232,8 +250,12 @@ impl Marks {
                 "Antigravity",
                 include_bytes!("../../../../assets/assistants/antigravity.svg").as_slice(),
             ),
+            (
+                "More",
+                br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 5v14 M5 12h14" fill="none" stroke="#8b8f9a" stroke-linecap="round" stroke-width="3"/></svg>"##.as_slice(),
+            ),
         ] {
-            self.glyphs.insert(name, render(bytes, 25.));
+            self.glyphs.insert(name, render(bytes, ASSISTANT_MARK));
         }
     }
 
@@ -243,51 +265,29 @@ impl Marks {
             .flex_shrink_0()
     }
 
-    /// A colored tile for one setting or assistant, lit from the top.
-    pub(super) fn setting_tile(&self, name: &str, edge: f32) -> Div {
+    /// A colored tile for one setting, lit from the top.
+    pub(super) fn setting_tile(&self, name: &str) -> Div {
         let (top, bottom) = match name {
-            "Claude" => (0xe08a6b, 0xd06a49),
-            "Codex" | "Antigravity" => (0xffffff, 0xf1f1f3),
             "Lock" => (0x7c93f8, 0x4f67dd),
             "Fingerprint" => (0xf58097, 0xdb4c68),
             _ => (0x4cc79d, 0x23966f),
         };
-        row()
-            .size(px(edge))
-            .flex_shrink_0()
-            .justify_center()
-            .rounded(px(edge * 0.28))
-            .bg(linear_gradient(
-                180.,
-                linear_color_stop(rgb(top), 0.),
-                linear_color_stop(rgb(bottom), 1.),
-            ))
-            .border_1()
-            .border_color(rgba(0x00000014))
-            .child(self.glyph(name, edge * if name == "Codex" { 0.62 } else { 0.56 }))
+        lit_tile(top, bottom).child(self.glyph(name, 23.))
     }
 
-    /// A few assistants as one icon. `surface` is the color behind them.
-    pub(super) fn assistants(&self, surface: u32) -> Div {
-        let logos = [
-            ("Antigravity", -2.5, 18.),
-            ("Codex", 20.5, 18.),
-            ("Claude", 9., -2.5),
-        ];
-        div()
-            .relative()
-            .size(px(42.))
-            .flex_shrink_0()
-            .children(logos.map(|(name, left, top)| {
-                div()
-                    .absolute()
-                    .left(px(left))
-                    .top(px(top))
-                    .p(px(1.5))
-                    .rounded(px(7.7))
-                    .bg(rgb(surface))
-                    .child(self.setting_tile(name, 22.))
-            }))
+    /// A few assistants and a plus for any other, as one icon.
+    pub(super) fn assistants(&self) -> Div {
+        lit_tile(0xffffff, 0xf6f6f7).child(
+            div()
+                .flex()
+                .flex_wrap()
+                .w(px(2. * ASSISTANT_MARK + 3.))
+                .gap(px(3.))
+                .children(
+                    ["Claude", "Antigravity", "Codex", "More"]
+                        .map(|name| self.glyph(name, ASSISTANT_MARK)),
+                ),
+        )
     }
 
     pub(super) fn symbol(&self, name: &str, edge: f32) -> impl IntoElement {

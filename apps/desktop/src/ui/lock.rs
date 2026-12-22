@@ -743,7 +743,7 @@ impl Dashboard {
         if guard.biometrics || touch {
             rows.push(
                 setting(
-                    self.icons.marks.setting_tile("Fingerprint", 42.),
+                    self.icons.marks.setting_tile("Fingerprint"),
                     "Touch ID",
                     if guard.biometrics {
                         "Unlock with your fingerprint"
@@ -762,13 +762,7 @@ impl Dashboard {
             );
         }
         rows.push(
-            setting(
-                self.icons.marks.setting_tile("Pin", 42.),
-                "PIN",
-                "6 digits",
-                t,
-            )
-            .child(
+            setting(self.icons.marks.setting_tile("Pin"), "PIN", "6 digits", t).child(
                 row()
                     .gap_2()
                     .child(
@@ -794,7 +788,7 @@ impl Dashboard {
             section_card(t)
                 .child(
                     setting(
-                        self.icons.marks.setting_tile("Lock", 42.),
+                        self.icons.marks.setting_tile("Lock"),
                         "App lock",
                         "Locks when Momoni opens and after 5 minutes without use",
                         t,

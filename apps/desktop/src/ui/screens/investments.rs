@@ -594,7 +594,7 @@ impl Dashboard {
     ) -> Div {
         let cash = line(
             "inr-cash".into(),
-            self.icons.marks.badge("Wallet", t, 38.),
+            self.icons.marks.coin("EUR", t, 38.),
             "Uninvested cash".into(),
             "Worked out from deposits and trades".into(),
             Some(share_bar(&parts[p.holdings.len()..], t)),

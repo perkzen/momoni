@@ -5,13 +5,15 @@ use chrono::{Days, NaiveDate};
 use momoni_core::Balance;
 use momoni_integrations::{Authorization, Choice, Integration};
 pub use momoni_integrations::{BANKS, trade_republic::Login as TradeLogin};
-use momoni_storage::Store;
+use momoni_storage::{ReadError, Store};
 use std::{
     collections::{HashMap, HashSet},
     path::PathBuf,
 };
 
 type Result<T> = std::result::Result<T, &'static str>;
+
+const ASSISTANTS: &str = "assistants";
 
 #[derive(Default)]
 pub struct Connection {
@@ -91,6 +93,7 @@ pub struct Finance {
     links: Vec<Connection>,
     store: Store,
     persistent: bool,
+    assistants: bool,
     activity_revision: u64,
 }
 
@@ -208,6 +211,7 @@ impl Default for Finance {
             banks: BANKS,
             links: BANKS.iter().map(|_| Connection::default()).collect(),
             persistent: false,
+            assistants: false,
             activity_revision: 0,
             store: Store::session().expect("initialize session database"),
         }
@@ -223,23 +227,79 @@ impl Finance {
     fn open_with(dir: &std::path::Path, banks: &'static [Integration]) -> Result<Self> {
         let error = "Could not open Momoni’s local database.";
         let store = Store::open(dir).map_err(|_| error)?;
+        let links = Self::restore(&store, banks).map_err(|_| error)?;
+        let assistants = store.setting(ASSISTANTS).map_err(|_| error)?;
+        Ok(Self {
+            banks,
+            links,
+            store,
+            persistent: true,
+            assistants,
+            activity_revision: 0,
+        })
+    }
+
+    /// What an assistant may see: a copy of the saved accounts, without a
+    /// connection to the database, Keychain or any bank. Refused until the
+    /// owner allows it in Settings.
+    pub fn shared(dir: &std::path::Path) -> Result<Self> {
+        struct Refused(&'static str);
+        impl From<ReadError> for Refused {
+            fn from(error: ReadError) -> Self {
+                Self(match error {
+                    ReadError::Missing => {
+                        "Momoni has no saved data yet. Open Momoni and connect a bank."
+                    }
+                    ReadError::OtherVersion => {
+                        "Momoni was updated. Open Momoni once, then restart this assistant."
+                    }
+                    ReadError::Failed => {
+                        "Could not read Momoni’s database. Open Momoni and try again."
+                    }
+                })
+            }
+        }
+        Store::snapshot(dir, |store| {
+            let failed = |_| Refused::from(ReadError::Failed);
+            if !store.setting(ASSISTANTS).map_err(failed)? {
+                return Err(Refused(
+                    "Assistant access is off. Turn it on in Momoni, under Settings.",
+                ));
+            }
+            Ok(Self {
+                links: Self::restore(store, BANKS).map_err(failed)?,
+                assistants: true,
+                ..Self::default()
+            })
+        })
+        .map_err(|Refused(reason)| reason)
+    }
+
+    pub fn assistants(&self) -> bool {
+        self.assistants
+    }
+
+    pub fn set_assistants(&mut self, on: bool) -> Result<()> {
+        self.store
+            .set_setting(ASSISTANTS, on)
+            .map_err(|_| "Could not save your changes.")?;
+        self.assistants = on;
+        Ok(())
+    }
+
+    fn restore(
+        store: &Store,
+        banks: &'static [Integration],
+    ) -> std::result::Result<Vec<Connection>, momoni_storage::Error> {
         let mut links: Vec<_> = banks.iter().map(|_| Connection::default()).collect();
         for (link, bank) in links.iter_mut().zip(banks) {
-            for (slot, (label, hidden)) in store
-                .selections(bank.id)
-                .map_err(|_| error)?
-                .into_iter()
-                .enumerate()
-            {
-                let (balance, updated_at) = store
-                    .latest_observation(bank.id, slot as u32)
-                    .map_err(|_| error)?
-                    .unzip();
+            for (slot, (label, hidden)) in store.selections(bank.id)?.into_iter().enumerate() {
+                let (balance, updated_at) = store.latest_observation(bank.id, slot as u32)?.unzip();
                 link.accounts.push(AccountSnapshot {
                     label,
-                    identity: store.identity(bank.id, slot as u32).map_err(|_| error)?,
-                    rules: store.rules(bank.id, slot as u32).map_err(|_| error)?,
-                    activity: store.activity(bank.id, slot as u32).map_err(|_| error)?,
+                    identity: store.identity(bank.id, slot as u32)?,
+                    rules: store.rules(bank.id, slot as u32)?,
+                    activity: store.activity(bank.id, slot as u32)?,
                     balance,
                     updated_at,
                     error: None,
@@ -249,13 +309,7 @@ impl Finance {
                 });
             }
         }
-        Ok(Self {
-            banks,
-            links,
-            store,
-            persistent: true,
-            activity_revision: 0,
-        })
+        Ok(links)
     }
 
     /// Only check restored accounts. Startup must never start a consent flow.

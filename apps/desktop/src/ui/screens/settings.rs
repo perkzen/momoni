@@ -454,7 +454,10 @@ impl Dashboard {
                     })
                     .child(self.integration(i, t, cx))
             }));
-        div().child(banks).child(self.security(t, cx))
+        div()
+            .child(banks)
+            .child(self.security(t, cx))
+            .child(self.assistant_access(t, cx))
     }
 }
 

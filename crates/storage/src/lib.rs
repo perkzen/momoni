@@ -2,7 +2,8 @@
 #[cfg(target_os = "macos")]
 pub mod keychain;
 use momoni_core::{Activity, Balance};
-use rusqlite::{Connection, OptionalExtension, Result, params};
+pub use rusqlite::Error;
+use rusqlite::{Connection, OpenFlags, OptionalExtension, Result, params};
 
 const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/001_balances.sql"),
@@ -12,9 +13,24 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/005_activity.sql"),
     include_str!("../migrations/006_insights.sql"),
     include_str!("../migrations/007_counterparty_bank.sql"),
+    include_str!("../migrations/008_settings.sql"),
 ];
 
 pub struct Store(Connection);
+
+/// Why another process cannot read the database.
+#[derive(Debug, PartialEq)]
+pub enum ReadError {
+    Missing,
+    /// Only the app migrates. A reader must not change the file.
+    OtherVersion,
+    Failed,
+}
+impl From<rusqlite::Error> for ReadError {
+    fn from(_: rusqlite::Error) -> Self {
+        Self::Failed
+    }
+}
 
 impl Store {
     pub fn open(dir: &std::path::Path) -> Result<Self> {
@@ -38,6 +54,49 @@ impl Store {
         db.pragma_update(None, "secure_delete", true)?;
         migrate(&mut db)?;
         Ok(Self(db))
+    }
+
+    /// Read the database from another process. Never creates or changes it.
+    /// Everything `read` loads comes from one moment, and the lock that keeps
+    /// the app from saving is released as soon as it returns.
+    pub fn snapshot<T, E: From<ReadError>>(
+        dir: &std::path::Path,
+        read: impl FnOnce(&Self) -> std::result::Result<T, E>,
+    ) -> std::result::Result<T, E> {
+        let file = dir.join("balances.sqlite3");
+        if !file.is_file() {
+            return Err(ReadError::Missing.into());
+        }
+        let open = || -> std::result::Result<Self, ReadError> {
+            let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+            let db = Connection::open_with_flags(file, flags)?;
+            db.execute_batch("BEGIN")?;
+            let version: u32 = db.pragma_query_value(None, "user_version", |row| row.get(0))?;
+            if version as usize != MIGRATIONS.len() {
+                return Err(ReadError::OtherVersion);
+            }
+            Ok(Self(db))
+        };
+        // Closing the connection ends the transaction.
+        read(&open()?)
+    }
+
+    pub fn setting(&self, name: &str) -> Result<bool> {
+        let saved = self
+            .0
+            .query_row("SELECT enabled FROM settings WHERE name=?", [name], |r| {
+                r.get(0)
+            })
+            .optional()?;
+        Ok(saved.unwrap_or(false))
+    }
+
+    pub fn set_setting(&self, name: &str, enabled: bool) -> Result<()> {
+        self.0.execute(
+            "INSERT OR REPLACE INTO settings VALUES (?,?)",
+            params![name, enabled],
+        )?;
+        Ok(())
     }
 
     pub fn select(&mut self, bank: &str, labels: &[String]) -> Result<()> {
@@ -320,4 +379,52 @@ fn category_rules_are_scoped_and_deleted() -> Result<()> {
     store.clear("otp")?;
     assert!(store.rules("otp", 0)?.is_empty());
     Ok(())
+}
+
+#[test]
+fn a_reader_changes_nothing_and_does_not_block_the_app() {
+    let dir = std::env::temp_dir().join(format!("momoni-reader-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let read = |dir: &std::path::Path| {
+        Store::snapshot(dir, |db| Ok::<_, ReadError>(db.setting("assistants")?))
+    };
+    assert_eq!(read(&dir), Err(ReadError::Missing));
+    assert!(!dir.exists(), "a reader must not create the folder");
+
+    let app = Store::open(&dir).unwrap();
+    assert_eq!(read(&dir), Ok(false), "off until it is turned on");
+    app.set_setting("assistants", true).unwrap();
+    let file = dir.join("balances.sqlite3");
+    let before = std::fs::read(&file).unwrap();
+    let refused = Store::snapshot(&dir, |db| {
+        assert!(db.set_setting("assistants", false).is_err());
+        assert!(db.setting("assistants")?);
+        Ok::<_, ReadError>(())
+    });
+    assert_eq!(refused, Ok(()));
+    assert_eq!(std::fs::read(&file).unwrap(), before);
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+
+    // The app can save again right after a read, and in between many.
+    let done = std::sync::atomic::AtomicBool::new(false);
+    std::thread::scope(|s| {
+        s.spawn(|| {
+            while !done.load(std::sync::atomic::Ordering::Relaxed) {
+                read(&dir).unwrap();
+            }
+        });
+        for i in 0..40 {
+            app.set_setting("assistants", i % 2 == 0).unwrap();
+        }
+        done.store(true, std::sync::atomic::Ordering::Relaxed);
+    });
+
+    app.0.pragma_update(None, "user_version", 7).unwrap();
+    assert_eq!(read(&dir), Err(ReadError::OtherVersion));
+    let version: u32 = app
+        .0
+        .pragma_query_value(None, "user_version", |r| r.get(0))
+        .unwrap();
+    assert_eq!(version, 7, "a reader must not migrate");
+    std::fs::remove_dir_all(dir).unwrap();
 }

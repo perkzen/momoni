@@ -133,6 +133,90 @@ pub(super) fn section(name: &'static str) -> Div {
         .child(name)
 }
 
+/// The line between two settings, aligned with their names.
+pub(super) fn rule(t: Theme) -> Div {
+    div()
+        .ml(px(70.))
+        .mr_3()
+        .h(px(1.))
+        .bg(rgb(t.ink).alpha(0.075))
+}
+
+/// One line in Settings. Add the control as a child.
+pub(super) fn setting(
+    icon: impl IntoElement,
+    name: &'static str,
+    detail: &'static str,
+    t: Theme,
+) -> Div {
+    row()
+        .min_h(px(76.))
+        .p_3()
+        .gap_4()
+        .child(
+            row()
+                .size(px(42.))
+                .flex_shrink_0()
+                .justify_center()
+                .rounded(px(12.))
+                .bg(rgb(t.ink).alpha(0.07))
+                .child(icon),
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .child(div().font_weight(FontWeight::SEMIBOLD).child(name))
+                .child(t.caption(detail).mt_1().text_size(px(13.))),
+        )
+}
+
+/// `position` runs from zero (off) to one (on).
+pub(super) fn switch(
+    t: Theme,
+    id: &'static str,
+    label: &'static str,
+    on: bool,
+    position: f32,
+) -> Stateful<Div> {
+    let green = if t.light() { 0x16814c } else { 0x35a56d };
+    div()
+        .id(id)
+        .role(Role::Switch)
+        .aria_label(label)
+        .aria_toggled(if on { Toggled::True } else { Toggled::False })
+        .focusable()
+        .tab_stop(true)
+        .relative()
+        .flex_shrink_0()
+        .w(px(44.))
+        .h(px(26.))
+        .rounded_full()
+        .border_1()
+        .border_color(rgba(0))
+        .focus_visible(|r| r.border_color(rgb(t.ink)))
+        .cursor_pointer()
+        .bg(rgb(t.ink).alpha(0.17 * (1. - position)))
+        .child(
+            div()
+                .absolute()
+                .inset_0()
+                .rounded_full()
+                .bg(rgb(green).alpha(position)),
+        )
+        .child(
+            div()
+                .absolute()
+                .top(px(2.))
+                .left(px(2. + 18. * position))
+                .size(px(20.))
+                .rounded_full()
+                .bg(rgb(0xffffff))
+                .shadow_sm(),
+        )
+        .active(|r| r.opacity(0.8))
+}
+
 pub(super) fn feature_card(t: Theme) -> Div {
     let top = if t.light() { 0xffffff } else { 0x26282e };
     card(t)

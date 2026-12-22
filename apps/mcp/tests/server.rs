@@ -1,0 +1,274 @@
+//! Runs the real server on made-up accounts, the way an assistant would.
+use chrono::{Days, Local, NaiveDate};
+use momoni_core::{Activity, Balance};
+use momoni_storage::Store;
+use serde_json::{Value, json};
+use std::{
+    io::Write,
+    path::PathBuf,
+    process::{Command, Stdio},
+};
+
+struct Data(PathBuf);
+impl Drop for Data {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn day(ago: u64) -> NaiveDate {
+    Local::now().date_naive() - Days::new(ago)
+}
+
+fn row(id: &str, ago: u64, title: &str, cents: i64) -> Activity {
+    Activity {
+        id: format!("secret-reference-{id}"),
+        timestamp: day(ago)
+            .and_hms_opt(12, 0, 0)
+            .unwrap()
+            .and_utc()
+            .timestamp(),
+        title: title.into(),
+        kind: "Debit".into(),
+        cents,
+        settled: true,
+        counterparty: Some("secret-hash-of-someone".into()),
+        ..Default::default()
+    }
+}
+
+fn seed(name: &str, allowed: bool) -> Data {
+    let dir = std::env::temp_dir().join(format!("momoni-mcp-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut db = Store::open(&dir).unwrap();
+    let mut account = |bank: &str, slot, cents, rows: &[Activity]| {
+        let kind = "Booked".into();
+        db.record(bank, slot, &Balance { cents, kind }).unwrap();
+        db.replace_activity(bank, slot, rows).unwrap();
+    };
+    let mut pending = row("5", 0, "Hofer", -999);
+    pending.settled = false;
+    let own = Activity {
+        counterparty: Some("secret-hash-otp".into()),
+        ..row("4", 3, "Ana Novak", 5000)
+    };
+    let mut rows = vec![
+        row("1", 2, "LIDL Ljubljana", -1234),
+        row("2", 2, "Spotify", -1099),
+        row("3", 33, "Spotify", -1099),
+        own,
+        pending,
+    ];
+    rows.extend((0..60).map(|i| row(&format!("bulk{i}"), 40, "Kavarna", -100)));
+    account("revolut", 0, 100_010, &rows);
+    account("otp", 0, 25_001, &[row("1", 50, "Plača d.o.o.", 200_000)]);
+    account("otp", 1, 777_777, &[row("1", 5, "Hidden shop", -4321)]);
+    db.select("revolut", &["Personal •••• 1111".into()])
+        .unwrap();
+    db.select(
+        "otp",
+        &["Current •••• 2222".into(), "Secret savings".into()],
+    )
+    .unwrap();
+    db.set_identity("otp", 0, "secret-hash-otp").unwrap();
+    db.set_hidden("otp", &[false, true]).unwrap();
+    db.set_setting("assistants", allowed).unwrap();
+    Data(dir)
+}
+
+/// Send lines, close the input and return the replies once the server exits.
+fn run(data: &Data, lines: &[Value]) -> Vec<Value> {
+    let mut server = Command::new(env!("CARGO_BIN_EXE_momoni-mcp"))
+        .env("MOMONI_DATA_DIR", &data.0)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut input = server.stdin.take().unwrap();
+    for line in lines {
+        writeln!(input, "{line}").unwrap();
+    }
+    drop(input);
+    let out = server.wait_with_output().unwrap();
+    assert!(out.status.success());
+    let mut replies: Vec<Value> = String::from_utf8(out.stdout)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).expect("only protocol messages on stdout"))
+        .collect();
+    replies.sort_by_key(|r| r["id"].as_u64());
+    replies
+}
+
+/// One tool call each, in the current protocol.
+fn ask(data: &Data, calls: &[(&str, Value)]) -> Vec<Value> {
+    let lines: Vec<_> = calls
+        .iter()
+        .enumerate()
+        .map(|(i, (name, arguments))| {
+            json!({"jsonrpc": "2.0", "id": i, "method": "tools/call", "params": {
+                "name": name, "arguments": arguments, "_meta": meta()}})
+        })
+        .collect();
+    run(data, &lines)
+        .into_iter()
+        .map(|r| r["result"].clone())
+        .collect()
+}
+
+fn meta() -> Value {
+    json!({
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientInfo": {"name": "test", "version": "1"},
+        "io.modelcontextprotocol/clientCapabilities": {},
+    })
+}
+
+#[test]
+fn answers_old_and_new_clients_with_read_only_tools() {
+    let data = seed("eras", true);
+    let old = run(
+        &data,
+        &[
+            json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+                "protocolVersion": "2025-06-18", "capabilities": {},
+                "clientInfo": {"name": "test", "version": "1"}}}),
+            json!({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+            json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}),
+            json!({"jsonrpc": "2.0", "id": 3, "method": "tools/call",
+                "params": {"name": "accounts", "arguments": {}}}),
+        ],
+    );
+    assert_eq!(old[0]["result"]["protocolVersion"], "2025-06-18");
+    let new = run(
+        &data,
+        &[
+            json!({"jsonrpc": "2.0", "id": 1, "method": "server/discover", "params": {"_meta": meta()}}),
+            json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {"_meta": meta()}}),
+        ],
+    );
+    assert_eq!(new[0]["result"]["capabilities"], json!({"tools": {}}));
+    for list in [&old[1], &new[1]] {
+        let tools = list["result"]["tools"].as_array().unwrap();
+        assert_eq!(tools.len(), 5);
+        assert!(
+            tools
+                .iter()
+                .all(|t| t["annotations"]["readOnlyHint"] == true)
+        );
+    }
+    assert_eq!(old[2]["result"]["structuredContent"]["total"], "1250.11");
+}
+
+#[test]
+fn reports_what_the_app_shows_and_keeps_the_rest_private() {
+    let data = seed("answers", true);
+    let file = data.0.join("balances.sqlite3");
+    let before = std::fs::read(&file).unwrap();
+    let month = json!({"from": day(35), "to": day(0)});
+    let replies = ask(
+        &data,
+        &[
+            ("accounts", json!({})),
+            ("transactions", json!({"search": "lidl"})),
+            ("transactions", json!({"category": "transfer"})),
+            (
+                "transactions",
+                json!({"search": "KAVARNA", "bank": "revolut"}),
+            ),
+            ("transactions", json!({"search": "kavarna", "offset": 50})),
+            ("transactions", json!({"direction": "in", "bank": "otp"})),
+            ("spending", month),
+            ("subscriptions", json!({})),
+            ("cash_history", json!({"days": 4})),
+            ("transactions", json!({"limit": 200})),
+        ],
+    );
+    assert_eq!(std::fs::read(&file).unwrap(), before, "nothing was written");
+    let text = Value::from(replies.clone()).to_string();
+    for private in ["secret-", "Secret savings", "Hidden shop", "7777"] {
+        assert!(!text.contains(private), "{private}");
+    }
+    let r: Vec<_> = replies.iter().map(|r| &r["structuredContent"]).collect();
+
+    assert_eq!(r[0]["total"], "1250.11");
+    assert_eq!(r[0]["accounts"].as_array().unwrap().len(), 2);
+    assert_eq!(r[0]["accounts"][1]["bank"], "OTP banka");
+    assert!(r[0]["accounts"][1]["updated_at"].is_string());
+
+    assert_eq!(r[1]["transactions"][0]["name"], "Lidl");
+    assert_eq!(r[1]["transactions"][0]["amount"], "-12.34");
+    assert_eq!(r[1]["transactions"][0]["category"], "Groceries");
+    assert_eq!(r[1]["data_from"], day(50).to_string());
+    assert_eq!(r[2]["transactions"][0]["transfer"], "OTP banka → Revolut");
+
+    assert_eq!(
+        (&r[3]["matches"], &r[3]["net"]),
+        (&json!(60), &json!("-60.00"))
+    );
+    assert_eq!(r[3]["transactions"].as_array().unwrap().len(), 50);
+    assert_eq!(r[3]["next_offset"], 50);
+    assert_eq!(r[4]["transactions"].as_array().unwrap().len(), 10);
+    assert!(r[4]["next_offset"].is_null());
+    assert_eq!(r[5]["matches"], 1);
+
+    // The pending payment and the transfer are not spending.
+    assert_eq!(r[6]["spent"], "34.32");
+    assert_eq!(
+        r[6]["categories"][0],
+        json!({"name": "Subscriptions", "spent": "21.98"})
+    );
+    assert_eq!(r[7]["subscriptions"][0]["name"], "Spotify");
+    assert_eq!(r[7]["subscriptions"][0]["price"], "10.99");
+    assert_eq!(r[7]["subscriptions"][0]["per_year"], "131.88");
+
+    let days = r[8]["days"].as_array().unwrap();
+    assert_eq!(days.len(), 4);
+    assert_eq!(days[3], json!({"date": day(0), "total": "1250.11"}));
+    assert_eq!(days[0], json!({"date": day(3), "total": "1273.44"}));
+}
+
+#[test]
+fn explains_mistakes_and_missing_access() {
+    let data = seed("mistakes", true);
+    let replies = ask(
+        &data,
+        &[
+            ("transactions", json!({"category": "Food"})),
+            ("transactions", json!({"from": "last week"})),
+            ("transactions", json!({"bank": "N26"})),
+            (
+                "spending",
+                json!({"from": "2026-12-05", "to": "2026-12-01"}),
+            ),
+        ],
+    );
+    for (reply, part) in replies.iter().zip([
+        "Groceries, Dining",
+        "YYYY-MM-DD",
+        "Revolut, OTP banka",
+        "after",
+    ]) {
+        assert_eq!(reply["isError"], true);
+        let text = reply["content"][0]["text"].as_str().unwrap();
+        assert!(text.contains(part), "{text}");
+    }
+
+    let off = seed("off", false);
+    let empty = Data(std::env::temp_dir().join(format!("momoni-mcp-none-{}", std::process::id())));
+    for (data, part) in [(&off, "Turn it on in Momoni"), (&empty, "no saved data")] {
+        for tool in [
+            "accounts",
+            "transactions",
+            "spending",
+            "subscriptions",
+            "cash_history",
+        ] {
+            let reply = ask(data, &[(tool, json!({}))]).remove(0);
+            assert_eq!(reply["isError"], true, "{tool}");
+            assert!(reply["content"][0]["text"].as_str().unwrap().contains(part));
+            assert!(reply.get("structuredContent").is_none());
+        }
+    }
+    assert!(!empty.0.exists());
+}

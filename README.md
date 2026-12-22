@@ -97,6 +97,7 @@ This builds Momoni, signs it for your Mac and opens it. To connect a bank you ne
 
 - **Read-only.** Momoni asks for balances and transactions. It never requests payments.
 - **Local.** There is no Momoni server, account or analytics.
+- **Assistants are your choice.** Claude and other AI assistants can read your data only after you turn it on in Settings. What they read goes to their provider.
 - **Locked if you want.** Set a PIN in Settings and unlock with Touch ID.
 - **Yours to remove.** Disconnecting a bank deletes its session, balances and history from this Mac.
 - **Not encrypted separately.** The local database is private to your macOS user, but it is a plain SQLite file, and the app lock does not encrypt it. Use FileVault to protect it.
@@ -108,6 +109,7 @@ More in the [privacy notice](privacy.md) and [terms of use](terms.md).
 | Package | What it does |
 | --- | --- |
 | [`apps/desktop`](apps/desktop) | The Mac app and its charts, drawn with GPUI |
+| [`apps/mcp`](apps/mcp) | Read-only access for AI assistants over MCP |
 | [`crates/services`](crates/services) | Connecting, refreshing and totals |
 | [`crates/integrations`](crates/integrations) | Bank connections |
 | [`crates/storage`](crates/storage) | SQLite and Keychain |

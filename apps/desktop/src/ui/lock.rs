@@ -1,6 +1,6 @@
 //! The lock screen, the PIN dialogs and the Security section of Settings.
 use super::{
-    components::{card, mark, row, section},
+    components::{card, mark, row, rule, section, setting, switch},
     motion::Motion,
     theme::Theme,
 };
@@ -738,13 +738,6 @@ impl Dashboard {
         let guard = &self.guard;
         let on = guard.lock.enabled();
         let touch = guard.lock.touch_id();
-        let line = || {
-            div()
-                .ml(px(70.))
-                .mr_3()
-                .h(px(1.))
-                .bg(rgb(t.ink).alpha(0.075))
-        };
         card(t)
             .mt_4()
             .pt_5()
@@ -752,8 +745,8 @@ impl Dashboard {
             .pb_3()
             .child(section("Security"))
             .child(
-                self.security_row(
-                    "Lock",
+                setting(
+                    self.icons.marks.symbol("Lock", 23.),
                     "App lock",
                     "Locks when Momoni opens and after 5 minutes without use",
                     t,
@@ -774,9 +767,9 @@ impl Dashboard {
                 ),
             )
             .when(on && (guard.biometrics || touch), |d| {
-                d.child(line()).child(
-                    self.security_row(
-                        "Fingerprint",
+                d.child(rule(t)).child(
+                    setting(
+                        self.icons.marks.symbol("Fingerprint", 23.),
                         "Touch ID",
                         if guard.biometrics {
                             "Unlock with your fingerprint instead of the PIN"
@@ -794,8 +787,8 @@ impl Dashboard {
                 )
             })
             .when(on, |d| {
-                d.child(line()).child(
-                    self.security_row("Pin", "PIN", "6 digits", t).child(
+                d.child(rule(t)).child(
+                    setting(self.icons.marks.symbol("Pin", 23.), "PIN", "6 digits", t).child(
                         row()
                             .gap_2()
                             .child(
@@ -831,35 +824,6 @@ impl Dashboard {
                 d.child(t.caption(error).px_3().pb_3())
             })
     }
-
-    fn security_row(
-        &self,
-        icon: &'static str,
-        name: &'static str,
-        detail: &'static str,
-        t: Theme,
-    ) -> Div {
-        row()
-            .min_h(px(76.))
-            .p_3()
-            .gap_4()
-            .child(
-                row()
-                    .size(px(42.))
-                    .flex_shrink_0()
-                    .justify_center()
-                    .rounded(px(12.))
-                    .bg(rgb(t.ink).alpha(0.07))
-                    .child(self.icons.marks.symbol(icon, 23.)),
-            )
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .child(div().font_weight(FontWeight::SEMIBOLD).child(name))
-                    .child(t.caption(detail).mt_1().text_size(px(13.))),
-            )
-    }
 }
 
 fn text_button(t: Theme, id: &'static str, label: &'static str) -> Stateful<Div> {
@@ -874,52 +838,6 @@ fn text_button(t: Theme, id: &'static str, label: &'static str) -> Stateful<Div>
         .cursor_pointer()
         .hover(|s| s.text_color(rgb(t.ink)))
         .active(|s| s.opacity(0.7))
-}
-
-/// `position` runs from zero (off) to one (on).
-fn switch(
-    t: Theme,
-    id: &'static str,
-    label: &'static str,
-    on: bool,
-    position: f32,
-) -> Stateful<Div> {
-    let green = if t.light() { 0x16814c } else { 0x35a56d };
-    div()
-        .id(id)
-        .role(Role::Switch)
-        .aria_label(label)
-        .aria_toggled(if on { Toggled::True } else { Toggled::False })
-        .focusable()
-        .tab_stop(true)
-        .relative()
-        .flex_shrink_0()
-        .w(px(44.))
-        .h(px(26.))
-        .rounded_full()
-        .border_1()
-        .border_color(rgba(0))
-        .focus_visible(|r| r.border_color(rgb(t.ink)))
-        .cursor_pointer()
-        .bg(rgb(t.ink).alpha(0.17 * (1. - position)))
-        .child(
-            div()
-                .absolute()
-                .inset_0()
-                .rounded_full()
-                .bg(rgb(green).alpha(position)),
-        )
-        .child(
-            div()
-                .absolute()
-                .top(px(2.))
-                .left(px(2. + 18. * position))
-                .size(px(20.))
-                .rounded_full()
-                .bg(rgb(0xffffff))
-                .shadow_sm(),
-        )
-        .active(|r| r.opacity(0.8))
 }
 
 #[cfg(test)]

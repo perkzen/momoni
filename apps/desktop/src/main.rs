@@ -13,6 +13,7 @@ struct Dashboard {
     root_focus: Option<FocusHandle>,
     finance: Finance,
     guard: ui::Guard,
+    assistants: ui::Assistants,
     overlay: Option<ui::BankOverlay>,
     startup_error: Option<&'static str>,
     receiver: Option<Task<()>>,
@@ -227,6 +228,7 @@ fn main() {
                     let finance = result.unwrap_or_default();
                     let restored = finance.connections().iter().any(|link| link.linked());
                     let mut dashboard = Dashboard {
+                        assistants: ui::Assistants::new(finance.assistants()),
                         finance,
                         guard,
                         startup_error,

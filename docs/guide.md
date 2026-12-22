@@ -6,12 +6,13 @@
 - [Transactions](#transactions)
 - [Spending](#spending)
 - [App lock](#app-lock)
+- [AI assistants](#ai-assistants)
 - [Keyboard](#keyboard)
 - [How the numbers are worked out](#how-the-numbers-are-worked-out)
 
 ## Overview
 
-Click the Momoni logo or press **⌘B** to expand or collapse the sidebar. Overview, Transactions and Spending are at the top, with Settings at the bottom. Settings groups bank integrations and security. [App lock](#app-lock) adds a PIN and Touch ID. The first successful balance fetch opens Overview. Totals include each selected EUR cash account once. No investment holdings or manual entries are used.
+Click the Momoni logo or press **⌘B** to expand or collapse the sidebar. Overview, Transactions and Spending are at the top, with Settings at the bottom. Settings groups bank integrations and security. [App lock](#app-lock) adds a PIN and Touch ID, and [AI assistants](#ai-assistants) lets Claude read your data. The first successful balance fetch opens Overview. Totals include each selected EUR cash account once. No investment holdings or manual entries are used.
 
 Overview charts total cash over the last 30 or 90 days. The chart leaves earlier dates blank when the shared history starts later. Hover over the chart to read a day. Past days are estimates, worked back from the current balances through booked transactions. The chart is hidden when a visible account has no balance or no matching OTP or Revolut activity, or when there are fewer than 14 days of history. Below it are your accounts, this month's spending, expected subscription charges and the latest transactions. Click a category, charge or transaction to open it in Spending or Transactions.
 
@@ -34,6 +35,20 @@ Turn on **App lock** in Settings and choose a 6-digit PIN. Momoni then locks whe
 After five wrong PINs in a row you wait 30 seconds before trying again, and longer after each further mistake. **Forgot PIN?** asks for Touch ID or your Mac password, then turns the lock off so you can choose a new PIN.
 
 The lock hides Momoni from someone using your Mac. It does not encrypt the local database. Bank refreshes continue while Momoni is locked.
+
+## AI assistants
+
+Momoni includes a read-only [MCP](https://modelcontextprotocol.io) server, so an assistant can answer questions such as “What did I spend on groceries this month?”
+
+1. Turn on **Assistant access** in Settings.
+2. Click **Copy command** and paste it into your terminal. This adds Momoni to Claude Code.
+3. Start a new Claude Code session and ask.
+
+For another assistant that runs local MCP servers, use the path in that command, `Momoni.app/Contents/MacOS/momoni-mcp`, without arguments. If you move Momoni, add it again.
+
+The assistant can read visible accounts with their balances, transactions from Revolut and OTP banka, spending, subscriptions and cash history. It sees what Momoni last saved, even while Momoni is closed. It cannot refresh a bank, change anything or move money, and hidden accounts stay hidden.
+
+**What an assistant reads leaves your Mac** and goes to its provider, such as Anthropic. The app lock does not stop an assistant. Turn off **Assistant access** to stop new questions right away. Use `claude mcp remove momoni` to remove it from Claude Code.
 
 ## Keyboard
 

@@ -1,10 +1,11 @@
 # Momoni architecture
 
-The Cargo workspace has one executable and four libraries. Only the desktop app depends on GPUI.
+The Cargo workspace has two executables and four libraries. Only the desktop app depends on GPUI.
 
 | Package | Owns |
 | --- | --- |
 | `apps/desktop` | Window, clipboard, key picker, browser launch and background scheduling |
+| `apps/mcp` | Read-only MCP server for AI assistants |
 | `crates/services` | Session state, authorization workflow, refresh, clearing and checked cash totals |
 | `crates/integrations` | Bank registry, provider interfaces and Enable Banking HTTP requests |
 | `crates/storage` | SQLite schema, migrations and balance history |
@@ -49,9 +50,15 @@ Append numbered SQL migrations to `crates/storage/migrations` and register them 
 
 `ring` is optimized in debug builds because the hash would otherwise take over half a second.
 
-## Future MCP access
+## MCP server
 
-A read-only client can reuse the services crate without GPUI. To share balances, expose a limited snapshot through authenticated local IPC or use a read-only database connection. Keep signing keys and bank authorization inside the desktop session.
+`apps/mcp` builds `momoni-mcp`, which ships inside the app bundle. An assistant starts it and talks over standard input and output using the official Rust SDK, which handles both the current protocol and older clients with an `initialize` handshake. Nothing else may be printed to standard output.
+
+`Finance::shared` runs again for every question, so answers follow the app and the Settings switch. It uses `Store::snapshot`, which opens SQLite read-only, loads everything in one transaction and closes the file, so it never holds up a save. It refuses a missing file or another schema version, because only the app creates and migrates the database. Never use `Finance::open` there: it writes.
+
+`answers.rs` builds each reply from the same reports as the app. Leave out hidden accounts, account hashes and bank references. Amounts are decimal strings, because a float could change a cent. Names in transactions are untrusted text.
+
+Set `MOMONI_DATA_DIR` to run the server on test data. `rmcp` and `rmcp-macros` must have the same version in `Cargo.lock`.
 
 ## Checks
 

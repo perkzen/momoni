@@ -30,6 +30,7 @@ for points in 16 32 128 256 512; do
 done
 iconutil -c icns "$icons" -o "$contents/Resources/Momoni.icns"
 cp "$root/debug/momoni" "$contents/MacOS/Momoni"
+cp "$root/debug/momoni-mcp" "$contents/MacOS/momoni-mcp"
 cat > "$contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -45,6 +46,7 @@ cat > "$contents/Info.plist" <<'PLIST'
   <key>LSMultipleInstancesProhibited</key><true/>
 </dict></plist>
 PLIST
+codesign --force --sign "$identity" --identifier com.domen.momoni.mcp "$contents/MacOS/momoni-mcp"
 codesign --force --sign "$identity" "$stage/Momoni.app"
 codesign --verify --strict "$stage/Momoni.app"
 if [ -e "$app" ]; then mv "$app" "$stage/previous.app"; fi

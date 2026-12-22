@@ -20,6 +20,8 @@ impl Page {
         (Self::Settings, "Settings"),
     ];
 }
+mod assistants;
+pub(crate) use assistants::Assistants;
 mod lock;
 pub(crate) use lock::Guard;
 mod management;
@@ -40,7 +42,7 @@ use theme::Theme;
 impl Render for Dashboard {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.icons.prepare(window.scale_factor(), cx);
-        if self.guard.animating() {
+        if self.guard.animating() || self.assistants.animating() {
             window.request_animation_frame();
         }
         // Keep Tab dispatch on the dashboard even before the first click and

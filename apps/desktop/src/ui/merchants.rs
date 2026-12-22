@@ -148,6 +148,8 @@ impl Marks {
             &"Lock",
             &"Fingerprint",
             &"Pin",
+            &"Assistant",
+            &"Terminal",
         ]) {
             let path = match name {
                 "Groceries" => "M3 9h18l-2 11H5z M7 9l3-6 M17 9l-3-6 M9 13v3 M15 13v3",
@@ -182,6 +184,10 @@ impl Marks {
                 }
                 "Pin" => {
                     "M5 6h14q2 0 2 2v8q0 2-2 2H5q-2 0-2-2V8q0-2 2-2 M8 12h.1 M12 12h.1 M16 12h.1"
+                }
+                "Assistant" => "M11 4l2 6 6 2-6 2-2 6-2-6-6-2 6-2z M19 3v4 M17 5h4",
+                "Terminal" => {
+                    "M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2 M7 9l3 3-3 3 M13 15h4"
                 }
                 "Back" => "M15 6l-6 6 6 6",
                 "Transfer" => "M3 8h17l-5-5 M21 16H4l5 5",

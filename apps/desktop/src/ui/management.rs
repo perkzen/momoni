@@ -4,6 +4,7 @@ use super::{
 };
 use crate::{BANKS, Dashboard};
 use gpui::{prelude::*, *};
+use momoni_services::ConnectionStatus;
 
 pub(crate) enum BankOverlay {
     Menu(usize, Point<Pixels>),
@@ -80,7 +81,11 @@ impl Dashboard {
             BankOverlay::Menu(index, point) => {
                 let i = *index;
                 let renewable = matches!(BANKS[i].id, "otp" | "revolut") || self.finance.direct(i);
-                let menu = menu(panel, point, 172.).children(
+                // The row has its own Sign in button then, and nothing to refresh.
+                let ended = self.finance.direct(i)
+                    && self.finance.connections()[i].status() == ConnectionStatus::Reconnect;
+                let height = if ended { 96. } else { 172. };
+                let menu = menu(panel, point, height).children(
                     [
                         "Manage accounts",
                         "Refresh",
@@ -95,7 +100,11 @@ impl Dashboard {
                     ]
                     .into_iter()
                     .enumerate()
-                    .filter(move |(n, _)| *n != 2 || renewable)
+                    .filter(move |(n, _)| match n {
+                        1 => !ended,
+                        2 => renewable && !ended,
+                        _ => true,
+                    })
                     .map(|(index, name)| {
                         item(("bank-action", index).into(), name, index == 3).on_click(cx.listener(
                             move |this, _, window, cx| {

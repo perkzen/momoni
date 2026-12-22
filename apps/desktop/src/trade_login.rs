@@ -18,7 +18,7 @@ pub fn prompt(phone: &str, again: bool) -> Option<Result<TradeLogin, &'static st
     number.setPlaceholderString(Some(&NSString::from_str("Phone number, +386…")));
     number.setStringValue(&NSString::from_str(phone));
     let pin = NSSecureTextField::initWithFrame(mtm.alloc(), frame(0., 26.));
-    pin.setPlaceholderString(Some(&NSString::from_str("PIN")));
+    pin.setPlaceholderString(Some(&NSString::from_str("PIN or password")));
     let fields = NSView::initWithFrame(mtm.alloc(), frame(0., 60.));
     fields.addSubview(&number);
     fields.addSubview(&pin);
@@ -28,9 +28,9 @@ pub fn prompt(phone: &str, again: bool) -> Option<Result<TradeLogin, &'static st
     let alert = NSAlert::new(mtm);
     alert.setMessageText(&NSString::from_str("Sign in to Trade Republic"));
     alert.setInformativeText(&NSString::from_str(if again {
-        "Approve it in the Trade Republic app afterwards. Your PIN is not saved."
+        "Approve it in the Trade Republic app afterwards. Your PIN or password is not saved."
     } else {
-        "This is unofficial. Trade Republic’s agreement prohibits it, and they may close your account.\n\nMomoni only reads your balance and payments, but the session could also trade. It lasts about a day, then you sign in again. Your PIN is not saved."
+        "This is unofficial. Trade Republic’s agreement prohibits it, and they may close your account.\n\nMomoni only reads your balance and payments, but the session could also trade. It lasts about a day, then you sign in again. Your PIN or password is not saved."
     }));
     alert.setAccessoryView(Some(&fields));
     alert.addButtonWithTitle(&NSString::from_str("Sign In"));

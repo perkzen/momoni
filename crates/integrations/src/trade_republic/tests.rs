@@ -200,19 +200,34 @@ fn refusals_are_explained_and_not_repeated() {
     assert!(refused(401).contains("PIN"));
     assert!(refused(429).contains("sign-ins"));
     assert!(refused(426).contains("newer version"));
-    assert_eq!(refused(405), REFUSED);
-    assert_eq!(refused(503), OFFLINE);
+    assert!(refused(400).contains("PIN"));
+    assert_eq!(refused(403), BLOCKED);
+    assert_eq!(refused(405), BLOCKED);
+    assert_eq!(refused(503), CUT_OFF);
 
     for (path, code, wanted) in [
         (SESSION, 401, SIGNED_OUT),
-        (EXPORT, 429, LIMITED),
-        (EXPORT, 500, OFFLINE),
-        (EXPORT, 404, REFUSED),
+        (EXPORT, 401, SIGNED_OUT),
+        (SESSION, 503, CUT_OFF),
+        (EXPORT, 500, CUT_OFF),
     ] {
         let server = Server::start(Some((path, code)));
         let mut choice = server.login().unwrap();
         assert_eq!(choice.account.read(true).err(), Some(wanted));
         assert!(choice.account.activity().is_none(), "nothing to save");
+    }
+    for code in [401, 404, 409, 410] {
+        let server = Server::start(Some(("/processes/", code)));
+        assert_eq!(server.login().err(), Some(DECLINED), "{code}");
+        assert_eq!(server.log.lock().unwrap().len(), 2, "one try only");
+    }
+    // Only the payments fail, so the balance still arrives.
+    for (code, wanted) in [(429, LIMITED), (404, REFUSED), (403, BLOCKED)] {
+        let server = Server::start(Some((EXPORT, code)));
+        let account = &mut server.login().unwrap().account;
+        assert_eq!(account.read(true).unwrap().cents, 123_450);
+        assert!(account.activity().is_none());
+        assert_eq!(account.activity_error(), Some(wanted));
     }
 }
 

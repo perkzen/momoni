@@ -1,6 +1,6 @@
 //! Read Trade Republic's own transaction export, the CSV behind Profile →
 //! Statements. It lists bookings, so nothing is guessed from a title.
-use super::{INVALID, Result};
+use super::Result;
 use crate::enable_banking::{iban_bank, iban_hash};
 use chrono::NaiveDate;
 use momoni_core::Activity;
@@ -29,6 +29,28 @@ struct Booking {
     mcc_code: String,
 }
 
+const COLUMNS: &str = "The payment export has other columns than Momoni knows.";
+const LINE: &str = "The payment export has a line that Momoni cannot read.";
+const CURRENCY: &str = "The payment export has another currency than EUR.";
+const AMOUNT: &str = "The payment export has an amount that Momoni cannot read.";
+const NEEDED: [&str; 15] = [
+    "date",
+    "account_type",
+    "category",
+    "type",
+    "name",
+    "symbol",
+    "amount",
+    "fee",
+    "tax",
+    "currency",
+    "description",
+    "transaction_id",
+    "counterparty_name",
+    "counterparty_iban",
+    "mcc_code",
+];
+
 /// Millionths of a euro. The export has up to six decimals.
 fn micros(text: &str) -> Result<i128> {
     if text.is_empty() {
@@ -38,11 +60,11 @@ fn micros(text: &str) -> Result<i128> {
     let (whole, part) = bare.split_once('.').unwrap_or((bare, "0"));
     let digits = |s: &str| !s.is_empty() && s.bytes().all(|c| c.is_ascii_digit());
     if !digits(whole) || !digits(part) || whole.len() > 12 || part.len() > 6 {
-        return Err(INVALID);
+        return Err(AMOUNT);
     }
     let value = format!("{whole}{part:0<6}")
         .parse::<i128>()
-        .map_err(|_| INVALID)?;
+        .map_err(|_| AMOUNT)?;
     Ok(if text.starts_with('-') { -value } else { value })
 }
 
@@ -50,7 +72,7 @@ fn micros(text: &str) -> Result<i128> {
 fn cents(row: &Booking) -> Result<i64> {
     let sum = micros(&row.amount)? + micros(&row.fee)? + micros(&row.tax)?;
     let half = if sum < 0 { -5_000 } else { 5_000 };
-    i64::try_from((sum + half) / 10_000).map_err(|_| INVALID)
+    i64::try_from((sum + half) / 10_000).map_err(|_| AMOUNT)
 }
 
 fn plain(text: &str) -> String {
@@ -118,12 +140,12 @@ pub(super) fn read(data: &[u8]) -> Result<Vec<Activity>> {
     let mut seen = HashMap::<String, Vec<Booking>>::new();
     let mut rows = vec![];
     let mut file = csv::Reader::from_reader(data);
-    let columns = file.headers().map_err(|_| INVALID)?;
-    if !columns.iter().any(|name| name == "transaction_id") {
-        return Err(INVALID);
+    let columns = file.headers().map_err(|_| COLUMNS)?;
+    if !NEEDED.iter().all(|name| columns.iter().any(|c| c == *name)) {
+        return Err(COLUMNS);
     }
     for row in file.deserialize::<Booking>() {
-        let row = row.map_err(|_| INVALID)?;
+        let row = row.map_err(|_| LINE)?;
         // Shares that arrive or leave have a value but move no cash.
         let cash = matches!(row.category.as_str(), "CASH" | "TRADING");
         if !cash || row.account_type != "DEFAULT" {
@@ -134,10 +156,13 @@ pub(super) fn read(data: &[u8]) -> Result<Vec<Activity>> {
             if row.category == "TRADING" {
                 continue;
             }
-            return Err(INVALID);
+            return Err(AMOUNT);
         }
-        if row.currency != "EUR" || row.transaction_id.is_empty() {
-            return Err(INVALID);
+        if row.currency != "EUR" {
+            return Err(CURRENCY);
+        }
+        if row.transaction_id.is_empty() {
+            return Err(LINE);
         }
         let same = seen.entry(row.transaction_id.clone()).or_default();
         if same.contains(&row) {
@@ -154,7 +179,7 @@ pub(super) fn read(data: &[u8]) -> Result<Vec<Activity>> {
             timestamp: row
                 .date
                 .and_hms_opt(12, 0, 0)
-                .ok_or(INVALID)?
+                .ok_or(LINE)?
                 .and_utc()
                 .timestamp(),
             title,
@@ -489,9 +514,11 @@ pub(super) mod tests {
             "",
         ];
         let good = file(&[row]);
-        assert!(read(good.replace("mcc_code", "mcc").as_bytes()).is_err());
-        assert!(read(good.replace("\"EUR\"", "\"USD\"").as_bytes()).is_err());
-        assert!(read(good.replace("id-0", "").as_bytes()).is_err());
+        let error = |from, to| read(good.replace(from, to).as_bytes()).err();
+        assert_eq!(error("mcc_code", "mcc"), Some(COLUMNS));
+        assert_eq!(error("\"EUR\"", "\"USD\""), Some(CURRENCY));
+        assert_eq!(error("id-0", ""), Some(LINE));
+        assert_eq!(error("-1.00", "1,00"), Some(AMOUNT));
         assert!(read(b"{\"url\":\"https://example.com\"}").is_err());
         assert!(read(b"").is_err());
         assert!(read(HEAD.as_bytes()).unwrap().is_empty(), "a quiet account");

@@ -53,8 +53,8 @@ Enable Banking shares only the Trade Republic balance. To get payments as well, 
 
 1. If Trade Republic is already connected through Enable Banking, disconnect it first.
 2. In Settings → Integrations → Trade Republic, choose **Connect**, then **Sync payments too · Unofficial**.
-3. Enter your phone number and PIN, then approve the sign-in in the Trade Republic app. Accounts with an authenticator app are not supported yet.
+3. Enter your phone number and your PIN or password, then approve the sign-in in the Trade Republic app. Accounts with an authenticator app are not supported yet.
 
 A session lasts about a day. After that Momoni keeps your saved data and shows **Sign in**. It never signs in by itself, because Trade Republic can lock an account after a few failed attempts.
 
-Momoni reads the EUR cash balance and the last 90 days of Trade Republic’s own transaction export, at most every six hours unless you choose **Refresh**. Buying and selling investments counts as a transfer, not as spending. Fees and taxes are included in each amount. An export with unknown columns or currencies is refused and changes nothing. The endpoints are undocumented and can stop working at any time. [pytr](https://github.com/pytr-org/pytr) was the reference.
+Momoni reads the EUR cash balance and the last 90 days of Trade Republic’s own transaction export, at most every six hours unless you choose **Refresh**. Buying and selling investments counts as a transfer, not as spending. Fees and taxes are included in each amount. An export with unknown columns or currencies is refused. The balance still updates and the saved payments stay. The endpoints are undocumented and can stop working at any time. [pytr](https://github.com/pytr-org/pytr) was the reference.

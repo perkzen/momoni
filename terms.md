@@ -6,4 +6,6 @@ The prototype can show saved balances from a previous session. Balances can be d
 
 Keep your device, application key and authorization links secure. Review the permissions shown by your bank before approving access. The bank and Enable Banking have their own terms for their services.
 
+The optional Trade Republic payment sync is unofficial. Trade Republic’s customer agreement prohibits it, and Trade Republic may close your account. [Read this first](docs/setup.md#trade-republic-payments). Using it is your own decision.
+
 To stop using Momoni, clear the local connection and quit the app. Manage bank consent separately with your bank or Enable Banking.

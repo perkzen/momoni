@@ -1255,6 +1255,22 @@ mod tests {
         assert_eq!((f.entries().len(), f.total_cents()), (1, Some(700)));
         assert!(f.scheduled_banks().is_empty(), "asked a moment ago");
 
+        // Only an unreachable service may be asked again before six hours.
+        use momoni_integrations::trade_republic::{CUT_OFF, OFFLINE};
+        for (error, again) in [(CUT_OFF, 0), (OFFLINE, 1)] {
+            f.links[index].checked_at = None;
+            let handles = std::mem::take(&mut f.links[index].handles);
+            f.finish(Completion {
+                index,
+                result: Ok(Step::Read(handles, vec![Err(error)])),
+            });
+            assert_eq!(f.scheduled_banks().len(), again, "{error}");
+        }
+        f.finish(Completion {
+            index,
+            result: Ok(Step::Read(account("me"), vec![balance(700)])),
+        });
+
         // The session ends. Nothing is lost, and nothing is asked on its own.
         let handles = std::mem::take(&mut f.links[index].handles);
         f.finish(Completion {

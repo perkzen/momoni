@@ -25,9 +25,13 @@ use std::{
 use zeroize::Zeroizing;
 
 pub const OFFLINE: &str = "Trade Republic could not be reached.";
+/// It answered before, so this counts as a check. `OFFLINE` does not.
+pub const CUT_OFF: &str = "Trade Republic stopped answering. Try again later.";
 const ROOT: &str = "https://api.traderepublic.com";
 const INVALID: &str = "Trade Republic answered in a new way. Nothing was changed.";
-const REFUSED: &str = "Trade Republic refused this. Check its app before you try again.";
+const REFUSED: &str = "Trade Republic refused to share this. Try again later.";
+const BLOCKED: &str = "Trade Republic blocks Momoni right now. Trying again will not help.";
+const DECLINED: &str = "The sign-in was declined. Check the Trade Republic app.";
 const PREFIX: &[u8] = b"tr-web-v2\0";
 const SESSION: &str = "/api/v1/auth/web/session";
 const LOGIN: &str = "/api/v2/auth/web/login";
@@ -57,7 +61,7 @@ impl Login {
             return Err("Enter your phone number with the country code, such as +386.");
         }
         if !(4..=128).contains(&secret.len()) {
-            return Err("Enter your Trade Republic PIN.");
+            return Err("Enter your Trade Republic PIN or password.");
         }
         Ok(Self {
             phone: format!("+{digits}"),
@@ -81,7 +85,7 @@ impl Login {
         let id = login["processId"]
             .as_str()
             .filter(|s| plain(s))
-            .ok_or(REFUSED)?;
+            .ok_or(INVALID)?;
         let path = format!("{LOGIN}/processes/{id}");
         let start = Instant::now();
         while start.elapsed() < Duration::from_secs(120) {
@@ -97,7 +101,7 @@ impl Login {
                     return Err("Momoni does not support authenticator codes yet.");
                 }
                 Some("PENDING") => std::thread::sleep(pause),
-                _ => return Err(REFUSED),
+                _ => return Err(DECLINED),
             }
         }
         Err("The sign-in was not approved in time.")
@@ -168,6 +172,7 @@ struct Account {
     saved: Saved,
     identity: Option<String>,
     activity: Option<Vec<Activity>>,
+    activity_error: Option<&'static str>,
 }
 
 pub(super) fn restore(bytes: &[u8]) -> Result<Box<dyn CashAccount>> {
@@ -197,6 +202,7 @@ impl Account {
             saved,
             identity: None,
             activity: None,
+            activity_error: None,
         };
         account.identify();
         Ok(account)
@@ -245,10 +251,14 @@ impl Account {
                 return Err("Trade Republic accepts no more sign-ins for now. Try again later.");
             }
             429 => return Err(LIMITED),
-            401 if login => return Err("Trade Republic did not accept the number or PIN."),
+            400 | 401 | 422 if path == LOGIN => {
+                return Err("Trade Republic did not accept the number, PIN or password.");
+            }
+            400..=402 | 404 | 409 | 410 | 422 if login => return Err(DECLINED),
             401 => return Err(SIGNED_OUT),
+            403 | 405 => return Err(BLOCKED),
             426 => return Err("Trade Republic needs a newer version of Momoni."),
-            500..=599 => return Err(OFFLINE),
+            500..=599 => return Err(CUT_OFF),
             _ => return Err(REFUSED),
         }
         for header in response.headers().get_all(SET_COOKIE) {
@@ -300,11 +310,18 @@ impl CashAccount for Account {
         if self.expired() {
             return Err(SIGNED_OUT);
         }
+        (self.activity, self.activity_error) = (None, None);
         // Renews the short part of the session.
         self.request(SESSION, None)?;
-        let payments = self.payments()?;
-        let balance = socket::cash(&self.root, &self.saved.header())?;
-        self.activity = Some(payments);
+        let late = |e| if e == OFFLINE { CUT_OFF } else { e };
+        let payments = self.payments().map_err(late);
+        if let Err(error @ (SIGNED_OUT | CUT_OFF)) = payments {
+            return Err(error);
+        }
+        let balance = socket::cash(&self.root, &self.saved.header()).map_err(late)?;
+        // The balance is still good when only the payments cannot be read.
+        self.activity_error = payments.as_ref().err().copied();
+        self.activity = payments.ok();
         Ok(balance)
     }
     fn identity_hash(&self) -> Option<&str> {
@@ -315,6 +332,9 @@ impl CashAccount for Account {
     }
     fn activity(&self) -> Option<&[Activity]> {
         self.activity.as_deref()
+    }
+    fn activity_error(&self) -> Option<&'static str> {
+        self.activity_error
     }
     fn renews_itself(&self) -> bool {
         true

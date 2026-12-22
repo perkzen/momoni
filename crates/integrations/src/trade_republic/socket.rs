@@ -1,5 +1,5 @@
 //! The cash balance, which only the web app's live connection has.
-use super::{INVALID, OFFLINE, REFUSED, Result};
+use super::{BLOCKED, INVALID, OFFLINE, Result};
 use momoni_core::{Balance, parse_eur};
 use serde_json::{Value, json};
 use std::{
@@ -7,10 +7,12 @@ use std::{
     time::Duration,
 };
 use tungstenite::{
-    Message, WebSocket, client::IntoClientRequest, client_tls, stream::MaybeTlsStream,
+    HandshakeError, Message, WebSocket, client::IntoClientRequest, client_tls,
+    stream::MaybeTlsStream,
 };
 
 type Socket = WebSocket<MaybeTlsStream<TcpStream>>;
+const CASH: &str = "Trade Republic did not share the balance. Try again later.";
 const TIMEOUT: Duration = Duration::from_secs(12);
 
 fn send(ws: &mut Socket, text: String) -> Result<()> {
@@ -36,7 +38,7 @@ fn ask(ws: &mut Socket, question: Value) -> Result<Value> {
         let Some(answer) = text.strip_prefix("1 ") else {
             continue;
         };
-        let data = answer.strip_prefix('A').ok_or(REFUSED)?;
+        let data = answer.strip_prefix('A').ok_or(CASH)?;
         send(ws, "unsub 1".into())?;
         return serde_json::from_str(data).map_err(|_| INVALID);
     }
@@ -67,7 +69,10 @@ pub(super) fn cash(root: &str, cookie: &str) -> Result<Balance> {
     stream
         .set_write_timeout(Some(TIMEOUT))
         .map_err(|_| OFFLINE)?;
-    let (mut ws, _) = client_tls(request, stream).map_err(|_| OFFLINE)?;
+    let (mut ws, _) = client_tls(request, stream).map_err(|e| match e {
+        HandshakeError::Failure(tungstenite::Error::Http(_)) => BLOCKED,
+        _ => OFFLINE,
+    })?;
     let hello = json!({
         "locale": "en",
         "platformId": "webtrading",
@@ -77,7 +82,7 @@ pub(super) fn cash(root: &str, cookie: &str) -> Result<Balance> {
     });
     send(&mut ws, format!("connect 31 {hello}"))?;
     if receive(&mut ws)? != "connected" {
-        return Err(REFUSED);
+        return Err(CASH);
     }
     let answer = ask(&mut ws, json!({"type": "cash"}))?;
     let _ = ws.close(None);

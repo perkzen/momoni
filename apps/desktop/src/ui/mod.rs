@@ -14,7 +14,7 @@ pub(crate) enum Page {
     Settings,
 }
 impl Page {
-    const ALL: [(Self, &'static str); 5] = [
+    pub(crate) const ALL: [(Self, &'static str); 5] = [
         (Self::Overview, "Overview"),
         (Self::Transactions, "Transactions"),
         (Self::Spending, "Spending"),
@@ -61,6 +61,8 @@ impl Render for Dashboard {
             WindowAppearance::Dark | WindowAppearance::VibrantDark
         ));
         if let Some(screen) = self.lock_screen(t, window, cx) {
+            // The pointer leaves the sidebar unnoticed while it is not there.
+            self.nav_hover = Default::default();
             return screen.into_any_element();
         }
         let p = self
@@ -91,6 +93,7 @@ impl Render for Dashboard {
             || self.overview.animating()
             || self.allocation.animating()
             || self.hover.iter().any(Motion::running)
+            || self.nav_hover.iter().any(Motion::running)
         {
             window.request_animation_frame();
         }

@@ -5,34 +5,114 @@ use super::{
 };
 use crate::Dashboard;
 use gpui::{prelude::*, *};
-use std::sync::Arc;
+use std::{f32::consts::TAU, sync::Arc};
 
+/// Steps from an icon at rest to its pose under the pointer.
+const STEPS: usize = 24;
+
+type Frames = Vec<Arc<RenderImage>>;
+
+/// Every step of each page icon, in white and in dark ink.
 #[derive(Default)]
-pub(super) struct NavIcons(Vec<[Arc<RenderImage>; 2]>);
+pub(super) struct NavIcons(Vec<[Frames; 2]>);
+
+/// The icon at `p` between rest, 0, and its pose under the pointer, 1. Each one
+/// acts out its page: tiles rearrange, rows and bars change length, the line
+/// climbs and the gear turns by one tooth.
+fn drawing(page: Page, p: f32) -> String {
+    let mix = |from: f32, to: f32| from + (to - from) * p;
+    // Later parts start a little after the first one and all arrive together.
+    let late = |i: f32, from: f32, to: f32| {
+        let start = i * 0.12;
+        from + (to - from) * ((p - start) / (1. - start)).max(0.)
+    };
+    match page {
+        Page::Overview => {
+            let tile = |x: f32, top: f32, bottom: f32| {
+                format!(
+                    r#"<rect x="{x}" y="{top}" width="7.5" height="{}" rx="1.6"/>"#,
+                    bottom - top
+                )
+            };
+            let (left, right) = (mix(12., 15.5), mix(12., 8.5));
+            [
+                tile(3., 3., left - 1.5),
+                tile(3., left + 1.5, 21.),
+                tile(13.5, 3., right - 1.5),
+                tile(13.5, right + 1.5, 21.),
+            ]
+            .concat()
+        }
+        Page::Transactions => format!(
+            r#"<path d="M3 5h1 M9 5H{} M3 12h1 M9 12H{} M3 19h1 M9 19H{}"/>"#,
+            late(0., 21., 16.),
+            late(1., 21., 19.),
+            late(2., 21., 13.),
+        ),
+        Page::Spending => format!(
+            r#"<path d="M5 21V{} M12 21V{} M19 21V{}"/>"#,
+            late(0., 10., 14.),
+            late(1., 3., 8.),
+            late(2., 14., 3.),
+        ),
+        Page::Investments => {
+            let tip = mix(6., 3.);
+            format!(
+                r#"<path d="M3 {}L9 {}L13 {}L21 {tip} M15 {tip}h6v6"/>"#,
+                mix(17., 20.),
+                mix(11., 12.5),
+                mix(15., 15.5),
+            )
+        }
+        Page::Settings => gear(mix(0., 60.)),
+    }
+}
+
+/// Six equal teeth, so a turn by one of them ends as it began.
+fn gear(degrees: f32) -> String {
+    let points = (0..120).map(|i| {
+        let angle = i as f32 * TAU / 120.;
+        let radius = 8.65 + 1.35 * (2.2 * (angle * 6.).cos()).tanh();
+        let (x, y) = (angle + degrees.to_radians()).sin_cos();
+        format!("{:.3} {:.3}", 12. + radius * x, 12. - radius * y)
+    });
+    let edge = points.collect::<Vec<_>>().join("L");
+    format!(r#"<path d="M{edge}Z"/><circle cx="12" cy="12" r="3.4"/>"#)
+}
 
 impl NavIcons {
     pub(super) fn prepare(&mut self, scale: f32, cx: &App) {
         let renderer = cx.svg_renderer();
         let edge = DevicePixels((20. * scale).round() as i32);
-        self.0 = Page::ALL.into_iter().map(|(page, _)| {
-            let path = match page {
-                Page::Overview => "M5 3h4q1 0 1 1v5q0 1-1 1H4q-1 0-1-1V5q0-2 2-2Z M15 3h4q2 0 2 2v4q0 1-1 1h-5q-1 0-1-1V4q0-1 1-1Z M4 14h5q1 0 1 1v5q0 1-1 1H5q-2 0-2-2v-4q0-1 1-1Z M15 14h5q1 0 1 1v4q0 2-2 2h-4q-1 0-1-1v-5q0-1 1-1Z",
-                Page::Transactions => "M3 5h1 M9 5h12 M3 12h1 M9 12h12 M3 19h1 M9 19h12",
-                Page::Spending => "M5 21V10 M12 21V3 M19 21v-7",
-                Page::Investments => "M3 17l6-6 4 4 8-9 M15 6h6v6",
-                Page::Settings => "M9.8 3.2q.2-1.2 1.4-1.2h1.6q1.2 0 1.4 1.2a2.6 2.6 0 0 0 3.7 2.1q1.1-.5 1.7.5l.9 1.5q.6 1.1-.3 1.9a3.5 3.5 0 0 0 0 5.6q.9.8.3 1.9l-.9 1.5q-.6 1-1.7.5a2.6 2.6 0 0 0-3.7 2.1q-.2 1.2-1.4 1.2h-1.6q-1.2 0-1.4-1.2a2.6 2.6 0 0 0-3.7-2.1q-1.1.5-1.7-.5l-.9-1.5q-.6-1.1.3-1.9a3.5 3.5 0 0 0 0-5.6q-.9-.8-.3-1.9l.9-1.5q.6-1 1.7-.5a2.6 2.6 0 0 0 3.7-2.1Z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0Z",
-            };
-            ["fff", "121316"].map(|ink| {
-                let svg = format!(r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="{path}" fill="none" stroke="#{ink}" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/></svg>"##);
-                let tree = renderer.parse_svg(svg.as_bytes()).expect("valid navigation icon");
-                renderer.render_parsed(&tree, SvgSize::ExactSize(size(edge, edge))).expect("render navigation icon")
+        let frame = |page, step: usize, ink: &str| {
+            let shapes = drawing(page, step as f32 / STEPS as f32);
+            let svg = format!(
+                r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="none" stroke="#{ink}" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">{shapes}</g></svg>"##
+            );
+            let tree = renderer
+                .parse_svg(svg.as_bytes())
+                .expect("valid navigation icon");
+            renderer
+                .render_parsed(&tree, SvgSize::ExactSize(size(edge, edge)))
+                .expect("render navigation icon")
+        };
+        self.0 = Page::ALL
+            .into_iter()
+            .map(|(page, _)| {
+                ["fff", "121316"]
+                    .map(|ink| (0..=STEPS).map(|step| frame(page, step, ink)).collect())
             })
-        }).collect();
+            .collect();
     }
-    fn icon(&self, page: Page, t: Theme, active: bool) -> Div {
+
+    /// `hover` runs from zero to one while the pointer is on the row.
+    fn icon(&self, page: Page, t: Theme, active: bool, hover: f32, still: bool) -> Div {
+        let pose = if still { 0. } else { hover };
+        let step = (pose * STEPS as f32).round() as usize;
+        let frame = &self.0[page as usize][t.light() as usize][step.min(STEPS)];
         div()
-            .opacity(if active { 1. } else { 0.62 })
-            .child(img(self.0[page as usize][t.light() as usize].clone()).size(px(20.)))
+            .opacity(if active { 1. } else { 0.62 + 0.38 * hover })
+            .child(img(frame.clone()).size(px(20.)))
     }
 }
 
@@ -159,6 +239,7 @@ impl Dashboard {
             .children(Page::ALL.map(|(page, name)| {
                 let active = self.page == page;
                 let color = if active { t.ink } else { t.muted };
+                let hover = self.nav_hover[page as usize].value();
                 row()
                     .id(name)
                     .aria_label(name)
@@ -175,10 +256,27 @@ impl Dashboard {
                     .when(collapsed, |r| {
                         r.tooltip(move |_, cx| cx.new(|_| SidebarHint(name, t)).into())
                     })
-                    .when(!active, |r| r.hover(|h| h.bg(rgba((t.ink << 8) | 13))))
+                    .when(!active, |r| {
+                        r.hover(|h| h.bg(rgba((t.ink << 8) | 13)).text_color(rgb(t.ink)))
+                    })
+                    .on_hover(cx.listener(move |this, over: &bool, _, cx| {
+                        let time = match (this.reduced, *over) {
+                            (true, _) => 0.,
+                            (_, true) => 0.24,
+                            (_, false) => 0.18,
+                        };
+                        this.nav_hover[page as usize].set(*over, time);
+                        cx.notify();
+                    }))
                     .active(|h| h.opacity(0.7))
                     .cursor_pointer()
-                    .child(slot(self.icons.nav.icon(page, t, active)))
+                    .child(slot(self.icons.nav.icon(
+                        page,
+                        t,
+                        active,
+                        hover,
+                        self.reduced,
+                    )))
                     .when(progress > 0., |r| r.child(label(name)))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.go(page);
@@ -205,5 +303,21 @@ impl Dashboard {
                     .child(logo)
                     .child(menu),
             )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Page, STEPS, drawing};
+
+    #[test]
+    fn every_icon_has_a_pose_and_valid_steps() {
+        for (page, name) in Page::ALL {
+            assert_ne!(drawing(page, 0.), drawing(page, 1.), "{name}");
+            for step in 0..=STEPS {
+                let svg = drawing(page, step as f32 / STEPS as f32);
+                assert!(!svg.contains("NaN") && !svg.contains("=\"-"), "{svg}");
+            }
+        }
     }
 }

@@ -31,6 +31,7 @@ struct Dashboard {
     transition: Option<std::time::Instant>,
     highlight: ui::Motion,
     sidebar_width: ui::Motion,
+    nav_hover: [ui::Motion; ui::Page::ALL.len()],
     hover: [ui::Motion; BANKS.len()],
     reduced: bool,
 }

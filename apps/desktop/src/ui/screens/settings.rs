@@ -1,11 +1,16 @@
 use crate::ui::{
-    components::{empty_card, heading, mark, more, pill, row, rule, section, section_card, status},
+    components::{heading, mark, more, pill, row, rule, section, section_card, status},
     theme::Theme,
 };
 use crate::{BANKS, Dashboard};
 use gpui::{prelude::*, *};
 use momoni_services::ConnectionStatus;
 use std::time::Instant;
+/// Sits on the window itself, without a card.
+fn connect_page() -> Div {
+    div().flex().flex_col().items_center().py(px(56.)).px_5()
+}
+
 impl Dashboard {
     fn integration(&self, i: usize, t: Theme, cx: &mut Context<Self>) -> Div {
         let link = &self.finance.connections()[i];
@@ -242,7 +247,7 @@ impl Dashboard {
         } else {
             format!("Connecting to {}", BANKS[i].name)
         };
-        let mut page = empty_card(t)
+        let mut page = connect_page()
             .child(self.logos(i, start, t, !choosing))
             .child(
                 div()
@@ -348,7 +353,7 @@ impl Dashboard {
 
     fn confirmation(&self, i: usize, start: Instant, t: Theme, cx: &mut Context<Self>) -> Div {
         let logos = self.logos(i, start, t, false);
-        empty_card(t)
+        connect_page()
             .py_8()
             .child(logos)
             .child(
@@ -358,48 +363,38 @@ impl Dashboard {
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(format!("Connect {}", BANKS[i].name)),
             )
-            .child(
-                t.caption(format!(
-                    "Read-only access to your EUR {} via {}.",
-                    if matches!(BANKS[i].id, "otp" | "revolut") {
-                        "balances and transactions"
-                    } else {
-                        "cash balances"
-                    },
-                    BANKS[i].provider.name
-                ))
-                .mt_2()
-                .max_w(px(275.))
-                .text_center(),
-            )
-            .child(
-                t.button(true)
-                    .id("continue")
-                    .mt_6()
-                    .px_6()
-                    .py_3()
-                    .child("Continue ↗")
-                    .active(|s| s.opacity(0.7))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.selection = None;
-                        this.connect(i, cx);
-                    })),
-            )
-            .when(BANKS[i].id == "trade-republic", |d| {
-                d.child(
-                    t.caption("Sync payments too · Unofficial")
-                        .id("direct")
-                        .role(Role::Button)
-                        .focusable()
-                        .tab_stop(true)
-                        .focus_visible(|s| s.text_color(rgb(t.ink)))
-                        .cursor_pointer()
-                        .px_4()
-                        .pt_4()
-                        .pb_1()
-                        .hover(|s| s.text_color(rgb(t.ink)))
-                        .on_click(cx.listener(move |this, _, _, cx| this.sign_in(i, cx))),
-                )
+            .map(|d| {
+                if BANKS[i].id == "trade-republic" {
+                    d.child(self.trade_republic_ways(i, t, cx))
+                } else {
+                    d.child(
+                        t.caption(format!(
+                            "Read-only access to your EUR {} via {}.",
+                            if matches!(BANKS[i].id, "otp" | "revolut") {
+                                "balances and transactions"
+                            } else {
+                                "cash balances"
+                            },
+                            BANKS[i].provider.name
+                        ))
+                        .mt_2()
+                        .max_w(px(275.))
+                        .text_center(),
+                    )
+                    .child(
+                        t.button(true)
+                            .id("continue")
+                            .mt_6()
+                            .px_6()
+                            .py_3()
+                            .child("Continue ↗")
+                            .active(|s| s.opacity(0.7))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.selection = None;
+                                this.connect(i, cx);
+                            })),
+                    )
+                }
             })
             .child(
                 t.caption("Back")
@@ -417,6 +412,63 @@ impl Dashboard {
                         }
                         cx.notify();
                     })),
+            )
+    }
+
+    /// Two ways to connect, which read different things.
+    fn trade_republic_ways(&self, i: usize, t: Theme, cx: &mut Context<Self>) -> Div {
+        let way = |id: &'static str, title: &'static str, detail: &'static str, mark| {
+            row()
+                .id(id)
+                .role(Role::Button)
+                .aria_label(title)
+                .focusable()
+                .tab_stop(true)
+                .w_full()
+                .justify_between()
+                .px_4()
+                .py_3()
+                .rounded(px(12.))
+                .cursor_pointer()
+                .hover(|s| s.bg(rgb(t.ink).alpha(0.05)))
+                .focus_visible(|s| s.bg(rgb(t.ink).alpha(0.05)))
+                .active(|s| s.opacity(0.7))
+                .child(
+                    div()
+                        .child(
+                            div()
+                                .text_size(px(15.))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(title),
+                        )
+                        .child(t.caption(detail).mt_1()),
+                )
+                .child(t.caption(mark))
+        };
+        div()
+            .mt_6()
+            .mb_2()
+            .w(px(340.))
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(
+                way(
+                    "direct",
+                    "Balance and payments",
+                    "Unofficial · Daily sign-in",
+                    "→",
+                )
+                .on_click(cx.listener(move |this, _, _, cx| this.sign_in(i, cx))),
+            )
+            .child(div().mx_4().h(px(1.)).bg(rgb(t.ink).alpha(0.075)))
+            .child(
+                way("continue", "Balance only", "Official · Enable Banking", "↗").on_click(
+                    cx.listener(move |this, _, _, cx| {
+                        this.selection = None;
+                        this.connect(i, cx);
+                    }),
+                ),
             )
     }
 

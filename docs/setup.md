@@ -52,7 +52,7 @@ Overview lists the latest booked EUR transactions for visible accounts, includin
 Enable Banking shares only the Trade Republic balance. To get payments as well, Momoni can sign in to Trade Republic itself.
 
 1. If Trade Republic is already connected through Enable Banking, disconnect it first.
-2. In Settings → Integrations → Trade Republic, choose **Connect**, then **Sync payments too · Unofficial**.
+2. In Settings → Integrations → Trade Republic, choose **Connect**, then **Balance and payments**.
 3. Enter your phone number and your PIN or password, then approve the sign-in in the Trade Republic app. Accounts with an authenticator app are not supported yet.
 
 A session lasts about a day. After that Momoni keeps your saved data and shows **Sign in**. It never signs in by itself, because Trade Republic can lock an account after a few failed attempts.

@@ -320,6 +320,7 @@ impl Finance {
                 Err(_) => self.gmail.message = Some(NOT_SAVED),
             }
             self.activity_revision += 1;
+            self.detect_inr();
         }
         arrived
     }

@@ -27,6 +27,18 @@ Clicking narrows a `Selection`. `ui/insights/spending/scope.rs` keeps the path o
 
 `Finance::entries` attaches a `Route` to own transfers when both banks are known. Evidence is a linked account's hashed IBAN, a provider name in the title or `Activity::counterparty_bank`. The Enable Banking adapter sets that field to a bank ID from the IBAN's bank code and never stores the IBAN itself. A transfer without evidence keeps a generic title.
 
+## Investments
+
+`investments.rs` in `crates/core` holds the arithmetic. Units and prices are whole millionths and money is whole cents. `portfolio` replays trades by date, purchases first, with an average cost that includes purchase fees. A holding uses the newer of its saved price and its last trade.
+
+The INR is not in `BANKS`, because every connection counts as cash and would hide `cash_history`. `Finance` keeps it in `Investments`, saved in its own tables. `Finance::shared` does not load it, so assistants never see it.
+
+`detect_inr` runs after each refresh and statement import. It copies matching payments, because bank activity only covers 90 days. It compares the hashed counterparty with `INR_ACCOUNT`. The key of a detected payment is its bank, day, amount and count, since bank references can change. A removed payment stays in the table with a flag, so a sync cannot add it again.
+
+`eodhd::quotes` makes one search request per ISIN, which returns the last close with its currency. It uses EUR listings only and stops at the first failure. `scheduled_prices` asks once per day and pauses until the next day after a failure. The key is part of the request address, so never show or log a request error.
+
+`form.rs` in `apps/desktop` shows native dialogs. It adds an Edit menu while a dialog is open, because ⌘V needs one.
+
 ## Add a bank
 
 For a personal EUR cash account supported by Enable Banking, add its SVG to `assets` and one entry to `BANKS` in `crates/integrations/src/lib.rs`. Use a unique stable ID, the provider's exact institution name, the country code, the SVG bytes and the shared provider. The picker, icons, overview and session slots follow registry order. The database uses the stable ID. Keep the ID unchanged if the display name changes.

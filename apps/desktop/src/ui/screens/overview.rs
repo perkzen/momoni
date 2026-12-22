@@ -207,6 +207,7 @@ impl Dashboard {
                     )
                 }),
         );
+        page = page.children(self.investment_summary(t, cx));
         if enabled {
             page = page
                 .children(self.upcoming(&data, t, cx))

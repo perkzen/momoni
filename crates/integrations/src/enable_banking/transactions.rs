@@ -157,6 +157,12 @@ mod tests {
         json!({"booking_date":"2026-12-20","credit_debit_indicator":"DBIT","status":"BOOK","transaction_amount":{"amount":"12.34","currency":"EUR"},"creditor":{"name":"Cafe"}})
     }
     #[test]
+    fn inr_deposits_match_the_published_account() {
+        let hash = iban_hash(&serde_json::json!("SI56 0451 5000 2425 702"));
+        assert_eq!(hash.as_deref(), Some(momoni_core::investments::INR_ACCOUNT));
+    }
+
+    #[test]
     fn pages_and_signs() {
         let mut a = debit();
         a["entry_reference"] = json!("1");

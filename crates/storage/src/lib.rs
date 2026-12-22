@@ -1,4 +1,5 @@
 //! SQLite storage for balance observations. Credentials never enter the database.
+mod investments;
 #[cfg(target_os = "macos")]
 pub mod keychain;
 use momoni_core::{Activity, Balance};
@@ -15,6 +16,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/007_counterparty_bank.sql"),
     include_str!("../migrations/008_settings.sql"),
     include_str!("../migrations/009_statements.sql"),
+    include_str!("../migrations/010_investments.sql"),
 ];
 
 pub struct Store(Connection);

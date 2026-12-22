@@ -1,9 +1,7 @@
 //! Native modal fields keep the passwords out of the GPUI view tree.
 use momoni_services::gmail::{LABEL, Login};
-use objc2::{MainThreadMarker, rc::Retained, sel};
-use objc2_app_kit::{
-    NSAlert, NSApplication, NSMenu, NSMenuItem, NSSecureTextField, NSTextField, NSView,
-};
+use objc2::{MainThreadMarker, rc::Retained};
+use objc2_app_kit::{NSAlert, NSApplication, NSSecureTextField, NSTextField, NSView};
 use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
 
 const PASSWORDS: &str = "https://myaccount.google.com/apppasswords";
@@ -18,31 +16,6 @@ fn secure(mtm: MainThreadMarker, y: f64, hint: &str) -> Retained<NSSecureTextFie
     let field = NSSecureTextField::initWithFrame(mtm.alloc(), frame(y, 26.));
     field.setPlaceholderString(Some(&NSString::from_str(hint)));
     field
-}
-
-/// macOS sends ⌘V to a text field through the Edit menu, and Momoni has none.
-fn edit_menu(mtm: MainThreadMarker) -> Retained<NSMenu> {
-    let edit = NSMenu::new(mtm);
-    for (name, action, key) in [
-        ("Cut", sel!(cut:), "x"),
-        ("Copy", sel!(copy:), "c"),
-        ("Paste", sel!(paste:), "v"),
-        ("Select All", sel!(selectAll:), "a"),
-    ] {
-        // SAFETY: every text field answers these standard actions.
-        unsafe {
-            edit.addItemWithTitle_action_keyEquivalent(
-                &NSString::from_str(name),
-                Some(action),
-                &NSString::from_str(key),
-            )
-        };
-    }
-    let item = NSMenuItem::new(mtm);
-    item.setSubmenu(Some(&edit));
-    let bar = NSMenu::new(mtm);
-    bar.addItem(&item);
-    bar
 }
 
 fn ask(
@@ -62,7 +35,7 @@ fn ask(
     alert.window().setInitialFirstResponder(Some(first));
     let app = NSApplication::sharedApplication(mtm);
     let menu = app.mainMenu();
-    app.setMainMenu(Some(&edit_menu(mtm)));
+    app.setMainMenu(Some(&crate::form::edit_menu(mtm)));
     let answer = alert.runModal();
     app.setMainMenu(menu.as_deref());
     answer

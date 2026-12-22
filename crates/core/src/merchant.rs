@@ -120,6 +120,8 @@ pub fn identify(title: &str) -> Option<Merchant> {
                 ["dhiffushi", "inn", ..] => ("Dhiffushi Inn", "dhiffushi", "Travel"),
                 ["aanu", "restaurant", ..] => ("Aanu Restaurant & Bar", "stone", "Dining"),
                 ["prokarting", ..] => ("Prokarting", "prokarting", "Entertainment"),
+                // The name Momoni gives the INR at the end of a transfer.
+                ["otp", "inr"] => ("OTP INR", "otp", "Transfer"),
                 ["otp", "banka", ..] => ("OTP banka", "otp", "Bank"),
                 ["revolut", ..] => ("Revolut", "revolut", "Bank"),
                 ["atelier", "rebul", ..] => ("Atelier Rebul", "atelierrebul", "Shopping"),

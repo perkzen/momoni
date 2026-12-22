@@ -8,6 +8,8 @@ const LOCK_SERVICE: &str = "com.domen.momoni.lock.v1";
 const LOCK_ACCOUNT: &str = "app";
 const MAIL_SERVICE: &str = "com.domen.momoni.mail.v1";
 const MAIL_ACCOUNT: &str = "gmail";
+const PRICES_SERVICE: &str = "com.domen.momoni.prices.v1";
+const PRICES_ACCOUNT: &str = "eodhd";
 const ITEM_NOT_FOUND: i32 = -25300;
 
 pub fn save(bank: &str, data: &[u8]) -> Result<(), &'static str> {
@@ -77,6 +79,27 @@ pub fn remove_mail() -> Result<(), &'static str> {
         Ok(()) => Ok(()),
         Err(e) if e.code() == ITEM_NOT_FOUND => Ok(()),
         Err(_) => Err("Could not remove the Gmail sign-in from Keychain."),
+    }
+}
+
+/// The owner's API key for the price service.
+pub fn load_price_key() -> Result<String, &'static str> {
+    get_generic_password(PRICES_SERVICE, PRICES_ACCOUNT)
+        .ok()
+        .and_then(|data| String::from_utf8(data).ok())
+        .ok_or("Could not read the price key from Keychain. Paste it again.")
+}
+
+pub fn save_price_key(key: &str) -> Result<(), &'static str> {
+    set_generic_password(PRICES_SERVICE, PRICES_ACCOUNT, key.as_bytes())
+        .map_err(|_| "Could not save the price key to Keychain.")
+}
+
+pub fn remove_price_key() -> Result<(), &'static str> {
+    match delete_generic_password(PRICES_SERVICE, PRICES_ACCOUNT) {
+        Ok(()) => Ok(()),
+        Err(e) if e.code() == ITEM_NOT_FOUND => Ok(()),
+        Err(_) => Err("Could not remove the price key from Keychain."),
     }
 }
 

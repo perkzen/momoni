@@ -4,6 +4,7 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+chrono = "0.4"
 momoni-core.workspace = true
 rusqlite = { version = "0.44", features = ["bundled"] }
 

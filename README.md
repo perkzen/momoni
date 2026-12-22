@@ -68,6 +68,10 @@ Momoni spots regular charges in your history and shows the price, the account an
 
 <sub>All screenshots use made-up accounts and payments. Dark and light mode follow your Mac.</sub>
 
+## Your OTP INR
+
+Investments tracks an OTP individual investment account (INR). Deposits come from your OTP payments, you add your trades, and closing prices come from [EODHD](https://eodhd.com) or from you. OTP shares no INR data with other apps, so its own statements stay the reference. [How it works](docs/guide.md#investments).
+
 ## Supported banks
 
 Personal EUR cash accounts in Slovenia, connected through [Enable Banking](https://enablebanking.com), with up to 90 days of payments.
@@ -99,6 +103,7 @@ This builds Momoni, signs it for your Mac and opens it. To connect a bank you ne
 - **Local.** There is no Momoni server, account or analytics.
 - **Assistants are your choice.** Claude, Codex and other AI assistants can read your data only after you turn it on in Settings. What they read goes to their provider.
 - **Locked if you want.** Set a PIN in Settings and unlock with Touch ID.
+- **Prices are your choice.** Momoni asks EODHD for closing prices only after you add your own key. It sends the ISINs you hold, never how much.
 - **Yours to remove.** Disconnecting a bank deletes its session, balances and history from this Mac.
 - **Not encrypted separately.** The local database is private to your macOS user, but it is a plain SQLite file, and the app lock does not encrypt it. Use FileVault to protect it.
 
@@ -124,7 +129,7 @@ The [architecture guide](docs/architecture.md) explains how it fits together and
 
 ## Status
 
-Momoni is a personal project and an early prototype. Investments are planned and not available yet. See the [build plan](BUILD_PLAN.md).
+Momoni is a personal project and an early prototype. See the [build plan](BUILD_PLAN.md).
 
 ## License
 

@@ -1,4 +1,5 @@
 mod enable_banking;
+pub mod eodhd;
 pub mod gmail;
 pub mod statement;
 pub mod trade_republic;

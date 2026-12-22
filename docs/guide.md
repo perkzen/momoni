@@ -5,6 +5,7 @@
 - [Overview](#overview)
 - [Transactions](#transactions)
 - [Spending](#spending)
+- [Investments](#investments)
 - [App lock](#app-lock)
 - [AI assistants](#ai-assistants)
 - [Keyboard](#keyboard)
@@ -12,7 +13,7 @@
 
 ## Overview
 
-Click the Momoni logo or press **⌘B** to expand or collapse the sidebar. Overview, Transactions and Spending are at the top, with Settings at the bottom. Settings groups bank integrations, security and assistants. [App lock](#app-lock) adds a PIN and Touch ID, and [AI assistants](#ai-assistants) lets Claude, Codex and others read your data. The first successful balance fetch opens Overview. Totals include each selected EUR cash account once. No investment holdings or manual entries are used.
+Click the Momoni logo or press **⌘B** to expand or collapse the sidebar. Overview, Transactions, Spending and Investments are at the top, with Settings at the bottom. Settings groups bank integrations, security and assistants. [App lock](#app-lock) adds a PIN and Touch ID, and [AI assistants](#ai-assistants) lets Claude, Codex and others read your data. The first successful balance fetch opens Overview. Totals include each selected EUR cash account once. Investments are shown on their own line and never count as cash.
 
 Overview charts total cash over the last 30 or 90 days. The chart leaves earlier dates blank when the shared history starts later. Hover over the chart to read a day. Past days are estimates, worked back from the current balances through booked transactions. The chart is hidden when a visible account has no balance or no matching OTP or Revolut activity, or when there are fewer than 14 days of history. Below it are your accounts, this month's spending, expected subscription charges and the latest transactions. Click a category, charge or transaction to open it in Spending or Transactions.
 
@@ -27,6 +28,23 @@ Spending opens on **Flow**, a Sankey chart of booked EUR spending by category an
 **People** collects payments to private persons and **Bank** collects payments and fees to a bank. Names decide this, so correct a mistake with a category. Choose Transfer for money that should not count as spending. Transfers between your own accounts show both banks, for example **Revolut → Trade Republic**.
 
 **Subscriptions** lists services that charge a steady amount on a regular cycle, with the account, next expected date and any price change. Regular bills such as taxes are totaled separately. A known subscription service with a single charge appears under **Charged once so far**. Next dates are estimates from past charges.
+
+## Investments
+
+Investments follows one OTP individual investment account (INR). OTP does not share its cash or holdings with other apps, so Momoni works them out from what it can see and what you add.
+
+1. Click **Start tracking**. Momoni adds the payments between your connected accounts and the account OTP publishes for INR deposits. New ones are added after each refresh or imported statement.
+2. Use **Add cash** for deposits older than the saved bank history, dividends and separate fees. Money that returns from another OTP account is not recognized, so add those withdrawals too.
+3. Use **Add trade** for each purchase and sale, copied from OTP's trade confirmation. Use EUR prices per unit. Bonds are quoted in percent, so enter the EUR price of one bond instead.
+4. Click a holding to name it or type its price. Click **Uninvested cash** and enter what OTP shows to correct small differences. The correction stays in the history.
+
+For daily prices, create a key at EODHD, copy it and click **Paste key**. Momoni normally asks once a day while it is open, one request for each holding, and uses the newest close in EUR. Listings in other currencies are not converted, and the Ljubljana exchange is not on EODHD's list, so type those prices in. Until a price is known, Momoni uses your last trade and says so.
+
+**Value** is holdings at their last known price plus uninvested cash. **Gain** is that value minus what you paid in. The gain of a holding compares its value with the average cost, including purchase fees. Taxes and costs of selling are not included.
+
+INR payments count as transfers, not as spending or income, unless you chose a category for that name. The account they go to is matched by its number. If OTP uses the same number for other investment accounts, remove the wrong entries with **×**. They do not come back.
+
+Disconnecting OTP keeps your investments. **Delete all** removes them and the EODHD key. Assistants cannot read them, although INR payments appear in transactions with the name OTP INR.
 
 ## App lock
 

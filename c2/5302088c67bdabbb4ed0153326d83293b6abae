@@ -1,0 +1,91 @@
+crates/storage/src/keychain.rs
+  s_e04bf1a9414865::t_3e1e9581eec599 9-10,61-81,83
+  s_e04bf1a9414865::t_227a49a0fd2e14 82,84
+privacy.md
+  s_e04bf1a9414865::t_3e1e9581eec599 7
+apps/desktop/src/ui/gmail.rs
+  s_e04bf1a9414865::t_3e1e9581eec599 1-151
+crates/integrations/src/gmail.rs
+  s_e04bf1a9414865::t_3e1e9581eec599 1-239
+apps/desktop/src/ui/screens/settings.rs
+  s_e04bf1a9414865::t_3e1e9581eec599 53,76-77,107,350-376,402
+  s_e04bf1a9414865::t_ab3b6a2063c112 2
+crates/services/src/gmail.rs
+  s_e04bf1a9414865::t_3e1e9581eec599 1-359
+crates/storage/src/lib.rs
+  s_e04bf1a9414865::t_3e1e9581eec599 204-213,243-289,341-348,548-583
+  s_e04bf1a9414865::t_ab3b6a2063c112 22
+  s_e04bf1a9414865::t_80b4fff6709b07 584-585
+assets/gmail.svg
+  s_e04bf1a9414865::t_3e1e9581eec599 1-30
+README.md
+  s_e04bf1a9414865::t_3e1e9581eec599 83,135
+crates/storage/src/investments.rs
+  s_e04bf1a9414865::t_3e1e9581eec599 228
+  s_e04bf1a9414865::t_ab3b6a2063c112 213,241-243
+crates/integrations/src/gmail/tests.rs
+  s_e04bf1a9414865::t_3e1e9581eec599 1-155
+crates/integrations/src/statement/pdf.rs
+  s_e04bf1a9414865::t_3e1e9581eec599 1-62
+apps/desktop/src/ui/screens/overview.rs
+  s_e04bf1a9414865::t_3e1e9581eec599 159-160,162,164-165
+crates/services/src/gmail/tests.rs
+  s_e04bf1a9414865::t_3e1e9581eec599 1-165
+docs/architecture.md
+  s_e04bf1a9414865::t_3e1e9581eec599 36
+docs/guide.md
+  s_e04bf1a9414865::t_3e1e9581eec599 36
+docs/setup.md
+  s_e04bf1a9414865::t_3e1e9581eec599 9,47,49,51-53,55,57,59
+crates/services/src/investments.rs
+  s_e04bf1a9414865::t_3e1e9581eec599 130,528,532,534
+apps/desktop/src/main.rs
+  s_e04bf1a9414865::t_3e1e9581eec599 3,53-57,76-78
+apps/desktop/src/ui/merchants.rs
+  s_e04bf1a9414865::t_3e1e9581eec599 242-245,291-295
+  s_e04bf1a9414865::t_76ce719c49cca6 296-297
+apps/desktop/src/gmail_login.rs
+  s_e04bf1a9414865::t_3e1e9581eec599 1-87
+crates/integrations/src/lib.rs
+  s_e04bf1a9414865::t_3e1e9581eec599 3-4,89
+crates/integrations/src/statement/row.rs
+  s_e04bf1a9414865::t_3e1e9581eec599 1-287
+crates/integrations/src/gmail/imap.rs
+  s_e04bf1a9414865::t_3e1e9581eec599 1-88
+crates/storage/migrations/013_statements.sql
+  s_e04bf1a9414865::t_0bd03ebd96c491 1-23
+crates/integrations/Cargo.toml
+  s_e04bf1a9414865::t_3e1e9581eec599 8,16-26
+crates/integrations/fixtures/statement.py
+  s_e04bf1a9414865::t_3e1e9581eec599 1-30
+crates/integrations/src/statement/mod.rs
+  s_e04bf1a9414865::t_3e1e9581eec599 1-214
+apps/desktop/src/ui/mod.rs
+  s_e04bf1a9414865::t_3e1e9581eec599 26
+crates/integrations/src/statement/tests.rs
+  s_e04bf1a9414865::t_3e1e9581eec599 1-157
+apps/desktop/src/ui/insights.rs
+  s_e04bf1a9414865::t_3e1e9581eec599 149-150,154,164
+crates/services/src/lib.rs
+  s_e04bf1a9414865::t_3e1e9581eec599 2,9,46-47,72,130,203,248,267,275,350,518-531,548,559,647,693,860
+apps/desktop/src/ui/management.rs
+  s_e04bf1a9414865::t_3e1e9581eec599 10,81-95,98,102,111,259
+Cargo.lock
+  s_e04bf1a9414865::t_9f980f11a80869 1202-1211,2232-2242,3098-3109,3217,3219-3222,3759-3770,5132-5137
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c25302088c67bdabbb4ed0153326d83293b6abae",
+  "prompts": {},
+  "sessions": {
+    "s_e04bf1a9414865": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fc061905-4014-4c49-a4ce-e206a95be7d4",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

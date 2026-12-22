@@ -89,7 +89,7 @@ impl Gmail {
         } else if self.any(Outcome::Imported) {
             "Trade Republic payments"
         } else if self.any(Outcome::OtherDocument) {
-            "Only trade documents so far"
+            "No account statement in these emails"
         } else if self.any(Outcome::Unverified) {
             "These emails could not be verified"
         } else {

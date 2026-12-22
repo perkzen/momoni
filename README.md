@@ -98,9 +98,9 @@ This builds Momoni, signs it for your Mac and opens it. To connect Revolut or OT
 
 ## Your data
 
-- **Read-only.** Momoni asks for balances and transactions. It never requests payments or trades.
+- **Read-only at banks and Binance.** Momoni asks for balances and transactions. It never requests payments or trades.
 - **Local.** There is no Momoni server, account or analytics.
-- **Assistants are your choice.** Claude, Codex and other AI assistants can read your data only after you turn it on in Settings. What they read goes to their provider.
+- **Assistants are your choice.** Claude, Codex and other AI assistants can read your data and update your OTP INR only after you turn it on in Settings. What they read goes to their provider.
 - **Locked if you want.** Set a PIN in Settings and unlock with Touch ID.
 - **Prices are your choice.** Momoni asks EODHD for closing prices only after you add your own key. It sends the ISINs you hold, never how much. Coin prices come from Binance, in one request that does not say which coins you hold.
 - **Yours to remove.** Disconnecting a bank deletes its session, balances and history from this Mac.
@@ -113,7 +113,7 @@ More in the [privacy notice](privacy.md) and [terms of use](terms.md).
 | Package | What it does |
 | --- | --- |
 | [`apps/desktop`](apps/desktop) | The Mac app and its charts, drawn with GPUI |
-| [`apps/mcp`](apps/mcp) | Read-only access for AI assistants over MCP |
+| [`apps/mcp`](apps/mcp) | Access for AI assistants over MCP |
 | [`crates/services`](crates/services) | Connecting, refreshing and totals |
 | [`crates/integrations`](crates/integrations) | Bank connections and the Trade Republic import |
 | [`crates/storage`](crates/storage) | SQLite and Keychain |

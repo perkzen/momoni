@@ -1,11 +1,12 @@
 //! The owner's OTP INR. OTP shares no INR data, so deposits come from bank
 //! activity, trades are typed in and prices come from a service or the owner.
 //! Shares from an export are kept apart from it and only use the same prices.
-//! Nothing here counts as cash, and assistants do not see it.
+//! Nothing here counts as cash. Assistants can read and change the INR
+//! from another process, so read those changes before saving anything.
 use super::{Finance, Result};
 use chrono::NaiveDate;
 use momoni_core::investments::{
-    Cash, CashKind, Holding, INR_ACCOUNT, Instrument, Portfolio, Trade, consistent,
+    Cash, CashKind, Holding, INR_ACCOUNT, Instrument, MICROS, Portfolio, Trade, consistent,
     consistent_within, parse_isin, portfolio,
 };
 use momoni_integrations::eodhd::{self, Quote};
@@ -64,6 +65,16 @@ impl Investments {
             .filter(|name| !name.is_empty())
             .unwrap_or(isin)
     }
+}
+
+/// One holding as OTP shows it. Units and prices are millionths.
+pub struct Shown {
+    pub isin: String,
+    pub name: Option<String>,
+    /// Zero when everything was sold.
+    pub units: i64,
+    pub average: Option<i64>,
+    pub price: Option<i64>,
 }
 
 /// A price request. Run it on a worker thread.
@@ -129,6 +140,16 @@ pub(super) fn is_inr(row: &momoni_core::Activity) -> bool {
 fn sold_out(trades: &[Trade]) -> bool {
     let left: i128 = trades.iter().map(|t| i128::from(t.units)).sum();
     trades.iter().any(|t| t.units < 0) && left.unsigned_abs() <= trades.len() as u128
+}
+
+/// What the `added` units cost each, so that all of them reach the average.
+fn added_price(units: i64, average: i64, old: Option<&Holding>, added: i64) -> i64 {
+    let cents = i128::from(MICROS) * i128::from(MICROS) / 100;
+    let before = old.map_or(0, |h| h.cost) * cents;
+    let rest = i128::from(units) * i128::from(average) - before;
+    let price = i64::try_from(rest / i128::from(added)).unwrap_or_default();
+    // Fees and rounding can leave nothing sensible for a small purchase.
+    if price > 0 { price } else { average }
 }
 
 impl Finance {
@@ -218,6 +239,7 @@ impl Finance {
 
     /// Bank activity only covers 90 days, so copy new INR payments right away.
     pub(super) fn detect_inr(&mut self) {
+        self.sync_investments();
         if !self.investments.tracking {
             return;
         }
@@ -232,6 +254,28 @@ impl Finance {
         }
     }
 
+    /// Take over what an assistant changed. True when there was something new.
+    pub fn sync_investments(&mut self) -> bool {
+        let Ok(revision) = self.store.revision() else {
+            return false;
+        };
+        if revision == self.revision {
+            return false;
+        }
+        let Ok(saved) = Investments::load(&self.store) else {
+            return false;
+        };
+        self.revision = revision;
+        let old = std::mem::take(&mut self.investments);
+        self.investments = Investments {
+            busy: old.busy,
+            message: old.message,
+            paused: old.paused,
+            ..saved
+        };
+        true
+    }
+
     pub fn track_investments(&mut self) -> Result<()> {
         self.store.set_setting(TRACKING, true).map_err(|_| SAVE)?;
         self.investments.tracking = true;
@@ -239,13 +283,14 @@ impl Finance {
         Ok(())
     }
 
-    /// Delete every trade, deposit and price, and the saved price key.
+    /// Delete every trade, deposit and price of the INR and stop tracking it.
+    /// The price key stays, because shares from an export use it too.
     pub fn delete_investments(&mut self) -> Result<()> {
-        self.remove_key_from_keychain()?;
+        let error = "Could not delete your investments.";
         self.store
-            .clear_investments(&[TRACKING, PRICES])
-            .map_err(|_| "Could not delete your investments.")?;
-        self.investments = Investments::default();
+            .clear_investments(&[TRACKING])
+            .map_err(|_| error)?;
+        self.investments = Investments::load(&self.store).map_err(|_| error)?;
         Ok(())
     }
 
@@ -253,6 +298,7 @@ impl Finance {
         if trade.date > today {
             return Err("Use a date up to today.");
         }
+        self.sync_investments();
         let mut trades = self.investments.trades.clone();
         // Not saved yet, so sort it after everything else on that day.
         trades.push(Trade {
@@ -302,10 +348,99 @@ impl Finance {
     /// Fees and dividends that were not typed in add up. Record the difference
     /// to the cash OTP shows, so it can be removed again.
     pub fn correct_cash(&mut self, shown: i64, today: NaiveDate) -> Result<()> {
+        self.sync_investments();
         let difference = i128::from(shown) - self.investments.portfolio().cash;
         match i64::try_from(difference).map_err(|_| SAVE)? {
             0 => Ok(()),
             cents => self.save_cash(CashKind::Correction, cents, today),
+        }
+    }
+
+    /// Bring the INR in line with what OTP shows on `date` by adding only the
+    /// difference, so the same picture twice changes nothing. Holdings that are
+    /// not in `shown` stay. `paid_in` says whether a difference in cash is the
+    /// owner's money. Otherwise it is, until there is a first trade. After that,
+    /// a deposit that a connected bank will report is refused, or it counts twice.
+    pub fn match_investments(
+        &mut self,
+        shown: &[Shown],
+        cash: Option<i64>,
+        paid_in: Option<bool>,
+        date: NaiveDate,
+        today: NaiveDate,
+    ) -> Result<()> {
+        if date > today {
+            return Err("Use a date up to today.");
+        }
+        let held = self.investments.portfolio().holdings;
+        let first = self.investments.trades.is_empty();
+        let paid_in = paid_in.unwrap_or(first);
+        let mut trades = vec![];
+        for (i, new) in shown.iter().enumerate() {
+            if shown[..i].iter().any(|other| other.isin == new.isin) {
+                return Err("List each ISIN once.");
+            }
+            let old = held.iter().find(|h| h.isin == new.isin);
+            let units = new.units - old.map_or(0, |h| h.units);
+            let price = if units > 0 {
+                new.average
+                    .map(|average| added_price(new.units, average, old, units))
+                    .or(new.price)
+                    .ok_or("Add the average purchase price or the current price.")?
+            } else {
+                new.price.or(old.map(|h| h.price)).unwrap_or_default()
+            };
+            if units != 0 {
+                trades.push(Trade {
+                    id: i64::MAX,
+                    isin: new.isin.clone(),
+                    date,
+                    units,
+                    price,
+                    fee: 0,
+                });
+            }
+        }
+        let all: Vec<_> = (self.investments.trades.iter().chain(&trades).cloned()).collect();
+        if !consistent(&all) {
+            return Err("Momoni has later trades. Use the date of the screenshot.");
+        }
+        let before = portfolio(&all, &self.investments.cash, &BTreeMap::new()).cash;
+        let more = cash.is_some_and(|cash| i128::from(cash) > before);
+        if paid_in && more && !first && self.inr_payments() > 0 {
+            return Err(
+                "Momoni adds deposits from the connected bank. Refresh it in Momoni, then try again without `cash_difference`.",
+            );
+        }
+        if !self.investments.tracking {
+            self.track_investments()?;
+        }
+        for trade in trades {
+            self.add_trade(trade, "", today)?;
+        }
+        for new in shown {
+            let known = self.investments.instruments.get(&new.isin);
+            let newer = known
+                .and_then(|i| i.price)
+                .is_none_or(|(_, last)| last <= date);
+            let price = new.price.filter(|_| newer).map(|price| (price, date));
+            if new.name.is_some() || price.is_some() {
+                self.update_instrument(&new.isin, |known| {
+                    known.name = new.name.clone().unwrap_or(std::mem::take(&mut known.name));
+                    known.price = price.or(known.price);
+                })?;
+            }
+        }
+        let Some(cash) = cash else { return Ok(()) };
+        let difference = i128::from(cash) - self.investments.portfolio().cash;
+        let kind = match (paid_in, difference > 0) {
+            (true, true) => CashKind::Deposit,
+            (true, false) => CashKind::Withdrawal,
+            (false, _) => CashKind::Correction,
+        };
+        match i64::try_from(difference).map_err(|_| SAVE)? {
+            0 => Ok(()),
+            cents => self.save_cash(kind, cents, date),
         }
     }
 
@@ -346,6 +481,7 @@ impl Finance {
     }
 
     fn update_instrument(&mut self, isin: &str, edit: impl FnOnce(&mut Instrument)) -> Result<()> {
+        self.sync_investments();
         let mut known = self
             .investments
             .instruments
@@ -431,6 +567,7 @@ impl Finance {
     }
 
     pub fn finish_prices(&mut self, done: PriceCompletion, today: NaiveDate) {
+        self.sync_investments();
         self.investments.busy = false;
         self.investments.paused = done.result.is_err().then_some(today);
         self.investments.message = done.result.err();
@@ -638,6 +775,105 @@ mod tests {
     }
 
     #[test]
+    fn the_open_app_follows_what_an_assistant_removes() {
+        let dir = std::env::temp_dir().join(format!("momoni-follow-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut app = Finance::open(&dir).unwrap();
+        app.links = with_activity(vec![payment("2026-03-01", -5_000, INR_ACCOUNT)]).links;
+        app.track_investments().unwrap();
+        app.add_trade(trade(FUND, "2026-03-02", 1, 10), "World", today())
+            .unwrap();
+        assert!(!app.sync_investments(), "its own changes are not news");
+        assert!(Finance::shared_investments(&dir).is_err(), "access is off");
+        app.set_assistants(true).unwrap();
+
+        let mut other = Finance::shared_investments(&dir).unwrap();
+        other.remove_trade(other.investments.trades[0].id).unwrap();
+        assert!(
+            app.add_trade(trade(FUND, "2026-03-03", -1, 10), "", today())
+                .is_err()
+        );
+        assert!(app.investments.trades.is_empty());
+
+        app.investments.busy = true;
+        other.delete_investments().unwrap();
+        app.detect_inr();
+        assert!(app.investments.busy && !app.investments.tracking);
+        assert!(app.store.investment_cash().unwrap().is_empty());
+        assert!(!app.sync_investments());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_screenshot_adds_only_the_difference() {
+        let mut f = Finance::default();
+        let now = today();
+        let shown = |units, average, price: i64| Shown {
+            isin: FUND.into(),
+            name: Some("World".into()),
+            units: units * MICROS,
+            average: Some(average * MICROS),
+            price: Some(price * MICROS),
+        };
+        let first = [shown(10, 80, 90)];
+        for _ in 0..2 {
+            f.match_investments(&first, Some(5_000), None, now, now)
+                .unwrap();
+            assert_eq!(
+                (f.investments.trades.len(), f.investments.cash.len()),
+                (1, 1)
+            );
+        }
+        let p = f.investments.portfolio();
+        assert_eq!((p.paid_in, p.cash, p.gain()), (85_000, 5_000, 10_000));
+
+        // Five more at 110 bring the average to 90. The rest is a new deposit.
+        f.match_investments(&[shown(15, 90, 100)], Some(0), Some(true), now, now)
+            .unwrap();
+        assert_eq!(f.investments.trades[1].price, 110 * MICROS);
+        let p = f.investments.portfolio();
+        assert_eq!((p.holdings[0].cost, p.paid_in), (135_000, 135_000));
+
+        // A dividend is a gain. Holdings that are not shown stay.
+        f.match_investments(&[], Some(700), None, now, now).unwrap();
+        let p = f.investments.portfolio();
+        assert_eq!((p.holdings.len(), p.gain()), (1, 15_700));
+        let sold = [shown(0, 90, 100)];
+        f.match_investments(&sold, None, None, now, now).unwrap();
+        let p = f.investments.portfolio();
+        assert_eq!((p.holdings.len(), p.cash), (0, 150_700));
+
+        let twice = [shown(1, 1, 1), shown(2, 1, 1)];
+        assert!(f.match_investments(&twice, None, None, now, now).is_err());
+        assert_eq!(f.investments.trades.len(), 3);
+    }
+
+    #[test]
+    fn a_deposit_counts_once_in_a_screenshot_and_the_bank() {
+        let mut f = with_activity(vec![payment("2026-03-01", -5_000, INR_ACCOUNT)]);
+        f.track_investments().unwrap();
+        let now = today();
+        f.add_trade(trade(FUND, "2026-03-02", 1, 10), "", now)
+            .unwrap();
+        // The bank has not reported another 20 EUR yet.
+        let deposit = f.match_investments(&[], Some(6_000), Some(true), now, now);
+        assert!(deposit.is_err());
+        assert_eq!(total(&f), (5_000, 4_000), "nothing changed");
+        f.match_investments(&[], Some(6_000), None, now, now)
+            .unwrap();
+        let new = payment("2026-03-02", -2_000, INR_ACCOUNT);
+        f.links = with_activity(vec![payment("2026-03-01", -5_000, INR_ACCOUNT), new]).links;
+        f.detect_inr();
+        f.match_investments(&[], Some(6_000), None, now, now)
+            .unwrap();
+        assert_eq!(total(&f), (7_000, 6_000));
+        assert_eq!(f.investments.portfolio().gain(), 0);
+        f.match_investments(&[], Some(5_000), Some(true), now, now)
+            .unwrap();
+        assert_eq!(total(&f), (6_000, 5_000), "a withdrawal is not detected");
+    }
+
+    #[test]
     fn mistakes_are_refused_and_change_nothing() {
         let mut f = Finance::default();
         f.track_investments().unwrap();
@@ -689,7 +925,7 @@ mod tests {
         let job = f.connect_prices(" 65f0a1b2c3d4e5.12345678\n").unwrap();
         assert_eq!((job.isins.len(), job.persistent), (2, false));
         assert_eq!(job.key.as_deref(), Some("65f0a1b2c3d4e5.12345678"));
-        assert!(f.delete_investments().is_err(), "not during a request");
+        assert!(f.forget_price_key().is_err(), "not during a request");
 
         let quote = |price: i64, date| {
             Some(Quote {
@@ -809,7 +1045,7 @@ mod tests {
     }
 
     #[test]
-    fn investments_reopen_from_disk_and_assistants_do_not_see_them() {
+    fn investments_reopen_from_disk_and_assistants_see_them() {
         let dir = std::env::temp_dir().join(format!("momoni-inr-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let mut f = Finance::open(&dir).unwrap();
@@ -827,7 +1063,7 @@ mod tests {
         assert_eq!(f.investments.portfolio(), before);
         drop(f);
         let shared = Finance::shared(&dir).unwrap();
-        assert!(!shared.investments.tracking && shared.investments.trades.is_empty());
+        assert_eq!(shared.investments.portfolio(), before);
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

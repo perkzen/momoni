@@ -49,7 +49,7 @@ Transport: stdio
 Command: {}
 Arguments: none
 
-The command is one path, so quote it if it contains spaces or quotes. Add it for my user account, not only this project, and keep my other servers. It is read-only and needs no keys or environment variables.
+The command is one path, so quote it if it contains spaces or quotes. Add it for my user account, not only this project, and keep my other servers. It cannot move money, and the only thing it can change is my OTP INR in Momoni, for example from a screenshot. It needs no keys or environment variables.
 
 When it is added, tell me whether I need to restart you and suggest a first question.",
         server.display()

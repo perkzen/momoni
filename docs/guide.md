@@ -51,7 +51,10 @@ Momoni follows one INR. OTP does not share its cash or holdings with other apps,
 2. Use **Add cash** for deposits older than the saved bank history, dividends and separate fees. Money that returns from another OTP account is not recognized, so add those withdrawals too.
 3. Use **Add trade** for each purchase and sale, copied from OTP's trade confirmation. Use EUR prices per unit. Bonds are quoted in percent, so enter the EUR price of one bond instead.
 4. Click a holding to name it or type its price. Click **Uninvested cash** and enter what OTP shows to correct small differences.
-5. **Remove entry…** takes out a wrong trade, deposit or correction. To change one, remove it and add it again.
+
+Or let an assistant do it. Turn on [assistant access](#ai-assistants), share a screenshot of your INR in OTP and ask it to update your INR in Momoni. Momoni compares the units and cash with what it has and saves only the difference, so the same screenshot twice changes nothing.
+
+To take out a wrong trade, deposit or correction, or to delete the whole INR, ask the assistant too. Momoni has no button for it. A change appears when you return to the Momoni window.
 
 ### Binance
 
@@ -81,9 +84,9 @@ Trade Republic and the INR use the same prices. Coins use Binance's own. For dai
 
 For the INR, **Value** is holdings at their last known price plus uninvested cash. **Gain** is that value minus what you paid in. The gain of a holding compares its value with the average cost, including purchase fees. Taxes and costs of selling are not included.
 
-INR payments count as transfers, not as spending or income, unless you chose a category for that name. The account they go to is matched by its number. If OTP uses the same number for other investment accounts, take out the wrong ones with **Remove entry…**. They do not come back.
+INR payments count as transfers, not as spending or income, unless you chose a category for that name. The account they go to is matched by its number. If OTP uses the same number for other investment accounts, ask an assistant to remove the wrong ones. They do not come back.
 
-Disconnecting OTP keeps your INR. **Delete all** in Settings → Investments removes it, the prices of holdings and the EODHD key. It keeps imported shares and Binance. Assistants cannot read holdings, coins or prices, although INR payments and Trade Republic purchases and sales appear in transactions.
+Disconnecting OTP keeps your INR. Deleting it through an assistant keeps imported shares, Binance and the EODHD key, which **Remove key** in Settings → Investments takes out. Assistants cannot read your Trade Republic holdings or your coins, although Trade Republic purchases and sales appear in transactions.
 
 ## App lock
 
@@ -95,7 +98,7 @@ The lock hides Momoni from someone using your Mac. It does not encrypt the local
 
 ## AI assistants
 
-Momoni includes a read-only [MCP](https://modelcontextprotocol.io) server, so an assistant can answer questions such as “What did I spend on groceries this month?”
+Momoni includes an [MCP](https://modelcontextprotocol.io) server, so an assistant can answer questions such as “What did I spend on groceries this month?” and update your OTP INR from a screenshot.
 
 1. Turn on **Assistant access** in Settings.
 2. Click **Copy prompt** and paste it into your assistant, such as Claude Code, Codex or Antigravity. It adds Momoni to its own MCP servers.
@@ -103,9 +106,9 @@ Momoni includes a read-only [MCP](https://modelcontextprotocol.io) server, so an
 
 To add it by hand, use the path in that prompt as the server command, without arguments. If you move Momoni, copy the prompt again.
 
-The assistant can read visible accounts with their balances, their transactions, spending, subscriptions and cash history. It sees what Momoni last saved, even while Momoni is closed. It cannot refresh a bank, change anything or move money. Hidden accounts are left out, although a transfer to one can still name its bank.
+The assistant can read visible accounts with their balances, their transactions, spending, subscriptions, cash history and OTP INR. It sees what Momoni last saved, even while Momoni is closed. The INR is the only thing it can change. It cannot refresh a bank, trade or move money. Hidden accounts are left out, although a transfer to one can still name its bank.
 
-**What an assistant reads leaves your Mac** and goes to its provider, such as Anthropic or OpenAI. The app lock does not stop an assistant. Turn off **Assistant access** to stop new questions right away. To remove Momoni from an assistant, ask it to or delete `momoni` from its MCP servers.
+**What an assistant reads leaves your Mac** and goes to its provider, such as Anthropic or OpenAI. The app lock does not stop an assistant. Let your assistant ask you before it removes or deletes something. Turn off **Assistant access** to stop new questions and changes right away. To remove Momoni from an assistant, ask it to or delete `momoni` from its MCP servers.
 
 ## Keyboard
 

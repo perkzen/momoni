@@ -299,7 +299,6 @@ impl Marks {
             &"Fingerprint",
             &"Pin",
             &"Copy",
-            &"Data",
         ]) {
             let path = match name {
                 "Groceries" => "M3 9h18l-2 11H5z M7 9l3-6 M17 9l-3-6 M9 13v3 M15 13v3",
@@ -338,9 +337,6 @@ impl Marks {
                 "Copy" => {
                     "M11 9h8q2 0 2 2v8q0 2-2 2h-8q-2 0-2-2v-8q0-2 2-2 M5 15q-2 0-2-2V5q0-2 2-2h8q2 0 2 2"
                 }
-                "Data" => {
-                    "M20 6c0 1.7-3.6 3-8 3S4 7.7 4 6s3.6-3 8-3 8 1.3 8 3 M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6 M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"
-                }
                 "Back" => "M15 6l-6 6 6 6",
                 "Transfer" => "M3 8h17l-5-5 M21 16H4l5 5",
                 "Income" => "M19 5L5 19 M5 8v11h11",
@@ -365,7 +361,7 @@ impl Marks {
             );
             self.symbols.insert(name, render(svg.as_bytes(), 22.));
             let color = match name {
-                "Lock" | "Fingerprint" | "Pin" | "Daily" | "Data" => "#fff",
+                "Lock" | "Fingerprint" | "Pin" | "Daily" => "#fff",
                 "Check" => "#34a870",
                 _ => continue,
             };
@@ -410,7 +406,6 @@ impl Marks {
             "Lock" => (0x7c93f8, 0x4f67dd),
             "Fingerprint" => (0xf58097, 0xdb4c68),
             "Daily" => (0x4fc3e8, 0x1f8fc0),
-            "Data" => (0x8f95a5, 0x5d6374),
             _ => (0x4cc79d, 0x23966f),
         };
         tile_shape()

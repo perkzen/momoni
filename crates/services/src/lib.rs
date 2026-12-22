@@ -132,6 +132,8 @@ pub struct Finance {
     /// Trades from the export of the bank that has no connection.
     shares: Vec<momoni_core::investments::ShareTrade>,
     activity_revision: u64,
+    /// The database as last read. An assistant can change it in between.
+    revision: i64,
 }
 
 pub enum Effect {
@@ -241,6 +243,33 @@ impl Job {
     }
 }
 
+/// Why an assistant gets no answer.
+struct Refused(&'static str);
+impl From<ReadError> for Refused {
+    fn from(error: ReadError) -> Self {
+        Self(match error {
+            ReadError::Missing => "Momoni has no saved data yet. Open Momoni and connect a bank.",
+            ReadError::OtherVersion => {
+                "Momoni was updated. Open Momoni once, then restart this assistant."
+            }
+            ReadError::Failed => "Could not read Momoni’s database. Open Momoni and try again.",
+        })
+    }
+}
+impl Refused {
+    fn failed(_: momoni_storage::Error) -> Self {
+        ReadError::Failed.into()
+    }
+    fn unless_allowed(store: &Store) -> std::result::Result<(), Self> {
+        if store.setting(ASSISTANTS).map_err(Self::failed)? {
+            return Ok(());
+        }
+        Err(Self(
+            "Assistant access is off. Turn it on in Momoni, under Settings.",
+        ))
+    }
+}
+
 /// The bank whose payments come from an export.
 fn import_bank(banks: &[Integration]) -> Option<usize> {
     banks.iter().position(|bank| bank.provider.is_none())
@@ -248,6 +277,7 @@ fn import_bank(banks: &[Integration]) -> Option<usize> {
 
 impl Default for Finance {
     fn default() -> Self {
+        let store = Store::session().expect("initialize session database");
         Self {
             banks: BANKS,
             links: BANKS.iter().map(|_| Connection::default()).collect(),
@@ -257,7 +287,8 @@ impl Default for Finance {
             binance: Default::default(),
             shares: vec![],
             activity_revision: 0,
-            store: Store::session().expect("initialize session database"),
+            revision: store.revision().unwrap_or_default(),
+            store,
         }
     }
 }
@@ -271,6 +302,7 @@ impl Finance {
     fn open_with(dir: &std::path::Path, banks: &'static [Integration]) -> Result<Self> {
         let error = "Could not open Momoni’s local database.";
         let store = Store::open(dir).map_err(|_| error)?;
+        let revision = store.revision().map_err(|_| error)?;
         let links = Self::restore(&store, banks).map_err(|_| error)?;
         let assistants = store.setting(ASSISTANTS).map_err(|_| error)?;
         let investments = investments::Investments::load(&store).map_err(|_| error)?;
@@ -289,6 +321,7 @@ impl Finance {
             binance,
             shares,
             activity_revision: 0,
+            revision,
         };
         finance.detect_inr();
         Ok(finance)
@@ -298,36 +331,34 @@ impl Finance {
     /// connection to the database, Keychain or any bank. Refused until the
     /// owner allows it in Settings.
     pub fn shared(dir: &std::path::Path) -> Result<Self> {
-        struct Refused(&'static str);
-        impl From<ReadError> for Refused {
-            fn from(error: ReadError) -> Self {
-                Self(match error {
-                    ReadError::Missing => {
-                        "Momoni has no saved data yet. Open Momoni and connect a bank."
-                    }
-                    ReadError::OtherVersion => {
-                        "Momoni was updated. Open Momoni once, then restart this assistant."
-                    }
-                    ReadError::Failed => {
-                        "Could not read Momoni’s database. Open Momoni and try again."
-                    }
-                })
-            }
-        }
         Store::snapshot(dir, |store| {
-            let failed = |_| Refused::from(ReadError::Failed);
-            if !store.setting(ASSISTANTS).map_err(failed)? {
-                return Err(Refused(
-                    "Assistant access is off. Turn it on in Momoni, under Settings.",
-                ));
-            }
+            Refused::unless_allowed(store)?;
             Ok(Self {
-                links: Self::restore(store, BANKS).map_err(failed)?,
+                links: Self::restore(store, BANKS).map_err(Refused::failed)?,
+                investments: investments::Investments::load(store).map_err(Refused::failed)?,
                 assistants: true,
                 ..Self::default()
             })
         })
         .map_err(|Refused(reason)| reason)
+    }
+
+    /// For an assistant that the owner asks to change the INR. Connected to
+    /// the database, but still without Keychain or bank access.
+    pub fn shared_investments(dir: &std::path::Path) -> Result<Self> {
+        let open = || {
+            let store = Store::existing(dir)?;
+            Refused::unless_allowed(&store)?;
+            Ok(Self {
+                links: Self::restore(&store, BANKS).map_err(Refused::failed)?,
+                investments: investments::Investments::load(&store).map_err(Refused::failed)?,
+                revision: store.revision().map_err(Refused::failed)?,
+                assistants: true,
+                store,
+                ..Self::default()
+            })
+        };
+        open().map_err(|Refused(reason)| reason)
     }
 
     pub fn assistants(&self) -> bool {

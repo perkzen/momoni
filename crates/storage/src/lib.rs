@@ -77,6 +77,41 @@ impl Store {
         Ok(Self(db))
     }
 
+    /// Change the database from another process. Never creates or migrates it.
+    pub fn existing(dir: &std::path::Path) -> std::result::Result<Self, ReadError> {
+        let db = Self::connect(dir, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+        db.pragma_update(None, "secure_delete", true)?;
+        Self::current(&db)?;
+        Ok(Self(db))
+    }
+
+    fn connect(
+        dir: &std::path::Path,
+        access: OpenFlags,
+    ) -> std::result::Result<Connection, ReadError> {
+        let file = dir.join("balances.sqlite3");
+        if !file.is_file() {
+            return Err(ReadError::Missing);
+        }
+        let flags = access | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+        Ok(Connection::open_with_flags(file, flags)?)
+    }
+
+    fn current(db: &Connection) -> std::result::Result<(), ReadError> {
+        let version: u32 = db.pragma_query_value(None, "user_version", |row| row.get(0))?;
+        if version as usize != MIGRATIONS.len() {
+            return Err(ReadError::OtherVersion);
+        }
+        Ok(())
+    }
+
+    /// Changes whenever another connection saves something, and never because
+    /// of this one.
+    pub fn revision(&self) -> Result<i64> {
+        self.0
+            .pragma_query_value(None, "data_version", |row| row.get(0))
+    }
+
     /// Read the database from another process. Never creates or changes it.
     /// Everything `read` loads comes from one moment, and the lock that keeps
     /// the app from saving is released as soon as it returns.
@@ -84,18 +119,10 @@ impl Store {
         dir: &std::path::Path,
         read: impl FnOnce(&Self) -> std::result::Result<T, E>,
     ) -> std::result::Result<T, E> {
-        let file = dir.join("balances.sqlite3");
-        if !file.is_file() {
-            return Err(ReadError::Missing.into());
-        }
         let open = || -> std::result::Result<Self, ReadError> {
-            let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
-            let db = Connection::open_with_flags(file, flags)?;
+            let db = Self::connect(dir, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
             db.execute_batch("BEGIN")?;
-            let version: u32 = db.pragma_query_value(None, "user_version", |row| row.get(0))?;
-            if version as usize != MIGRATIONS.len() {
-                return Err(ReadError::OtherVersion);
-            }
+            Self::current(&db)?;
             Ok(Self(db))
         };
         // Closing the connection ends the transaction.
@@ -484,6 +511,7 @@ fn a_reader_changes_nothing_and_does_not_block_the_app() {
         Store::snapshot(dir, |db| Ok::<_, ReadError>(db.setting("assistants")?))
     };
     assert_eq!(read(&dir), Err(ReadError::Missing));
+    assert!(Store::existing(&dir).is_err());
     assert!(!dir.exists(), "a reader must not create the folder");
 
     let app = Store::open(&dir).unwrap();
@@ -516,6 +544,7 @@ fn a_reader_changes_nothing_and_does_not_block_the_app() {
 
     app.0.pragma_update(None, "user_version", 7).unwrap();
     assert_eq!(read(&dir), Err(ReadError::OtherVersion));
+    assert_eq!(Store::existing(&dir).err(), Some(ReadError::OtherVersion));
     let version: u32 = app
         .0
         .pragma_query_value(None, "user_version", |r| r.get(0))

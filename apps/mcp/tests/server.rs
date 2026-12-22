@@ -135,7 +135,7 @@ fn meta() -> Value {
 }
 
 #[test]
-fn answers_old_and_new_clients_with_read_only_tools() {
+fn answers_old_and_new_clients_and_marks_what_can_change() {
     let data = seed("eras", true);
     let old = run(
         &data,
@@ -160,12 +160,20 @@ fn answers_old_and_new_clients_with_read_only_tools() {
     assert_eq!(new[0]["result"]["capabilities"], json!({"tools": {}}));
     for list in [&old[1], &new[1]] {
         let tools = list["result"]["tools"].as_array().unwrap();
-        assert_eq!(tools.len(), 5);
-        assert!(
-            tools
+        assert_eq!(tools.len(), 9);
+        let with = |hint: &str, value: bool| {
+            let mut names: Vec<_> = tools
                 .iter()
-                .all(|t| t["annotations"]["readOnlyHint"] == true)
-        );
+                .filter(|t| t["annotations"][hint] == value)
+                .map(|t| t["name"].as_str().unwrap())
+                .collect();
+            names.sort();
+            names
+        };
+        let changing = ["delete_inr", "remove_inr_entry", "update_inr"];
+        assert_eq!(with("readOnlyHint", false), changing);
+        assert_eq!(with("readOnlyHint", true).len(), 6);
+        assert_eq!(with("destructiveHint", true), changing[..2]);
     }
     assert_eq!(old[2]["result"]["structuredContent"]["total"], "1250.11");
 }
@@ -300,18 +308,88 @@ fn explains_mistakes_and_missing_access() {
     let off = seed("off", false);
     let empty = Data(std::env::temp_dir().join(format!("momoni-mcp-none-{}", std::process::id())));
     for (data, part) in [(&off, "Turn it on in Momoni"), (&empty, "no saved data")] {
-        for tool in [
-            "accounts",
-            "transactions",
-            "spending",
-            "subscriptions",
-            "cash_history",
+        for (tool, arguments) in [
+            ("accounts", json!({})),
+            ("transactions", json!({})),
+            ("spending", json!({})),
+            ("subscriptions", json!({})),
+            ("cash_history", json!({})),
+            ("inr", json!({})),
+            ("update_inr", json!({"cash": "1"})),
+            ("remove_inr_entry", json!({"id": "cash-1"})),
+            ("delete_inr", json!({})),
         ] {
-            let reply = ask(data, &[(tool, json!({}))]).remove(0);
+            let reply = ask(data, &[(tool, arguments)]).remove(0);
             assert_eq!(reply["isError"], true, "{tool}");
             assert!(reply["content"][0]["text"].as_str().unwrap().contains(part));
             assert!(reply.get("structuredContent").is_none());
         }
     }
     assert!(!empty.0.exists());
+}
+
+#[test]
+fn updates_the_inr_from_what_otp_shows() {
+    let data = seed("inr", true);
+    // One call at a time, as a conversation goes.
+    let call = |tool: &str, arguments: Value| ask(&data, &[(tool, arguments)]).remove(0);
+    let good = |tool: &str, arguments: Value| {
+        let reply = call(tool, arguments);
+        assert_ne!(reply["isError"], true, "{reply}");
+        reply["structuredContent"].clone()
+    };
+    assert_eq!(good("inr", json!({}))["tracking"], false);
+    let screenshot = json!({"cash": "50,00", "holdings": [{
+        "isin": "IE00B4L5Y983", "name": "World", "units": "10",
+        "average_price": "80", "price": "90.5"}]});
+    let first = good("update_inr", screenshot.clone());
+    assert_eq!(good("update_inr", screenshot), first, "nothing new");
+    assert_eq!(first["value"], "955.00");
+    assert_eq!(
+        (&first["paid_in"], &first["gain"]),
+        (&json!("850.00"), &json!("105.00"))
+    );
+    assert_eq!(first["holdings"][0]["cost"], "800.00");
+    assert_eq!(first["entries"].as_array().unwrap().len(), 2);
+
+    let accounts = good("accounts", json!({}));
+    assert_eq!(accounts["total"], "1250.11", "it is not cash in a bank");
+
+    for (arguments, part) in [
+        (json!({}), "holdings"),
+        (
+            json!({"holdings": [{"isin": "IE00B4L5Y984", "units": "1"}]}),
+            "ISIN",
+        ),
+        (
+            json!({"holdings": [{"isin": "IE00B4L5Y983", "units": "11"}]}),
+            "average",
+        ),
+        (
+            json!({"cash": "1", "date": day(0) + Days::new(2)}),
+            "up to today",
+        ),
+    ] {
+        let reply = call("update_inr", arguments);
+        assert_eq!(reply["isError"], true);
+        let text = reply["content"][0]["text"].as_str().unwrap();
+        assert!(text.contains(part), "{text}");
+    }
+    assert_eq!(good("inr", json!({})), first, "mistakes change nothing");
+
+    let trade = first["entries"].as_array().unwrap().iter();
+    let trade = trade.clone().find(|e| e["kind"] == "Buy").unwrap();
+    let id = json!({"id": trade["id"]});
+    let removed = good("remove_inr_entry", id.clone());
+    assert_eq!(&removed["removed"], trade);
+    assert_eq!(removed["inr"]["holdings"], json!([]));
+    assert_eq!(call("remove_inr_entry", id)["isError"], true);
+
+    assert_eq!(good("delete_inr", json!({}))["deleted"], removed["inr"]);
+    let left = good("inr", json!({}));
+    assert_eq!(
+        (&left["tracking"], &left["entries"]),
+        (&json!(false), &json!([]))
+    );
+    assert_eq!(good("accounts", json!({})), accounts);
 }

@@ -12,7 +12,7 @@ const MOST: usize = 200;
 const MERCHANTS: usize = 20;
 
 /// Exact decimals as text. A float could change a cent.
-fn eur(cents: impl Into<i128>) -> String {
+pub(crate) fn eur(cents: impl Into<i128>) -> String {
     let cents = cents.into();
     let sign = if cents < 0 { "-" } else { "" };
     let n = cents.unsigned_abs();
@@ -27,7 +27,7 @@ fn bank(id: &str) -> String {
     known.map_or(id, |b| b.name).to_owned()
 }
 
-fn date(value: &Option<String>) -> Result<Option<NaiveDate>, String> {
+pub(crate) fn date(value: &Option<String>) -> Result<Option<NaiveDate>, String> {
     value
         .as_deref()
         .map(|v| {

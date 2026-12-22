@@ -1,7 +1,10 @@
+mod editor;
 mod select;
 mod spending;
+mod transactions;
 use select::Value;
 pub(super) use spending::{Glance, change_note, due, plan, scale_for, tick_label};
+pub(super) use transactions::Transaction;
 
 use super::{
     Page,
@@ -15,7 +18,6 @@ use momoni_core::{
     euro,
     insights::{CATEGORIES, Entry, Route},
 };
-use std::{cell::Cell, rc::Rc};
 
 #[derive(Default)]
 pub(crate) struct Filters {
@@ -26,12 +28,10 @@ pub(crate) struct Filters {
     query: String,
     category: Option<String>,
     focus: Option<FocusHandle>,
-    pub(crate) edit: Option<(usize, usize, String)>,
-    scroll: ScrollHandle,
-    /// Set until the row opened from another page has been brought into view.
-    reveal: Rc<Cell<bool>>,
+    edit: Option<editor::Editor>,
+    feed: Option<transactions::Feed>,
+    reveal: bool,
     more: usize,
-    error: Option<&'static str>,
 }
 pub(super) fn money(n: i128) -> String {
     i64::try_from(n).map(euro).unwrap_or_else(|_| "—".into())
@@ -47,19 +47,9 @@ pub(super) fn entry_name(e: &Entry<'_>) -> String {
         None => e.label().into_owned(),
     }
 }
-fn pill(t: Theme, active: bool, title: impl Into<SharedString>) -> Div {
-    t.button(active)
-        .px_3()
-        .py_2()
-        .text_size(px(12.))
-        .child(title.into())
-}
 impl Filters {
     pub(super) fn animating(&self) -> bool {
         self.menu.running() || self.spending.animating()
-    }
-    pub(super) fn list_scroll(&self) -> &ScrollHandle {
-        &self.scroll
     }
     pub(crate) fn close_menu(&mut self) -> bool {
         let visible = self.menu.is_open() || self.menu.running();
@@ -70,6 +60,8 @@ impl Filters {
     pub(crate) fn dismiss(&mut self) {
         self.menu.close(false);
         self.edit = None;
+        self.feed = None;
+        self.reveal = false;
         self.spending.clear_hover();
     }
     pub(super) fn clear_report(&mut self) {
@@ -106,73 +98,19 @@ impl Filters {
     }
 }
 impl Dashboard {
-    /// Open the whole list, with one payment expanded if given.
-    pub(super) fn open_transactions(
-        &mut self,
-        edit: Option<(usize, usize, String)>,
-        cx: &mut Context<Self>,
-    ) {
+    /// Open the whole list, with the category picker open for a given payment.
+    pub(super) fn open_transactions(&mut self, edit: Option<Transaction>, cx: &mut Context<Self>) {
         self.filters.reset_scope();
         self.filters.query.clear();
         self.filters.account = None;
         self.filters.category = None;
         self.filters.month = None;
-        self.filters.error = None;
         self.go(Page::Transactions);
-        self.filters.reveal.set(edit.is_some());
-        self.filters.edit = edit;
-        cx.notify();
-    }
-
-    fn category_editor(
-        &self,
-        t: Theme,
-        id: (usize, usize, &str),
-        debit: bool,
-        current: &str,
-        cx: &mut Context<Self>,
-    ) -> Div {
-        let (bank, slot, title) = id;
-        let mut options = row().flex_wrap().gap_2().mt_2().mb_3();
-        for (j, &cat) in CATEGORIES
-            .iter()
-            .chain(std::iter::once(&"Automatic"))
-            .enumerate()
-        {
-            let credit_only = matches!(cat, "Income" | "Refund");
-            let either = matches!(cat, "Transfer" | "People" | "Automatic");
-            if !either && credit_only == debit {
-                continue;
-            }
-            let title = title.to_owned();
-            options = options.child(pill(t, current == cat, cat).id(("category", j)).on_click(
-                cx.listener(move |this, _, _, cx| {
-                    this.filters.error = this
-                        .finance
-                        .categorize(
-                            bank,
-                            slot,
-                            &title,
-                            debit,
-                            (cat != "Automatic").then_some(cat),
-                        )
-                        .err();
-                    this.filters.edit = None;
-                    cx.notify();
-                }),
-            ));
+        if let Some(payment) = edit {
+            self.open_category(payment);
+            self.filters.reveal = true;
         }
-        div()
-            .child(
-                t.caption(if debit {
-                    "Category for matching entries on this account. Transfer does not count as spending."
-                } else {
-                    "Category for matching entries on this account"
-                })
-                .text_size(px(13.))
-                .mt_3(),
-            )
-            .child(options)
+        cx.notify();
     }
 
     fn recent_entries(&self, start: NaiveDate, today: NaiveDate) -> Vec<Entry<'_>> {
@@ -400,7 +338,6 @@ impl Dashboard {
                     }
                     _ => return,
                 }
-                this.filters.more = 0;
                 this.filters.edit = None;
                 cx.notify()
             }));
@@ -436,7 +373,6 @@ impl Dashboard {
                             .cursor_pointer()
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.filters.query.clear();
-                                this.filters.more = 0;
                                 cx.notify()
                             })),
                     )
@@ -471,161 +407,16 @@ impl Dashboard {
                 ),
             );
         }
-        if let Some(e) = self.filters.error {
-            page = page.child(t.caption(e))
-        }
-        let rows = self.recent_entries(start, today);
-        let selected = rows
-            .iter()
-            .filter(|e| self.filters.matches(e, &query))
-            .collect::<Vec<_>>();
-        if selected.is_empty() {
+        let Some(feed) = self.transaction_list(start, today, query, t, cx) else {
             return outer
                 .child(page.child(t.caption("No matching transactions").p_6().text_center()));
-        }
-        let limit = 30 + self.filters.more;
-        let mut last_day = None;
-        for (n, e) in selected.iter().take(limit).enumerate() {
-            let (bank, slot) = (e.bank, e.slot);
-            let id = (bank, slot, e.row.id.clone());
-            let editing = self.filters.edit.as_ref() == Some(&id);
-            let debit = e.row.cents < 0;
-            if last_day != Some(e.date) {
-                let day = if e.date == today {
-                    "Today".into()
-                } else if e.date == today - Days::new(1) {
-                    "Yesterday".into()
-                } else {
-                    e.date.format("%A, %-d %B").to_string()
-                };
-                page = page.child(
-                    row()
-                        .mt_5()
-                        .px_2()
-                        .mb_1()
-                        .gap_3()
-                        .child(
-                            t.caption(day)
-                                .text_size(px(13.))
-                                .font_weight(FontWeight::MEDIUM),
-                        )
-                        .child(div().flex_1().h(px(1.)).bg(rgb(t.rule))),
-                );
-                last_day = Some(e.date);
-            }
-            let account = format!(
-                "{}  {}",
-                BANKS[bank].name,
-                e.label.rsplit(" · ").next().unwrap_or("")
-            );
-            let name = entry_name(e);
-            let credit = e.row.cents > 0;
-            let amount = if credit {
-                format!("+{}", euro(e.row.cents))
-            } else {
-                euro(e.row.cents)
-            };
-            page = page.child(
-                row()
-                    .id(("entry", n))
-                    .h(px(68.))
-                    .px_2()
-                    .gap_4()
-                    .rounded(px(10.))
-                    .cursor_pointer()
-                    .when(editing, |r| r.bg(rgb(t.ink).alpha(0.055)))
-                    .hover(|r| r.bg(rgb(t.ink).alpha(0.055)))
-                    .child(match e.route {
-                        Some(r) => {
-                            self.icons
-                                .marks
-                                .route(bank_name(r.from), bank_name(r.to), t, t.rail)
-                        }
-                        None => self.icons.marks.tile(e.display_name(), e.category, t),
-                    })
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .child(
-                                div()
-                                    .truncate()
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .child(name.clone()),
-                            )
-                            .child(
-                                t.caption(e.category.to_owned())
-                                    .mt(px(2.))
-                                    .text_size(px(13.)),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .items_end()
-                            .child(
-                                div()
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .when(credit && e.category != "Transfer", |r| {
-                                        r.text_color(rgb(if t.light() {
-                                            0x19744e
-                                        } else {
-                                            0x79c6a1
-                                        }))
-                                    })
-                                    .child(amount),
-                            )
-                            .child(t.caption(account).text_size(px(12.)).mt(px(2.))),
-                    )
-                    .on_click(cx.listener(move |this, _, w, cx| {
-                        w.blur(cx);
-                        this.filters.menu.close(false);
-                        this.filters.edit = (!editing).then(|| id.clone());
-                        this.filters.error = None;
-                        cx.notify()
-                    })),
-            );
-            if editing {
-                if name != e.row.title {
-                    page = page.child(t.caption(e.row.title.clone()).text_size(px(13.)).mt_2())
-                }
-                let (scroll, reveal) = (self.filters.scroll.clone(), self.filters.reveal.clone());
-                page = page.child(
-                    self.category_editor(t, (bank, slot, &e.row.title), debit, e.category, cx)
-                        .relative()
-                        .child(
-                            canvas(
-                                move |bounds, window, _| {
-                                    let below =
-                                        bounds.bottom() + px(24.) - window.viewport_size().height;
-                                    if reveal.take() && below > px(0.) {
-                                        let offset = scroll.offset();
-                                        scroll.set_offset(point(offset.x, offset.y - below));
-                                        window.request_animation_frame();
-                                    }
-                                },
-                                |_, _, _, _| {},
-                            )
-                            .absolute()
-                            .size_full(),
-                        ),
-                );
-            }
-        }
-        if selected.len() > limit {
-            page = page.child(
-                t.button(false)
-                    .id("more")
-                    .mt_4()
-                    .child("Show more")
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.filters.more += 30;
-                        cx.notify()
-                    })),
-            )
-        }
-        outer.child(page)
+        };
+        // Keep the filters above the virtual list. Only the list scrolls.
+        outer
+            .flex()
+            .flex_col()
+            .h(window.viewport_size().height - px(64.))
+            .child(page.flex().flex_col().flex_1().min_h(px(190.)).child(feed))
     }
 }
 

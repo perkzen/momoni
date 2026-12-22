@@ -1,6 +1,5 @@
 //! Step into part of the chart, list its purchases, and step back out.
 use super::{Dashboard, Report, Selection, Theme, money, row};
-use crate::BANKS;
 use gpui::{prelude::*, *};
 
 /// One step into the chart, with what is needed to return to the previous one.
@@ -199,13 +198,8 @@ impl Dashboard {
                         })),
                 ),
         );
-        if let Some(e) = self.filters.error {
-            list = list.child(t.caption(e).px_2());
-        }
         for (n, item) in data.purchases.iter().take(limit).enumerate() {
-            let id = (item.bank, item.slot, item.id.clone());
-            let editing = self.filters.edit.as_ref() == Some(&id);
-            let account = format!("{}  {}", BANKS[item.bank].name, item.account);
+            let payment = item.clone();
             list = list.child(
                 row()
                     .id(("purchase", n))
@@ -214,7 +208,6 @@ impl Dashboard {
                     .gap_3()
                     .rounded(px(10.))
                     .cursor_pointer()
-                    .when(editing, |r| r.bg(rgb(t.ink).alpha(0.055)))
                     .hover(|r| r.bg(rgb(t.ink).alpha(0.055)))
                     .child(
                         self.icons
@@ -248,32 +241,15 @@ impl Dashboard {
                             .child(
                                 div()
                                     .font_weight(FontWeight::MEDIUM)
-                                    .child(money(item.cents)),
+                                    .child(money(-i128::from(item.cents))),
                             )
-                            .child(t.caption(account).text_size(px(12.))),
+                            .child(t.caption(item.account.clone()).text_size(px(12.))),
                     )
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        this.filters.edit = (!editing).then(|| id.clone());
-                        this.filters.error = None;
+                        this.open_category(payment.clone());
                         cx.notify();
                     })),
             );
-            if editing {
-                list = list.child(
-                    div()
-                        .px_2()
-                        .when(item.title != item.label, |d| {
-                            d.child(t.caption(item.title.clone()).text_size(px(13.)).mt_2())
-                        })
-                        .child(self.category_editor(
-                            t,
-                            (item.bank, item.slot, &item.title),
-                            true,
-                            &item.category,
-                            cx,
-                        )),
-                );
-            }
         }
         list.when(count > limit, |d| {
             d.child(

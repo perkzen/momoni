@@ -56,7 +56,7 @@ Overview shows recognized EUR purchases, refunds, interest and Saveback events w
 
 ## Transactions and Spending
 
-Use Transactions to enable each bank separately, filter by account or month, and search by title, amount or category. Select a row to change the category for matching names and payment direction on that account. Automatic removes the correction. Rules survive refreshes and are deleted when disconnecting that bank.
+Use Transactions to enable each bank separately, filter by account or month, and search by title, amount or category. Scroll to browse all matching saved transactions. Only nearby rows are rendered, and scrolling does not contact the bank. Select a row to change the category for matching names and payment direction on that account. Use the arrow keys and Enter or click a category. **Reset to automatic** removes the correction. Escape closes the picker without saving. Rules survive refreshes and are deleted when disconnecting that bank.
 
 Spending opens on **Flow**, a Sankey chart of booked EUR spending by category and merchant. Hover over a ribbon to highlight its path. Click a category, a merchant or a group such as **+3** to zoom into it. The payments behind the current view are listed below the chart. Use the path above the total, the back button or Escape to step out. Switch to **Daily** and click a bar to open that day. Select a payment to change its category in place, or choose **Open in Transactions** for the full list.
 

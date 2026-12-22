@@ -120,9 +120,6 @@ impl Render for Dashboard {
                     .when(self.page == Page::Spending, |d| {
                         d.track_scroll(self.filters.spending_scroll())
                     })
-                    .when(self.page == Page::Transactions, |d| {
-                        d.track_scroll(self.filters.list_scroll())
-                    })
                     .on_scroll(cx.listener(|this, _, _, cx| {
                         if this.filters.close_menu() {
                             cx.notify();
@@ -140,6 +137,7 @@ impl Render for Dashboard {
                         ),
                     ),
             )
+            .children(self.category_editor(t, window, cx))
             .when_some(self.overlay.as_ref(), |root, overlay| {
                 root.child(self.bank_overlay(overlay, t, window, cx))
             })
@@ -194,7 +192,6 @@ impl Dashboard {
         if self.page == Page::Spending {
             self.filters.clear_report();
         }
-        self.filters.list_scroll().set_offset(Point::default());
         // The highlight only slides between adjacent rows in the top group.
         let slide = !self.reduced && self.page != Page::Settings && page != Page::Settings;
         self.page = page;

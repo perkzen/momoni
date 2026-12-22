@@ -3,7 +3,7 @@ mod chart;
 use crate::ui::{
     Motion,
     components::{card, feature_card, figure, heading, link, row, segment, segments},
-    insights::{Glance, bank_name, change_note, due, entry_name, money, plan},
+    insights::{Glance, Transaction, change_note, due, money, plan},
     theme::Theme,
 };
 use crate::{BANKS, Dashboard};
@@ -47,18 +47,7 @@ struct Report {
     today: NaiveDate,
     history: Vec<(NaiveDate, i64)>,
     glance: Glance,
-    recent: Vec<Recent>,
-}
-
-struct Recent {
-    id: (usize, usize, String),
-    name: String,
-    label: String,
-    category: String,
-    route: Option<(&'static str, &'static str)>,
-    account: String,
-    date: NaiveDate,
-    cents: i64,
+    recent: Vec<Transaction>,
 }
 
 fn updated_at(timestamp: i64) -> Option<String> {
@@ -135,24 +124,7 @@ impl Dashboard {
         let start = today - Days::new((LONG - 1) as u64);
         let mut rows = self.finance.entries();
         rows.retain(|e| e.date >= start && e.date <= today);
-        let recent = rows
-            .iter()
-            .take(RECENT)
-            .map(|e| Recent {
-                id: (e.bank, e.slot, e.row.id.clone()),
-                name: e.display_name().to_owned(),
-                label: entry_name(e),
-                category: e.category.to_owned(),
-                route: e.route.map(|r| (bank_name(r.from), bank_name(r.to))),
-                account: format!(
-                    "{}  {}",
-                    BANKS[e.bank].name,
-                    e.label.rsplit(" · ").next().unwrap_or("")
-                ),
-                date: e.date,
-                cents: e.row.cents,
-            })
-            .collect();
+        let recent = rows.iter().take(RECENT).map(Transaction::from).collect();
         let report = Rc::new(Report {
             revision,
             today,
@@ -574,7 +546,7 @@ impl Dashboard {
             card(t)
                 .p(px(6.))
                 .children(data.recent.iter().enumerate().map(|(i, item)| {
-                    let id = item.id.clone();
+                    let payment = item.clone();
                     let received = item.cents > 0 && item.category != "Transfer";
                     let green = if t.light() { 0x19744e } else { 0x79c6a1 };
                     list_row(("recent", i), t)
@@ -596,7 +568,7 @@ impl Dashboard {
                             item.account.clone(),
                         ))
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            this.open_transactions(Some(id.clone()), cx)
+                            this.open_transactions(Some(payment.clone()), cx)
                         }))
                 })),
         )

@@ -185,19 +185,6 @@ struct ReportKey {
     revision: u64,
 }
 
-struct Purchase {
-    bank: usize,
-    slot: usize,
-    id: String,
-    date: NaiveDate,
-    title: String,
-    name: String,
-    label: String,
-    category: String,
-    account: String,
-    cents: i128,
-}
-
 struct Report {
     key: ReportKey,
     /// The whole month.
@@ -208,7 +195,7 @@ struct Report {
     booked: bool,
     repeats: Vec<Recurring>,
     /// Newest first, only for a selected part.
-    purchases: Vec<Purchase>,
+    purchases: Vec<super::Transaction>,
     /// Where each merchant's money mostly went, for its icon.
     kinds: HashMap<String, String>,
 }
@@ -240,18 +227,7 @@ impl Report {
                     view.add(e);
                 }
                 if selected && scoped {
-                    purchases.push(Purchase {
-                        bank: e.bank,
-                        slot: e.slot,
-                        id: e.row.id.clone(),
-                        date: e.date,
-                        title: e.row.title.clone(),
-                        name: e.display_name().to_owned(),
-                        label: e.label().into_owned(),
-                        category: e.category.to_owned(),
-                        account: e.label.rsplit(" · ").next().unwrap_or("").to_owned(),
-                        cents: -i128::from(e.row.cents),
-                    });
+                    purchases.push(super::Transaction::from(e));
                 }
             } else if previous.contains(&e.date) && selected {
                 prior -= i128::from(e.row.cents);

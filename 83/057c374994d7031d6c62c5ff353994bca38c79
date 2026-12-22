@@ -1,0 +1,23 @@
+apps/desktop/src/ui/screens/overview.rs
+  s_db419be0620daf::t_5f198d5b9662be 18,24,135,201,204,268-269,315
+apps/desktop/src/ui/screens/overview/chart.rs
+  s_db419be0620daf::t_5f198d5b9662be 11,31-34,40,47-49,55,87-89,91,96,103,118,151-152,181,226-233,236-239
+README.md
+  s_db419be0620daf::t_c7470b8afdee8a 19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "83057c374994d7031d6c62c5ff353994bca38c79",
+  "prompts": {},
+  "sessions": {
+    "s_db419be0620daf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29418-19f7-72a1-b3f4-cc41756ed1d1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

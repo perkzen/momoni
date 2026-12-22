@@ -4,6 +4,8 @@ use security_framework::passwords::{
 };
 
 const SERVICE: &str = "com.domen.momoni.bank-session.v1";
+const LOCK_SERVICE: &str = "com.domen.momoni.lock.v1";
+const LOCK_ACCOUNT: &str = "app";
 const ITEM_NOT_FOUND: i32 = -25300;
 
 pub fn save(bank: &str, data: &[u8]) -> Result<(), &'static str> {
@@ -26,6 +28,29 @@ pub fn remove(bank: &str) -> Result<(), &'static str> {
         Ok(()) => Ok(()),
         Err(e) if e.code() == ITEM_NOT_FOUND => Ok(()),
         Err(_) => Err("Could not remove the session from Keychain."),
+    }
+}
+
+/// The app lock. A missing item means that no lock is set. Any other error
+/// must stay an error, so that a refused read never opens the app.
+pub fn load_lock() -> Result<Option<Vec<u8>>, &'static str> {
+    match get_generic_password(LOCK_SERVICE, LOCK_ACCOUNT) {
+        Ok(data) => Ok(Some(data)),
+        Err(e) if e.code() == ITEM_NOT_FOUND => Ok(None),
+        Err(_) => Err("Could not read the app lock from Keychain."),
+    }
+}
+
+pub fn save_lock(data: &[u8]) -> Result<(), &'static str> {
+    set_generic_password(LOCK_SERVICE, LOCK_ACCOUNT, data)
+        .map_err(|_| "Could not save the app lock to Keychain.")
+}
+
+pub fn remove_lock() -> Result<(), &'static str> {
+    match delete_generic_password(LOCK_SERVICE, LOCK_ACCOUNT) {
+        Ok(()) => Ok(()),
+        Err(e) if e.code() == ITEM_NOT_FOUND => Ok(()),
+        Err(_) => Err("Could not remove the app lock from Keychain."),
     }
 }
 

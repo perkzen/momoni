@@ -64,6 +64,9 @@ impl Dashboard {
     }
 
     pub fn toggle_sidebar(&mut self, keyboard: bool) {
+        if self.guard.locked() {
+            return;
+        }
         self.sidebar_width.set(
             self.sidebar_width.to == 0.,
             if self.reduced || keyboard { 0. } else { 0.18 },

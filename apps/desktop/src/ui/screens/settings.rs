@@ -1,5 +1,5 @@
 use crate::ui::{
-    components::{card, empty_card, feature_card, heading, mark, row},
+    components::{empty_card, feature_card, heading, mark, row, section},
     theme::Theme,
 };
 use crate::{BANKS, Dashboard};
@@ -403,6 +403,9 @@ impl Dashboard {
                                     return;
                                 };
                                 let _ = this.update(cx, |this, cx| {
+                                    if this.guard.locked() {
+                                        return;
+                                    }
                                     this.selection = None;
                                     if let Some(job) = this.finance.trade_login(i, login) {
                                         this.run_job(i, job, cx)
@@ -451,53 +454,8 @@ impl Dashboard {
                     })
                     .child(self.integration(i, t, cx))
             }));
-        let security = card(t)
-            .mt_4()
-            .pt_5()
-            .px_3()
-            .pb_3()
-            .child(section("Security"))
-            .child(
-                row()
-                    .min_h(px(76.))
-                    .p_3()
-                    .gap_4()
-                    .child(
-                        row()
-                            .size(px(42.))
-                            .flex_shrink_0()
-                            .justify_center()
-                            .rounded(px(12.))
-                            .bg(rgb(t.ink).alpha(0.07))
-                            .child(self.icons.marks.symbol("Lock", 23.)),
-                    )
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .child(div().font_weight(FontWeight::SEMIBOLD).child("App lock"))
-                            .child(t.caption("Touch ID or PIN").mt_1().text_size(px(13.))),
-                    )
-                    .child(
-                        t.caption("Planned")
-                            .rounded_full()
-                            .px_3()
-                            .py_1()
-                            .bg(rgb(t.ink).alpha(0.065))
-                            .text_size(px(12.)),
-                    ),
-            );
-        div().child(banks).child(security)
+        div().child(banks).child(self.security(t, cx))
     }
-}
-
-fn section(name: &'static str) -> Div {
-    div()
-        .px_3()
-        .mb_2()
-        .text_size(px(17.))
-        .font_weight(FontWeight::SEMIBOLD)
-        .child(name)
 }
 
 fn provider_name(i: usize, detail: impl Into<SharedString>, t: Theme) -> Div {

@@ -124,6 +124,15 @@ pub(super) fn card(t: Theme) -> Div {
         .shadow_sm()
 }
 
+pub(super) fn section(name: &'static str) -> Div {
+    div()
+        .px_3()
+        .mb_2()
+        .text_size(px(17.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .child(name)
+}
+
 pub(super) fn feature_card(t: Theme) -> Div {
     let top = if t.light() { 0xffffff } else { 0x26282e };
     card(t)

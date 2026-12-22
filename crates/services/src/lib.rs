@@ -1,4 +1,5 @@
 //! Session state and bank workflows shared by clients. No UI or clipboard access.
+pub mod lock;
 mod session;
 use chrono::{Days, NaiveDate};
 use momoni_core::Balance;

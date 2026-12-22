@@ -20,6 +20,8 @@ impl Page {
         (Self::Settings, "Settings"),
     ];
 }
+mod lock;
+pub(crate) use lock::Guard;
 mod management;
 mod merchants;
 pub(crate) use management::BankOverlay;
@@ -38,6 +40,9 @@ use theme::Theme;
 impl Render for Dashboard {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.icons.prepare(window.scale_factor(), cx);
+        if self.guard.animating() {
+            window.request_animation_frame();
+        }
         // Keep Tab dispatch on the dashboard even before the first click and
         // after the focused page or search field goes away.
         let root_focus = self.root_focus.get_or_insert_with(|| cx.focus_handle());
@@ -49,6 +54,9 @@ impl Render for Dashboard {
             window.appearance(),
             WindowAppearance::Dark | WindowAppearance::VibrantDark
         ));
+        if let Some(screen) = self.lock_screen(t, window, cx) {
+            return screen.into_any_element();
+        }
         let p = self
             .transition
             .map_or(1., |start| (start.elapsed().as_secs_f32() / 0.18).min(1.));
@@ -108,6 +116,7 @@ impl Render for Dashboard {
                 window.focus_prev(cx);
                 cx.notify();
             }))
+            .child(self.activity_watch())
             .child(self.backdrop.render(t, cx))
             .child(self.sidebar(t, cx))
             .child(
@@ -138,9 +147,11 @@ impl Render for Dashboard {
                     ),
             )
             .children(self.category_editor(t, window, cx))
+            .children(self.pin_dialog(t, window, cx))
             .when_some(self.overlay.as_ref(), |root, overlay| {
                 root.child(self.bank_overlay(overlay, t, window, cx))
             })
+            .into_any_element()
     }
 }
 
@@ -163,7 +174,11 @@ impl Dashboard {
     }
     /// Escape closes the topmost thing, then steps out of a chart selection.
     pub fn escape(&mut self) {
-        if self.overlay.take().is_some() || self.filters.close_top() {
+        if self.guard.locked()
+            || self.guard.close_dialog()
+            || self.overlay.take().is_some()
+            || self.filters.close_top()
+        {
             return;
         }
         match self.page {

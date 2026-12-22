@@ -14,3 +14,7 @@ momoni-integrations = { path = "crates/integrations" }
 
 [profile.dev]
 debug = 0
+
+# PIN hashing is slow on purpose. Without this it takes most of a second.
+[profile.dev.package.ring]
+opt-level = 3

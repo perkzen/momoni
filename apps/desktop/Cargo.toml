@@ -4,7 +4,9 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+block2 = "0.6"
 chrono = "0.4"
+futures-channel = "0.3"
 image = { version = "0.25", default-features = false }
 rustls = { version = "0.23", default-features = false, features = ["std", "ring", "tls12"] }
 momoni-core.workspace = true
@@ -25,3 +27,7 @@ features = ["NSAlert", "NSTextField", "NSSecureTextField", "NSControl", "NSView"
 version = "0.3"
 [dependencies.objc2]
 version = "0.6"
+[dependencies.objc2-local-authentication]
+version = "0.3"
+default-features = false
+features = ["std", "LAContext", "block2"]

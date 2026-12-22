@@ -41,6 +41,14 @@ For another browser-based provider using a local key, define a `Provider` and im
 
 Append numbered SQL migrations to `crates/storage/migrations` and register them in order in `MIGRATIONS`. Schema changes and the SQLite user version are committed together.
 
+## App lock
+
+`AppLock` in `crates/services/src/lock.rs` holds the state and hands out jobs, like `Finance`. One Keychain item stores a salted PBKDF2-HMAC-SHA256 hash, the Touch ID setting and the failed attempts. Each attempt is saved before the PIN is checked, so quitting does not give another free guess. A missing item means no lock. Any other read error, or a damaged item, keeps the app locked until the Mac's owner resets it.
+
+`apps/desktop/src/touch_id.rs` asks macOS and only receives yes or no. Every lock has a number, so an older approval cannot open a newer lock. `ui/lock.rs` draws the lock screen instead of the dashboard, so nothing behind it is rendered. Bank jobs keep running. The lock covers the window only. The SQLite file stays unencrypted.
+
+`ring` is optimized in debug builds because the hash would otherwise take over half a second.
+
 ## Future MCP access
 
 A read-only client can reuse the services crate without GPUI. To share balances, expose a limited snapshot through authenticated local IPC or use a read-only database connection. Keep signing keys and bank authorization inside the desktop session.

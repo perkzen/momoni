@@ -212,6 +212,9 @@ impl Dashboard {
         cx.spawn(async move |this, cx| {
             if let Ok(1) = answer.await {
                 let _ = this.update(cx, |this, cx| {
+                    if this.guard.locked() {
+                        return;
+                    }
                     if let Some(job) = this.finance.upgrade_transactions(i) {
                         this.navigate(false);
                         this.run_job(i, job, cx)
@@ -230,6 +233,9 @@ impl Dashboard {
         cx.spawn(async move |this, cx| {
             if let Ok(1) = answer.await {
                 let _ = this.update(cx, |this, cx| {
+                    if this.guard.locked() {
+                        return;
+                    }
                     this.finance.clear(i);
                     cx.notify();
                 });

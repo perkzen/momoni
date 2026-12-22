@@ -97,8 +97,9 @@ This builds Momoni, signs it for your Mac and opens it. To connect a bank you ne
 
 - **Read-only.** Momoni asks for balances and transactions. It never requests payments.
 - **Local.** There is no Momoni server, account or analytics.
+- **Locked if you want.** Set a PIN in Settings and unlock with Touch ID.
 - **Yours to remove.** Disconnecting a bank deletes its session, balances and history from this Mac.
-- **Not encrypted separately.** The local database is private to your macOS user, but it is a plain SQLite file. Use FileVault to protect it.
+- **Not encrypted separately.** The local database is private to your macOS user, but it is a plain SQLite file, and the app lock does not encrypt it. Use FileVault to protect it.
 
 More in the [privacy notice](privacy.md) and [terms of use](terms.md).
 
@@ -121,7 +122,7 @@ The [architecture guide](docs/architecture.md) explains how it fits together and
 
 ## Status
 
-Momoni is a personal project and an early prototype. Investments, Touch ID and PIN lock are planned and not available yet. See the [build plan](BUILD_PLAN.md).
+Momoni is a personal project and an early prototype. Investments are planned and not available yet. See the [build plan](BUILD_PLAN.md).
 
 ## License
 

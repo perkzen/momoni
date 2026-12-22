@@ -5,12 +5,13 @@
 - [Overview](#overview)
 - [Transactions](#transactions)
 - [Spending](#spending)
+- [App lock](#app-lock)
 - [Keyboard](#keyboard)
 - [How the numbers are worked out](#how-the-numbers-are-worked-out)
 
 ## Overview
 
-Click the Momoni logo or press **⌘B** to expand or collapse the sidebar. Overview, Transactions and Spending are at the top, with Settings at the bottom. Settings groups bank integrations and security. Touch ID and PIN locking are planned and currently unavailable. The first successful balance fetch opens Overview. Totals include each selected EUR cash account once. No investment holdings or manual entries are used.
+Click the Momoni logo or press **⌘B** to expand or collapse the sidebar. Overview, Transactions and Spending are at the top, with Settings at the bottom. Settings groups bank integrations and security. [App lock](#app-lock) adds a PIN and Touch ID. The first successful balance fetch opens Overview. Totals include each selected EUR cash account once. No investment holdings or manual entries are used.
 
 Overview charts total cash over the last 30 or 90 days. The chart leaves earlier dates blank when the shared history starts later. Hover over the chart to read a day. Past days are estimates, worked back from the current balances through booked transactions. The chart is hidden when a visible account has no balance or no matching OTP or Revolut activity, or when there are fewer than 14 days of history. Below it are your accounts, this month's spending, expected subscription charges and the latest transactions. Click a category, charge or transaction to open it in Spending or Transactions.
 
@@ -26,7 +27,17 @@ Spending opens on **Flow**, a Sankey chart of booked EUR spending by category an
 
 **Subscriptions** lists services that charge a steady amount on a regular cycle, with the account, next expected date and any price change. Regular bills such as taxes are totaled separately. A known subscription service with a single charge appears under **Charged once so far**. Next dates are estimates from past charges.
 
+## App lock
+
+Turn on **App lock** in Settings and choose a 6-digit PIN. Momoni then locks when it opens, after 5 minutes without use and when you press **⌘L**. On a Mac with Touch ID you can also turn on **Touch ID**. The PIN keeps working.
+
+After five wrong PINs in a row you wait 30 seconds before trying again, and longer after each further mistake. **Forgot PIN?** asks for Touch ID or your Mac password, then turns the lock off so you can choose a new PIN.
+
+The lock hides Momoni from someone using your Mac. It does not encrypt the local database. Bank refreshes continue while Momoni is locked.
+
 ## Keyboard
+
+**⌘B** shows or hides the sidebar, **⌘L** locks Momoni when a PIN is set and **⌘Q** quits.
 
 On Spending and Transactions, Tab moves between filters. Enter or Space opens the focused menu, the arrow keys move through the options, and Home and End jump to the first and last choices. Enter selects and Escape closes the menu. Keyboard selection is immediate. The charts and menus respect the macOS Reduce Motion setting at launch.
 

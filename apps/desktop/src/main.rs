@@ -1,4 +1,5 @@
 mod callback;
+mod touch_id;
 mod trade_login;
 use momoni_services::{BANKS, Effect, Finance};
 mod ui;
@@ -11,6 +12,7 @@ struct Dashboard {
     backdrop: ui::Backdrop,
     root_focus: Option<FocusHandle>,
     finance: Finance,
+    guard: ui::Guard,
     overlay: Option<ui::BankOverlay>,
     startup_error: Option<&'static str>,
     receiver: Option<Task<()>>,
@@ -168,6 +170,7 @@ actions!(
     [
         Quit,
         ToggleSidebar,
+        LockNow,
         DismissOverlay,
         FocusNext,
         FocusPrevious
@@ -181,6 +184,7 @@ fn main() {
             KeyBinding::new("shift-tab", FocusPrevious, None),
             KeyBinding::new("cmd-q", Quit, None),
             KeyBinding::new("cmd-b", ToggleSidebar, None),
+            KeyBinding::new("cmd-l", LockNow, None),
         ]);
         cx.on_action(|_: &Quit, cx| cx.quit());
         cx.on_window_closed(|cx, _| cx.quit()).detach();
@@ -198,11 +202,16 @@ fn main() {
             |window, cx| {
                 let dashboard = cx.new(|cx| {
                     cx.observe_window_activation(window, |this: &mut Dashboard, window, cx| {
-                        if !window.is_window_active() && this.filters.close_menu() {
+                        if window.is_window_active() {
+                            this.offer_touch_id(cx);
+                        } else if this.filters.close_menu() {
                             cx.notify();
                         }
                     })
                     .detach();
+                    cx.observe_keystrokes(|this: &mut Dashboard, _, _, _| this.note_key())
+                        .detach();
+                    let (guard, lock_job) = ui::Guard::saved();
                     let result = std::env::var_os("HOME")
                         .ok_or("Home directory unavailable.")
                         .and_then(|home| {
@@ -215,6 +224,7 @@ fn main() {
                     let restored = finance.connections().iter().any(|link| link.linked());
                     let mut dashboard = Dashboard {
                         finance,
+                        guard,
                         startup_error,
                         reduced: std::process::Command::new("/usr/bin/defaults")
                             .args(["read", "com.apple.universalaccess", "reduceMotion"])
@@ -223,6 +233,7 @@ fn main() {
                         ..Default::default()
                     };
                     dashboard.start_page(restored);
+                    dashboard.start_guard(lock_job, cx);
                     dashboard
                 });
                 dashboard.update(cx, |this, cx| this.check_connections(cx));
@@ -230,6 +241,13 @@ fn main() {
                 cx.on_action(move |_: &DismissOverlay, cx| {
                     let _ = weak.update(cx, |this, cx| {
                         this.escape();
+                        cx.notify();
+                    });
+                });
+                let weak = dashboard.downgrade();
+                cx.on_action(move |_: &LockNow, cx| {
+                    let _ = weak.update(cx, |this, cx| {
+                        this.lock_now();
                         cx.notify();
                     });
                 });

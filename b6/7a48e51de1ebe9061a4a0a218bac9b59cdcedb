@@ -1,0 +1,23 @@
+apps/desktop/src/ui/insights/spending.rs
+  s_db419be0620daf::t_099e6d8d7d52e8 702-717
+apps/desktop/src/ui/merchants.rs
+  s_db419be0620daf::t_94754092de5ea4 197-200,214-215,220-234,324,343
+apps/desktop/src/ui/screens/overview.rs
+  s_db419be0620daf::t_acd7e544745408 485,488-490
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b67a48e51de1ebe9061a4a0a218bac9b59cdcedb",
+  "prompts": {},
+  "sessions": {
+    "s_db419be0620daf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29418-19f7-72a1-b3f4-cc41756ed1d1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

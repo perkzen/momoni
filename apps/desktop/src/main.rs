@@ -2,7 +2,6 @@ mod callback;
 mod form;
 mod gmail_login;
 mod touch_id;
-mod trade_login;
 use momoni_services::{BANKS, Effect, Finance};
 mod ui;
 use gpui::{prelude::*, *};
@@ -24,7 +23,6 @@ struct Dashboard {
     page: ui::Page,
     filters: ui::Filters,
     overview: ui::Overview,
-    direct_login: bool,
     selected_accounts: std::collections::BTreeSet<usize>,
     connecting: Option<(usize, std::time::Instant)>,
     selection: Option<(usize, std::time::Instant)>,
@@ -44,8 +42,7 @@ impl Dashboard {
                     .await;
                 let Ok(jobs) = this.update(cx, |this, cx| {
                     this.check_prices(cx);
-                    let mut jobs: Vec<_> = this.finance.scheduled_activity().into_iter().collect();
-                    jobs.extend(this.finance.scheduled_banks());
+                    let jobs = this.finance.scheduled_banks();
                     if !jobs.is_empty() {
                         cx.notify()
                     }
@@ -111,7 +108,6 @@ impl Dashboard {
     }
 
     fn run_job(&mut self, index: usize, job: momoni_services::Job, cx: &mut Context<Self>) {
-        self.direct_login = job.direct_login();
         self.receiver = None;
         self.selected_accounts.clear();
         self.connecting = Some((index, std::time::Instant::now()));
@@ -141,7 +137,6 @@ impl Dashboard {
         cx.spawn(async move |this, cx| {
             let completion = work.await;
             this.update(cx, |this, cx| {
-                this.direct_login=false;
                 match this.finance.finish(completion) {
                     Effect::OpenBrowser(url) => {
                         match this.listen(index, cx) {

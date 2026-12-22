@@ -28,7 +28,6 @@ pub(crate) struct Overview {
     part: Option<usize>,
     bounds: Rc<Cell<Bounds<Pixels>>>,
     report: Option<Rc<Report>>,
-    trades: usize,
 }
 
 impl Overview {
@@ -213,7 +212,7 @@ impl Dashboard {
                 .children(self.upcoming(&data, t, cx))
                 .child(self.recent(&data, stale, t, cx));
         }
-        page.child(self.trade_activity(t, cx))
+        page
     }
 
     fn nothing_to_show(&self, empty: bool, t: Theme, cx: &mut Context<Self>) -> Div {
@@ -572,76 +571,6 @@ impl Dashboard {
                         }))
                 })),
         )
-    }
-
-    /// Trade Republic events have their own rules and appear only here.
-    fn trade_activity(&self, t: Theme, cx: &mut Context<Self>) -> Div {
-        let limit = RECENT + self.overview.trades;
-        let mut out = div();
-        for account in self
-            .finance
-            .connections()
-            .iter()
-            .zip(BANKS)
-            .filter(|(_, b)| b.id == "trade-republic")
-            .flat_map(|(l, _)| &l.accounts)
-            // Statements bring the same payments into the lists above.
-            .filter(|a| !a.hidden && !a.activity.is_empty() && a.statements.is_empty())
-        {
-            let spent = account.activity.iter().map(|a| a.spending()).sum::<i128>();
-            out = out
-                .child(
-                    row()
-                        .mt_8()
-                        .px_1()
-                        .mb_3()
-                        .justify_between()
-                        .child(title("Trade Republic activity"))
-                        .child(
-                            t.caption(format!("Net card spend  {}", money(spent)))
-                                .text_size(px(13.)),
-                        ),
-                )
-                .child(
-                    card(t)
-                        .p(px(6.))
-                        .children(account.activity.iter().take(limit).map(|item| {
-                            let date = DateTime::from_timestamp(item.timestamp, 0)
-                                .map(|d| d.with_timezone(&Local).format("%-d %b %Y").to_string())
-                                .unwrap_or_default();
-                            row()
-                                .h(px(58.))
-                                .px(px(10.))
-                                .gap_3()
-                                .child(self.icons.marks.tile(&item.title, "Other", t))
-                                .child(labels(t, item.title.clone(), item.kind.clone()))
-                                .child(amounts(
-                                    t,
-                                    signed(item.cents),
-                                    if item.settled {
-                                        date
-                                    } else {
-                                        format!("{date}  ·  Unconfirmed")
-                                    },
-                                ))
-                        })),
-                )
-                .when(account.activity.len() > limit, |d| {
-                    d.child(
-                        div().flex().child(
-                            t.button(false)
-                                .id("more-trades")
-                                .mt_4()
-                                .child("Show more")
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.overview.trades += 30;
-                                    cx.notify()
-                                })),
-                        ),
-                    )
-                });
-        }
-        out
     }
 }
 

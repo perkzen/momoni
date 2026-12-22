@@ -78,15 +78,6 @@ pub struct Activity {
     pub settled: bool,
 }
 
-impl Activity {
-    pub fn spending(&self) -> i128 {
-        match (self.kind.as_str(), self.settled) {
-            ("Purchase" | "Refund", true) => -i128::from(self.cents),
-            _ => 0,
-        }
-    }
-}
-
 pub mod insights;
 pub mod investments;
 pub mod merchant;

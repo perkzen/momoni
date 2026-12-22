@@ -6,9 +6,7 @@ mod session;
 use chrono::{Days, NaiveDate};
 use momoni_core::Balance;
 use momoni_integrations::{Authorization, Choice, Integration};
-pub use momoni_integrations::{
-    BANKS, eodhd::SETUP_URL as PRICES_URL, trade_republic::Login as TradeLogin,
-};
+pub use momoni_integrations::{BANKS, eodhd::SETUP_URL as PRICES_URL};
 use momoni_storage::{ReadError, Store};
 use std::{
     collections::{HashMap, HashSet},
@@ -101,12 +99,6 @@ impl Connection {
         self.message == Some(momoni_integrations::LIMITED)
     }
 
-    /// Being offline passes by itself. Other errors need the owner.
-    fn failed(&self) -> bool {
-        self.status() == ConnectionStatus::Error
-            && self.message != Some(momoni_integrations::OFFLINE)
-    }
-
     /// Momoni may ask the bank again on its own.
     fn due(&self) -> bool {
         self.checked_at
@@ -116,11 +108,6 @@ impl Connection {
     /// When Momoni asks the bank again on its own.
     pub fn next_check(&self) -> Option<i64> {
         Some(self.checked_at? + EVERY)
-    }
-
-    /// Trade Republic's own connection. It has its own timer.
-    fn direct(&self) -> bool {
-        !self.transactions_enabled && self.handles.iter().any(|h| h.account.activity().is_some())
     }
 
     pub fn choices(&self) -> &[Choice] {
@@ -152,7 +139,6 @@ pub enum Effect {
 }
 
 enum Request {
-    Direct(TradeLogin),
     Start(&'static Integration),
     Exchange(Box<dyn Authorization>, String, Vec<String>),
     Restore(&'static Integration, Vec<String>),
@@ -201,9 +187,6 @@ fn align_accounts(mut shared: Vec<Choice>, labels: &[String]) -> Result<Vec<Choi
 }
 
 impl Job {
-    pub fn direct_login(&self) -> bool {
-        matches!(self.request, Request::Direct(_))
-    }
     pub fn needs_key(&self) -> bool {
         matches!(self.request, Request::Start(_))
     }
@@ -219,7 +202,6 @@ impl Job {
         let present = self.present;
         let renewal = matches!(&self.request, Request::Exchange(_,_,labels) if !labels.is_empty());
         let mut accounts = match self.request {
-            Request::Direct(login) => vec![login.authorize()?],
             Request::Start(bank) => {
                 let Some(path) = key else {
                     return Ok(Step::Cancel);
@@ -391,19 +373,6 @@ impl Finance {
         jobs
     }
 
-    /// Only opted-in activity accounts refresh periodically. A failed check
-    /// pauses the timer until a successful manual check.
-    pub fn scheduled_activity(&mut self) -> Option<Job> {
-        let index = self.links.iter().position(|link| {
-            !link.busy
-                && !link.pending()
-                && !link.transactions_enabled
-                && link.status() == ConnectionStatus::Connected
-                && link.handles.iter().any(|h| h.account.activity().is_some())
-        })?;
-        self.automatic(index)
-    }
-
     fn automatic(&mut self, index: usize) -> Option<Job> {
         let job = self.prepare(index, None)?;
         Some(Job {
@@ -419,8 +388,6 @@ impl Finance {
                 let link = &self.links[index];
                 if !link.linked()
                     || !link.due()
-                    || link.direct()
-                    || (!link.transactions_enabled && link.failed())
                     || link.pending()
                     || link.busy
                     || link.status() == ConnectionStatus::Reconnect
@@ -548,8 +515,8 @@ impl Finance {
         Some(momoni_core::insights::Route { from, to })
     }
 
-    /// The full record of an account. Recent events from the unofficial Trade
-    /// Republic sync are not one, so only its statements count.
+    /// Where the payments of an account come from: the bank, or the statements
+    /// that Trade Republic emails.
     pub fn payments<'a>(
         &self,
         bank: usize,
@@ -756,33 +723,6 @@ impl Finance {
         self.prepare(index, None)
     }
 
-    pub fn trade_login(&mut self, index: usize, login: Result<TradeLogin>) -> Option<Job> {
-        let link = self.links.get_mut(index)?;
-        if self.banks[index].id != "trade-republic"
-            || link.busy
-            || link.linked()
-            || link.pending()
-            || !link.choices.is_empty()
-        {
-            return None;
-        }
-        match login {
-            Err(e) => {
-                link.message = Some(e);
-                None
-            }
-            Ok(login) => {
-                link.busy = true;
-                link.message = None;
-                Some(Job {
-                    index,
-                    request: Request::Direct(login),
-                    present: true,
-                })
-            }
-        }
-    }
-
     pub fn upgrade_transactions(&mut self, index: usize) -> Option<Job> {
         let link = self.links.get_mut(index)?;
         let bank = &self.banks[index];
@@ -858,7 +798,6 @@ impl Finance {
             }
             Ok(Step::Read(handles, results) | Step::Renewed(handles, results)) => {
                 let enabled = handles.iter().all(|h| h.account.transaction_access());
-                let direct = !enabled && handles.iter().any(|h| h.account.activity().is_some());
                 if renewal
                     && handles.iter().zip(&link.accounts).any(|(h, a)| {
                         a.identity
@@ -873,18 +812,6 @@ impl Finance {
                     if let Err(e) = session::save(self.banks[index].id, &handles) {
                         link.message = Some(e);
                         return Effect::None;
-                    }
-                }
-                if direct {
-                    if let Some(error) = results.iter().find_map(|r| r.as_ref().err()) {
-                        link.message = Some(*error);
-                        return Effect::None;
-                    }
-                    if self.persistent && !link.accounts.is_empty() {
-                        if let Err(e) = session::save(self.banks[index].id, &handles) {
-                            link.message = Some(e);
-                            return Effect::None;
-                        }
                     }
                 }
                 if link.accounts.is_empty() {
@@ -914,7 +841,7 @@ impl Finance {
                 link.transactions_enabled = enabled;
                 link.handles = handles;
                 let effect = self.update_balances(index, results);
-                self.remember_check(index, direct);
+                self.remember_check(index);
                 return effect;
             }
             Ok(Step::Cancel) => (),
@@ -928,12 +855,8 @@ impl Finance {
 
     /// An answer or a limit counts across restarts. Another failure only waits
     /// until the next launch, and an unreachable service did not count at all.
-    fn remember_check(&mut self, index: usize, direct: bool) {
+    fn remember_check(&mut self, index: usize) {
         let link = &mut self.links[index];
-        if direct {
-            link.checked_at = None;
-            return;
-        }
         if link.message == Some(momoni_integrations::OFFLINE) {
             return;
         }
@@ -1202,46 +1125,6 @@ mod tests {
     }
 
     #[test]
-    fn scheduled_activity_preserves_snapshot_and_pauses_on_error() {
-        struct Source(Vec<momoni_core::Activity>);
-        impl CashAccount for Source {
-            fn activity(&self) -> Option<&[momoni_core::Activity]> {
-                Some(&self.0)
-            }
-            fn read(&mut self, _: bool) -> Result<Balance> {
-                Err("Offline")
-            }
-        }
-        let mut finance = Finance::default();
-        assert!(finance.scheduled_activity().is_none());
-        let index = BANKS.iter().position(|b| b.id == "trade-republic").unwrap();
-        let activity = momoni_core::Activity {
-            id: "1".into(),
-            timestamp: 1,
-            title: "Coffee".into(),
-            kind: "Purchase".into(),
-            cents: -120,
-            settled: true,
-            ..Default::default()
-        };
-        let choice = Choice {
-            label: "Personal".into(),
-            account: Box::new(Source(vec![activity.clone()])),
-        };
-        finance.finish(Completion {
-            index,
-            result: Ok(Step::Read(vec![choice], vec![balance(50)])),
-        });
-        let job = finance.scheduled_activity().unwrap();
-        assert!(finance.scheduled_activity().is_none());
-        finance.finish(job.run(None));
-        assert_eq!(finance.total_cents(), Some(50));
-        assert_eq!(finance.links[index].accounts[0].activity, vec![activity]);
-        assert_eq!(finance.links[index].status(), ConnectionStatus::Error);
-        assert!(finance.scheduled_activity().is_none());
-    }
-
-    #[test]
     fn cancelled_picker_can_retry_but_parallel_requests_are_blocked() {
         let mut session = Finance::default();
         let job = session.prepare(0, None).unwrap();
@@ -1299,14 +1182,14 @@ mod tests {
 
         f.links[bank].transactions_enabled = true;
         f.update_balances(bank, vec![balance(300)]);
-        f.remember_check(bank, false);
+        f.remember_check(bank);
         reopen(&mut f);
         assert_eq!(f.links[bank].status(), ConnectionStatus::Connected);
         assert!(f.links[bank].transactions_enabled);
         assert!(jobs(&mut f).is_empty() && f.scheduled_banks().is_empty());
 
         f.update_balances(bank, vec![Err(momoni_integrations::LIMITED)]);
-        f.remember_check(bank, false);
+        f.remember_check(bank);
         reopen(&mut f);
         assert_eq!(f.links[bank].status(), ConnectionStatus::Limited);
         assert!(f.links[bank].accounts[0].cached, "shown as last known");
@@ -1325,7 +1208,7 @@ mod tests {
         // Being offline is not an answer, so it does not count.
         f.links[bank].message = None;
         f.update_balances(bank, vec![Err(momoni_integrations::OFFLINE)]);
-        f.remember_check(bank, false);
+        f.remember_check(bank);
         assert_eq!(f.scheduled_banks().len(), 1);
         f.links[bank].busy = false;
         f.clear(bank);
@@ -1479,7 +1362,6 @@ mod tests {
                 result: Ok(Step::Read(vec![choice], vec![balance(50)])),
             });
         }
-        assert!(session.scheduled_activity().is_none());
         assert!(session.scheduled_banks().is_empty(), "checked a moment ago");
         for link in &mut session.links[..2] {
             link.checked_at = Some(now() - EVERY);

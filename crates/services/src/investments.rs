@@ -529,7 +529,7 @@ mod tests {
         let mut f = Finance::default();
         let bank = BANKS.iter().position(|b| b.id == "trade-republic").unwrap();
         f.links[bank].accounts.push(AccountSnapshot {
-            // The unofficial sync may list the same payment. Only one counts.
+            // The bank may list the same payment. Only one counts.
             activity: vec![payment("2026-03-01", -5_000, INR_ACCOUNT)],
             statements: vec![payment("2026-03-01", -5_000, INR_ACCOUNT)],
             ..Default::default()

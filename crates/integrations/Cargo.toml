@@ -11,10 +11,7 @@ reqwest = {version = "0.12", default-features = false, features = ["blocking", "
 serde = {version = "1", features=["derive"]}
 serde_json = "1"
 uuid = {version = "1", features = ["v4","serde"]}
-tungstenite = { version = "0.28", features = ["native-tls"] }
-base64 = "0.22"
 zeroize = "1"
-cookie_store = "0.22"
 sha2 = "0.10"
 mail-parser = "1"
 native-tls = "0.2"

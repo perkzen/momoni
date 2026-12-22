@@ -2,7 +2,6 @@ mod enable_banking;
 pub mod eodhd;
 pub mod gmail;
 pub mod statement;
-pub mod trade_republic;
 use momoni_core::Balance;
 use std::path::Path;
 
@@ -63,11 +62,6 @@ const ENABLE_BANKING: Provider = Provider {
     restore: enable_banking::restore,
 };
 
-const TRADE_REPUBLIC: Provider = Provider {
-    restore: trade_republic::restore,
-    ..ENABLE_BANKING
-};
-
 pub struct Integration {
     pub provider: &'static Provider,
     pub id: &'static str,
@@ -92,7 +86,7 @@ pub const BANKS: &[Integration] = &[
         icon: include_bytes!("../../../assets/otp.svg"),
     },
     Integration {
-        provider: &TRADE_REPUBLIC,
+        provider: &ENABLE_BANKING,
         id: "trade-republic",
         name: "Trade Republic",
         country: "SI",

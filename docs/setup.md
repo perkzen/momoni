@@ -7,7 +7,6 @@
 - [Connect Revolut, OTP banka or Trade Republic](#connect-revolut-otp-banka-or-trade-republic)
 - [Transaction sync for OTP and Revolut](#transaction-sync-for-otp-and-revolut)
 - [Trade Republic statements from Gmail](#trade-republic-statements-from-gmail)
-- [Experimental Trade Republic sync](#experimental-trade-republic-sync)
 
 ## Build and run
 
@@ -58,11 +57,3 @@ Momoni checks the label on startup, every 30 minutes while open and when you cho
 A statement is imported only when every payment and all totals add up. Overlapping statements do not count a payment twice. Buying and selling investments counts as a transfer, not as spending. Trade confirmations are not imported. The reader knows the English, German, Italian and Spanish layouts and was built from public samples, so a new layout is refused, not guessed. It has not been tried with a real emailed statement yet.
 
 **Disconnect** removes the passwords from Keychain and keeps the imported payments. Disconnecting Trade Republic removes the payments.
-
-## Experimental Trade Republic sync
-
-Settings → Integrations → Trade Republic → Unofficial sync is a separate opt-in path. Section 2.3 of the [Slovenian agreement](https://assets.traderepublic.com/assets/files/CA_SI-en.pdf) prohibits unofficial access and allows account termination. The connector only requests data, but the web session may have trading privileges. The protocol is undocumented and live compatibility is unverified. [pytr](https://github.com/pytr-org/pytr) was the protocol reference.
-
-The native macOS prompts send the phone number and PIN to Trade Republic for mobile push approval. Authenticator-code accounts are unsupported. Momoni saves the session in Keychain. It fetches EUR cash and up to five recent timeline pages on connection, startup, manual refresh and every 30 minutes while open. A failed refresh pauses periodic sync until a successful check. Disconnect removes the local session and history. Revoke the session with Trade Republic separately.
-
-Overview shows recognized EUR purchases, refunds, interest and Saveback events with their timeline titles. Net card spend covers only settled purchases less refunds in this snapshot. Unrecognized events, missing amounts, non-EUR entries and older activity may be absent. Activity is replaced on each successful snapshot and stored in the same unencrypted local database as balances.

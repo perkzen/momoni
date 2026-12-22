@@ -1,3 +1,4 @@
+pub mod binance;
 mod enable_banking;
 pub mod eodhd;
 pub mod trade_republic;

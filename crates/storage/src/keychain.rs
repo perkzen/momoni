@@ -8,6 +8,8 @@ const LOCK_SERVICE: &str = "com.domen.momoni.lock.v1";
 const LOCK_ACCOUNT: &str = "app";
 const PRICES_SERVICE: &str = "com.domen.momoni.prices.v1";
 const PRICES_ACCOUNT: &str = "eodhd";
+const BINANCE_SERVICE: &str = "com.domen.momoni.binance.v1";
+const BINANCE_ACCOUNT: &str = "binance";
 const ITEM_NOT_FOUND: i32 = -25300;
 
 pub fn save(bank: &str, data: &[u8]) -> Result<(), &'static str> {
@@ -81,6 +83,26 @@ pub fn remove_price_key() -> Result<(), &'static str> {
         Ok(()) => Ok(()),
         Err(e) if e.code() == ITEM_NOT_FOUND => Ok(()),
         Err(_) => Err("Could not remove the price key from Keychain."),
+    }
+}
+
+/// The read-only key for Binance and its secret, in one item.
+pub fn load_binance() -> Result<Vec<u8>, &'static str> {
+    get_generic_password(BINANCE_SERVICE, BINANCE_ACCOUNT).map_err(
+        |_| "Could not read the Binance key from Keychain. Allow access or change the key.",
+    )
+}
+
+pub fn save_binance(data: &[u8]) -> Result<(), &'static str> {
+    set_generic_password(BINANCE_SERVICE, BINANCE_ACCOUNT, data)
+        .map_err(|_| "Could not save the Binance key to Keychain.")
+}
+
+pub fn remove_binance() -> Result<(), &'static str> {
+    match delete_generic_password(BINANCE_SERVICE, BINANCE_ACCOUNT) {
+        Ok(()) => Ok(()),
+        Err(e) if e.code() == ITEM_NOT_FOUND => Ok(()),
+        Err(_) => Err("Could not remove the Binance key from Keychain."),
     }
 }
 

@@ -1,17 +1,9 @@
 //! Trades, cash and prices of the OTP INR, which belong to no bank, and shares
 //! from an export, which do.
-use super::Store;
+use super::{Store, read};
 use momoni_core::investments::{Cash, CashKind, Instrument, ShareTrade, Trade};
-use rusqlite::{Connection, Result, Row, params, types::Type};
+use rusqlite::{Connection, Result, params};
 use std::collections::BTreeMap;
-
-/// A damaged row is an error. Leaving it out would quietly change the totals.
-fn read<T>(row: &Row<'_>, column: usize, parse: impl Fn(&str) -> Option<T>) -> Result<T> {
-    let text: String = row.get(column)?;
-    parse(&text).ok_or_else(|| {
-        rusqlite::Error::FromSqlConversionFailure(column, Type::Text, "unknown value".into())
-    })
-}
 
 /// Adds to earlier exports. The newest one is right about a trade. A replaced
 /// row gets a new rowid, so trades of one day keep the order of the export.
@@ -273,7 +265,7 @@ fn investments_survive_a_bank_disconnect_and_removed_deposits_stay_removed() -> 
 
 #[test]
 fn files_from_before_investments_upgrade_and_keep_their_data() -> Result<()> {
-    for from in [8, 9, 12, 13, 14] {
+    for from in [8, 9, 12, 13, 14, 15] {
         let dir =
             std::env::temp_dir().join(format!("momoni-upgrade-{from}-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -311,6 +303,7 @@ fn files_from_before_investments_upgrade_and_keep_their_data() -> Result<()> {
             assert!(store.shares("trade-republic")?.is_empty());
             assert!(store.trades()?.is_empty() && store.investment_cash()?.is_empty());
             assert!(store.instruments()?.is_empty());
+            assert_eq!(store.binance()?, None);
         }
         std::fs::remove_dir_all(dir).unwrap();
     }

@@ -3202,6 +3202,7 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "csv",
+ "hmac 0.12.1",
  "jsonwebtoken",
  "momoni-core",
  "reqwest",

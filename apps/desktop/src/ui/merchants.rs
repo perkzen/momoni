@@ -193,6 +193,14 @@ impl Marks {
             &"Fingerprint",
             &"Pin",
             &"Copy",
+            &"Data",
+            &"Bought",
+            &"Sold",
+            &"Deposit",
+            &"Withdrawal",
+            &"Dividend",
+            &"Fee",
+            &"Correction",
         ]) {
             let path = match name {
                 "Groceries" => "M3 9h18l-2 11H5z M7 9l3-6 M17 9l-3-6 M9 13v3 M15 13v3",
@@ -231,6 +239,18 @@ impl Marks {
                 "Copy" => {
                     "M11 9h8q2 0 2 2v8q0 2-2 2h-8q-2 0-2-2v-8q0-2 2-2 M5 15q-2 0-2-2V5q0-2 2-2h8q2 0 2 2"
                 }
+                "Data" => {
+                    "M20 6c0 1.7-3.6 3-8 3S4 7.7 4 6s3.6-3 8-3 8 1.3 8 3 M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6 M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"
+                }
+                "Bought" => "M12 5v14 M5 12h14",
+                "Sold" => "M5 12h14",
+                "Deposit" => "M12 4v12 M6 10l6 6 6-6 M4 20h16",
+                "Withdrawal" => "M12 16V4 M6 10l6-6 6 6 M4 20h16",
+                "Dividend" => {
+                    "M6 18L18 6 M8.5 7a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0 M18.5 17a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0"
+                }
+                "Fee" => "M5 3h14v18l-3.5-2-3.5 2-3.5-2L5 21z M9 10h6",
+                "Correction" => "M4 20l1-5L16 4l4 4L9 19z M13 7l4 4",
                 "Back" => "M15 6l-6 6 6 6",
                 "Transfer" => "M3 8h17l-5-5 M21 16H4l5 5",
                 "Income" => "M19 5L5 19 M5 8v11h11",
@@ -255,7 +275,7 @@ impl Marks {
             );
             self.symbols.insert(name, render(svg.as_bytes(), 22.));
             let color = match name {
-                "Lock" | "Fingerprint" | "Pin" => "#fff",
+                "Lock" | "Fingerprint" | "Pin" | "Daily" | "Data" => "#fff",
                 "Check" => "#34a870",
                 _ => continue,
             };
@@ -299,6 +319,8 @@ impl Marks {
         let (top, bottom) = match name {
             "Lock" => (0x7c93f8, 0x4f67dd),
             "Fingerprint" => (0xf58097, 0xdb4c68),
+            "Daily" => (0x4fc3e8, 0x1f8fc0),
+            "Data" => (0x8f95a5, 0x5d6374),
             _ => (0x4cc79d, 0x23966f),
         };
         tile_shape()
@@ -353,6 +375,13 @@ impl Marks {
             .clone())
         .size(px(edge))
         .flex_shrink_0()
+    }
+
+    /// A quiet tile for something without a logo, among rows that have one.
+    pub(super) fn badge(&self, name: &str, t: Theme, size: f32) -> Div {
+        blank(size)
+            .bg(rgb(t.ink).alpha(if t.light() { 0.05 } else { 0.075 }))
+            .child(self.symbol(name, size * 0.46))
     }
 
     // Keep the transaction logo column aligned even for an unboxed symbol.

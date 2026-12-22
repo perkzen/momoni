@@ -31,7 +31,7 @@ Spending opens on **Flow**, a Sankey chart of booked EUR spending by category an
 
 ## Investments
 
-Investments shows two things apart: the shares in your Trade Republic export, and one OTP individual investment account (INR).
+Investments shows two things apart: the shares in your Trade Republic export, and one OTP individual investment account (INR). The card at the top adds them together. Its ring has one arc for each holding: point at an arc or a row to see its amount and share.
 
 ### Trade Republic shares
 

@@ -33,7 +33,7 @@ mod merchants;
 pub(crate) use management::BankOverlay;
 mod motion;
 mod screens;
-pub(crate) use screens::overview::Overview;
+pub(crate) use screens::{investments::Allocation, overview::Overview};
 mod sidebar;
 mod theme;
 
@@ -89,6 +89,7 @@ impl Render for Dashboard {
             || self.highlight.running()
             || self.filters.animating()
             || self.overview.animating()
+            || self.allocation.animating()
             || self.hover.iter().any(Motion::running)
         {
             window.request_animation_frame();
@@ -209,6 +210,7 @@ impl Dashboard {
         self.overlay = None;
         self.investing = None;
         self.overview.clear_hover();
+        self.allocation.clear_hover();
         self.selection = None;
         self.returning = None;
         if self.page == page {
@@ -220,6 +222,9 @@ impl Dashboard {
         }
         // The highlight only slides between adjacent rows in the top group.
         let slide = !self.reduced && self.page != Page::Settings && page != Page::Settings;
+        if page == Page::Investments && !self.reduced {
+            self.allocation.open();
+        }
         self.page = page;
         self.transition = (!self.reduced).then(Instant::now);
         self.highlight

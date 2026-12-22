@@ -23,6 +23,7 @@ struct Dashboard {
     page: ui::Page,
     filters: ui::Filters,
     overview: ui::Overview,
+    allocation: ui::Allocation,
     selected_accounts: std::collections::BTreeSet<usize>,
     connecting: Option<(usize, std::time::Instant)>,
     selection: Option<(usize, std::time::Instant)>,

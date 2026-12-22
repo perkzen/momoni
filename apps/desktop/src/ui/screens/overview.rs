@@ -15,12 +15,13 @@ use std::{cell::Cell, rc::Rc};
 const RECENT: usize = 6;
 const TOP: usize = 3;
 const SHORT: usize = 30;
+const LONG: usize = 90;
 /// A line needs a couple of weeks before it says anything.
 const MINIMUM: usize = 14;
 
 #[derive(Default)]
 pub(crate) struct Overview {
-    /// Zero for 30 days, one for the whole history.
+    /// Zero for 30 days, one for 90 days.
     range: Motion,
     hover: Option<usize>,
     /// The part of this month's spending under the pointer, in bar order.
@@ -131,7 +132,7 @@ impl Dashboard {
         {
             return report.clone();
         }
-        let start = today - Days::new(89);
+        let start = today - Days::new((LONG - 1) as u64);
         let mut rows = self.finance.entries();
         rows.retain(|e| e.date >= start && e.date <= today);
         let recent = rows
@@ -196,12 +197,11 @@ impl Dashboard {
             }
         }
         let data = self.overview_report();
-        let all = data.history.len();
         let long = self.overview.range.to == 1.;
-        let page = div().child(header.when(all > SHORT, |r| {
+        let page = div().child(header.when(!data.history.is_empty(), |r| {
             let width = 74.;
             r.child(segments(t, width, self.overview.range.value()).children(
-                [SHORT, all].into_iter().enumerate().map(|(i, days)| {
+                [SHORT, LONG].into_iter().enumerate().map(|(i, days)| {
                     let active = long == (i == 1);
                     let label = SharedString::from(format!("{days} days"));
                     segment(t, ("range", i), label.clone(), width, active)
@@ -265,8 +265,8 @@ impl Dashboard {
     fn balance(&self, data: &Report, t: Theme, cx: &mut Context<Self>) -> Div {
         let state = &self.overview;
         let all = data.history.len();
-        let long = state.range.to == 1. || all <= SHORT;
-        let days = &data.history[if long { 0 } else { all - SHORT }..];
+        let span = if state.range.to == 1. { LONG } else { SHORT };
+        let days = &data.history[all.saturating_sub(span)..];
         let hovered = state.hover.and_then(|i| days.get(i));
         let total = hovered
             .map(|(_, cents)| *cents)
@@ -312,7 +312,7 @@ impl Dashboard {
                 div()
                     .mt_6()
                     .opacity(1. - fade * 0.6)
-                    .child(chart::chart(state, days, t, cx)),
+                    .child(chart::chart(state, days, span, t, cx)),
             )
             .child(
                 t.caption(

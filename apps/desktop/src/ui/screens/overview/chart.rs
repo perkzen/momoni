@@ -8,7 +8,7 @@ use crate::{
         theme::Theme,
     },
 };
-use chrono::NaiveDate;
+use chrono::{Days, NaiveDate};
 use gpui::{prelude::*, *};
 
 const HEIGHT: f32 = 176.;
@@ -28,27 +28,31 @@ fn scale(days: &[(NaiveDate, i64)]) -> (i128, i128, i128) {
     (floor, step, count)
 }
 
-fn nearest(x: f32, width: f32, count: usize) -> usize {
-    let last = count.saturating_sub(1);
-    ((x / width.max(1.)).clamp(0., 1.) * last as f32).round() as usize
+// Balances are contiguous through today, but the window can start earlier.
+fn nearest(x: f32, width: f32, span: usize, missing: usize) -> Option<usize> {
+    let day = (x / width.max(1.)).clamp(0., 1.) * span.saturating_sub(1) as f32;
+    (day.round() as usize).checked_sub(missing)
 }
 
 pub(super) fn chart(
     state: &Overview,
     days: &[(NaiveDate, i64)],
+    span: usize,
     t: Theme,
     cx: &mut Context<Dashboard>,
 ) -> Div {
     let (floor, step, count) = scale(days);
     let color = rgb(t.accent());
     let strength = if t.light() { 0.28 } else { 0.34 };
-    let last = days.len() - 1;
+    let missing = span - days.len();
+    let today = days.last().unwrap().0;
+    let position = |day: usize| day as f32 / (span - 1) as f32;
     let spots = days
         .iter()
         .enumerate()
         .map(|(i, (_, cents))| {
             let up = (i128::from(*cents) - floor) as f32 / (step * count) as f32;
-            (i as f32 / last as f32, HEIGHT * (1. - up))
+            (position(missing + i), HEIGHT * (1. - up))
         })
         .collect::<Vec<_>>();
     let mut plot = div()
@@ -80,23 +84,23 @@ pub(super) fn chart(
                 .left_0(),
         );
     }
-    let dates = DATES.min(days.len());
-    for n in 0..dates {
-        let index = n * last / (dates - 1);
+    for n in 0..DATES {
+        let index = n * (span - 1) / (DATES - 1);
+        let date = today - Days::new((span - 1 - index) as u64);
         let label = t
-            .caption(days[index].0.format("%-d %b").to_string())
+            .caption(date.format("%-d %b").to_string())
             .text_size(px(12.))
             .w(px(60.));
         let label = match n {
             0 => label,
-            n if n == dates - 1 => label.ml(px(-60.)).text_right(),
+            n if n == DATES - 1 => label.ml(px(-60.)).text_right(),
             _ => label.ml(px(-30.)).text_center(),
         };
         plot = plot.child(
             div()
                 .absolute()
                 .top(px(HEIGHT + 12.))
-                .left(relative(spots[index].0))
+                .left(relative(position(index)))
                 .child(label),
         );
     }
@@ -111,7 +115,7 @@ pub(super) fn chart(
                 };
                 let mut wash = PathBuilder::fill();
                 let mut path = PathBuilder::stroke(px(2.));
-                wash.move_to(at((0., HEIGHT)));
+                wash.move_to(at((line[0].0, HEIGHT)));
                 for (i, &spot) in line.iter().enumerate() {
                     wash.line_to(at(spot));
                     if i == 0 {
@@ -144,8 +148,8 @@ pub(super) fn chart(
         .w_full()
         .h(px(HEIGHT)),
     );
-    let hover = state.hover.filter(|i| *i <= last);
-    let (x, y) = spots[hover.unwrap_or(last)];
+    let hover = state.hover.and_then(|i| spots.get(i));
+    let &(x, y) = hover.unwrap_or_else(|| spots.last().unwrap());
     if hover.is_some() {
         plot = plot.child(
             div()
@@ -170,12 +174,11 @@ pub(super) fn chart(
             .border_color(rgb(t.rail)),
     );
     let bounds = state.bounds.clone();
-    let count = days.len();
     let plot = plot
         .on_mouse_move(cx.listener(move |this, ev: &MouseMoveEvent, _, cx| {
             let area = bounds.get();
             let x = f32::from(ev.position.x - area.left());
-            this.hover_day(Some(nearest(x, f32::from(area.size.width), count)), cx);
+            this.hover_day(nearest(x, f32::from(area.size.width), span, missing), cx);
         }))
         .on_hover(cx.listener(|this, over: &bool, _, cx| {
             if !over {
@@ -221,10 +224,18 @@ mod tests {
     }
 
     #[test]
+    fn partial_history_is_right_aligned_in_the_full_window() {
+        assert_eq!(nearest(0., 890., 90, 6), None);
+        assert_eq!(nearest(50., 890., 90, 6), None);
+        assert_eq!(nearest(60., 890., 90, 6), Some(0));
+        assert_eq!(nearest(890., 890., 90, 6), Some(83));
+    }
+
+    #[test]
     fn pointer_snaps_to_the_closest_day() {
-        assert_eq!(nearest(-4., 290., 30), 0);
-        assert_eq!(nearest(14., 290., 30), 1);
-        assert_eq!(nearest(400., 290., 30), 29);
-        assert_eq!(nearest(5., 0., 1), 0);
+        assert_eq!(nearest(-4., 290., 30, 0), Some(0));
+        assert_eq!(nearest(14., 290., 30, 0), Some(1));
+        assert_eq!(nearest(400., 290., 30, 0), Some(29));
+        assert_eq!(nearest(5., 0., 1, 0), Some(0));
     }
 }

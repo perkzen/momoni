@@ -124,13 +124,20 @@ pub(super) fn card(t: Theme) -> Div {
         .shadow_sm()
 }
 
-pub(super) fn section(name: &'static str) -> Div {
-    div()
-        .px_3()
-        .mb_2()
-        .text_size(px(17.))
-        .font_weight(FontWeight::SEMIBOLD)
-        .child(name)
+/// A titled group in Settings. Rows inside the card bring their own padding.
+pub(super) fn section(name: &'static str, t: Theme) -> Div {
+    div().child(
+        div()
+            .px(px(18.))
+            .mb(px(10.))
+            .text_size(px(14.))
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(rgb(t.muted))
+            .child(name),
+    )
+}
+pub(super) fn section_card(t: Theme) -> Div {
+    feature_card(t).p(px(6.))
 }
 
 /// The line between two settings, aligned with their names.
@@ -142,26 +149,21 @@ pub(super) fn rule(t: Theme) -> Div {
         .bg(rgb(t.ink).alpha(0.075))
 }
 
+pub(super) const SETTING_HEIGHT: f32 = 68.;
+
 /// One line in Settings. Add the control as a child.
 pub(super) fn setting(
-    icon: impl IntoElement,
+    tile: impl IntoElement,
     name: &'static str,
     detail: &'static str,
     t: Theme,
 ) -> Div {
     row()
-        .min_h(px(76.))
-        .p_3()
+        .min_h(px(SETTING_HEIGHT))
+        .px_3()
+        .py_2()
         .gap_4()
-        .child(
-            row()
-                .size(px(42.))
-                .flex_shrink_0()
-                .justify_center()
-                .rounded(px(12.))
-                .bg(rgb(t.ink).alpha(0.07))
-                .child(icon),
-        )
+        .child(tile)
         .child(
             div()
                 .flex_1()
@@ -169,6 +171,48 @@ pub(super) fn setting(
                 .child(div().font_weight(FontWeight::SEMIBOLD).child(name))
                 .child(t.caption(detail).mt_1().text_size(px(13.))),
         )
+}
+
+/// Settings that slide open under their switch. They take no clicks until open.
+pub(super) fn reveal(t: Theme, position: f32, rows: Vec<Div>) -> Div {
+    let height = rows.len() as f32 * (SETTING_HEIGHT + 1.);
+    div()
+        .relative()
+        .h(px(height * position))
+        .overflow_hidden()
+        .opacity(position)
+        .children(
+            rows.into_iter()
+                .map(|r| div().child(rule(t)).child(r.h(px(SETTING_HEIGHT)))),
+        )
+        .when(position < 1., |d| {
+            d.child(div().absolute().inset_0().occlude())
+        })
+}
+
+/// The quiet button at the end of a setting.
+pub(super) fn pill(t: Theme, id: &'static str, label: &'static str) -> Stateful<Div> {
+    row()
+        .id(id)
+        .role(Role::Button)
+        .aria_label(label)
+        .focusable()
+        .tab_stop(true)
+        .flex_shrink_0()
+        .justify_center()
+        .gap(px(6.))
+        .h(px(34.))
+        .px_4()
+        .rounded_full()
+        .border_1()
+        .border_color(rgba(0))
+        .bg(rgb(t.ink).alpha(0.085))
+        .text_size(px(13.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .cursor_pointer()
+        .hover(|r| r.bg(rgb(t.ink).alpha(0.13)))
+        .focus_visible(|r| r.border_color(rgb(t.ink)))
+        .active(|r| r.opacity(0.65))
 }
 
 /// `position` runs from zero (off) to one (on).

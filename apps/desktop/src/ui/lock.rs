@@ -1,6 +1,6 @@
 //! The lock screen, the PIN dialogs and the Security section of Settings.
 use super::{
-    components::{card, mark, row, rule, section, setting, switch},
+    components::{mark, pill, reveal, row, section, section_card, setting, switch},
     motion::Motion,
     theme::Theme,
 };
@@ -738,91 +738,87 @@ impl Dashboard {
         let guard = &self.guard;
         let on = guard.lock.enabled();
         let touch = guard.lock.touch_id();
-        card(t)
-            .mt_4()
-            .pt_5()
-            .px_3()
-            .pb_3()
-            .child(section("Security"))
-            .child(
+        let open = guard.pin_switch.value();
+        let mut rows = Vec::new();
+        if guard.biometrics || touch {
+            rows.push(
                 setting(
-                    self.icons.marks.symbol("Lock", 23.),
-                    "App lock",
-                    "Locks when Momoni opens and after 5 minutes without use",
+                    self.icons.marks.setting_tile("Fingerprint", 42.),
+                    "Touch ID",
+                    if guard.biometrics {
+                        "Unlock with your fingerprint"
+                    } else {
+                        "Not available right now. Use your PIN"
+                    },
                     t,
                 )
                 .child(
-                    switch(t, "app-lock", "App lock", on, guard.pin_switch.value()).on_click(
+                    switch(t, "touch-id", "Touch ID", touch, guard.touch_switch.value()).on_click(
                         cx.listener(move |this, _, _, cx| {
-                            if !this.guard.lock.busy() {
-                                this.open_pin(if this.guard.lock.enabled() {
-                                    Step::Current { remove: true }
-                                } else {
-                                    Step::New
-                                });
-                                cx.notify();
-                            }
+                            this.set_touch_id(!this.guard.lock.touch_id(), cx);
                         }),
                     ),
                 ),
+            );
+        }
+        rows.push(
+            setting(
+                self.icons.marks.setting_tile("Pin", 42.),
+                "PIN",
+                "6 digits",
+                t,
             )
-            .when(on && (guard.biometrics || touch), |d| {
-                d.child(rule(t)).child(
+            .child(
+                row()
+                    .gap_2()
+                    .child(
+                        pill(t, "change-pin", "Change PIN")
+                            .child("Change")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.open_pin(Step::Current { remove: false });
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        pill(t, "lock-now", "Lock now")
+                            .child("Lock now")
+                            .child(div().text_color(rgb(t.muted)).child("⌘L"))
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.lock_now();
+                                cx.notify();
+                            })),
+                    ),
+            ),
+        );
+        section("Security", t).child(
+            section_card(t)
+                .child(
                     setting(
-                        self.icons.marks.symbol("Fingerprint", 23.),
-                        "Touch ID",
-                        if guard.biometrics {
-                            "Unlock with your fingerprint instead of the PIN"
-                        } else {
-                            "Not available right now. Use your PIN"
-                        },
+                        self.icons.marks.setting_tile("Lock", 42.),
+                        "App lock",
+                        "Locks when Momoni opens and after 5 minutes without use",
                         t,
                     )
                     .child(
-                        switch(t, "touch-id", "Touch ID", touch, guard.touch_switch.value())
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.set_touch_id(!this.guard.lock.touch_id(), cx);
-                            })),
+                        switch(t, "app-lock", "App lock", on, open).on_click(cx.listener(
+                            move |this, _, _, cx| {
+                                if !this.guard.lock.busy() {
+                                    this.open_pin(if this.guard.lock.enabled() {
+                                        Step::Current { remove: true }
+                                    } else {
+                                        Step::New
+                                    });
+                                    cx.notify();
+                                }
+                            },
+                        )),
                     ),
                 )
-            })
-            .when(on, |d| {
-                d.child(rule(t)).child(
-                    setting(self.icons.marks.symbol("Pin", 23.), "PIN", "6 digits", t).child(
-                        row()
-                            .gap_2()
-                            .child(
-                                t.button(false)
-                                    .id("change-pin")
-                                    .role(Role::Button)
-                                    .focusable()
-                                    .tab_stop(true)
-                                    .focus_visible(|r| r.underline())
-                                    .child("Change")
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.open_pin(Step::Current { remove: false });
-                                        cx.notify();
-                                    })),
-                            )
-                            .child(
-                                t.button(false)
-                                    .id("lock-now")
-                                    .role(Role::Button)
-                                    .focusable()
-                                    .tab_stop(true)
-                                    .focus_visible(|r| r.underline())
-                                    .child("Lock now  ⌘L")
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.lock_now();
-                                        cx.notify();
-                                    })),
-                            ),
-                    ),
-                )
-            })
-            .when_some(guard.error, |d, error| {
-                d.child(t.caption(error).px_3().pb_3())
-            })
+                .when(open > 0., |d| d.child(reveal(t, open, rows)))
+                .when_some(guard.error, |d, error| {
+                    d.child(t.caption(error).px_3().pb_3())
+                }),
+        )
     }
 }
 

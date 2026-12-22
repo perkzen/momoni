@@ -131,6 +131,9 @@ impl Render for Dashboard {
                     .when(self.page == Page::Spending, |d| {
                         d.track_scroll(self.filters.spending_scroll())
                     })
+                    .when(self.page == Page::Settings, |d| {
+                        d.track_scroll(self.assistants.scroll())
+                    })
                     .on_scroll(cx.listener(|this, _, _, cx| {
                         if this.filters.close_menu() {
                             cx.notify();

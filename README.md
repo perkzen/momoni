@@ -97,7 +97,7 @@ This builds Momoni, signs it for your Mac and opens it. To connect a bank you ne
 
 - **Read-only.** Momoni asks for balances and transactions. It never requests payments.
 - **Local.** There is no Momoni server, account or analytics.
-- **Assistants are your choice.** Claude and other AI assistants can read your data only after you turn it on in Settings. What they read goes to their provider.
+- **Assistants are your choice.** Claude, Codex and other AI assistants can read your data only after you turn it on in Settings. What they read goes to their provider.
 - **Locked if you want.** Set a PIN in Settings and unlock with Touch ID.
 - **Yours to remove.** Disconnecting a bank deletes its session, balances and history from this Mac.
 - **Not encrypted separately.** The local database is private to your macOS user, but it is a plain SQLite file, and the app lock does not encrypt it. Use FileVault to protect it.
@@ -130,4 +130,4 @@ Momoni is a personal project and an early prototype. Investments are planned and
 
 Momoni's code is available under the [MIT License](LICENSE). Bank and merchant logos are not covered by it.
 
-<sub>Bank and merchant logos belong to their owners and are used only to identify them. Sources: [Revolut](https://simpleicons.org/?q=revolut), [OTP banka](https://www.otpbanka.si/), [Trade Republic](https://traderepublic.com/favicon.ico), [merchants](assets/merchants/README.md). The experimental Trade Republic sync was written with reference to [pytr](https://github.com/pytr-org/pytr).</sub>
+<sub>Bank, merchant and assistant logos belong to their owners and are used only to identify them. Sources: [Revolut](https://simpleicons.org/?q=revolut), [OTP banka](https://www.otpbanka.si/), [Trade Republic](https://traderepublic.com/favicon.ico), [merchants](assets/merchants/README.md), [assistants](assets/assistants/README.md). The experimental Trade Republic sync was written with reference to [pytr](https://github.com/pytr-org/pytr).</sub>

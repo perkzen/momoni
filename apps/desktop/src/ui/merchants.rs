@@ -7,6 +7,7 @@ use std::{collections::HashMap, sync::Arc};
 pub(super) struct Marks {
     logos: HashMap<&'static str, (Arc<RenderImage>, u32, f32)>,
     symbols: HashMap<&'static str, Arc<RenderImage>>,
+    glyphs: HashMap<&'static str, Arc<RenderImage>>,
     pngs: HashMap<&'static str, Arc<Image>>,
 }
 
@@ -148,8 +149,7 @@ impl Marks {
             &"Lock",
             &"Fingerprint",
             &"Pin",
-            &"Assistant",
-            &"Terminal",
+            &"Copy",
         ]) {
             let path = match name {
                 "Groceries" => "M3 9h18l-2 11H5z M7 9l3-6 M17 9l-3-6 M9 13v3 M15 13v3",
@@ -185,9 +185,8 @@ impl Marks {
                 "Pin" => {
                     "M5 6h14q2 0 2 2v8q0 2-2 2H5q-2 0-2-2V8q0-2 2-2 M8 12h.1 M12 12h.1 M16 12h.1"
                 }
-                "Assistant" => "M11 4l2 6 6 2-6 2-2 6-2-6-6-2 6-2z M19 3v4 M17 5h4",
-                "Terminal" => {
-                    "M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2 M7 9l3 3-3 3 M13 15h4"
+                "Copy" => {
+                    "M11 9h8q2 0 2 2v8q0 2-2 2h-8q-2 0-2-2v-8q0-2 2-2 M5 15q-2 0-2-2V5q0-2 2-2h8q2 0 2 2"
                 }
                 "Back" => "M15 6l-6 6 6 6",
                 "Transfer" => "M3 8h17l-5-5 M21 16H4l5 5",
@@ -212,7 +211,80 @@ impl Marks {
                 r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="{path}" fill="none" stroke="#929298" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/></svg>"##
             );
             self.symbols.insert(name, render(svg.as_bytes(), 22.));
+            let color = match name {
+                "Lock" | "Fingerprint" | "Pin" => "#fff",
+                "Check" => "#34a870",
+                _ => continue,
+            };
+            self.glyphs
+                .insert(name, render(svg.replace("#929298", color).as_bytes(), 23.));
         }
+        for (name, bytes) in [
+            (
+                "Claude",
+                include_bytes!("../../../../assets/assistants/claude.svg").as_slice(),
+            ),
+            (
+                "Codex",
+                include_bytes!("../../../../assets/assistants/codex.svg").as_slice(),
+            ),
+            (
+                "MCP",
+                include_bytes!("../../../../assets/assistants/mcp.svg").as_slice(),
+            ),
+        ] {
+            self.glyphs.insert(name, render(bytes, 25.));
+        }
+    }
+
+    pub(super) fn glyph(&self, name: &str, edge: f32) -> Img {
+        img(self.glyphs[name].clone())
+            .size(px(edge))
+            .flex_shrink_0()
+    }
+
+    /// A colored tile for one setting or assistant, lit from the top.
+    pub(super) fn setting_tile(&self, name: &str, edge: f32) -> Div {
+        let (top, bottom) = match name {
+            "Claude" => (0xe08a6b, 0xd06a49),
+            "Codex" => (0xffffff, 0xf1f1f3),
+            "Lock" => (0x7c93f8, 0x4f67dd),
+            "Fingerprint" => (0xf58097, 0xdb4c68),
+            "Pin" => (0x4cc79d, 0x23966f),
+            _ => (0x858b99, 0x5b616e),
+        };
+        row()
+            .size(px(edge))
+            .flex_shrink_0()
+            .justify_center()
+            .rounded(px(edge * 0.28))
+            .bg(linear_gradient(
+                180.,
+                linear_color_stop(rgb(top), 0.),
+                linear_color_stop(rgb(bottom), 1.),
+            ))
+            .border_1()
+            .border_color(rgba(0x00000014))
+            .child(self.glyph(name, edge * if name == "Codex" { 0.62 } else { 0.56 }))
+    }
+
+    /// Two assistants, one in front of the other. `surface` is the color behind them.
+    pub(super) fn assistants(&self, surface: u32) -> Div {
+        div()
+            .relative()
+            .size(px(42.))
+            .flex_shrink_0()
+            .child(self.setting_tile("Claude", 28.))
+            .child(
+                div()
+                    .absolute()
+                    .bottom(px(-2.))
+                    .right(px(-2.))
+                    .p(px(2.))
+                    .rounded(px(10.))
+                    .bg(rgb(surface))
+                    .child(self.setting_tile("Codex", 28.)),
+            )
     }
 
     pub(super) fn symbol(&self, name: &str, edge: f32) -> impl IntoElement {

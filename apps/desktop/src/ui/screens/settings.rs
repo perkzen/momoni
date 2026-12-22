@@ -1,5 +1,5 @@
 use crate::ui::{
-    components::{empty_card, feature_card, heading, mark, row, section},
+    components::{empty_card, heading, mark, row, rule, section, section_card},
     theme::Theme,
 };
 use crate::{BANKS, Dashboard};
@@ -126,8 +126,8 @@ impl Dashboard {
             .id(("provider", i))
             .px_3()
             .gap_4()
-            .min_h(px(76.))
-            .py_3()
+            .min_h(px(crate::ui::components::SETTING_HEIGHT))
+            .py_2()
             .rounded(px(12.))
             .bg(rgba((t.ink << 8) | (p * 11.) as u32))
             .on_hover(cx.listener(move |this, inside: &bool, _, cx| {
@@ -437,25 +437,16 @@ impl Dashboard {
     }
 
     fn bank_list(&self, t: Theme, cx: &mut Context<Self>) -> Div {
-        let banks = feature_card(t)
-            .px_3()
-            .pb_3()
-            .child(section("Integrations"))
-            .children((0..BANKS.len()).map(|i| {
-                div()
-                    .when(i > 0, |d| {
-                        d.child(
-                            div()
-                                .ml(px(70.))
-                                .mr_3()
-                                .h(px(1.))
-                                .bg(rgb(t.ink).alpha(0.075)),
-                        )
-                    })
-                    .child(self.integration(i, t, cx))
-            }));
+        let banks = section_card(t).children((0..BANKS.len()).map(|i| {
+            div()
+                .when(i > 0, |d| d.child(rule(t)))
+                .child(self.integration(i, t, cx))
+        }));
         div()
-            .child(banks)
+            .flex()
+            .flex_col()
+            .gap(px(26.))
+            .child(section("Integrations", t).child(banks))
             .child(self.security(t, cx))
             .child(self.assistant_access(t, cx))
     }

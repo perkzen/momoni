@@ -12,7 +12,7 @@
 
 ## Overview
 
-Click the Momoni logo or press **⌘B** to expand or collapse the sidebar. Overview, Transactions and Spending are at the top, with Settings at the bottom. Settings groups bank integrations and security. [App lock](#app-lock) adds a PIN and Touch ID, and [AI assistants](#ai-assistants) lets Claude read your data. The first successful balance fetch opens Overview. Totals include each selected EUR cash account once. No investment holdings or manual entries are used.
+Click the Momoni logo or press **⌘B** to expand or collapse the sidebar. Overview, Transactions and Spending are at the top, with Settings at the bottom. Settings groups bank integrations, security and assistants. [App lock](#app-lock) adds a PIN and Touch ID, and [AI assistants](#ai-assistants) lets Claude, Codex and others read your data. The first successful balance fetch opens Overview. Totals include each selected EUR cash account once. No investment holdings or manual entries are used.
 
 Overview charts total cash over the last 30 or 90 days. The chart leaves earlier dates blank when the shared history starts later. Hover over the chart to read a day. Past days are estimates, worked back from the current balances through booked transactions. The chart is hidden when a visible account has no balance or no matching OTP or Revolut activity, or when there are fewer than 14 days of history. Below it are your accounts, this month's spending, expected subscription charges and the latest transactions. Click a category, charge or transaction to open it in Spending or Transactions.
 
@@ -41,14 +41,14 @@ The lock hides Momoni from someone using your Mac. It does not encrypt the local
 Momoni includes a read-only [MCP](https://modelcontextprotocol.io) server, so an assistant can answer questions such as “What did I spend on groceries this month?”
 
 1. Turn on **Assistant access** in Settings.
-2. Click **Copy command** and paste it into your terminal. This adds Momoni to Claude Code.
-3. Start a new Claude Code session and ask.
+2. Click **Copy command** next to Claude Code or Codex and paste it into your terminal. This adds Momoni to that assistant.
+3. Start a new session and ask.
 
-For another assistant that runs local MCP servers, use the path in that command, `Momoni.app/Contents/MacOS/momoni-mcp`, without arguments. If you move Momoni, add it again.
+For another assistant that runs local MCP servers, click **Copy path** and use it as the server command, without arguments. If you move Momoni, add it again.
 
 The assistant can read visible accounts with their balances, transactions from Revolut and OTP banka, spending, subscriptions and cash history. It sees what Momoni last saved, even while Momoni is closed. It cannot refresh a bank, change anything or move money. Hidden accounts are left out, although a transfer to one can still name its bank.
 
-**What an assistant reads leaves your Mac** and goes to its provider, such as Anthropic. The app lock does not stop an assistant. Turn off **Assistant access** to stop new questions right away. Use `claude mcp remove momoni` to remove it from Claude Code.
+**What an assistant reads leaves your Mac** and goes to its provider, such as Anthropic or OpenAI. The app lock does not stop an assistant. Turn off **Assistant access** to stop new questions right away. Use `claude mcp remove momoni` or `codex mcp remove momoni` to remove it from the assistant.
 
 ## Keyboard
 

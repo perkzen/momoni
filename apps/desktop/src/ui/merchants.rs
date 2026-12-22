@@ -229,8 +229,8 @@ impl Marks {
                 include_bytes!("../../../../assets/assistants/codex.svg").as_slice(),
             ),
             (
-                "MCP",
-                include_bytes!("../../../../assets/assistants/mcp.svg").as_slice(),
+                "Antigravity",
+                include_bytes!("../../../../assets/assistants/antigravity.svg").as_slice(),
             ),
         ] {
             self.glyphs.insert(name, render(bytes, 25.));
@@ -247,11 +247,10 @@ impl Marks {
     pub(super) fn setting_tile(&self, name: &str, edge: f32) -> Div {
         let (top, bottom) = match name {
             "Claude" => (0xe08a6b, 0xd06a49),
-            "Codex" => (0xffffff, 0xf1f1f3),
+            "Codex" | "Antigravity" => (0xffffff, 0xf1f1f3),
             "Lock" => (0x7c93f8, 0x4f67dd),
             "Fingerprint" => (0xf58097, 0xdb4c68),
-            "Pin" => (0x4cc79d, 0x23966f),
-            _ => (0x858b99, 0x5b616e),
+            _ => (0x4cc79d, 0x23966f),
         };
         row()
             .size(px(edge))
@@ -268,23 +267,27 @@ impl Marks {
             .child(self.glyph(name, edge * if name == "Codex" { 0.62 } else { 0.56 }))
     }
 
-    /// Two assistants, one in front of the other. `surface` is the color behind them.
+    /// A few assistants as one icon. `surface` is the color behind them.
     pub(super) fn assistants(&self, surface: u32) -> Div {
+        let logos = [
+            ("Antigravity", -2.5, 18.),
+            ("Codex", 20.5, 18.),
+            ("Claude", 9., -2.5),
+        ];
         div()
             .relative()
             .size(px(42.))
             .flex_shrink_0()
-            .child(self.setting_tile("Claude", 28.))
-            .child(
+            .children(logos.map(|(name, left, top)| {
                 div()
                     .absolute()
-                    .bottom(px(-2.))
-                    .right(px(-2.))
-                    .p(px(2.))
-                    .rounded(px(10.))
+                    .left(px(left))
+                    .top(px(top))
+                    .p(px(1.5))
+                    .rounded(px(7.7))
                     .bg(rgb(surface))
-                    .child(self.setting_tile("Codex", 28.)),
-            )
+                    .child(self.setting_tile(name, 22.))
+            }))
     }
 
     pub(super) fn symbol(&self, name: &str, edge: f32) -> impl IntoElement {

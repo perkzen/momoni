@@ -41,14 +41,14 @@ The lock hides Momoni from someone using your Mac. It does not encrypt the local
 Momoni includes a read-only [MCP](https://modelcontextprotocol.io) server, so an assistant can answer questions such as “What did I spend on groceries this month?”
 
 1. Turn on **Assistant access** in Settings.
-2. Click **Copy command** next to Claude Code or Codex and paste it into your terminal. This adds Momoni to that assistant.
+2. Click **Copy prompt** and paste it into your assistant, such as Claude Code, Codex or Antigravity. It adds Momoni to its own MCP servers.
 3. Start a new session and ask.
 
-For another assistant that runs local MCP servers, click **Copy path** and use it as the server command, without arguments. If you move Momoni, add it again.
+To add it by hand, use the path in that prompt as the server command, without arguments. If you move Momoni, copy the prompt again.
 
 The assistant can read visible accounts with their balances, transactions from Revolut and OTP banka, spending, subscriptions and cash history. It sees what Momoni last saved, even while Momoni is closed. It cannot refresh a bank, change anything or move money. Hidden accounts are left out, although a transfer to one can still name its bank.
 
-**What an assistant reads leaves your Mac** and goes to its provider, such as Anthropic or OpenAI. The app lock does not stop an assistant. Turn off **Assistant access** to stop new questions right away. Use `claude mcp remove momoni` or `codex mcp remove momoni` to remove it from the assistant.
+**What an assistant reads leaves your Mac** and goes to its provider, such as Anthropic or OpenAI. The app lock does not stop an assistant. Turn off **Assistant access** to stop new questions right away. To remove Momoni from an assistant, ask it to or delete `momoni` from its MCP servers.
 
 ## Keyboard
 

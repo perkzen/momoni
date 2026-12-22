@@ -622,59 +622,40 @@ impl Dashboard {
             return page;
         }
         let merchants = state.breakdown.to == 1.;
-        let mut breakdown =
-            card(t).mt_4().p_4().child(
-                row()
-                    .mb_2()
-                    .relative()
-                    .gap_5()
-                    .child(
-                        div()
-                            .absolute()
-                            .bottom_0()
-                            .left(px(state.breakdown.value() * 100.))
-                            .h(px(2.))
-                            .w(px(80.))
-                            .rounded_full()
-                            .bg(rgb(t.ink)),
-                    )
-                    .border_b_1()
-                    .border_color(rgb(t.rule))
-                    .children(["Categories", "Merchants"].into_iter().enumerate().map(
-                        |(i, label)| {
-                            let active = merchants == (i == 1);
-                            div()
-                                .id(("breakdown", i))
-                                .pb_3()
-                                .w(px(80.))
-                                .text_center()
-                                .focusable()
-                                .tab_stop(true)
-                                .role(Role::Tab)
-                                .aria_selected(active)
-                                .aria_label(label)
-                                .focus_visible(|r| r.text_color(rgb(t.ink)).underline())
-                                .cursor_pointer()
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .when(!active, |r| {
-                                    r.text_color(rgb(t.muted))
-                                        .hover(|h| h.text_color(rgb(t.ink)))
-                                })
-                                .child(label)
-                                .on_click(cx.listener(move |this, ev: &ClickEvent, _, cx| {
-                                    if !active {
-                                        let animate =
-                                            !this.reduced && !matches!(ev, ClickEvent::Keyboard(_));
-                                        this.filters
-                                            .spending
-                                            .breakdown
-                                            .set(i == 1, if animate { 0.17 } else { 0. });
-                                        cx.notify();
-                                    }
-                                }))
-                        },
-                    )),
-            );
+        let switch = segments(t, 94., state.breakdown.value()).children(
+            ["Categories", "Merchants"]
+                .into_iter()
+                .enumerate()
+                .map(|(i, label)| {
+                    let active = merchants == (i == 1);
+                    segment(t, ("breakdown", i), label.into(), 94., active)
+                        .child(label)
+                        .on_click(cx.listener(move |this, ev: &ClickEvent, _, cx| {
+                            if !active {
+                                let animate =
+                                    !this.reduced && !matches!(ev, ClickEvent::Keyboard(_));
+                                this.filters
+                                    .spending
+                                    .breakdown
+                                    .set(i == 1, if animate { 0.17 } else { 0. });
+                                cx.notify();
+                            }
+                        }))
+                }),
+        );
+        let mut breakdown = card(t).mt_4().p_4().child(
+            row()
+                .justify_between()
+                .px_2()
+                .mb_3()
+                .child(
+                    div()
+                        .text_size(px(17.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child("Spending breakdown"),
+                )
+                .child(switch),
+        );
         let map = if merchants {
             &current.merchants
         } else {
@@ -700,56 +681,88 @@ impl Dashboard {
                     ..Default::default()
                 }
             };
-            breakdown =
-                breakdown.child(
-                    row()
-                        .id(("breakdown-row", index))
-                        .gap_3()
-                        .h(px(52.))
-                        .px_2()
-                        .rounded(px(10.))
-                        .cursor_pointer()
-                        .hover(|r| r.bg(rgb(t.ink).alpha(0.055)))
-                        .active(|r| r.opacity(0.8))
-                        .child(if merchants {
-                            self.icons.marks.tile_size(name, kind, t, 32.)
-                        } else {
-                            self.icons.marks.badge(name, t, 32.)
-                        })
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .truncate()
-                                .font_weight(FontWeight::MEDIUM)
-                                .child(pretty(name).into_owned()),
+            let label = pretty(name).into_owned();
+            let amount = money(value);
+            let percentage = percent(share);
+            breakdown = breakdown.child(
+                row()
+                    .id(("breakdown-row", index))
+                    .group("breakdown-row")
+                    .role(Role::Button)
+                    .aria_label(format!("{label}, {amount}, {percentage}"))
+                    .gap_3()
+                    .h(px(46.))
+                    .px_2()
+                    .rounded(px(9.))
+                    .text_size(px(14.))
+                    .cursor_pointer()
+                    .hover(|r| r.bg(rgb(t.ink).alpha(0.055)))
+                    .active(|r| r.opacity(0.8))
+                    .child(
+                        row()
+                            .w(relative(0.31))
+                            .min_w(px(144.))
+                            .gap_3()
+                            .child(if merchants {
+                                self.icons.marks.tile_size(name, kind, t, 28.)
+                            } else {
+                                row()
+                                    .justify_center()
+                                    .w(px(20.))
+                                    .flex_shrink_0()
+                                    .child(self.icons.marks.symbol(name, 19.))
+                            })
+                            .child(
+                                div()
+                                    .min_w_0()
+                                    .truncate()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .child(label),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .rounded_full()
+                            .bg(rgb(t.ink).alpha(0.065))
+                            .child(
+                                div()
+                                    .rounded_full()
+                                    .h(px(5.))
+                                    .min_w(px(3.))
+                                    .w(relative(share))
+                                    .bg(rgb(color)),
+                            ),
+                    )
+                    .child(
+                        t.caption(percentage)
+                            .text_size(px(13.))
+                            .w(px(44.))
+                            .text_right(),
+                    )
+                    .child(
+                        div()
+                            .min_w(px(100.))
+                            .text_right()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(amount),
+                    )
+                    .child(
+                        row()
+                            .opacity(0.4)
+                            .group_hover("breakdown-row", |r| r.opacity(1.))
+                            .child(self.icons.marks.symbol("Forward", 14.)),
+                    )
+                    .on_click(cx.listener(move |this, ev: &ClickEvent, _, cx| {
+                        this.drill(
+                            scope.clone(),
+                            None,
+                            !matches!(ev, ClickEvent::Keyboard(_)),
+                            cx,
                         )
-                        .child(
-                            div()
-                                .w(relative(0.28))
-                                .rounded_full()
-                                .bg(rgb(t.ink).alpha(0.07))
-                                .child(
-                                    div()
-                                        .rounded_full()
-                                        .h(px(5.))
-                                        .min_w(px(3.))
-                                        .w(relative(share))
-                                        .bg(rgb(color)),
-                                ),
-                        )
-                        .child(t.caption(percent(share)).w(px(48.)).text_right())
-                        .child(
-                            div()
-                                .min_w(px(100.))
-                                .text_right()
-                                .font_weight(FontWeight::MEDIUM)
-                                .child(money(value)),
-                        )
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.drill(scope.clone(), None, true, cx)
-                        })),
-                );
+                    })),
+            );
         }
         page = page
             .child(breakdown)

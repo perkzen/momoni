@@ -300,7 +300,7 @@ impl Finance {
     }
 
     /// Fees and dividends that were not typed in add up. Record the difference
-    /// to the cash OTP shows, so it stays visible in the history.
+    /// to the cash OTP shows, so it can be removed again.
     pub fn correct_cash(&mut self, shown: i64, today: NaiveDate) -> Result<()> {
         let difference = i128::from(shown) - self.investments.portfolio().cash;
         match i64::try_from(difference).map_err(|_| SAVE)? {

@@ -33,7 +33,7 @@ Spending opens on **Flow**, a Sankey chart of booked EUR spending by category an
 
 ## Investments
 
-Investments shows two things apart: the shares in your Trade Republic export, and one OTP individual investment account (INR). The card at the top adds them together. Its ring has one arc for each holding: point at an arc or a row to see its amount and share.
+Investments shows two things apart: the shares in your Trade Republic export, and one OTP individual investment account (INR). The card at the top adds them together. Its ring has one arc for each holding: point at an arc or a row to see its amount and share. Every percentage is a share of all investments, so the rows of an account add up to the percentage next to its name. Money going in and out is in Transactions.
 
 ### Trade Republic shares
 
@@ -50,7 +50,8 @@ Momoni follows one INR. OTP does not share its cash or holdings with other apps,
 1. Click **Start tracking**. Momoni adds the payments between your connected accounts and the account OTP publishes for INR deposits. New ones are added after each refresh or import.
 2. Use **Add cash** for deposits older than the saved bank history, dividends and separate fees. Money that returns from another OTP account is not recognized, so add those withdrawals too.
 3. Use **Add trade** for each purchase and sale, copied from OTP's trade confirmation. Use EUR prices per unit. Bonds are quoted in percent, so enter the EUR price of one bond instead.
-4. Click a holding to name it or type its price. Click **Uninvested cash** and enter what OTP shows to correct small differences. The correction stays in the history.
+4. Click a holding to name it or type its price. Click **Uninvested cash** and enter what OTP shows to correct small differences.
+5. **Remove entry…** takes out a wrong trade, deposit or correction. To change one, remove it and add it again.
 
 ### Prices
 
@@ -60,7 +61,7 @@ Both lists use the same prices. For daily prices, open **Settings → Investment
 
 For the INR, **Value** is holdings at their last known price plus uninvested cash. **Gain** is that value minus what you paid in. The gain of a holding compares its value with the average cost, including purchase fees. Taxes and costs of selling are not included.
 
-INR payments count as transfers, not as spending or income, unless you chose a category for that name. The account they go to is matched by its number. If OTP uses the same number for other investment accounts, remove the wrong entries with **×**. They do not come back.
+INR payments count as transfers, not as spending or income, unless you chose a category for that name. The account they go to is matched by its number. If OTP uses the same number for other investment accounts, take out the wrong ones with **Remove entry…**. They do not come back.
 
 Disconnecting OTP keeps your INR. **Delete all** in Settings → Investments removes it, all prices and the EODHD key, and keeps imported shares. Assistants cannot read holdings or prices, although INR payments and Trade Republic purchases and sales appear in transactions.
 

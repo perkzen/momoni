@@ -18,6 +18,8 @@ Marks belong to their respective owners. Momoni embeds them locally for identifi
 - [starbucks](https://upload.wikimedia.org/wikipedia/en/d/d3/Starbucks_Corporation_Logo_2011.svg)
 - [google](https://upload.wikimedia.org/wikipedia/commons/c/c1/Google_%22G%22_logo.svg)
 - [ikea](https://upload.wikimedia.org/wikipedia/commons/c/c5/Ikea_logo.svg)
+- [vanguard, the V of the wordmark](https://upload.wikimedia.org/wikipedia/commons/8/81/Vanguard.svg)
+- [ishares, the i of the wordmark](https://upload.wikimedia.org/wikipedia/commons/d/d8/Logo-ishares_2019.svg)
 - [Wolt](https://wolt-com-static-assets.wolt.com/android-icon-192x192.png)
 
 - [Shape House](https://shape-house.com/wp-content/uploads/2026/02/cropped-shapehouse_icon_logo.png)

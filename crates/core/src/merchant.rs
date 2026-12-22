@@ -16,6 +16,8 @@ pub fn company(name: &str) -> Option<&'static str> {
             "nvidia" => Some("nvidia"),
             "tsmc" => Some("tsmc"),
             "disney" => Some("disney"),
+            "vanguard" => Some("vanguard"),
+            "ishares" => Some("ishares"),
             _ => None,
         })
         .or_else(|| identify(&name).map(|m| m.logo))
@@ -310,6 +312,8 @@ fn companies_have_a_logo_without_becoming_shops() {
         ("TSMC (ADR)", "tsmc"),
         ("Walt Disney", "disney"),
         ("Apple", "apple"),
+        ("Vanguard S&P 500 (VUAA)", "vanguard"),
+        ("iShares Core MSCI World", "ishares"),
     ] {
         assert_eq!(company(name), Some(logo));
     }

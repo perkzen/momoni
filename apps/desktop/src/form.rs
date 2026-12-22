@@ -13,7 +13,7 @@ pub struct Field {
     label: &'static str,
     hint: &'static str,
     /// A menu instead of a text field when there are any.
-    options: Vec<&'static str>,
+    options: Vec<String>,
     value: String,
 }
 impl Field {
@@ -25,11 +25,15 @@ impl Field {
             value: value.into(),
         }
     }
-    pub fn choice(label: &'static str, options: Vec<&'static str>) -> Self {
+    pub fn choice(
+        label: &'static str,
+        options: impl IntoIterator<Item = impl Into<String>>,
+    ) -> Self {
+        let options: Vec<String> = options.into_iter().map(Into::into).collect();
         Self {
             label,
             hint: "",
-            value: options.first().copied().unwrap_or_default().into(),
+            value: options.first().cloned().unwrap_or_default(),
             options,
         }
     }

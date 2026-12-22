@@ -93,6 +93,8 @@ impl Marks {
         logo!("anthropic", 0xf0eee6, 24.);
         logo!("nvidia", 0xffffff, 30.);
         logo!("tsmc", 0xffffff, 36.);
+        logo!("vanguard", 0xffffff, 21.);
+        logo!("ishares", 0xffffff, 24.);
         logo!("openai", 0xffffff, 25.);
         logo!("netflix", 0x080808, 26.);
         logo!("spotify", 0x101010, 31.);
@@ -194,13 +196,6 @@ impl Marks {
             &"Pin",
             &"Copy",
             &"Data",
-            &"Bought",
-            &"Sold",
-            &"Deposit",
-            &"Withdrawal",
-            &"Dividend",
-            &"Fee",
-            &"Correction",
         ]) {
             let path = match name {
                 "Groceries" => "M3 9h18l-2 11H5z M7 9l3-6 M17 9l-3-6 M9 13v3 M15 13v3",
@@ -242,15 +237,6 @@ impl Marks {
                 "Data" => {
                     "M20 6c0 1.7-3.6 3-8 3S4 7.7 4 6s3.6-3 8-3 8 1.3 8 3 M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6 M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"
                 }
-                "Bought" => "M12 5v14 M5 12h14",
-                "Sold" => "M5 12h14",
-                "Deposit" => "M12 4v12 M6 10l6 6 6-6 M4 20h16",
-                "Withdrawal" => "M12 16V4 M6 10l6-6 6 6 M4 20h16",
-                "Dividend" => {
-                    "M6 18L18 6 M8.5 7a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0 M18.5 17a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0"
-                }
-                "Fee" => "M5 3h14v18l-3.5-2-3.5 2-3.5-2L5 21z M9 10h6",
-                "Correction" => "M4 20l1-5L16 4l4 4L9 19z M13 7l4 4",
                 "Back" => "M15 6l-6 6 6 6",
                 "Transfer" => "M3 8h17l-5-5 M21 16H4l5 5",
                 "Income" => "M19 5L5 19 M5 8v11h11",

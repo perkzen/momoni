@@ -1,5 +1,5 @@
 //! Shares from the Trade Republic export, and the OTP INR: its value, what it
-//! holds and how it got there.
+//! holds, and forms for what OTP does not share.
 mod ring;
 
 use crate::{
@@ -16,7 +16,7 @@ use crate::{
         theme::Theme,
     },
 };
-use chrono::{Local, NaiveDate};
+use chrono::{Datelike, Local, NaiveDate};
 use gpui::{prelude::*, *};
 use momoni_core::investments::{
     CashKind, Holding, INR_NAME, Portfolio, Trade, micros, parse_amount, parse_isin, parse_micros,
@@ -24,6 +24,7 @@ use momoni_core::investments::{
 use momoni_services::PRICES_URL;
 pub(crate) use ring::Allocation;
 use ring::Part;
+use std::collections::BTreeMap;
 
 type Apply = Box<dyn Fn(&mut Dashboard, &[&str]) -> Result<(), &'static str>>;
 
@@ -37,8 +38,34 @@ fn date(text: &str) -> Result<NaiveDate, &'static str> {
     text.parse().map_err(|_| DATE)
 }
 
-fn day(date: NaiveDate) -> String {
-    date.format("%-d %b %Y").to_string()
+/// The year is left out while it is the current one.
+fn day(date: NaiveDate, today: NaiveDate) -> String {
+    if date == today {
+        "today".into()
+    } else if date.year() == today.year() {
+        date.format("%-d %b").to_string()
+    } else {
+        date.format("%-d %b %Y").to_string()
+    }
+}
+
+/// Entries as a menu shows them, newest first. A menu drops an equal title, so
+/// repeated entries get a number.
+fn entry_titles(mut entries: Vec<(NaiveDate, Item, String)>) -> Vec<(String, Item)> {
+    entries.sort_by_key(|(date, ..)| std::cmp::Reverse(*date));
+    let mut seen: BTreeMap<String, usize> = BTreeMap::new();
+    entries
+        .into_iter()
+        .map(|(date, item, what)| {
+            let title = format!("{}  ·  {what}", date.format("%-d %b %Y"));
+            let count = seen.entry(title.clone()).or_default();
+            *count += 1;
+            match *count {
+                1 => (title, item),
+                n => (format!("{title} ({n})"), item),
+            }
+        })
+        .collect()
 }
 
 /// At least two decimals, and more only when the price has them.
@@ -149,8 +176,9 @@ fn stat(t: Theme, name: &'static str, cents: i128) -> Div {
     )
 }
 
-/// How much of all investments one row is, in the colour of its arc.
-fn share_bar(part: &Part, t: Theme) -> Div {
+/// How much of all investments these parts are, in the colours of their arcs.
+fn share_bar(parts: &[Part], t: Theme) -> Div {
+    let share = parts.iter().map(|p| p.share).sum();
     row()
         .flex_shrink_0()
         .w(px(176.))
@@ -161,17 +189,19 @@ fn share_bar(part: &Part, t: Theme) -> Div {
                 .h(px(4.))
                 .rounded_full()
                 .bg(rgb(t.ink).alpha(0.08))
-                .child(
+                .flex()
+                .gap(px(1.5))
+                .children(parts.iter().filter(|p| p.share > 0.).map(|part| {
                     div()
                         .h_full()
                         .min_w(px(4.))
                         .w(relative(part.share))
                         .rounded_full()
-                        .when(part.share > 0., |d| d.bg(rgb(part.color))),
-                ),
+                        .bg(rgb(part.color))
+                })),
         )
         .child(
-            t.caption(percent(part.share))
+            t.caption(percent(share))
                 .w(px(44.))
                 .text_right()
                 .text_size(px(12.5)),
@@ -221,6 +251,7 @@ fn line(
         )
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
 enum Item {
     Trade(i64),
     Cash(i64),
@@ -301,7 +332,7 @@ impl Dashboard {
     fn correct_investment_cash(&self, cx: &mut Context<Self>) {
         let form = Form {
             title: "Correct the cash".into(),
-            detail: "Enter the cash OTP shows for your INR. Momoni saves the difference as a correction in the history."
+            detail: "Enter the cash OTP shows for your INR. Momoni saves the difference as a correction."
                 .into(),
             action: "Save",
             fields: vec![Field::text("Cash in OTP", "0,00", "")],
@@ -311,6 +342,44 @@ impl Dashboard {
             let shown = values.first().and_then(|v| parse_amount(v));
             let shown = shown.ok_or("Check the amount, for example 12,40.")?;
             this.finance.correct_cash(shown, today())
+        };
+        self.investment_form(form, Box::new(apply), cx);
+    }
+
+    /// Everything that counts toward the INR, to take out what is wrong.
+    fn investment_entries(&self) -> Vec<(String, Item)> {
+        let data = self.finance.investments();
+        let trades = data.trades.iter().map(|trade| {
+            let kind = if trade.units < 0 { "Sold" } else { "Bought" };
+            let name = self.finance.investment_name(&trade.isin);
+            let what = format!("{kind} {} of {name}", units(trade.units.abs()));
+            (trade.date, Item::Trade(trade.id), what)
+        });
+        let cash = data.cash.iter().map(|c| {
+            let what = format!("{} {}", c.kind.name(), money(c.cents.into()));
+            (c.date, Item::Cash(c.id), what)
+        });
+        entry_titles(trades.chain(cash).collect())
+    }
+
+    fn remove_investment_entry(&self, cx: &mut Context<Self>) {
+        const NONE: &str = "Choose an entry";
+        let entries = self.investment_entries();
+        let titles = entries.iter().map(|(title, _)| title.as_str());
+        let form = Form {
+            title: "Remove an entry".into(),
+            detail: "It no longer counts toward your INR, and a refresh does not bring it back. To change an entry, remove it and add it again."
+                .into(),
+            action: "Remove",
+            fields: vec![Field::choice("Entry", std::iter::once(NONE).chain(titles))],
+            error: None,
+        };
+        let apply = move |this: &mut Self, values: &[&str]| {
+            let chosen = entries.iter().find(|(title, _)| values == [title.as_str()]);
+            match chosen.ok_or("Choose the entry to remove.")?.1 {
+                Item::Trade(id) => this.finance.remove_trade(id),
+                Item::Cash(id) => this.finance.remove_cash(id),
+            }
         };
         self.investment_form(form, Box::new(apply), cx);
     }
@@ -474,9 +543,7 @@ impl Dashboard {
                 d.child(self.shares(&shares, own, data.tracking, t, cx).mt_4())
             })
             .map(|d| match &portfolio {
-                Some(p) => d
-                    .child(self.inr(p, inr, shares.len(), exported, t, cx).mt_4())
-                    .child(self.investment_history(t, cx)),
+                Some(p) => d.child(self.inr(p, inr, shares.len(), exported, t, cx).mt_4()),
                 None => d.child(self.start_tracking(t, cx).when(exported, |d| d.mt_4())),
             })
     }
@@ -525,6 +592,7 @@ impl Dashboard {
         bank: &'static str,
         name: &'static str,
         (value, base, base_name): (i128, i128, &'static str),
+        parts: &[Part],
         amounts: bool,
         t: Theme,
     ) -> Div {
@@ -554,9 +622,10 @@ impl Dashboard {
                             ),
                     )
                     .when(amounts, |d| {
-                        d.child(
+                        d.child(share_bar(parts, t)).child(
                             div()
                                 .flex_shrink_0()
+                                .min_w(px(128.))
                                 .text_right()
                                 .child(figure(t, money(value), 19.))
                                 .child(
@@ -630,17 +699,20 @@ impl Dashboard {
             "inr-cash".into(),
             self.icons.marks.badge("Wallet", t, 38.),
             "Uninvested cash".into(),
-            "Worked out from the history below".into(),
-            parts.last().map(|part| share_bar(part, t)),
+            "Worked out from deposits and trades".into(),
+            Some(share_bar(&parts[p.holdings.len()..], t)),
             (money(p.cash), t.caption("Adjust")),
             t,
         )
         .on_click(cx.listener(|this, _, _, cx| this.correct_investment_cash(cx)));
+        let data = self.finance.investments();
+        let entries = !data.trades.is_empty() || !data.cash.is_empty();
         let cash = self.link_part(cash, first + p.holdings.len(), t, cx);
         self.account_card(
             "OTP banka",
             INR_NAME,
             (p.value, p.paid_in, "paid in"),
+            parts,
             amounts,
             t,
         )
@@ -669,7 +741,14 @@ impl Dashboard {
                     pill(t, "add-cash", "Add cash")
                         .child("Add cash")
                         .on_click(cx.listener(|this, _, _, cx| this.add_investment_cash(cx))),
-                ),
+                )
+                .when(entries, |d| {
+                    d.child(div().flex_1()).child(
+                        link(t, "remove-entry", "Remove entry…").on_click(
+                            cx.listener(|this, _, _, cx| this.remove_investment_entry(cx)),
+                        ),
+                    )
+                }),
         )
     }
 
@@ -693,7 +772,7 @@ impl Dashboard {
                     "{}  ·  {}, {source}{}",
                     units(h.units),
                     price(h.price),
-                    day(h.priced)
+                    day(h.priced, today())
                 )
             } else {
                 format!("{}  ·  Click to type the price", units(h.units))
@@ -707,7 +786,7 @@ impl Dashboard {
                 self.icons.marks.company(name, t, 38.),
                 name.to_owned(),
                 below,
-                Some(share_bar(&parts[i], t)),
+                Some(share_bar(&parts[i..=i], t)),
                 (money(h.value), note),
                 t,
             )
@@ -729,7 +808,7 @@ impl Dashboard {
         let (value, cost) = totals(holdings);
         let unclear = self.finance.unclear_shares();
         let name = BANKS[bank()].name;
-        self.account_card(name, name, (value, cost, "invested"), amounts, t)
+        self.account_card(name, name, (value, cost, "invested"), parts, amounts, t)
             .children(self.holding_lines("share", holdings, parts, 0, t, cx))
             .when(!unclear.is_empty(), |d| {
                 d.child(
@@ -742,127 +821,6 @@ impl Dashboard {
                     .py(px(8.)),
                 )
             })
-    }
-
-    fn investment_history(&self, t: Theme, cx: &mut Context<Self>) -> Div {
-        let data = self.finance.investments();
-        let mut rows: Vec<(NaiveDate, Item, &str, String, String, i128)> = data
-            .trades
-            .iter()
-            .map(|trade| {
-                let kind = if trade.units < 0 { "Sold" } else { "Bought" };
-                let count = trade.units.abs();
-                (
-                    trade.date,
-                    Item::Trade(trade.id),
-                    kind,
-                    format!("{kind} {}", self.finance.investment_name(&trade.isin)),
-                    format!("{} at {}", units(count), price(trade.price)),
-                    -trade.amount() - i128::from(trade.fee),
-                )
-            })
-            .chain(data.cash.iter().map(|c| {
-                let source = if c.detected {
-                    "From OTP banka"
-                } else {
-                    "Added by you"
-                };
-                (
-                    c.date,
-                    Item::Cash(c.id),
-                    c.kind.name(),
-                    c.kind.name().to_owned(),
-                    source.to_owned(),
-                    i128::from(c.cents),
-                )
-            }))
-            .collect();
-        if rows.is_empty() {
-            return div();
-        }
-        rows.sort_by_key(|(date, ..)| std::cmp::Reverse(*date));
-        let list = rows.into_iter().enumerate().map(|(i, row_data)| {
-            let (date, item, kind, name, detail, cents) = row_data;
-            row()
-                .id(("investment-entry", i))
-                .group("entry")
-                .h(px(58.))
-                .px(px(12.))
-                .gap_3()
-                .rounded(px(11.))
-                .hover(|r| r.bg(rgb(t.ink).alpha(0.04)))
-                .child(self.icons.marks.badge(kind, t, 38.))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .child(
-                            div()
-                                .truncate()
-                                .font_weight(FontWeight::MEDIUM)
-                                .child(name.clone()),
-                        )
-                        .child(
-                            t.caption(format!("{}  ·  {detail}", day(date)))
-                                .truncate()
-                                .text_size(px(12.5))
-                                .mt(px(1.)),
-                        ),
-                )
-                .child(
-                    div()
-                        .flex_shrink_0()
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(if cents > 0 { tint(t, cents) } else { rgb(t.ink) })
-                        .child(signed(cents)),
-                )
-                .child(
-                    row()
-                        .id(("remove-investment", i))
-                        .role(Role::Button)
-                        .aria_label(format!("Remove {name}, {}", day(date)))
-                        .focusable()
-                        .tab_stop(true)
-                        .opacity(0.35)
-                        .group_hover("entry", |r| r.opacity(1.))
-                        .focus_visible(|r| r.bg(rgb(t.active)).opacity(1.))
-                        .size(px(28.))
-                        .justify_center()
-                        .rounded_full()
-                        .text_color(rgb(t.muted))
-                        .text_size(px(18.))
-                        .cursor_pointer()
-                        .hover(|r| r.bg(rgb(t.active)))
-                        .child("×")
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            let (trade, id) = match item {
-                                Item::Trade(id) => (true, id),
-                                Item::Cash(id) => (false, id),
-                            };
-                            this.confirm_investment(
-                                (
-                                    "Remove this entry?",
-                                    "It no longer counts toward your INR. To change an entry, remove it and add it again.",
-                                    "Remove",
-                                ),
-                                PromptLevel::Warning,
-                                move |this, _| {
-                                    let result = if trade {
-                                        this.finance.remove_trade(id)
-                                    } else {
-                                        this.finance.remove_cash(id)
-                                    };
-                                    this.investing = result.err();
-                                },
-                                window,
-                                cx,
-                            );
-                        })),
-                )
-        });
-        div()
-            .mt(px(26.))
-            .child(section("History", t).child(card(t).p(px(6.)).children(list)))
     }
 
     /// For Settings, once there is something to price or delete.
@@ -991,7 +949,6 @@ impl Dashboard {
         )
     }
 
-    /// Lines on Overview, apart from the cash accounts.
     /// Each investment account with its value and hue, for net worth.
     pub(super) fn investment_values(&self) -> Vec<(&'static str, i128, &'static str)> {
         let shares = self.finance.shares();
@@ -1006,6 +963,7 @@ impl Dashboard {
         values
     }
 
+    /// Lines on Overview, apart from the cash accounts.
     pub(super) fn investment_summary(&self, t: Theme, cx: &mut Context<Self>) -> Option<Div> {
         let data = self.finance.investments();
         let shares = self.finance.shares();
@@ -1051,7 +1009,7 @@ impl Dashboard {
 
 #[cfg(test)]
 mod tests {
-    use super::{gain, percent, price, trade, units};
+    use super::{Item, day, entry_titles, gain, percent, price, trade, units};
 
     #[test]
     fn reads_a_trade_as_typed() {
@@ -1085,6 +1043,32 @@ mod tests {
             bad[field] = wrong;
             assert!(trade(&bad).is_err(), "{wrong}");
         }
+    }
+
+    #[test]
+    fn every_entry_can_be_told_apart() {
+        let on = |text: &str| text.parse().unwrap();
+        let deposit = || "Deposit €50.00".to_owned();
+        let titles = entry_titles(vec![
+            (on("2026-03-02"), Item::Cash(1), deposit()),
+            (on("2026-03-02"), Item::Cash(2), deposit()),
+            (on("2026-04-01"), Item::Trade(1), "Bought 1 unit".into()),
+        ]);
+        assert_eq!(
+            titles,
+            [
+                ("1 Apr 2026  ·  Bought 1 unit".into(), Item::Trade(1)),
+                ("2 Mar 2026  ·  Deposit €50.00".into(), Item::Cash(1)),
+                ("2 Mar 2026  ·  Deposit €50.00 (2)".into(), Item::Cash(2)),
+            ]
+        );
+    }
+
+    #[test]
+    fn days_are_short() {
+        let on = |text: &str| text.parse().unwrap();
+        let days = ["2026-03-02", "2026-03-01", "2025-12-31"].map(|d| day(on(d), on("2026-03-02")));
+        assert_eq!(days, ["today", "1 Mar", "31 Dec 2025"]);
     }
 
     #[test]

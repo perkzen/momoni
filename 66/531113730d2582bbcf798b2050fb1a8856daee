@@ -1,0 +1,86 @@
+crates/services/src/investments.rs
+  s_4197519f6af329::t_26fbd7a53167c7 1-112,114-666
+  s_4197519f6af329::t_8a45cffcf69801 113
+apps/desktop/src/ui/mod.rs
+  s_4197519f6af329::t_ce2ba2c13e82fb 12,17,21,99,205
+apps/desktop/src/main.rs
+  s_4197519f6af329::t_4811394d94e78a 2,20-21,47,77
+apps/desktop/src/ui/screens/overview.rs
+  s_4197519f6af329::t_df68f6a31c7cec 211
+apps/desktop/src/form.rs
+  s_4197519f6af329::t_ec7e8897ce0044 1-171
+crates/storage/migrations/009_investments.sql
+  s_4197519f6af329::t_62053a63636f02 1-27
+Cargo.lock
+  s_4197519f6af329::t_5b6556791740b6 3262
+apps/desktop/src/ui/screens/mod.rs
+  s_4197519f6af329::t_19d3dcb43f7e09 1
+apps/mcp/src/answers.rs
+  s_4197519f6af329::t_26fbd7a53167c7 5,23-25
+apps/desktop/src/ui/insights.rs
+  s_4197519f6af329::t_26fbd7a53167c7 20,41-43
+apps/desktop/src/ui/sidebar.rs
+  s_4197519f6af329::t_f6d8099d85d1e6 22
+README.md
+  s_4197519f6af329::t_42924d103035a2 71-74,106,132
+privacy.md
+  s_4197519f6af329::t_b9621d06deb487 13-14
+crates/integrations/src/lib.rs
+  s_4197519f6af329::t_256f8d1025aab2 2
+crates/integrations/src/eodhd.rs
+  s_4197519f6af329::t_256f8d1025aab2 1-127,132-176
+  s_4197519f6af329::t_26fbd7a53167c7 128-131
+crates/storage/src/investments.rs
+  s_4197519f6af329::t_fbbc65460d4cc8 210-239
+  s_4197519f6af329::t_256f8d1025aab2 1-180,188-209
+  s_4197519f6af329::t_26fbd7a53167c7 181-187
+apps/desktop/src/ui/screens/investments.rs
+  s_4197519f6af329::t_fbbc65460d4cc8 479
+  s_4197519f6af329::t_ec2ea99fe6b5c9 728
+  s_4197519f6af329::t_2819658b774539 1-478,480-727,729-777
+apps/desktop/src/ui/management.rs
+  s_4197519f6af329::t_64582d658b6c31 229-233,236
+crates/storage/Cargo.toml
+  s_4197519f6af329::t_256f8d1025aab2 7
+crates/core/src/merchant.rs
+  s_4197519f6af329::t_26fbd7a53167c7 123-124
+crates/integrations/src/enable_banking/transactions.rs
+  s_4197519f6af329::t_26fbd7a53167c7 162
+  s_4197519f6af329::t_7653856376b5a8 159
+  s_4197519f6af329::t_256f8d1025aab2 160-161,163-164
+crates/storage/src/lib.rs
+  s_4197519f6af329::t_256f8d1025aab2 2,18
+crates/core/src/lib.rs
+  s_4197519f6af329::t_62053a63636f02 91
+docs/guide.md
+  s_4197519f6af329::t_e31877289057d0 8,16,32-48
+crates/storage/src/keychain.rs
+  s_4197519f6af329::t_7196d6dc3fddee 77,79
+  s_4197519f6af329::t_256f8d1025aab2 10,59-76,78
+  s_4197519f6af329::t_6de10ff515e2ed 9
+docs/architecture.md
+  s_4197519f6af329::t_9c7a9343eabe99 30-41
+crates/core/src/investments.rs
+  s_4197519f6af329::t_62053a63636f02 1-245,253-317,322-354,360-366,371-383,394-416,424-427
+  s_4197519f6af329::t_26fbd7a53167c7 246-252,318-321,355-359,367-370,384-393,417-423
+apps/desktop/Cargo.toml
+  s_4197519f6af329::t_d4301850077c59 25
+crates/services/src/lib.rs
+  s_4197519f6af329::t_26fbd7a53167c7 2,8-10,100,219,237-238,244,246-248,452-454,527-530,893
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "66531113730d2582bbcf798b2050fb1a8856daee",
+  "prompts": {},
+  "sessions": {
+    "s_4197519f6af329": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "24dacb84-16e3-4647-b9f2-f25bdd1610a1",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": null
+    }
+  }
+}

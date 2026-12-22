@@ -1,6 +1,6 @@
 # Momoni privacy notice
 
-Momoni is a personal desktop prototype for its owner's use. It starts with an empty bank picker. Connecting an account is optional.
+Momoni is a personal project that runs on your own Mac. It starts with an empty bank picker. Connecting an account is optional.
 
 When the owner connects an account through Enable Banking, Momoni uses a locally selected private key to sign requests to Enable Banking. The key stays on the device. Authentication takes place with the provider and bank. Momoni requests balance access for the maximum period advertised by the bank. New or renewed OTP and Revolut connections also request read-only transaction history. Existing balance-only connections require fresh consent to enable this. It retrieves the selected EUR balances after approval, once on each app launch, and when the owner refreshes a bank. For transaction-enabled accounts, including hidden accounts, Momoni also requests up to 90 days of booked EUR activity and refreshes balances and activity roughly every six hours while open. Transaction references, dates, amounts, debit or credit type and counterparty names or payment descriptions are saved in the same unencrypted local database as balances. When available, Momoni stores merchant category codes and hashes of account and counterparty IBANs for local transfer matching. These hashes are not anonymous. Category corrections are saved per account, name and direction until reset or disconnect. Successful refreshes replace each account’s prior activity snapshot. It does not initiate payments.
 

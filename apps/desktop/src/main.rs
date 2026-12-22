@@ -209,6 +209,9 @@ fn main() {
                             if this.lock_when_idle() {
                                 cx.notify();
                             }
+                            if this.finance.sync_investments() {
+                                cx.notify();
+                            }
                             this.offer_touch_id(cx);
                         } else if this.filters.close_menu() {
                             cx.notify();

@@ -5,7 +5,7 @@ The Cargo workspace has two executables and four libraries. Only the desktop app
 | Package | Owns |
 | --- | --- |
 | `apps/desktop` | Window, clipboard, key picker, browser launch and background scheduling |
-| `apps/mcp` | Read-only MCP server for AI assistants |
+| `apps/mcp` | MCP server for AI assistants. Reads, and changes only the OTP INR |
 | `crates/services` | Session state, authorization workflow, refresh, clearing and checked cash totals |
 | `crates/integrations` | Bank registry, provider interfaces, Enable Banking HTTP requests and the Trade Republic export reader |
 | `crates/storage` | SQLite schema, migrations and balance history |
@@ -31,9 +31,9 @@ Clicking narrows a `Selection`. `ui/insights/spending/scope.rs` keeps the path o
 
 `investments.rs` in `crates/core` holds the arithmetic. Units and prices are whole millionths and money is whole cents. `portfolio` replays trades by date, purchases first, with an average cost that includes purchase fees. A holding uses the newer of its saved price and its last trade.
 
-The INR is not in `BANKS`, because every connection counts as cash and would hide `cash_history`. `Finance` keeps it in `Investments`, saved in its own tables. `Finance::shared` does not load it, so assistants never see it.
+The INR is not in `BANKS`, because every connection counts as cash and would hide `cash_history`. `Finance` keeps it in `Investments`, saved in its own tables. Assistants can read and change it, see [MCP server](#mcp-server).
 
-Shares from an export are in `Finance::shares`, not in `Investments`, because they belong to a bank and go when it is removed. `Finance::shared` leaves them empty too. They use the same `portfolio` arithmetic without cash, and the same saved prices. Only valid ISINs are sent to the price service, since crypto has a short code instead.
+Shares from an export are in `Finance::shares`, not in `Investments`, because they belong to a bank and go when it is removed. `Finance::shared` leaves them empty. They use the same `portfolio` arithmetic without cash, and the same saved prices. Only valid ISINs are sent to the price service, since crypto has a short code instead.
 
 `detect_inr` runs after each refresh and import. It copies matching payments, because bank activity only covers 90 days. It compares the hashed counterparty with `INR_ACCOUNT`. The key of a detected payment is its bank, day, amount and count, since bank references can change. A removed payment stays in the table with a flag, so a sync cannot add it again. A payment the owner already typed in, with the same day and amount, is not added either.
 
@@ -78,7 +78,11 @@ Append numbered SQL migrations to `crates/storage/migrations` and register them 
 
 `apps/mcp` builds `momoni-mcp`, which ships inside the app bundle. An assistant starts it and talks over standard input and output using the official Rust SDK, which handles both the current protocol and older clients with an `initialize` handshake. Nothing else may be printed to standard output.
 
-`Finance::shared` runs again for every question, so answers follow the app and the Settings switch. It uses `Store::snapshot`, which opens SQLite read-only, loads everything in one transaction and closes the file, so it never holds up a save. It refuses a missing file or another schema version, because only the app creates and migrates the database. Never use `Finance::open` there: it writes.
+`Finance::shared` runs again for every question, so answers follow the app and the Settings switch. It uses `Store::snapshot`, which opens SQLite read-only, loads everything in one transaction and closes the file, so it never holds up a save. It refuses a missing file or another schema version, because only the app creates and migrates the database. Never use `Finance::open` there: it creates and migrates.
+
+Only the INR tools write, through `Finance::shared_investments`. It opens the existing file with the same checks and uses the same rules as the app. `match_investments` takes the totals OTP shows and saves the difference as trades and cash, so repeating it is safe.
+
+The app keeps investments in memory, so it calls `sync_investments` before it saves any and when its window becomes active. That compares SQLite's `data_version`, which changes only when another connection saves. Without it, the app would bring removed entries back.
 
 `answers.rs` builds each reply from the same reports as the app. Leave out hidden accounts, account hashes and bank references. Amounts are decimal strings, because a float could change a cent. Names in transactions are untrusted text.
 

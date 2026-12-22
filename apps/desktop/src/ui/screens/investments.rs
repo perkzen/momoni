@@ -8,8 +8,8 @@ use crate::{
     ui::{
         Page,
         components::{
-            card, empty_card, feature_card, figure, heading, link, pill, row, rule, section,
-            section_card, setting, status,
+            card, empty_card, feature_card, figure, heading, pill, row, section, section_card,
+            setting, status,
         },
         import::bank,
         insights::money,
@@ -24,7 +24,6 @@ use momoni_core::investments::{
 use momoni_services::PRICES_URL;
 pub(crate) use ring::Allocation;
 use ring::Part;
-use std::collections::BTreeMap;
 
 type Apply = Box<dyn Fn(&mut Dashboard, &[&str]) -> Result<(), &'static str>>;
 
@@ -47,25 +46,6 @@ fn day(date: NaiveDate, today: NaiveDate) -> String {
     } else {
         date.format("%-d %b %Y").to_string()
     }
-}
-
-/// Entries as a menu shows them, newest first. A menu drops an equal title, so
-/// repeated entries get a number.
-fn entry_titles(mut entries: Vec<(NaiveDate, Item, String)>) -> Vec<(String, Item)> {
-    entries.sort_by_key(|(date, ..)| std::cmp::Reverse(*date));
-    let mut seen: BTreeMap<String, usize> = BTreeMap::new();
-    entries
-        .into_iter()
-        .map(|(date, item, what)| {
-            let title = format!("{}  ·  {what}", date.format("%-d %b %Y"));
-            let count = seen.entry(title.clone()).or_default();
-            *count += 1;
-            match *count {
-                1 => (title, item),
-                n => (format!("{title} ({n})"), item),
-            }
-        })
-        .collect()
 }
 
 /// At least two decimals, and more only when the price has them.
@@ -251,12 +231,6 @@ fn line(
         )
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum Item {
-    Trade(i64),
-    Cash(i64),
-}
-
 impl Dashboard {
     /// Ask again with the reason until the answer is accepted or cancelled.
     fn investment_form(&self, mut form: Form, apply: Apply, cx: &mut Context<Self>) {
@@ -342,44 +316,6 @@ impl Dashboard {
             let shown = values.first().and_then(|v| parse_amount(v));
             let shown = shown.ok_or("Check the amount, for example 12,40.")?;
             this.finance.correct_cash(shown, today())
-        };
-        self.investment_form(form, Box::new(apply), cx);
-    }
-
-    /// Everything that counts toward the INR, to take out what is wrong.
-    fn investment_entries(&self) -> Vec<(String, Item)> {
-        let data = self.finance.investments();
-        let trades = data.trades.iter().map(|trade| {
-            let kind = if trade.units < 0 { "Sold" } else { "Bought" };
-            let name = self.finance.investment_name(&trade.isin);
-            let what = format!("{kind} {} of {name}", units(trade.units.abs()));
-            (trade.date, Item::Trade(trade.id), what)
-        });
-        let cash = data.cash.iter().map(|c| {
-            let what = format!("{} {}", c.kind.name(), money(c.cents.into()));
-            (c.date, Item::Cash(c.id), what)
-        });
-        entry_titles(trades.chain(cash).collect())
-    }
-
-    fn remove_investment_entry(&self, cx: &mut Context<Self>) {
-        const NONE: &str = "Choose an entry";
-        let entries = self.investment_entries();
-        let titles = entries.iter().map(|(title, _)| title.as_str());
-        let form = Form {
-            title: "Remove an entry".into(),
-            detail: "It no longer counts toward your INR, and a refresh does not bring it back. To change an entry, remove it and add it again."
-                .into(),
-            action: "Remove",
-            fields: vec![Field::choice("Entry", std::iter::once(NONE).chain(titles))],
-            error: None,
-        };
-        let apply = move |this: &mut Self, values: &[&str]| {
-            let chosen = entries.iter().find(|(title, _)| values == [title.as_str()]);
-            match chosen.ok_or("Choose the entry to remove.")?.1 {
-                Item::Trade(id) => this.finance.remove_trade(id),
-                Item::Cash(id) => this.finance.remove_cash(id),
-            }
         };
         self.investment_form(form, Box::new(apply), cx);
     }
@@ -705,8 +641,6 @@ impl Dashboard {
             t,
         )
         .on_click(cx.listener(|this, _, _, cx| this.correct_investment_cash(cx)));
-        let data = self.finance.investments();
-        let entries = !data.trades.is_empty() || !data.cash.is_empty();
         let cash = self.link_part(cash, first + p.holdings.len(), t, cx);
         self.account_card(
             "OTP banka",
@@ -742,13 +676,6 @@ impl Dashboard {
                         .child("Add cash")
                         .on_click(cx.listener(|this, _, _, cx| this.add_investment_cash(cx))),
                 )
-                .when(entries, |d| {
-                    d.child(div().flex_1()).child(
-                        link(t, "remove-entry", "Remove entry…").on_click(
-                            cx.listener(|this, _, _, cx| this.remove_investment_entry(cx)),
-                        ),
-                    )
-                }),
         )
     }
 
@@ -823,7 +750,7 @@ impl Dashboard {
             })
     }
 
-    /// For Settings, once there is something to price or delete.
+    /// For Settings, once there is something to price.
     pub(super) fn investment_settings(&self, t: Theme, cx: &mut Context<Self>) -> Option<Div> {
         let data = self.finance.investments();
         if !data.tracking && !data.prices && self.finance.shares().is_empty() {
@@ -879,37 +806,13 @@ impl Dashboard {
                     .on_click(cx.listener(|this, _, window, cx| this.connect_prices(window, cx))),
             )
         };
-        let delete = setting(
-            tile("Data"),
-            "Investment data",
-            "Trades, deposits and prices, saved on this Mac",
-            t,
-        )
-        .child(
-            link(t, "delete-investments", "Delete all").on_click(cx.listener(
-                |this, _, window, cx| {
-                    this.confirm_investment(
-                        (
-                            "Delete all investment data?",
-                            "This removes every trade and deposit you added, all prices and your EODHD key from this Mac. Your bank connections and imported shares stay.",
-                            "Delete all",
-                        ),
-                        PromptLevel::Warning,
-                        |this, _| this.investing = this.finance.delete_investments().err(),
-                        window,
-                        cx,
-                    );
-                },
-            )),
-        );
         let list = section("Investments", t).child(
             section_card(t)
                 .child(prices)
                 .children(self.priced(data.prices, t))
                 .when_some(self.investing.or(data.message), |d, message| {
                     d.child(t.caption(message).text_size(px(13.)).px(px(70.)).pb_3())
-                })
-                .when(data.tracking, |d| d.child(rule(t)).child(delete)),
+                }),
         );
         Some(list)
     }
@@ -1009,7 +912,7 @@ impl Dashboard {
 
 #[cfg(test)]
 mod tests {
-    use super::{Item, day, entry_titles, gain, percent, price, trade, units};
+    use super::{day, gain, percent, price, trade, units};
 
     #[test]
     fn reads_a_trade_as_typed() {
@@ -1043,25 +946,6 @@ mod tests {
             bad[field] = wrong;
             assert!(trade(&bad).is_err(), "{wrong}");
         }
-    }
-
-    #[test]
-    fn every_entry_can_be_told_apart() {
-        let on = |text: &str| text.parse().unwrap();
-        let deposit = || "Deposit €50.00".to_owned();
-        let titles = entry_titles(vec![
-            (on("2026-03-02"), Item::Cash(1), deposit()),
-            (on("2026-03-02"), Item::Cash(2), deposit()),
-            (on("2026-04-01"), Item::Trade(1), "Bought 1 unit".into()),
-        ]);
-        assert_eq!(
-            titles,
-            [
-                ("1 Apr 2026  ·  Bought 1 unit".into(), Item::Trade(1)),
-                ("2 Mar 2026  ·  Deposit €50.00".into(), Item::Cash(1)),
-                ("2 Mar 2026  ·  Deposit €50.00 (2)".into(), Item::Cash(2)),
-            ]
-        );
     }
 
     #[test]

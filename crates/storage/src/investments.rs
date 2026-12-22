@@ -188,13 +188,16 @@ impl Store {
         Ok(())
     }
 
-    /// Delete everything about investments and switch off `settings`, so the
-    /// next bank refresh does not bring the deposits back.
+    /// Delete everything about the INR and switch off `settings`, so the next
+    /// bank refresh does not bring the deposits back. Names and prices of
+    /// shares from an export stay.
     pub fn clear_investments(&mut self, settings: &[&str]) -> Result<()> {
         let tx = self.0.transaction()?;
-        for table in ["investment_trades", "investment_cash", "instruments"] {
-            tx.execute(&format!("DELETE FROM {table}"), [])?;
-        }
+        tx.execute_batch(
+            "DELETE FROM investment_trades;
+             DELETE FROM investment_cash;
+             DELETE FROM instruments WHERE isin NOT IN (SELECT isin FROM imported_trades);",
+        )?;
         for name in settings {
             tx.execute("DELETE FROM settings WHERE name=?", [name])?;
         }

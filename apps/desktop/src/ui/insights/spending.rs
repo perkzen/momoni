@@ -736,16 +736,8 @@ impl Dashboard {
                     })),
             );
         }
-        page = page
-            .child(breakdown)
-            .child(self.subscriptions(&data.repeats, period.today, t, cx));
-        page.child(
-            t.caption(
-                "Booked EUR payments. Transfers between your own accounts are not spending. Money from people is not income, but it counts in net cash flow.",
-            )
-                .text_size(px(12.))
-                .mt_6(),
-        )
+        page.child(breakdown)
+            .child(self.subscriptions(&data.repeats, period.today, t, cx))
     }
 }
 

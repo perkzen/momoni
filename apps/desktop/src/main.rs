@@ -203,6 +203,10 @@ fn main() {
                 let dashboard = cx.new(|cx| {
                     cx.observe_window_activation(window, |this: &mut Dashboard, window, cx| {
                         if window.is_window_active() {
+                            // The timer can be late after sleep.
+                            if this.lock_when_idle() {
+                                cx.notify();
+                            }
                             this.offer_touch_id(cx);
                         } else if this.filters.close_menu() {
                             cx.notify();

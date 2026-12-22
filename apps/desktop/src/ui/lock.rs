@@ -232,7 +232,7 @@ impl Dashboard {
         true
     }
 
-    fn lock_when_idle(&mut self) -> bool {
+    pub(crate) fn lock_when_idle(&mut self) -> bool {
         self.guard.used.get().idle(Moment::now()) >= IDLE && self.lock_now()
     }
 

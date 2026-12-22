@@ -8,7 +8,7 @@ pub(in crate::ui) use subscriptions::{due, plan};
 use super::{Dashboard, Entry, Page, Theme, money, row};
 use crate::ui::{
     Motion,
-    components::{figure, segment, segments},
+    components::{card, feature_card, figure, segment, segments},
 };
 use chrono::{Datelike, Days, Months, NaiveDate};
 use gpui::{prelude::*, *};
@@ -549,14 +549,7 @@ impl Dashboard {
         let scoped = !state.path.is_empty();
         let empty =
             |message: &'static str| row().h(px(220.)).justify_center().child(t.caption(message));
-        let mut panel = div()
-            .mt_4()
-            .rounded(px(20.))
-            .bg(rgb(t.rail))
-            .border_1()
-            .border_color(rgb(t.ink).alpha(0.065))
-            .px(px(24.))
-            .py(px(18.));
+        let mut panel = feature_card(t);
         if !data.booked {
             return page.child(panel.child(empty("No booked transactions this month")));
         }
@@ -581,51 +574,58 @@ impl Dashboard {
             return page.child(self.purchases(data, t, cx));
         }
         page = page.child(
-            row().mt_6().px_1().gap_3().children(
-                [
-                    ("Income", Some(money(current.incoming))),
-                    (
-                        "From people",
-                        (current.from_people > 0).then(|| money(current.from_people)),
-                    ),
-                    ("Refunds", Some(money(current.refunds))),
-                    ("Net cash flow", Some(money(current.net()))),
-                    (
-                        "Savings rate",
-                        Some(
-                            current
-                                .savings_rate()
-                                .map(|r| format!("{r:.0}%"))
-                                .unwrap_or("—".into()),
+            card(t)
+                .mt_4()
+                .px_5()
+                .py_4()
+                .flex()
+                .flex_wrap()
+                .gap_3()
+                .children(
+                    [
+                        ("Income", Some(money(current.incoming))),
+                        (
+                            "From people",
+                            (current.from_people > 0).then(|| money(current.from_people)),
                         ),
-                    ),
-                ]
-                .into_iter()
-                .filter_map(|(label, value)| Some((label, value?)))
-                .map(|(label, value)| {
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .child(t.caption(label).text_size(px(13.)))
-                        .child(
-                            div()
-                                .mt_1()
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_size(px(17.))
-                                .truncate()
-                                .child(value),
-                        )
-                }),
-            ),
+                        ("Refunds", Some(money(current.refunds))),
+                        ("Net cash flow", Some(money(current.net()))),
+                        (
+                            "Savings rate",
+                            Some(
+                                current
+                                    .savings_rate()
+                                    .map(|r| format!("{r:.0}%"))
+                                    .unwrap_or("—".into()),
+                            ),
+                        ),
+                    ]
+                    .into_iter()
+                    .filter_map(|(label, value)| Some((label, value?)))
+                    .map(|(label, value)| {
+                        div()
+                            .flex_1()
+                            .min_w(px(112.))
+                            .child(t.caption(label).text_size(px(13.)))
+                            .child(
+                                div()
+                                    .mt_1()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_size(px(17.))
+                                    .truncate()
+                                    .child(value),
+                            )
+                    }),
+                ),
         );
         if current.spent == 0 {
             return page;
         }
         let merchants = state.breakdown.to == 1.;
-        page =
-            page.child(
+        let mut breakdown =
+            card(t).mt_4().p_4().child(
                 row()
-                    .mt_8()
+                    .mb_2()
                     .relative()
                     .gap_5()
                     .child(
@@ -700,8 +700,8 @@ impl Dashboard {
                     ..Default::default()
                 }
             };
-            page =
-                page.child(
+            breakdown =
+                breakdown.child(
                     row()
                         .id(("breakdown-row", index))
                         .gap_3()
@@ -709,7 +709,7 @@ impl Dashboard {
                         .px_2()
                         .rounded(px(10.))
                         .cursor_pointer()
-                        .hover(|r| r.bg(rgb(t.rail)))
+                        .hover(|r| r.bg(rgb(t.ink).alpha(0.055)))
                         .active(|r| r.opacity(0.8))
                         .child(if merchants {
                             self.icons.marks.tile_size(name, kind, t, 32.)
@@ -751,7 +751,9 @@ impl Dashboard {
                         })),
                 );
         }
-        page = page.child(self.subscriptions(&data.repeats, period.today, t, cx));
+        page = page
+            .child(breakdown)
+            .child(self.subscriptions(&data.repeats, period.today, t, cx));
         page.child(
             t.caption(
                 "Booked EUR payments. Transfers between your own accounts are not spending. Money from people is not income, but it counts in net cash flow.",

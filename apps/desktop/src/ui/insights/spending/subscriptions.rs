@@ -93,12 +93,7 @@ impl Dashboard {
                         )
                     }),
             );
-            let mut card = div()
-                .rounded(px(16.))
-                .bg(rgb(t.rail))
-                .border_1()
-                .border_color(rgb(t.ink).alpha(0.065))
-                .p(px(6.));
+            let mut card = crate::ui::components::card(t).p(px(6.));
             for (i, item) in group {
                 card = card.child(self.subscription(i, item, today, t, cx));
             }

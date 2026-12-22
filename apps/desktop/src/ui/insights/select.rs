@@ -139,7 +139,6 @@ impl Dashboard {
             .unwrap_or(0);
         let spending = self.page == Page::Spending;
         let label = match selected {
-            Value::Month(Some(date)) if !spending => date.format("%b %Y").to_string(),
             Value::Category(None) => "Category".into(),
             _ => options[current].1.clone(),
         };
@@ -165,8 +164,8 @@ impl Dashboard {
             .cursor_pointer()
             .h(px(38.))
             .gap(px(7.))
-            .px(px(if spending { 13. } else { 11. }))
-            .rounded(px(if spending { 19. } else { 10. }))
+            .px(px(13.))
+            .rounded_full()
             .border_1()
             .border_color(rgb(if open { t.muted } else { t.rule }))
             .bg(rgb(if open || filtered { t.active } else { t.rail }))
@@ -174,7 +173,7 @@ impl Dashboard {
             .active(|s| s.opacity(0.78))
             .text_size(px(13.))
             .font_weight(FontWeight::MEDIUM)
-            .when(spending, |r| r.child(self.select_icon(selected, t)))
+            .child(self.select_icon(selected, t))
             .child(div().truncate().child(label))
             .child(
                 self.icons
@@ -303,22 +302,16 @@ impl Dashboard {
                 }
                 cx.notify();
             }));
-        let align_left = !spending && kind == Kind::Account;
         control.child(
             div()
                 .absolute()
-                .when(align_left, |r| r.left_0())
-                .when(!align_left, |r| r.right_0())
+                .right_0()
                 .top(px(39. + progress * 6.))
                 .size(px(0.))
                 .child(
                     deferred(
                         anchored()
-                            .anchor(if align_left {
-                                Anchor::TopLeft
-                            } else {
-                                Anchor::TopRight
-                            })
+                            .anchor(Anchor::TopRight)
                             .snap_to_window_with_margin(px(10.))
                             .child(panel),
                     )

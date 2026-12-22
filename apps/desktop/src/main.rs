@@ -8,6 +8,7 @@ use std::path::PathBuf;
 #[derive(Default)]
 struct Dashboard {
     icons: ui::ProviderIcons,
+    backdrop: ui::Backdrop,
     root_focus: Option<FocusHandle>,
     finance: Finance,
     overlay: Option<ui::BankOverlay>,
@@ -221,9 +222,7 @@ fn main() {
                             .is_ok_and(|out| out.stdout.starts_with(b"1")),
                         ..Default::default()
                     };
-                    if restored {
-                        dashboard.navigate(true);
-                    }
+                    dashboard.start_page(restored);
                     dashboard
                 });
                 dashboard.update(cx, |this, cx| this.check_connections(cx));

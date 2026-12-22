@@ -1,4 +1,6 @@
 use gpui::{prelude::*, *};
+mod backdrop;
+pub(crate) use backdrop::Backdrop;
 mod components;
 mod insights;
 pub(crate) use insights::Filters;
@@ -8,14 +10,14 @@ pub(crate) enum Page {
     Transactions,
     Spending,
     #[default]
-    Integrations,
+    Settings,
 }
 impl Page {
     const ALL: [(Self, &'static str); 4] = [
         (Self::Overview, "Overview"),
         (Self::Transactions, "Transactions"),
         (Self::Spending, "Spending"),
-        (Self::Integrations, "Integrations"),
+        (Self::Settings, "Settings"),
     ];
 }
 mod management;
@@ -59,7 +61,7 @@ impl Render for Dashboard {
             self.returning = None;
         }
         if (!self.reduced
-            && self.page == Page::Integrations
+            && self.page == Page::Settings
             && self
                 .connecting
                 .is_some_and(|(i, _)| self.finance.connections()[i].choices().is_empty()))
@@ -82,7 +84,7 @@ impl Render for Dashboard {
         } else {
             match self.page {
                 Page::Overview => self.home(t, cx),
-                Page::Integrations => self.integrations(t, cx),
+                Page::Settings => self.settings(t, cx),
                 Page::Spending | Page::Transactions => self.insights(t, window, cx),
             }
         };
@@ -106,6 +108,7 @@ impl Render for Dashboard {
                 window.focus_prev(cx);
                 cx.notify();
             }))
+            .child(self.backdrop.render(t, cx))
             .child(self.sidebar(t, cx))
             .child(
                 div()
@@ -126,35 +129,15 @@ impl Render for Dashboard {
                         }
                     }))
                     .child(
-                        div()
-                            .flex()
-                            .justify_center()
-                            .p(px(
-                                if matches!(self.page, Page::Overview | Page::Spending) {
-                                    32.
-                                } else {
-                                    42.
-                                },
-                            ))
-                            .child(
-                                div()
-                                    .w_full()
-                                    .max_w(px(match self.page {
-                                        Page::Integrations => 440.,
-                                        Page::Overview | Page::Spending => 960.,
-                                        _ => 740.,
-                                    }))
-                                    .when(self.page == Page::Integrations, |d| {
-                                        d.min_h(window.viewport_size().height - px(84.))
-                                            .flex()
-                                            .flex_col()
-                                            .justify_center()
-                                    })
-                                    .relative()
-                                    .top(px(if self.reduced { 0. } else { offset * 5. }))
-                                    .opacity(1. - offset * 0.55)
-                                    .child(content),
-                            ),
+                        div().flex().justify_center().p(px(32.)).child(
+                            div()
+                                .w_full()
+                                .max_w(px(960.))
+                                .relative()
+                                .top(px(if self.reduced { 0. } else { offset * 5. }))
+                                .opacity(1. - offset * 0.55)
+                                .child(content),
+                        ),
                     ),
             )
             .when_some(self.overlay.as_ref(), |root, overlay| {
@@ -164,18 +147,34 @@ impl Render for Dashboard {
 }
 
 impl Dashboard {
+    pub(crate) fn start_page(&mut self, restored: bool) {
+        self.page = if restored {
+            Page::Overview
+        } else {
+            Page::Settings
+        };
+        self.highlight.target(self.page as usize as f32, 0.);
+    }
+
     pub fn navigate(&mut self, overview: bool) {
         self.go(if overview {
             Page::Overview
         } else {
-            Page::Integrations
+            Page::Settings
         });
     }
     /// Escape closes the topmost thing, then steps out of a chart selection.
     pub fn escape(&mut self) {
-        if self.overlay.take().is_none() && !self.filters.close_top() && self.page == Page::Spending
-        {
-            self.spending_back(false);
+        if self.overlay.take().is_some() || self.filters.close_top() {
+            return;
+        }
+        match self.page {
+            Page::Spending => self.spending_back(false),
+            Page::Settings => {
+                self.selection = None;
+                self.returning = None;
+            }
+            _ => {}
         }
     }
     fn go(&mut self, page: Page) {
@@ -197,9 +196,36 @@ impl Dashboard {
         }
         self.filters.list_scroll().set_offset(Point::default());
         self.page = page;
-        self.transition = Some(Instant::now());
+        self.transition = (!self.reduced).then(Instant::now);
         self.highlight
             .target(page as usize as f32, if self.reduced { 0. } else { 0.18 });
         self.hover = Default::default();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Dashboard, Instant, Page};
+
+    #[test]
+    fn sidebar_starts_on_the_visible_page() {
+        let mut dashboard = Dashboard::default();
+        for (restored, page) in [(false, Page::Settings), (true, Page::Overview)] {
+            dashboard.start_page(restored);
+            assert!(dashboard.page == page);
+            assert_eq!(dashboard.highlight.value(), page as usize as f32);
+            assert!(!dashboard.highlight.running());
+        }
+    }
+
+    #[test]
+    fn escape_leaves_bank_setup_without_leaving_settings() {
+        let mut dashboard = Dashboard {
+            selection: Some((0, Instant::now())),
+            ..Default::default()
+        };
+        dashboard.escape();
+        assert!(dashboard.selection.is_none());
+        assert!(dashboard.page == Page::Settings);
     }
 }

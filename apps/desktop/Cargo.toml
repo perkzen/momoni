@@ -5,6 +5,7 @@ edition.workspace = true
 
 [dependencies]
 chrono = "0.4"
+image = { version = "0.25", default-features = false }
 rustls = { version = "0.23", default-features = false, features = ["std", "ring", "tls12"] }
 momoni-core.workspace = true
 momoni-services.workspace = true

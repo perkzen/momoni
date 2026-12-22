@@ -1,2 +1,2 @@
-mod integrations;
 pub(super) mod overview;
+mod settings;

@@ -2,7 +2,7 @@ mod chart;
 
 use crate::ui::{
     Motion,
-    components::{card, figure, heading, link, row, segment, segments},
+    components::{card, feature_card, figure, heading, link, row, segment, segments},
     insights::{Glance, bank_name, change_note, due, entry_name, money, plan},
     theme::Theme,
 };
@@ -169,7 +169,7 @@ impl Dashboard {
     }
 
     pub(in crate::ui) fn home(&mut self, t: Theme, cx: &mut Context<Self>) -> Div {
-        let page = div().child(heading("Overview"));
+        let header = heading("Overview");
         let mut accounts = self
             .finance
             .connections()
@@ -178,7 +178,9 @@ impl Dashboard {
             .peekable();
         let empty = accounts.peek().is_none();
         if empty || accounts.all(|a| a.hidden) {
-            return page.child(self.nothing_to_show(empty, t, cx));
+            return div()
+                .child(header)
+                .child(self.nothing_to_show(empty, t, cx));
         }
         let mut enabled = false;
         let mut stale = false;
@@ -194,6 +196,30 @@ impl Dashboard {
             }
         }
         let data = self.overview_report();
+        let all = data.history.len();
+        let long = self.overview.range.to == 1.;
+        let page = div().child(header.when(all > SHORT, |r| {
+            let width = 74.;
+            r.child(segments(t, width, self.overview.range.value()).children(
+                [SHORT, all].into_iter().enumerate().map(|(i, days)| {
+                    let active = long == (i == 1);
+                    let label = SharedString::from(format!("{days} days"));
+                    segment(t, ("range", i), label.clone(), width, active)
+                        .child(label)
+                        .on_click(cx.listener(move |this, ev: &ClickEvent, _, cx| {
+                            if !active {
+                                let animate =
+                                    !this.reduced && !matches!(ev, ClickEvent::Keyboard(_));
+                                this.overview.hover = None;
+                                this.overview
+                                    .range
+                                    .set(i == 1, if animate { 0.19 } else { 0. });
+                                cx.notify();
+                            }
+                        }))
+                }),
+            ))
+        }));
         let mut page = page.child(self.balance(&data, t, cx)).child(
             // Two columns while both fit, otherwise one above the other.
             div()
@@ -223,7 +249,7 @@ impl Dashboard {
             (
                 "No accounts connected",
                 "Your balances will appear here once you connect a bank.",
-                "Go to integrations",
+                "Connect a bank",
             )
         } else {
             (
@@ -232,30 +258,8 @@ impl Dashboard {
                 "Manage accounts",
             )
         };
-        div()
-            .mt(px(90.))
-            .flex()
-            .flex_col()
-            .items_center()
-            .child(self.icons.connections(t))
-            .child(
-                div()
-                    .mt_6()
-                    .text_size(px(23.))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(name),
-            )
-            .child(t.caption(detail).mt_2().mb_5())
-            .child(
-                t.button(true)
-                    .id("manage")
-                    .active(|r| r.opacity(0.74))
-                    .child(action)
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.navigate(false);
-                        cx.notify()
-                    })),
-            )
+        self.empty_state(t, name, detail)
+            .child(self.settings_button(action, t, cx).mt_5())
     }
 
     fn balance(&self, data: &Report, t: Theme, cx: &mut Context<Self>) -> Div {
@@ -286,47 +290,18 @@ impl Dashboard {
             (None, _, None) => row().child(t.caption("Waiting for a balance from every account")),
             _ => row(),
         };
-        let mut hero = card(t).mt_5().px(px(24.)).pt(px(20.)).pb(px(18.)).child(
-            div()
-                .flex()
-                .items_start()
-                .justify_between()
-                .gap_3()
-                .child(
-                    div().min_w_0().child(t.caption("Total cash")).child(
-                        row()
-                            .flex_wrap()
-                            .gap_x_3()
-                            .child(figure(
-                                t,
-                                total.map(euro).unwrap_or_else(|| "Unavailable".into()),
-                                40.,
-                            ))
-                            .child(note),
-                    ),
-                )
-                .when(all > SHORT, |r| {
-                    let width = 74.;
-                    r.child(segments(t, width, state.range.value()).children(
-                        [SHORT, all].into_iter().enumerate().map(|(i, days)| {
-                            let active = long == (i == 1);
-                            let label = SharedString::from(format!("{days} days"));
-                            segment(t, ("range", i), label.clone(), width, active)
-                                .child(label)
-                                .on_click(cx.listener(move |this, ev: &ClickEvent, _, cx| {
-                                    if !active {
-                                        let animate =
-                                            !this.reduced && !matches!(ev, ClickEvent::Keyboard(_));
-                                        this.overview.hover = None;
-                                        this.overview
-                                            .range
-                                            .set(i == 1, if animate { 0.19 } else { 0. });
-                                        cx.notify();
-                                    }
-                                }))
-                        }),
+        let mut hero = feature_card(t).child(
+            div().min_w_0().child(t.caption("Total cash")).child(
+                row()
+                    .flex_wrap()
+                    .gap_x_3()
+                    .child(figure(
+                        t,
+                        total.map(euro).unwrap_or_else(|| "Unavailable".into()),
+                        40.,
                     ))
-                }),
+                    .child(note),
+            ),
         );
         if days.is_empty() {
             return hero;

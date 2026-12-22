@@ -3113,6 +3113,7 @@ dependencies = [
  "chrono",
  "gpui",
  "gpui_platform",
+ "image",
  "momoni-core",
  "momoni-services",
  "objc2 0.6.5",

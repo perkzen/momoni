@@ -146,6 +146,8 @@ impl Marks {
             &"Check",
             &"ATM",
             &"Back",
+            &"Forward",
+            &"Lock",
         ]) {
             let path = match name {
                 "Groceries" => "M3 9h18l-2 11H5z M7 9l3-6 M17 9l-3-6 M9 13v3 M15 13v3",
@@ -171,6 +173,10 @@ impl Marks {
                     "M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1 M16 4a4 4 0 0 1 0 8 M18 14.500a6 6 0 0 1 4 5.500v1"
                 }
                 "Bank" => "M3 10h18v10H3z M3 10l3-6h12l3 6 M9 20v-5h6v5",
+                "Forward" => "M9 6l6 6-6 6",
+                "Lock" => {
+                    "M7 10V7a5 5 0 1 1 10 0v3 M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2 M12 14v3"
+                }
                 "Back" => "M15 6l-6 6 6 6",
                 "Transfer" => "M3 8h17l-5-5 M21 16H4l5 5",
                 "Income" => "M19 5L5 19 M5 8v11h11",

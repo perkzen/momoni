@@ -5,7 +5,7 @@ pub(super) use spending::{Glance, change_note, due, plan, scale_for, tick_label}
 
 use super::{
     Page,
-    components::{heading, row},
+    components::{card, heading, row},
     theme::Theme,
 };
 use crate::{BANKS, Dashboard};
@@ -200,7 +200,6 @@ impl Dashboard {
         if self.filters.month.is_some() {
             self.filters.month = Some(month);
         }
-        let mut page = div();
         let mut banks = vec![];
         let mut needs = vec![];
         let mut stale = false;
@@ -226,31 +225,27 @@ impl Dashboard {
                 }
             }
         }
-        if banks.is_empty() || !spending {
-            page = page.child(heading(if spending { "Spending" } else { "Transactions" }));
-        }
+        let header = heading(if spending { "Spending" } else { "Transactions" });
+        let mut page = div();
         if banks.is_empty() {
-            page = page
-                .child(div().mt_9().child(self.icons.connections(t)))
-                .child(
-                    div()
-                        .mt_6()
-                        .text_size(px(21.))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child("Bring in your transactions"),
-                )
-                .child(
-                    t.caption(
-                        "Approve read-only access to see up to 90 days of booked EUR activity.",
-                    )
-                    .mt_2(),
-                );
+            page = self.empty_state(
+                t,
+                "Bring in your transactions",
+                "Approve read-only access to see up to 90 days of booked EUR activity.",
+            );
+            if needs.is_empty() {
+                self.filters.clear_report();
+                return div()
+                    .child(header)
+                    .child(page.child(self.settings_button("Manage integrations", t, cx).mt_5()));
+            }
         }
         if !needs.is_empty() {
             page = page.child(
                 row()
                     .gap_2()
-                    .mt_5()
+                    .when(banks.is_empty(), |r| r.mt_5())
+                    .when(!banks.is_empty(), |r| r.mb_4())
                     .flex_wrap()
                     .children(needs.into_iter().map(|i| {
                         t.button(banks.is_empty())
@@ -265,7 +260,8 @@ impl Dashboard {
         if banks.is_empty() || stale {
             page = page.child(
                 row()
-                    .mt_4()
+                    .when(banks.is_empty(), |r| r.mt_4())
+                    .when(!banks.is_empty(), |r| r.mb_4())
                     .gap_3()
                     .when(stale, |r| {
                         r.child(t.caption("Showing saved activity. Check bank permissions."))
@@ -282,7 +278,7 @@ impl Dashboard {
             );
             if banks.is_empty() {
                 self.filters.clear_report();
-                return page;
+                return div().child(header).child(page);
             }
         }
         if self
@@ -292,6 +288,8 @@ impl Dashboard {
         {
             self.filters.account = None
         }
+        // Keep both filters on the title row when the sidebar is expanded.
+        let compact = window.viewport_size().width - self.sidebar_size() < px(700.);
         let accounts = self.filter_select(
             t,
             Value::Account(self.filters.account),
@@ -313,7 +311,11 @@ impl Dashboard {
             if date < start.with_day(1).unwrap() {
                 break;
             }
-            periods.push((Value::Month(Some(date)), date.format("%B %Y").to_string()));
+            periods.push((
+                Value::Month(Some(date)),
+                date.format(if compact { "%b %Y" } else { "%B %Y" })
+                    .to_string(),
+            ));
         }
         let selected = if spending {
             Some(month)
@@ -321,16 +323,11 @@ impl Dashboard {
             self.filters.month
         };
         let months = self.filter_select(t, Value::Month(selected), periods, cx);
+        let header = header.child(row().gap_2().child(accounts).child(months));
+        let outer = div().child(header).child(page);
         if spending {
-            let header = row()
-                .justify_between()
-                .flex_wrap()
-                .gap_2()
-                .child(heading("Spending"))
-                .child(row().gap_2().child(accounts).child(months));
-            let page = div().child(header).child(page);
             return self.report(
-                page,
+                outer,
                 t,
                 spending::Period {
                     month,
@@ -355,21 +352,21 @@ impl Dashboard {
             .flex_1()
             .min_w_0()
             .cursor_text()
-            .rounded(px(9.))
+            .rounded_full()
             .px_3()
             .h(px(38.))
             .gap_2()
             .child(self.icons.marks.symbol("Search", 16.))
             .border_1()
             .border_color(rgb(if focused { t.muted } else { t.rule }))
-            .bg(rgb(t.rail))
+            .bg(rgb(t.ink).alpha(0.035))
             .child(
                 div()
                     .min_w_0()
                     .truncate()
                     .text_size(px(14.))
                     .text_color(rgb(if query.is_empty() { t.muted } else { t.ink }))
-                    .child(if query.is_empty() {
+                    .child(if query.is_empty() && !focused {
                         "Search transactions".into()
                     } else {
                         self.filters.query.clone()
@@ -444,14 +441,13 @@ impl Dashboard {
                             })),
                     )
                 });
-        page = page.child(
-            row().mt_6().gap_2().flex_wrap().child(search_bar).child(
-                row()
-                    .gap_2()
-                    .child(accounts)
-                    .child(months)
-                    .child(categories),
-            ),
+        let mut page = card(t).p_3().child(
+            row()
+                .p_1()
+                .gap_2()
+                .flex_wrap()
+                .child(search_bar)
+                .child(categories),
         );
         if let Some(scope) = &self.filters.spending.selection {
             page = page.child(
@@ -484,7 +480,8 @@ impl Dashboard {
             .filter(|e| self.filters.matches(e, &query))
             .collect::<Vec<_>>();
         if selected.is_empty() {
-            return page.child(t.caption("No matching transactions").mt_6());
+            return outer
+                .child(page.child(t.caption("No matching transactions").p_6().text_center()));
         }
         let limit = 30 + self.filters.more;
         let mut last_day = None;
@@ -503,7 +500,8 @@ impl Dashboard {
                 };
                 page = page.child(
                     row()
-                        .mt_7()
+                        .mt_5()
+                        .px_2()
                         .mb_1()
                         .gap_3()
                         .child(
@@ -535,13 +533,13 @@ impl Dashboard {
                     .gap_4()
                     .rounded(px(10.))
                     .cursor_pointer()
-                    .when(editing, |r| r.bg(rgb(t.rail)))
-                    .hover(|r| r.bg(rgb(t.rail)))
+                    .when(editing, |r| r.bg(rgb(t.ink).alpha(0.055)))
+                    .hover(|r| r.bg(rgb(t.ink).alpha(0.055)))
                     .child(match e.route {
                         Some(r) => {
                             self.icons
                                 .marks
-                                .route(bank_name(r.from), bank_name(r.to), t, t.paper)
+                                .route(bank_name(r.from), bank_name(r.to), t, t.rail)
                         }
                         None => self.icons.marks.tile(e.display_name(), e.category, t),
                     })
@@ -627,7 +625,7 @@ impl Dashboard {
                     })),
             )
         }
-        page
+        outer.child(page)
     }
 }
 

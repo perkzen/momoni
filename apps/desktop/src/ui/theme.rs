@@ -12,20 +12,20 @@ impl Theme {
     pub(super) fn new(dark: bool) -> Self {
         if dark {
             Self {
-                paper: 0x111112,
-                rail: 0x19191b,
-                ink: 0xf5f5f6,
-                muted: 0xa2a2a8,
-                rule: 0x303033,
-                active: 0x303033,
+                paper: 0x101114,
+                rail: 0x1d1e22,
+                ink: 0xf7f8fa,
+                muted: 0xa8aab3,
+                rule: 0x34363c,
+                active: 0x383a41,
             }
         } else {
             Self {
                 paper: 0xffffff,
-                rail: 0xf5f5f6,
+                rail: 0xffffff,
                 ink: 0x151517,
-                muted: 0x68686e,
-                rule: 0xe5e5e8,
+                muted: 0x60636d,
+                rule: 0xdfe1e6,
                 active: 0xe4e4e6,
             }
         }
@@ -57,7 +57,7 @@ impl Theme {
     }
     /// Charts that are not about one category.
     pub(super) fn accent(self) -> u32 {
-        if self.light() { 0x4a62c9 } else { 0x7f93ea }
+        if self.light() { 0x4a62c9 } else { 0x99aefb }
     }
     pub(super) fn caption(self, s: impl Into<SharedString>) -> Div {
         div()

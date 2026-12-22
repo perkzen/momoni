@@ -85,7 +85,9 @@ const HEADING: f32 = 22.;
 /// Surface showing between ribbons where they leave the total.
 const SEAM: f32 = 2.;
 /// The longest level stretch under a category name.
-const LEAD: f32 = 184.;
+// Even with the expanded sidebar, keep room for the category and its amount.
+const MIN_LEAD: f32 = 173.;
+const LEAD: f32 = 194.;
 
 impl Layout {
     fn new(groups: &[Branch], total: i128) -> Self {
@@ -331,7 +333,7 @@ impl Diagram {
     /// Category names sit above a level stretch of their ribbon.
     fn lead(&self, shops: bool, width: Pixels) -> Pixels {
         if shops && !self.single {
-            (width * 0.56).min(px(LEAD))
+            (width * 0.56).clamp(px(MIN_LEAD), px(LEAD))
         } else {
             px(0.)
         }
@@ -467,6 +469,7 @@ impl Diagram {
                     .top(px(band.to - HEADING))
                     .h(px(band.width + HEADING))
                     .w(relative(0.56))
+                    .min_w(px(MIN_LEAD))
                     .max_w(px(LEAD))
                     .child(
                         row()

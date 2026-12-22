@@ -16,50 +16,10 @@ pub(super) fn mark() -> Div {
         .gap(px(3.))
         .children([13., 20., 27.].map(|h| div().w(px(5.)).h(px(h)).rounded_full().bg(silver())))
 }
-pub(super) fn icon(page: super::Page, color: u32) -> Div {
-    let block = |x: f32, y: f32, w: f32, h: f32| {
-        div()
-            .absolute()
-            .left(px(x))
-            .top(px(y))
-            .w(px(w))
-            .h(px(h))
-            .border_1()
-            .border_color(rgb(color))
-            .rounded(px(2.))
-    };
-    let base = div().relative().size(px(18.));
-    if page == super::Page::Transactions {
-        base.children([2., 8., 14.].map(|y| block(1., y, 2., 2.).bg(rgb(color))))
-            .children([2., 8., 14.].map(|y| block(6., y, 11., 1.).border_0().bg(rgb(color))))
-    } else if page == super::Page::Spending {
-        base.children([(1., 7.), (7., 15.), (13., 11.)].map(|(x, h)| block(x, 17. - h, 4., h)))
-    } else if page == super::Page::Overview {
-        base.children(
-            [(1., 1.), (10., 1.), (1., 10.), (10., 10.)].map(|(x, y)| block(x, y, 7., 7.)),
-        )
-    } else {
-        // Two pins, a rounded socket and a short cable.
-        let line = |x: f32, y: f32, w: f32, h: f32| {
-            div()
-                .absolute()
-                .left(px(x))
-                .top(px(y))
-                .w(px(w))
-                .h(px(h))
-                .rounded_full()
-                .bg(rgb(color))
-        };
-        base.child(line(6., 1., 1., 5.))
-            .child(line(11., 1., 1., 5.))
-            .child(line(2., 5., 14., 1.))
-            .child(block(3.5, 5., 11., 9.).rounded_t(px(0.)).rounded_b(px(4.)))
-            .child(line(8.5, 13., 1., 4.))
-    }
-}
 const MARK_SIZE: f32 = 32.;
 #[derive(Default)]
 pub(crate) struct ProviderIcons {
+    pub(super) nav: super::sidebar::NavIcons,
     pub(super) marks: super::merchants::Marks,
     pixels: i32,
     wires: Option<std::sync::Arc<RenderImage>>,
@@ -97,6 +57,7 @@ impl ProviderIcons {
                 )
                 .expect("render connections"),
         );
+        self.nav.prepare(scale, cx);
         self.marks.prepare(scale, cx);
         self.pixels = pixels;
     }
@@ -138,19 +99,84 @@ impl ProviderIcons {
             )
     }
 }
-pub(super) fn heading(s: &'static str) -> Div {
-    div()
-        .text_size(px(32.))
-        .font_weight(FontWeight::SEMIBOLD)
-        .child(s)
+/// Every page starts on the same baseline. Controls wrap as a group.
+pub(super) fn heading(title: &'static str) -> Div {
+    row()
+        .min_h(px(48.))
+        .mb_5()
+        .justify_between()
+        .gap_2()
+        .flex_wrap()
+        .child(
+            div()
+                .text_size(px(31.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(title),
+        )
 }
+
 pub(super) fn card(t: Theme) -> Div {
     div()
-        .rounded(px(16.))
-        .bg(rgb(t.rail))
+        .rounded(px(18.))
+        .bg(rgb(t.rail).alpha(0.96))
         .border_1()
-        .border_color(rgb(t.ink).alpha(0.065))
+        .border_color(rgb(t.ink).alpha(if t.light() { 0.09 } else { 0.085 }))
+        .shadow_sm()
 }
+
+pub(super) fn feature_card(t: Theme) -> Div {
+    let top = if t.light() { 0xffffff } else { 0x26282e };
+    card(t)
+        .bg(linear_gradient(
+            155.,
+            linear_color_stop(rgb(top).alpha(0.94), 0.),
+            linear_color_stop(rgb(t.rail).alpha(0.98), 0.78),
+        ))
+        .px(px(24.))
+        .pt(px(20.))
+        .pb(px(18.))
+}
+
+pub(super) fn empty_card(t: Theme) -> Div {
+    card(t).flex().flex_col().items_center().py(px(56.)).px_5()
+}
+
+impl crate::Dashboard {
+    pub(super) fn empty_state(&self, t: Theme, title: &'static str, detail: &'static str) -> Div {
+        empty_card(t)
+            .child(self.icons.connections(t))
+            .child(
+                div()
+                    .mt_6()
+                    .text_size(px(23.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(title),
+            )
+            .child(t.caption(detail).text_center().mt_2())
+    }
+
+    pub(super) fn settings_button(
+        &self,
+        label: &'static str,
+        t: Theme,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        t.button(true)
+            .id("open-settings")
+            .role(Role::Button)
+            .aria_label(label)
+            .focusable()
+            .tab_stop(true)
+            .focus_visible(|r| r.underline())
+            .active(|r| r.opacity(0.74))
+            .child(label)
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.navigate(false);
+                cx.notify()
+            }))
+    }
+}
+
 /// A large amount with quieter cents.
 pub(super) fn figure(t: Theme, amount: String, size: f32) -> Div {
     let cents = amount.find('.').map(|i| {

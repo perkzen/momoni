@@ -171,7 +171,7 @@ impl Dashboard {
         let scope = data.key.scope.clone();
         let count = data.purchases.len();
         let limit = 30 + self.filters.more;
-        let mut list = div().mt_7().child(
+        let mut list = crate::ui::components::card(t).mt_4().p_3().child(
             row()
                 .justify_between()
                 .gap_3()
@@ -214,8 +214,8 @@ impl Dashboard {
                     .gap_3()
                     .rounded(px(10.))
                     .cursor_pointer()
-                    .when(editing, |r| r.bg(rgb(t.rail)))
-                    .hover(|r| r.bg(rgb(t.rail)))
+                    .when(editing, |r| r.bg(rgb(t.ink).alpha(0.055)))
+                    .hover(|r| r.bg(rgb(t.ink).alpha(0.055)))
                     .child(
                         self.icons
                             .marks

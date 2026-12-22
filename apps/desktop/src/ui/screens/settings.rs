@@ -1,5 +1,5 @@
 use crate::ui::{
-    components::{mark, row},
+    components::{card, empty_card, feature_card, heading, mark, row},
     theme::Theme,
 };
 use crate::{BANKS, Dashboard};
@@ -13,22 +13,30 @@ impl Dashboard {
             return div()
                 .child(
                     self.provider_row(i, t, cx)
+                        .role(Role::Button)
+                        .focusable()
+                        .tab_stop(true)
+                        .focus_visible(|r| r.bg(rgb(t.active)))
                         .cursor_pointer()
                         .aria_label(format!("Connect {}", BANKS[i].name))
                         .active(|s| s.opacity(0.65))
+                        .child(provider_name(i, BANKS[i].provider.name, t))
                         .child(
-                            div()
-                                .flex_1()
-                                .font_weight(FontWeight::MEDIUM)
-                                .child(BANKS[i].name),
-                        )
-                        .child(
-                            div()
-                                .relative()
-                                .left(px(3. * self.hover[i].value()))
-                                .text_size(px(23.))
-                                .text_color(rgb(t.muted))
-                                .child("›"),
+                            row()
+                                .gap_2()
+                                .rounded_full()
+                                .bg(rgb(t.ink).alpha(0.085))
+                                .h(px(34.))
+                                .px_4()
+                                .text_size(px(13.))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child("Connect")
+                                .child(
+                                    div()
+                                        .relative()
+                                        .left(px(2. * self.hover[i].value()))
+                                        .child(self.icons.marks.symbol("Forward", 15.)),
+                                ),
                         )
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.selection = Some((i, Instant::now()));
@@ -58,24 +66,19 @@ impl Dashboard {
                 ("Connection error", if light { 0xbd3535 } else { 0xff8585 })
             }
         };
-        let detail = format!(
-            "·  {count} {}  ·  EUR",
-            if count == 1 { "account" } else { "accounts" }
-        );
-        let detail = if link.transactions_enabled {
-            format!("{detail}  ·  Transactions")
+        let unit = if count == 1 { "account" } else { "accounts" };
+        let access = if link.transactions_enabled {
+            "Balances and transactions"
         } else {
-            if matches!(BANKS[i].id, "otp" | "revolut") {
-                format!(
-                    "·  {count} {}  ·  Balances only",
-                    if count == 1 { "account" } else { "accounts" }
-                )
-            } else {
-                detail
-            }
+            "Balances only"
         };
+        let detail = format!("{count} {unit}  ·  {access}");
         let trigger = row()
             .id(("bank-options", i))
+            .role(Role::Button)
+            .focusable()
+            .tab_stop(!link.busy)
+            .focus_visible(|r| r.bg(rgb(t.active)))
             .size(px(34.))
             .justify_center()
             .gap(px(3.))
@@ -96,17 +99,21 @@ impl Dashboard {
         div()
             .child(
                 self.provider_row(i, t, cx)
+                    .child(provider_name(i, detail, t))
                     .child(
-                        div()
-                            .flex_1()
-                            .child(div().font_weight(FontWeight::SEMIBOLD).child(BANKS[i].name))
+                        row()
+                            .gap(px(6.))
+                            .rounded_full()
+                            .px(px(10.))
+                            .py_1()
+                            .bg(rgb(color).alpha(0.10))
+                            .child(div().size(px(6.)).rounded_full().bg(rgb(color)))
                             .child(
-                                row()
-                                    .mt_1()
-                                    .gap(px(7.))
-                                    .child(div().size(px(7.)).rounded_full().bg(rgb(color)))
-                                    .child(t.caption(status).text_size(px(13.)))
-                                    .child(t.caption(detail).text_size(px(13.))),
+                                div()
+                                    .text_size(px(12.))
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(rgb(color))
+                                    .child(status),
                             ),
                     )
                     .child(trigger),
@@ -119,9 +126,9 @@ impl Dashboard {
             .id(("provider", i))
             .px_3()
             .gap_4()
-            .h(px(74.))
-            .border_t_1()
-            .border_color(rgb(t.rule))
+            .min_h(px(76.))
+            .py_3()
+            .rounded(px(12.))
             .bg(rgba((t.ink << 8) | (p * 11.) as u32))
             .on_hover(cx.listener(move |this, inside: &bool, _, cx| {
                 this.hover[i].set(*inside, if this.reduced { 0. } else { 0.12 });
@@ -130,7 +137,13 @@ impl Dashboard {
             .child(self.icons.tile(i))
     }
 
-    pub(in crate::ui) fn integrations(&self, t: Theme, cx: &mut Context<Self>) -> Div {
+    pub(in crate::ui) fn settings(&self, t: Theme, cx: &mut Context<Self>) -> Div {
+        div()
+            .child(heading("Settings"))
+            .child(self.integrations(t, cx))
+    }
+
+    fn integrations(&self, t: Theme, cx: &mut Context<Self>) -> Div {
         if let Some((i, start)) = self.connecting {
             return self.progress(i, start, t, cx);
         }
@@ -232,10 +245,7 @@ impl Dashboard {
         } else {
             format!("Connecting to {}", BANKS[i].name)
         };
-        let mut page = div()
-            .flex()
-            .flex_col()
-            .items_center()
+        let mut page = empty_card(t)
             .child(self.logos(i, start, t, !choosing))
             .child(
                 div()
@@ -341,10 +351,8 @@ impl Dashboard {
 
     fn confirmation(&self, i: usize, start: Instant, t: Theme, cx: &mut Context<Self>) -> Div {
         let logos = self.logos(i, start, t, false);
-        div()
-            .flex()
-            .flex_col()
-            .items_center()
+        empty_card(t)
+            .py_8()
             .child(logos)
             .child(
                 div()
@@ -426,19 +434,76 @@ impl Dashboard {
     }
 
     fn bank_list(&self, t: Theme, cx: &mut Context<Self>) -> Div {
-        let connected = self.finance.connections().iter().any(|c| c.linked());
-        div()
-            .child(
+        let banks = feature_card(t)
+            .px_3()
+            .pb_3()
+            .child(section("Integrations"))
+            .children((0..BANKS.len()).map(|i| {
                 div()
-                    .text_size(px(25.))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .mb_5()
-                    .child(if connected {
-                        "Integrations"
-                    } else {
-                        "Connect a bank"
-                    }),
-            )
-            .children((0..BANKS.len()).map(|i| self.integration(i, t, cx)))
+                    .when(i > 0, |d| {
+                        d.child(
+                            div()
+                                .ml(px(70.))
+                                .mr_3()
+                                .h(px(1.))
+                                .bg(rgb(t.ink).alpha(0.075)),
+                        )
+                    })
+                    .child(self.integration(i, t, cx))
+            }));
+        let security = card(t)
+            .mt_4()
+            .pt_5()
+            .px_3()
+            .pb_3()
+            .child(section("Security"))
+            .child(
+                row()
+                    .min_h(px(76.))
+                    .p_3()
+                    .gap_4()
+                    .child(
+                        row()
+                            .size(px(42.))
+                            .flex_shrink_0()
+                            .justify_center()
+                            .rounded(px(12.))
+                            .bg(rgb(t.ink).alpha(0.07))
+                            .child(self.icons.marks.symbol("Lock", 23.)),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .child(div().font_weight(FontWeight::SEMIBOLD).child("App lock"))
+                            .child(t.caption("Touch ID or PIN").mt_1().text_size(px(13.))),
+                    )
+                    .child(
+                        t.caption("Planned")
+                            .rounded_full()
+                            .px_3()
+                            .py_1()
+                            .bg(rgb(t.ink).alpha(0.065))
+                            .text_size(px(12.)),
+                    ),
+            );
+        div().child(banks).child(security)
     }
+}
+
+fn section(name: &'static str) -> Div {
+    div()
+        .px_3()
+        .mb_2()
+        .text_size(px(17.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .child(name)
+}
+
+fn provider_name(i: usize, detail: impl Into<SharedString>, t: Theme) -> Div {
+    div()
+        .flex_1()
+        .min_w_0()
+        .child(div().font_weight(FontWeight::SEMIBOLD).child(BANKS[i].name))
+        .child(t.caption(detail).mt_1().text_size(px(13.)))
 }

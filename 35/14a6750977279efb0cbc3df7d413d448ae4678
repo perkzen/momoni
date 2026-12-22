@@ -1,0 +1,210 @@
+assets/coins/cake.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/sand.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/crv.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/matic.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/sei.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/theta.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+apps/desktop/src/ui/mod.rs
+  s_b40acc5c94a7ca::t_ab58181f9a322c 26,28,99-101,206,223
+assets/coins/uni.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/vet.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/wbtc.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/imx.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/doge.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/ftm.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/ens.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/egld.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/eth.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/dot.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/s.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/gala.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+apps/desktop/src/ui/screens/settings.rs
+  s_b40acc5c94a7ca::t_ab58181f9a322c 10,156-158,195,209,251,372,422
+assets/coins/README.md
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1-5
+assets/coins/zec.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+apps/desktop/src/ui/screens/mod.rs
+  s_b40acc5c94a7ca::t_e5c550e11bbd53 3
+assets/coins/pendle.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+apps/desktop/src/main.rs
+  s_b40acc5c94a7ca::t_ab58181f9a322c 27,48,76
+assets/coins/algo.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/aave.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/pepe.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/axs.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/wbeth.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/fil.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/link.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/ldo.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/fdusd.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/pyth.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/eos.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/stx.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/xlm.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/render.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/neo.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/op.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/bnb.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/xrp.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/lunc.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/1inch.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/trx.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+apps/desktop/src/ui/merchants.rs
+  s_b40acc5c94a7ca::t_ab58181f9a322c 27-33,58-60,141-234,560-577
+  s_b40acc5c94a7ca::t_785aa548064ddd 578
+assets/coins/arb.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+crates/services/src/binance.rs
+  s_b40acc5c94a7ca::t_ab58181f9a322c 72-77
+assets/coins/ltc.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/hbar.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/tia.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/kava.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/pol.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/xtz.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/rose.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/dydx.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/chz.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/tao.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+apps/desktop/src/ui/binance.rs
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1-356
+apps/desktop/src/form.rs
+  s_b40acc5c94a7ca::t_ab58181f9a322c 4-5,19-20,29-35,48,131-137
+assets/coins/near.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/apt.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/atom.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/sui.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/kas.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/btc.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+apps/desktop/src/ui/management.rs
+  s_b40acc5c94a7ca::t_ab58181f9a322c 10,127-144
+  s_b40acc5c94a7ca::t_524a91ad54f898 145-147
+apps/desktop/src/ui/screens/investments/binance.rs
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1-145
+assets/coins/wld.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+apps/mcp/tests/server.rs
+  s_b40acc5c94a7ca::t_f8485425a96397 3-6,79-85,223-232
+assets/coins/comp.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/dash.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/rune.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/ada.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/grt.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/avax.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+apps/desktop/src/ui/screens/investments.rs
+  s_b40acc5c94a7ca::t_ab58181f9a322c 3,106-109,216-217,252-271,529-531,534-540,543-545,555-556,562,567-574,577-584,602-611,622-652,662,664-665,678,689,697-698,775,777-778,875-883,957,966,1025,1030,1033-1041,1050,1055-1069,1073-1081,1086-1092,1095-1097
+assets/coins/bch.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/fet.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/iota.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/shib.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/jup.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/usdc.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+apps/desktop/src/ui/screens/overview.rs
+  s_b40acc5c94a7ca::t_e5c550e11bbd53 78
+  s_b40acc5c94a7ca::t_ab58181f9a322c 293,392-395
+assets/coins/binance.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/dai.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/icp.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/inj.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/usdt.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/etc.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/mkr.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/ton.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/sol.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+assets/coins/mana.svg
+  s_b40acc5c94a7ca::t_ab58181f9a322c 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3514a6750977279efb0cbc3df7d413d448ae4678",
+  "prompts": {},
+  "sessions": {
+    "s_b40acc5c94a7ca": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f5ba7368-e2e6-4d88-ad52-f2c99a34ca90",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

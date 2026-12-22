@@ -1,0 +1,39 @@
+docs/setup.md
+  s_b40acc5c94a7ca::t_40bcc8f5220cd0 64
+  s_b40acc5c94a7ca::t_c15acc4a4b5ad6 10,61-63
+README.md
+  s_b40acc5c94a7ca::t_c15acc4a4b5ad6 73-75,101,105
+privacy.md
+  s_b40acc5c94a7ca::t_c15acc4a4b5ad6 13-15
+docs/architecture.md
+  s_b40acc5c94a7ca::t_c15acc4a4b5ad6 10,12,42-54
+  s_b40acc5c94a7ca::t_f55498beb3c994 55
+docs/guide.md
+  s_b40acc5c94a7ca::t_40bcc8f5220cd0 60
+  s_b40acc5c94a7ca::t_c15acc4a4b5ad6 18,36,56-59,61-75,78,86
+apps/desktop/src/ui/screens/investments/binance.rs
+  s_b40acc5c94a7ca::t_64165e099299cd 124
+  s_b40acc5c94a7ca::t_729792e897eed9 27-42,111,140,153-160
+  s_b40acc5c94a7ca::t_9a74af283081b6 161
+crates/services/src/binance.rs
+  s_b40acc5c94a7ca::t_64165e099299cd 105-110
+apps/desktop/src/ui/screens/investments.rs
+  s_b40acc5c94a7ca::t_64165e099299cd 665,692,779,879
+  s_b40acc5c94a7ca::t_d6fda3ea46c3d7 669-670,693,703,708-709
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "678a6ea1dd8ede05a22fad4ba855efad3cdbda8a",
+  "prompts": {},
+  "sessions": {
+    "s_b40acc5c94a7ca": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f5ba7368-e2e6-4d88-ad52-f2c99a34ca90",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

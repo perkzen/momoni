@@ -9,6 +9,10 @@ use std::path::Path;
 pub const CONSENT_EXPIRED: &str = "Consent expired. Disconnect and reconnect.";
 pub const CONSENT_ENDED: &str = "Bank access ended. Disconnect and reconnect.";
 
+/// The bank allows only a few requests per day that its customer did not ask for.
+pub const LIMITED: &str = "Request limit reached. Try later.";
+pub const OFFLINE: &str = "Enable Banking could not be reached.";
+
 pub type Result<T> = std::result::Result<T, &'static str>;
 
 pub trait Authorization: Send {
@@ -22,7 +26,8 @@ pub struct Choice {
 }
 
 pub trait CashAccount: Send {
-    fn read(&mut self) -> Result<Balance>;
+    /// `present` means that the owner asked for this just now.
+    fn read(&mut self, present: bool) -> Result<Balance>;
     fn identity_hash(&self) -> Option<&str> {
         None
     }

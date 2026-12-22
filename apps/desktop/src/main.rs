@@ -38,18 +38,14 @@ struct Dashboard {
 impl Dashboard {
     fn check_connections(&mut self, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
-            let mut tick = 0;
             loop {
                 cx.background_executor()
                     .timer(std::time::Duration::from_secs(1800))
                     .await;
-                tick = (tick + 1) % 12;
                 let Ok(jobs) = this.update(cx, |this, cx| {
                     this.check_prices(cx);
                     let mut jobs: Vec<_> = this.finance.scheduled_activity().into_iter().collect();
-                    if tick == 0 {
-                        jobs.extend(this.finance.scheduled_banks());
-                    }
+                    jobs.extend(this.finance.scheduled_banks());
                     if !jobs.is_empty() {
                         cx.notify()
                     }

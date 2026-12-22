@@ -62,6 +62,7 @@ impl Dashboard {
             ConnectionStatus::Checking => ("Checking…", t.muted),
             ConnectionStatus::Connected => ("Connected", if light { 0x16814c } else { 0x50c88a }),
             ConnectionStatus::Reconnect => ("Reconnect", if light { 0xb85806 } else { 0xffb454 }),
+            ConnectionStatus::Limited => ("Paused", t.muted),
             ConnectionStatus::Error => {
                 ("Connection error", if light { 0xbd3535 } else { 0xff8585 })
             }
@@ -73,7 +74,18 @@ impl Dashboard {
         } else {
             "Balances only"
         };
-        let detail = format!("{count} {unit}  ·  {access}");
+        let detail = match (link.status(), link.message) {
+            (ConnectionStatus::Limited, _) => {
+                let next = link.next_check();
+                let next = next.filter(|at| *at > chrono::Utc::now().timestamp());
+                match next.and_then(super::overview::updated_at) {
+                    Some(time) => format!("Bank limit reached  ·  Updates after {time}"),
+                    None => "Bank limit reached  ·  Updates soon".into(),
+                }
+            }
+            (_, Some(message)) => message.into(),
+            _ => format!("{count} {unit}  ·  {access}"),
+        };
         let label = format!("{} options", BANKS[i].name);
         let trigger = more(t, ("bank-options", i), label, !link.busy).on_click(cx.listener(
             move |this, event: &ClickEvent, _, cx| {
@@ -84,14 +96,12 @@ impl Dashboard {
                 cx.notify();
             },
         ));
-        div()
-            .child(
-                self.provider_row(i, t, cx)
-                    .child(provider_name(i, detail, t))
-                    .child(status(name, color))
-                    .child(trigger),
-            )
-            .when_some(link.message, |d, m| d.child(t.caption(m).px_3().pb_3()))
+        div().child(
+            self.provider_row(i, t, cx)
+                .child(provider_name(i, detail, t))
+                .child(status(name, color))
+                .child(trigger),
+        )
     }
     fn provider_row(&self, i: usize, t: Theme, cx: &mut Context<Self>) -> Stateful<Div> {
         let p = self.hover[i].value();

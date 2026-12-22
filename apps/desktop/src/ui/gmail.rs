@@ -90,6 +90,7 @@ impl Dashboard {
             .map(|account| account.statements.len())
             .sum::<usize>();
         let detail: SharedString = match payments {
+            _ if let Some(message) = gmail.message => message.into(),
             _ if gmail.locked() || !gmail.connected() => gmail.summary().into(),
             0 => gmail.summary().into(),
             1 => "1 Trade Republic payment".into(),
@@ -134,19 +135,17 @@ impl Dashboard {
             line.children(state.map(|(name, color)| status(name, color)))
         };
         let busy = gmail.busy;
-        div()
-            .child(line.when(gmail.connected(), |d| {
-                d.child(
-                    super::components::more(t, "gmail-options", "Gmail options", !busy).on_click(
-                        cx.listener(move |this, event: &ClickEvent, _, cx| {
-                            if !this.finance.gmail().busy {
-                                this.overlay = Some(BankOverlay::Gmail(event.position()));
-                                cx.notify();
-                            }
-                        }),
-                    ),
-                )
-            }))
-            .when_some(gmail.message, |d, m| d.child(t.caption(m).px_3().pb_3()))
+        div().child(line.when(gmail.connected(), |d| {
+            d.child(
+                super::components::more(t, "gmail-options", "Gmail options", !busy).on_click(
+                    cx.listener(move |this, event: &ClickEvent, _, cx| {
+                        if !this.finance.gmail().busy {
+                            this.overlay = Some(BankOverlay::Gmail(event.position()));
+                            cx.notify();
+                        }
+                    }),
+                ),
+            )
+        }))
     }
 }

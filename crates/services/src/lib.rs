@@ -28,6 +28,15 @@ pub struct Connection {
     pub busy: bool,
     pub transactions_enabled: bool,
     pub message: Option<&'static str>,
+    /// When the bank last answered.
+    checked_at: Option<i64>,
+}
+
+/// Many banks answer four automatic requests per day.
+const EVERY: i64 = 6 * 3600;
+
+fn now() -> i64 {
+    chrono::Utc::now().timestamp()
 }
 
 #[derive(Default)]
@@ -52,6 +61,8 @@ pub enum ConnectionStatus {
     Checking,
     Connected,
     Reconnect,
+    /// The bank takes no more requests for now.
+    Limited,
     Error,
 }
 
@@ -74,6 +85,9 @@ impl Connection {
         {
             return ConnectionStatus::Reconnect;
         }
+        if self.limited() {
+            return ConnectionStatus::Limited;
+        }
         if self.message.is_some() || self.accounts.iter().any(|a| a.error.is_some()) {
             return ConnectionStatus::Error;
         }
@@ -81,6 +95,32 @@ impl Connection {
             return ConnectionStatus::Checking;
         }
         ConnectionStatus::Connected
+    }
+
+    fn limited(&self) -> bool {
+        self.message == Some(momoni_integrations::LIMITED)
+    }
+
+    /// Being offline passes by itself. Other errors need the owner.
+    fn failed(&self) -> bool {
+        self.status() == ConnectionStatus::Error
+            && self.message != Some(momoni_integrations::OFFLINE)
+    }
+
+    /// Momoni may ask the bank again on its own.
+    fn due(&self) -> bool {
+        self.checked_at
+            .is_none_or(|at| !(at..at + EVERY).contains(&now()))
+    }
+
+    /// When Momoni asks the bank again on its own.
+    pub fn next_check(&self) -> Option<i64> {
+        Some(self.checked_at? + EVERY)
+    }
+
+    /// Trade Republic's own connection. It has its own timer.
+    fn direct(&self) -> bool {
+        !self.transactions_enabled && self.handles.iter().any(|h| h.account.activity().is_some())
     }
 
     pub fn choices(&self) -> &[Choice] {
@@ -122,6 +162,8 @@ enum Request {
 pub struct Job {
     index: usize,
     request: Request,
+    /// The owner asked for this, so it does not count as automatic.
+    present: bool,
 }
 pub struct Completion {
     index: usize,
@@ -174,6 +216,7 @@ impl Job {
     }
 
     fn execute(self, key: Option<PathBuf>) -> Result<Step> {
+        let present = self.present;
         let renewal = matches!(&self.request, Request::Exchange(_,_,labels) if !labels.is_empty());
         let mut accounts = match self.request {
             Request::Direct(login) => vec![login.authorize()?],
@@ -203,7 +246,7 @@ impl Job {
         };
         let results = accounts
             .iter_mut()
-            .map(|choice| choice.account.read())
+            .map(|choice| choice.account.read(present))
             .collect();
         if renewal {
             Ok(Step::Renewed(accounts, results))
@@ -309,6 +352,12 @@ impl Finance {
     ) -> std::result::Result<Vec<Connection>, momoni_storage::Error> {
         let mut links: Vec<_> = banks.iter().map(|_| Connection::default()).collect();
         for (link, bank) in links.iter_mut().zip(banks) {
+            if let Some(check) = store.check(bank.id)? {
+                link.checked_at = Some(check.at);
+                link.transactions_enabled = check.transactions;
+                link.message = check.limited.then_some(momoni_integrations::LIMITED);
+            }
+            let cached = link.due() || link.limited();
             for (slot, (label, hidden)) in store.selections(bank.id)?.into_iter().enumerate() {
                 let (balance, updated_at) = store.latest_observation(bank.id, slot as u32)?.unzip();
                 link.accounts.push(AccountSnapshot {
@@ -320,7 +369,7 @@ impl Finance {
                     balance,
                     updated_at,
                     error: None,
-                    cached: true,
+                    cached,
                     hidden,
                     detached: false,
                 });
@@ -329,19 +378,14 @@ impl Finance {
         Ok(links)
     }
 
-    /// Only check restored accounts. Startup must never start a consent flow.
+    /// Only check restored accounts that were not checked lately. Startup must
+    /// never start a consent flow.
     pub fn startup_checks(&mut self) -> Vec<Job> {
         let mut jobs = Vec::new();
         for index in 0..self.links.len() {
             let link = &self.links[index];
-            if link.linked()
-                && link.handles.is_empty()
-                && !link.pending()
-                && link.accounts.iter().all(|a| a.cached)
-            {
-                if let Some(job) = self.prepare(index, None) {
-                    jobs.push(job)
-                }
+            if link.linked() && link.handles.is_empty() && !link.pending() && link.due() {
+                jobs.extend(self.automatic(index))
             }
         }
         jobs
@@ -357,21 +401,33 @@ impl Finance {
                 && link.status() == ConnectionStatus::Connected
                 && link.handles.iter().any(|h| h.account.activity().is_some())
         })?;
-        self.prepare(index, None)
+        self.automatic(index)
     }
 
+    fn automatic(&mut self, index: usize) -> Option<Job> {
+        let job = self.prepare(index, None)?;
+        Some(Job {
+            present: false,
+            ..job
+        })
+    }
+
+    /// Banks that were not checked for a while.
     pub fn scheduled_banks(&mut self) -> Vec<Job> {
         (0..self.links.len())
             .filter_map(|index| {
                 let link = &self.links[index];
-                if !link.transactions_enabled
+                if !link.linked()
+                    || !link.due()
+                    || link.direct()
+                    || (!link.transactions_enabled && link.failed())
                     || link.pending()
                     || link.busy
                     || link.status() == ConnectionStatus::Reconnect
                 {
                     return None;
                 }
-                self.prepare(index, None)
+                self.automatic(index)
             })
             .collect()
     }
@@ -721,6 +777,7 @@ impl Finance {
                 Some(Job {
                     index,
                     request: Request::Direct(login),
+                    present: true,
                 })
             }
         }
@@ -737,6 +794,7 @@ impl Finance {
         Some(Job {
             index,
             request: Request::Start(bank),
+            present: true,
         })
     }
 
@@ -780,7 +838,11 @@ impl Finance {
             Request::Start(&self.banks[index])
         };
         link.busy = true;
-        Some(Job { index, request })
+        Some(Job {
+            index,
+            request,
+            present: true,
+        })
     }
 
     pub fn finish(&mut self, completion: Completion) -> Effect {
@@ -851,12 +913,42 @@ impl Finance {
                 }
                 link.transactions_enabled = enabled;
                 link.handles = handles;
-                return self.update_balances(index, results);
+                let effect = self.update_balances(index, results);
+                self.remember_check(index, direct);
+                return effect;
             }
             Ok(Step::Cancel) => (),
-            Err(message) => link.message = Some(message),
+            Err(message) => {
+                link.message = Some(message);
+                link.checked_at = Some(now());
+            }
         }
         Effect::None
+    }
+
+    /// An answer or a limit counts across restarts. Another failure only waits
+    /// until the next launch, and an unreachable service did not count at all.
+    fn remember_check(&mut self, index: usize, direct: bool) {
+        let link = &mut self.links[index];
+        if direct {
+            link.checked_at = None;
+            return;
+        }
+        if link.message == Some(momoni_integrations::OFFLINE) {
+            return;
+        }
+        let at = now();
+        link.checked_at = Some(at);
+        if link.message.is_none() || link.limited() {
+            let check = momoni_storage::Check {
+                at,
+                limited: link.limited(),
+                transactions: link.transactions_enabled,
+            };
+            if self.store.set_check(self.banks[index].id, check).is_err() {
+                link.message = Some("Could not save balance.");
+            }
+        }
     }
 
     fn update_balances(&mut self, index: usize, results: Vec<Result<Balance>>) -> Effect {
@@ -1116,7 +1208,7 @@ mod tests {
             fn activity(&self) -> Option<&[momoni_core::Activity]> {
                 Some(&self.0)
             }
-            fn read(&mut self) -> Result<Balance> {
+            fn read(&mut self, _: bool) -> Result<Balance> {
                 Err("Offline")
             }
         }
@@ -1188,6 +1280,59 @@ mod tests {
     }
 
     #[test]
+    fn reopening_the_app_does_not_ask_the_bank_again() {
+        let bank = BANKS.iter().position(|b| b.id == "otp").unwrap();
+        let mut f = Finance::default();
+        f.store.select("otp", &["Current".into()]).unwrap();
+        let reopen = |f: &mut Finance| f.links = Finance::restore(&f.store, BANKS).unwrap();
+        let jobs = |f: &mut Finance| {
+            let found = f.startup_checks();
+            f.links[bank].busy = false;
+            found
+        };
+        reopen(&mut f);
+        let found = jobs(&mut f);
+        assert_eq!(found.len(), 1, "never checked");
+        assert!(!found[0].present, "nobody asked for it");
+        assert!(f.prepare(bank, None).unwrap().present);
+        f.links[bank].busy = false;
+
+        f.links[bank].transactions_enabled = true;
+        f.update_balances(bank, vec![balance(300)]);
+        f.remember_check(bank, false);
+        reopen(&mut f);
+        assert_eq!(f.links[bank].status(), ConnectionStatus::Connected);
+        assert!(f.links[bank].transactions_enabled);
+        assert!(jobs(&mut f).is_empty() && f.scheduled_banks().is_empty());
+
+        f.update_balances(bank, vec![Err(momoni_integrations::LIMITED)]);
+        f.remember_check(bank, false);
+        reopen(&mut f);
+        assert_eq!(f.links[bank].status(), ConnectionStatus::Limited);
+        assert!(f.links[bank].accounts[0].cached, "shown as last known");
+        assert_eq!(f.total_cents(), Some(300));
+        assert!(jobs(&mut f).is_empty() && f.scheduled_banks().is_empty());
+        let next = f.links[bank].next_check().unwrap();
+        assert!((now() + EVERY - 5..=now() + EVERY).contains(&next));
+
+        let mut check = f.store.check("otp").unwrap().unwrap();
+        check.at -= EVERY;
+        f.store.set_check("otp", check).unwrap();
+        reopen(&mut f);
+        assert_eq!(f.scheduled_banks().len(), 1);
+        f.links[bank].busy = false;
+
+        // Being offline is not an answer, so it does not count.
+        f.links[bank].message = None;
+        f.update_balances(bank, vec![Err(momoni_integrations::OFFLINE)]);
+        f.remember_check(bank, false);
+        assert_eq!(f.scheduled_banks().len(), 1);
+        f.links[bank].busy = false;
+        f.clear(bank);
+        assert_eq!(f.store.check("otp").unwrap(), None);
+    }
+
+    #[test]
     fn provider_round_trip_without_network() {
         struct Fake;
         impl Authorization for Fake {
@@ -1207,7 +1352,7 @@ mod tests {
             }
         }
         impl CashAccount for Fake {
-            fn read(&mut self) -> Result<Balance> {
+            fn read(&mut self, _: bool) -> Result<Balance> {
                 balance(123)
             }
         }
@@ -1225,6 +1370,7 @@ mod tests {
         };
         let mut session = Finance::default();
         let job = Job {
+            present: true,
             index: 0,
             request: Request::Start(&BANK),
         };
@@ -1249,7 +1395,7 @@ mod tests {
     fn with_choices() -> Finance {
         struct TestAccount(i64);
         impl CashAccount for TestAccount {
-            fn read(&mut self) -> Result<Balance> {
+            fn read(&mut self, _: bool) -> Result<Balance> {
                 balance(self.0)
             }
         }
@@ -1278,7 +1424,7 @@ mod tests {
         choices[0].label = labels[1].clone();
         choices[1].label = labels[0].clone();
         let mut aligned = align_accounts(choices, &labels).unwrap();
-        assert_eq!(aligned[0].account.read().unwrap().cents, 120);
+        assert_eq!(aligned[0].account.read(true).unwrap().cents, 120);
         aligned[1].label = format!("{} (#2)", labels[0]);
         assert!(align_accounts(aligned, &labels[..1]).is_err());
     }
@@ -1299,7 +1445,7 @@ mod tests {
     fn enabled_banks_schedule_independently_and_retain_previous_history_on_failure() {
         struct Source(bool, Vec<momoni_core::Activity>);
         impl CashAccount for Source {
-            fn read(&mut self) -> Result<Balance> {
+            fn read(&mut self, _: bool) -> Result<Balance> {
                 self.0 = true;
                 balance(222)
             }
@@ -1334,6 +1480,10 @@ mod tests {
             });
         }
         assert!(session.scheduled_activity().is_none());
+        assert!(session.scheduled_banks().is_empty(), "checked a moment ago");
+        for link in &mut session.links[..2] {
+            link.checked_at = Some(now() - EVERY);
+        }
         let jobs = session.scheduled_banks();
         assert_eq!(jobs.len(), 2);
         assert!(session.scheduled_banks().is_empty());
@@ -1396,7 +1546,7 @@ mod tests {
     fn saved_selection_reopens_and_refreshes_without_authorizing() {
         struct Fake(u8);
         impl CashAccount for Fake {
-            fn read(&mut self) -> Result<Balance> {
+            fn read(&mut self, _: bool) -> Result<Balance> {
                 balance(self.0.into())
             }
             fn credentials(&self) -> Result<Vec<u8>> {
@@ -1444,6 +1594,17 @@ mod tests {
         assert_eq!(service.total_cents(), Some(45));
         service.set_hidden(0, &[false, false]).unwrap();
         assert_eq!(service.total_cents(), Some(144));
+        assert!(!service.connections()[0].accounts.iter().any(|a| a.cached));
+        assert!(service.startup_checks().is_empty(), "checked a moment ago");
+        assert_eq!(service.links[0].status(), ConnectionStatus::Connected);
+        let old = momoni_storage::Check {
+            at: now() - EVERY,
+            limited: false,
+            transactions: false,
+        };
+        service.store.set_check(BANK[0].id, old).unwrap();
+        drop(service);
+        let mut service = Finance::open_with(&dir, BANK).unwrap();
         assert!(service.connections()[0].accounts.iter().all(|a| a.cached));
         assert!(
             service.links[0]

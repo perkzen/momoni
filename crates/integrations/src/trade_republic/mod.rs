@@ -161,7 +161,7 @@ impl Account {
     }
 }
 impl CashAccount for Account {
-    fn read(&mut self) -> Result<Balance> {
+    fn read(&mut self, _: bool) -> Result<Balance> {
         self.request("/api/v1/auth/web/session", None)?;
         let cookie = self.cookie(&Url::parse(ROOT).map_err(|_| INVALID)?);
         if cookie.is_empty() {

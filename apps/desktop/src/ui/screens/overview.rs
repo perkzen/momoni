@@ -50,7 +50,7 @@ struct Report {
     recent: Vec<Transaction>,
 }
 
-fn updated_at(timestamp: i64) -> Option<String> {
+pub(super) fn updated_at(timestamp: i64) -> Option<String> {
     let time = DateTime::from_timestamp(timestamp, 0)?.with_timezone(&Local);
     let format = if time.date_naive() == Local::now().date_naive() {
         "%H:%M"

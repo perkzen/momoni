@@ -17,9 +17,20 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/008_settings.sql"),
     include_str!("../migrations/009_statements.sql"),
     include_str!("../migrations/010_investments.sql"),
+    include_str!("../migrations/011_bank_checks.sql"),
 ];
 
 pub struct Store(Connection);
+
+/// The last time a bank answered.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Check {
+    pub at: i64,
+    /// It refused because of too many requests.
+    pub limited: bool,
+    /// The connection includes transactions.
+    pub transactions: bool,
+}
 
 /// Why another process cannot read the database.
 #[derive(Debug, PartialEq)]
@@ -82,6 +93,30 @@ impl Store {
         };
         // Closing the connection ends the transaction.
         read(&open()?)
+    }
+
+    pub fn check(&self, bank: &str) -> Result<Option<Check>> {
+        self.0
+            .query_row(
+                "SELECT checked_at, limited, transactions FROM bank_checks WHERE integration_id = ?",
+                [bank],
+                |r| {
+                    Ok(Check {
+                        at: r.get(0)?,
+                        limited: r.get(1)?,
+                        transactions: r.get(2)?,
+                    })
+                },
+            )
+            .optional()
+    }
+
+    pub fn set_check(&self, bank: &str, check: Check) -> Result<()> {
+        self.0.execute(
+            "INSERT OR REPLACE INTO bank_checks VALUES (?,?,?,?)",
+            params![bank, check.at, check.limited, check.transactions],
+        )?;
+        Ok(())
     }
 
     pub fn setting(&self, name: &str) -> Result<bool> {
@@ -310,6 +345,7 @@ impl Store {
             [bank],
         )?;
         tx.execute("DELETE FROM selections WHERE integration_id = ?", [bank])?;
+        tx.execute("DELETE FROM bank_checks WHERE integration_id = ?", [bank])?;
         tx.execute(
             "DELETE FROM balance_history WHERE integration_id = ?",
             [bank],
@@ -542,5 +578,36 @@ fn statements_add_up_and_survive_a_refresh() -> Result<()> {
     store.add_statement("tr", 0, (7, 1), "imported", &[row("a", -1)])?;
     store.clear("tr")?;
     assert!(ids(&store)?.is_empty() && store.statement_emails("tr")?.is_empty());
+    Ok(())
+}
+
+#[test]
+fn saved_banks_start_with_their_last_answer() -> Result<()> {
+    let db = Connection::open_in_memory()?;
+    for sql in &MIGRATIONS[..10] {
+        db.execute_batch(sql)?;
+    }
+    db.execute_batch(
+        "INSERT INTO selections(integration_id, account_slot, label)
+            VALUES ('otp', 0, 'a'), ('revolut', 0, 'b'), ('trade-republic', 0, 'c');
+        INSERT INTO balance_history(integration_id, observed_at, cents, kind)
+            VALUES ('otp', 5, 1, 'x'), ('otp', 9, 1, 'x'), ('revolut', 7, 1, 'x'),
+                ('trade-republic', 8, 1, 'x'), ('gone', 3, 1, 'x');
+        INSERT INTO activity(integration_id, account_slot, event_id, occurred_at, title, kind, cents, settled)
+            VALUES ('otp', 0, 'e', 1, 't', 'Debit', -1, 1);",
+    )?;
+    db.execute_batch(MIGRATIONS[10])?;
+    let store = Store(db);
+    let check = |at, transactions| {
+        Some(Check {
+            at,
+            limited: false,
+            transactions,
+        })
+    };
+    assert_eq!(store.check("otp")?, check(9, true));
+    assert_eq!(store.check("revolut")?, check(7, false));
+    assert_eq!(store.check("trade-republic")?, None);
+    assert_eq!(store.check("gone")?, None);
     Ok(())
 }

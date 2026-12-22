@@ -10,6 +10,7 @@ pub(crate) use transactions::{iban_bank, iban_hash};
 use uuid::Uuid;
 
 const CALLBACK: &str = "https://127.0.0.1:28787/otp";
+const AGENT: &str = concat!("Momoni/", env!("CARGO_PKG_VERSION"), " (Macintosh)");
 
 struct Api {
     client: Client,
@@ -37,6 +38,34 @@ struct Account {
 }
 impl Api {
     fn request(&self, path: &str, body: Option<Value>) -> Result<Value> {
+        self.send(path, body).map_err(Failure::message)
+    }
+
+    /// Banks limit requests that nobody asked for. This header tells them that
+    /// the owner did. A bank that wants more details than Momoni has gets the
+    /// request without it.
+    fn read(&self, path: &str, present: bool) -> Result<Value> {
+        with_presence(present, |present| {
+            let request = self.client.get(url(path));
+            self.answer(if present {
+                request.header("Psu-User-Agent", AGENT)
+            } else {
+                request
+            })
+        })
+    }
+
+    fn send(&self, path: &str, body: Option<Value>) -> std::result::Result<Value, Failure> {
+        self.answer(match body {
+            Some(payload) => self.client.post(url(path)).json(&payload),
+            None => self.client.get(url(path)),
+        })
+    }
+
+    fn answer(
+        &self,
+        request: reqwest::blocking::RequestBuilder,
+    ) -> std::result::Result<Value, Failure> {
         let mut header = Header::new(Algorithm::RS256);
         header.kid = Some(self.kid.clone());
         let now = Utc::now().timestamp();
@@ -47,23 +76,54 @@ impl Api {
             "exp": now + 300
         });
         let token = encode(&header, &claims, &self.key)
-            .map_err(|_| "Could not sign request. Check the key.")?;
-        let url = format!("https://api.enablebanking.com/{path}");
-        let req = match body {
-            Some(payload) => self.client.post(url).json(&payload),
-            None => self.client.get(url),
-        };
-        let res = req
+            .map_err(|_| Failure::Other("Could not sign request. Check the key."))?;
+        let res = request
             .bearer_auth(token)
             .send()
-            .map_err(|_| "Enable Banking could not be reached.")?;
+            .map_err(|_| Failure::Other(crate::OFFLINE))?;
         let status = res.status().as_u16();
         if res.status().is_success() {
-            return res.json().map_err(|_| "Invalid provider response.");
+            return res
+                .json()
+                .map_err(|_| Failure::Other("Invalid provider response."));
         }
         let body = res.json::<Value>().unwrap_or_default();
-        Err(request_error(status, body["error"].as_str()))
+        let code = body["error"].as_str();
+        if code == Some("PSU_HEADER_NOT_PROVIDED") {
+            return Err(Failure::Presence);
+        }
+        Err(Failure::Other(request_error(status, code)))
     }
+}
+
+enum Failure {
+    /// The bank wants more proof that the owner is there.
+    Presence,
+    Other(&'static str),
+}
+
+impl Failure {
+    fn message(self) -> &'static str {
+        match self {
+            Self::Presence => request_error(422, None),
+            Self::Other(message) => message,
+        }
+    }
+}
+
+fn url(path: &str) -> String {
+    format!("https://api.enablebanking.com/{path}")
+}
+
+fn with_presence(
+    present: bool,
+    ask: impl Fn(bool) -> std::result::Result<Value, Failure>,
+) -> Result<Value> {
+    match ask(present) {
+        Err(Failure::Presence) if present => ask(false),
+        result => result,
+    }
+    .map_err(Failure::message)
 }
 
 fn request_error(status: u16, code: Option<&str>) -> &'static str {
@@ -75,7 +135,7 @@ fn request_error(status: u16, code: Option<&str>) -> &'static str {
         _ => match status {
             401 => "Check your app key and system time.",
             403 => "Access denied. Check activation and consent.",
-            429 => "Request limit reached. Try later.",
+            429 => crate::LIMITED,
             _ => "Request failed. Check your application settings.",
         },
     }
@@ -307,18 +367,18 @@ impl CashAccount for Account {
     fn activity_error(&self) -> Option<&'static str> {
         self.history.as_ref()?.as_ref().err().copied()
     }
-    fn read(&mut self) -> Result<Balance> {
+    fn read(&mut self, present: bool) -> Result<Balance> {
         self.history = None;
         if self.expired() {
             return Err(crate::CONSENT_EXPIRED);
         }
         let api = client(&self.path)?;
-        let current = balance(&api.request(&format!("accounts/{}/balances", self.uid), None)?)?;
+        let current = balance(&api.read(&format!("accounts/{}/balances", self.uid), present)?)?;
         if self.transactions {
             self.history = Some(transactions::fetch(
                 self.uid,
                 Utc::now().date_naive(),
-                |path| api.request(path, None),
+                |path| api.read(path, present),
             ));
         }
         Ok(current)
@@ -370,6 +430,27 @@ mod tests {
                 crate::CONSENT_EXPIRED | crate::CONSENT_ENDED
             ));
         }
+    }
+    #[test]
+    fn a_bank_that_wants_more_details_is_asked_without_them() {
+        let asked = std::cell::RefCell::new(vec![]);
+        let strict = |present: bool| {
+            asked.borrow_mut().push(present);
+            if present {
+                Err(Failure::Presence)
+            } else {
+                Ok(json!(1))
+            }
+        };
+        assert_eq!(with_presence(true, strict), Ok(json!(1)));
+        assert_eq!(with_presence(false, strict), Ok(json!(1)));
+        assert_eq!(asked.take(), [true, false, false]);
+        let limited = |present: bool| {
+            asked.borrow_mut().push(present);
+            Err(Failure::Other(request_error(429, None)))
+        };
+        assert_eq!(with_presence(true, limited), Err(crate::LIMITED));
+        assert_eq!(asked.take(), [true], "a limit is never asked twice");
     }
     #[test]
     fn read_only() {
@@ -428,7 +509,7 @@ mod tests {
         };
         let mut saved = restore(&account.credentials().unwrap()).unwrap();
         assert!(saved.expired());
-        assert!(saved.read().unwrap_err().contains("expired"));
+        assert!(saved.read(true).unwrap_err().contains("expired"));
     }
     #[test]
     fn validate_return() {

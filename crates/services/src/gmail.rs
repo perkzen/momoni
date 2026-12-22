@@ -13,6 +13,7 @@ const GMAIL: &str = "gmail";
 const BANK: &str = "trade-republic";
 const NO_BANK: &str = "Connect Trade Republic first.";
 const TWO_ACCOUNTS: &str = "Statements work with one Trade Republic account.";
+const WRONG_PASSWORD: &str = "This password does not open the statements.";
 const NOT_SAVED: &str = "Could not save the payments.";
 
 type Id = (u32, u32);
@@ -114,6 +115,8 @@ struct Read {
 pub struct Completion {
     /// Save this login, because it worked.
     save: Option<Vec<u8>>,
+    /// The owner entered a new password for the statements.
+    unlocking: bool,
     read: Vec<Read>,
     result: Result<()>,
 }
@@ -169,6 +172,7 @@ impl Job {
     ) -> Completion {
         let mut out = Completion {
             save: None,
+            unlocking: self.pdf_password.is_some(),
             read: vec![],
             result: Ok(()),
         };
@@ -233,8 +237,8 @@ impl Finance {
         Some(self.gmail_job(None, Some(password), |o| o == Outcome::Locked))
     }
 
-    /// Look for new statements. `retry` also reads again what failed before,
-    /// because an update may understand it now.
+    /// Look for new statements. `retry` also reads again whatever was not
+    /// imported, because an update may understand it now.
     pub fn check_gmail(&mut self, retry: bool) -> Option<Job> {
         if self.gmail.busy || !self.gmail.connected || self.statement_account().is_err() {
             return None;
@@ -243,7 +247,7 @@ impl Finance {
         if !retry && self.gmail.message == Some(REFUSED) {
             return None;
         }
-        Some(self.gmail_job(None, None, |o| retry && o == Outcome::Unreadable))
+        Some(self.gmail_job(None, None, |o| retry && o != Outcome::Imported))
     }
 
     fn gmail_job(
@@ -269,7 +273,15 @@ impl Finance {
     pub fn finish_gmail(&mut self, completion: Completion) -> bool {
         self.gmail.busy = false;
         self.gmail.message = completion.result.err();
-        if let Some(login) = completion.save {
+        // A password that opened nothing must not replace one that works.
+        let opened = completion.read.iter().any(|r| {
+            r.outcome != Outcome::Locked && self.gmail.emails.get(&r.id) == Some(&Outcome::Locked)
+        });
+        let wrong = completion.unlocking && !opened;
+        if wrong && self.gmail.message.is_none() {
+            self.gmail.message = Some(WRONG_PASSWORD);
+        }
+        if let Some(login) = completion.save.filter(|_| !wrong) {
             let saved = if self.persistent {
                 keychain::save_mail(&login).and_then(|()| {
                     let on = self.store.set_setting(GMAIL, true);

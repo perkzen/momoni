@@ -76,7 +76,7 @@ impl Dashboard {
             }
         })
         .detach();
-        if let Some(job) = self.finance.check_gmail(true) {
+        if let Some(job) = self.finance.check_gmail(false) {
             self.run_gmail(job, cx);
         }
         for job in self.finance.startup_checks() {

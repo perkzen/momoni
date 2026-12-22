@@ -115,6 +115,7 @@ fn locked_statements_wait_for_their_password() {
     let job = f.unlock_statements("wrong".into()).unwrap();
     assert!(!f.finish_gmail(run(job, &mailbox)));
     assert!(f.gmail().locked());
+    assert_eq!(f.gmail().message, Some(WRONG_PASSWORD));
     let job = f.unlock_statements("fixture".into()).unwrap();
     let done = run(job, &mailbox);
     let saved: Login = serde_json::from_slice(done.save.as_ref().unwrap()).unwrap();
@@ -142,6 +143,11 @@ fn problems_are_visible_and_change_nothing() {
     let job = f.check_gmail(false).unwrap();
     assert!(!f.finish_gmail(run(job, &[(1, false, OPEN)])));
     assert_eq!(f.gmail().summary(), "These emails could not be verified");
+    let skipped = f.check_gmail(false).unwrap().skip.len();
+    f.gmail.busy = false;
+    let again = f.check_gmail(true).unwrap().skip.len();
+    f.gmail.busy = false;
+    assert_eq!((skipped, again), (1, 0), "Check now reads it again");
     let job = f.check_gmail(false).unwrap();
     f.finish_gmail(run(job, &[(2, true, b"%PDF-1.7 broken")]));
     assert_eq!(f.gmail().summary(), "A statement could not be read");

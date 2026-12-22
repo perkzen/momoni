@@ -90,33 +90,58 @@ impl Dashboard {
         } else {
             "Collapse sidebar  ⌘B"
         };
-        let toggle = row()
+        let logo = row()
             .id("toggle-sidebar")
-            .h(px(38.))
+            .group("sidebar-logo")
+            .h(px(44.))
+            .mb_5()
             .gap_2()
             .rounded_md()
-            .cursor_pointer()
+            .role(Role::Button)
             .aria_label(hint)
+            .aria_expanded(!collapsed)
+            .focusable()
+            .tab_stop(true)
+            .cursor_pointer()
             .tooltip(move |_, cx| cx.new(|_| SidebarHint(hint, t)).into())
-            .text_color(rgb(t.muted))
-            .hover(|h| h.bg(rgb(t.active)).text_color(rgb(t.ink)))
-            .active(|h| h.opacity(0.65))
-            .child(slot(panel_icon(t.muted)))
+            .hover(|r| r.bg(rgb(t.ink).alpha(0.055)))
+            .focus_visible(|r| r.bg(rgb(t.active)))
+            .active(|r| r.opacity(0.65))
+            .child(slot(
+                row()
+                    .relative()
+                    .justify_center()
+                    .child(mark().group_hover("sidebar-logo", |s| s.opacity(0.)))
+                    .child(
+                        panel_icon(t.ink)
+                            .absolute()
+                            .opacity(0.)
+                            .group_hover("sidebar-logo", |s| s.opacity(1.)),
+                    ),
+            ))
             .when(progress > 0., |r| {
-                r.child(label("Collapse sidebar").text_size(px(13.)))
+                r.child(
+                    label("momoni")
+                        .text_size(px(21.))
+                        .font_weight(FontWeight::BOLD),
+                )
             })
-            .on_click(cx.listener(|this, _, _, cx| {
-                this.toggle_sidebar(false);
+            .on_click(cx.listener(|this, event: &ClickEvent, _, cx| {
+                this.toggle_sidebar(matches!(event, ClickEvent::Keyboard(_)));
                 cx.notify()
             }));
         let menu = div()
             .relative()
+            .flex_1()
             .child(
                 div()
                     .absolute()
                     .left_0()
                     .right_0()
-                    .top(px(42. * self.highlight.value()))
+                    .when(self.page == Page::Settings, |d| d.bottom_0())
+                    .when(self.page != Page::Settings, |d| {
+                        d.top(px(42. * self.highlight.value()))
+                    })
                     .h(px(38.))
                     .rounded_md()
                     .bg(linear_gradient(
@@ -127,14 +152,17 @@ impl Dashboard {
                     .border_1()
                     .border_color(rgb(t.ink).alpha(0.09)),
             )
-            .children(super::Page::ALL.map(|(page, name)| {
+            .children(Page::ALL.map(|(page, name)| {
                 let active = self.page == page;
                 let color = if active { t.ink } else { t.muted };
                 row()
                     .id(name)
                     .aria_label(name)
                     .gap_2()
-                    .mb(px(4.))
+                    .when(page == Page::Settings, |r| {
+                        r.absolute().bottom_0().left_0().right_0()
+                    })
+                    .when(page != Page::Settings, |r| r.mb(px(4.)))
                     .h(px(38.))
                     .rounded_md()
                     .text_color(rgb(color))
@@ -170,34 +198,8 @@ impl Dashboard {
                     .flex_col()
                     .size_full()
                     .overflow_hidden()
-                    .child(row().gap_2().h(px(44.)).mb_5().child(slot(mark())).when(
-                        progress > 0.,
-                        |r| {
-                            r.child(
-                                label("momoni")
-                                    .text_size(px(21.))
-                                    .font_weight(FontWeight::BOLD),
-                            )
-                        },
-                    ))
-                    .child(menu)
-                    .child(div().flex_1())
-                    .when(progress > 0., |d| {
-                        d.child(
-                            label("Momoni · EUR")
-                                .pl(px(10.))
-                                .mb_3()
-                                .text_size(px(12.))
-                                .text_color(rgb(t.muted)),
-                        )
-                    })
-                    .child(
-                        div()
-                            .border_t_1()
-                            .border_color(rgb(t.ink).alpha(0.08))
-                            .pt_2()
-                            .child(toggle),
-                    ),
+                    .child(logo)
+                    .child(menu),
             )
     }
 }

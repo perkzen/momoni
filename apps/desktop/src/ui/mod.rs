@@ -195,10 +195,12 @@ impl Dashboard {
             self.filters.clear_report();
         }
         self.filters.list_scroll().set_offset(Point::default());
+        // The highlight only slides between adjacent rows in the top group.
+        let slide = !self.reduced && self.page != Page::Settings && page != Page::Settings;
         self.page = page;
         self.transition = (!self.reduced).then(Instant::now);
         self.highlight
-            .target(page as usize as f32, if self.reduced { 0. } else { 0.18 });
+            .target(page as usize as f32, if slide { 0.18 } else { 0. });
         self.hover = Default::default();
     }
 }

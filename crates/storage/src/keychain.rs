@@ -6,6 +6,8 @@ use security_framework::passwords::{
 const SERVICE: &str = "com.domen.momoni.bank-session.v1";
 const LOCK_SERVICE: &str = "com.domen.momoni.lock.v1";
 const LOCK_ACCOUNT: &str = "app";
+const MAIL_SERVICE: &str = "com.domen.momoni.mail.v1";
+const MAIL_ACCOUNT: &str = "gmail";
 const PRICES_SERVICE: &str = "com.domen.momoni.prices.v1";
 const PRICES_ACCOUNT: &str = "eodhd";
 const ITEM_NOT_FOUND: i32 = -25300;
@@ -53,6 +55,30 @@ pub fn remove_lock() -> Result<(), &'static str> {
         Ok(()) => Ok(()),
         Err(e) if e.code() == ITEM_NOT_FOUND => Ok(()),
         Err(_) => Err("Could not remove the app lock from Keychain."),
+    }
+}
+
+/// The Gmail app password and the password that opens statements.
+pub fn load_mail() -> Result<Vec<u8>, &'static str> {
+    get_generic_password(MAIL_SERVICE, MAIL_ACCOUNT).map_err(|e| {
+        if e.code() == ITEM_NOT_FOUND {
+            "Gmail sign-in missing. Disconnect and reconnect."
+        } else {
+            "Allow Keychain access and reopen Momoni."
+        }
+    })
+}
+
+pub fn save_mail(data: &[u8]) -> Result<(), &'static str> {
+    set_generic_password(MAIL_SERVICE, MAIL_ACCOUNT, data)
+        .map_err(|_| "Could not save the Gmail sign-in to Keychain.")
+}
+
+pub fn remove_mail() -> Result<(), &'static str> {
+    match delete_generic_password(MAIL_SERVICE, MAIL_ACCOUNT) {
+        Ok(()) => Ok(()),
+        Err(e) if e.code() == ITEM_NOT_FOUND => Ok(()),
+        Err(_) => Err("Could not remove the Gmail sign-in from Keychain."),
     }
 }
 

@@ -1,7 +1,7 @@
 mod callback;
 mod form;
+mod gmail_login;
 mod touch_id;
-mod trade_login;
 use momoni_services::{BANKS, Effect, Finance};
 mod ui;
 use gpui::{prelude::*, *};
@@ -23,8 +23,6 @@ struct Dashboard {
     page: ui::Page,
     filters: ui::Filters,
     overview: ui::Overview,
-    /// Waiting for an approval in the Trade Republic app.
-    direct_login: bool,
     selected_accounts: std::collections::BTreeSet<usize>,
     connecting: Option<(usize, std::time::Instant)>,
     selection: Option<(usize, std::time::Instant)>,
@@ -52,6 +50,11 @@ impl Dashboard {
                 }) else {
                     break;
                 };
+                let _ = this.update(cx, |this, cx| {
+                    if let Some(job) = this.finance.check_gmail(false) {
+                        this.run_gmail(job, cx);
+                    }
+                });
                 for job in jobs {
                     let result = cx
                         .background_executor()
@@ -70,6 +73,9 @@ impl Dashboard {
             }
         })
         .detach();
+        if let Some(job) = self.finance.check_gmail(false) {
+            self.run_gmail(job, cx);
+        }
         self.check_prices(cx);
         for job in self.finance.startup_checks() {
             let work = cx.background_spawn(async move { job.run(None) });
@@ -101,31 +107,7 @@ impl Dashboard {
         self.run_job(index, job, cx);
     }
 
-    /// Asks for the phone number and PIN outside GPUI's current view update.
-    fn sign_in(&mut self, index: usize, cx: &mut Context<Self>) {
-        let phone = self.finance.direct_phone(index).unwrap_or_default();
-        let again = self.finance.direct(index);
-        cx.spawn(async move |this, cx| {
-            let Some(login) = trade_login::prompt(&phone, again) else {
-                return;
-            };
-            let _ = this.update(cx, |this, cx| {
-                if this.guard.locked() {
-                    return;
-                }
-                this.selection = None;
-                if let Some(job) = this.finance.trade_login(index, login) {
-                    this.navigate(false);
-                    this.run_job(index, job, cx);
-                }
-                cx.notify();
-            });
-        })
-        .detach();
-    }
-
     fn run_job(&mut self, index: usize, job: momoni_services::Job, cx: &mut Context<Self>) {
-        self.direct_login = job.direct_login();
         self.receiver = None;
         self.selected_accounts.clear();
         self.connecting = Some((index, std::time::Instant::now()));
@@ -155,7 +137,6 @@ impl Dashboard {
         cx.spawn(async move |this, cx| {
             let completion = work.await;
             this.update(cx, |this, cx| {
-                this.direct_login = false;
                 match this.finance.finish(completion) {
                     Effect::OpenBrowser(url) => {
                         match this.listen(index, cx) {

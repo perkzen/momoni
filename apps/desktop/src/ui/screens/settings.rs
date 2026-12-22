@@ -1,5 +1,5 @@
 use crate::ui::{
-    components::{heading, mark, more, pill, row, rule, section, section_card, status},
+    components::{heading, mark, more, row, rule, section, section_card, status},
     theme::Theme,
 };
 use crate::{BANKS, Dashboard};
@@ -50,12 +50,7 @@ impl Dashboard {
                         })),
                 )
                 .when_some(link.message, |d, m| {
-                    let d = d.child(t.caption(m).px_3().pb_2());
-                    // Its message can be about the direct sign-in instead.
-                    if BANKS[i].id == "trade-republic" {
-                        return d;
-                    }
-                    d.child(
+                    d.child(t.caption(m).px_3()).child(
                         t.caption(format!("{} setup ↗", BANKS[i].provider.name))
                             .id(("setup", i))
                             .px_3()
@@ -78,7 +73,8 @@ impl Dashboard {
             }
         };
         let unit = if count == 1 { "account" } else { "accounts" };
-        let access = if link.transactions_enabled {
+        let imported = link.accounts.iter().any(|a| !a.statements.is_empty());
+        let access = if link.transactions_enabled || imported {
             "Balances and transactions"
         } else {
             "Balances only"
@@ -108,17 +104,7 @@ impl Dashboard {
         div().child(
             self.provider_row(i, t, cx)
                 .child(provider_name(i, detail, t))
-                .map(|d| {
-                    if link.status() == ConnectionStatus::Reconnect && self.finance.direct(i) {
-                        d.child(
-                            pill(t, "sign-in-again", "Sign in to Trade Republic")
-                                .child("Sign in")
-                                .on_click(cx.listener(move |this, _, _, cx| this.sign_in(i, cx))),
-                        )
-                    } else {
-                        d.child(status(name, color))
-                    }
-                })
+                .child(status(name, color))
                 .child(trigger),
         )
     }
@@ -238,8 +224,6 @@ impl Dashboard {
         let choosing = !link.choices().is_empty();
         let title = if choosing {
             "Choose accounts".to_string()
-        } else if self.direct_login && link.busy {
-            "Approve in Trade Republic".to_string()
         } else if link.pending() {
             "Waiting for approval".to_string()
         } else if link.linked() {
@@ -363,39 +347,33 @@ impl Dashboard {
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(format!("Connect {}", BANKS[i].name)),
             )
-            .map(|d| {
-                if BANKS[i].id == "trade-republic" {
-                    d.child(self.trade_republic_ways(i, t, cx))
-                } else {
-                    d.child(
-                        t.caption(format!(
-                            "Read-only access to your EUR {} via {}.",
-                            if matches!(BANKS[i].id, "otp" | "revolut") {
-                                "balances and transactions"
-                            } else {
-                                "cash balances"
-                            },
-                            BANKS[i].provider.name
-                        ))
-                        .mt_2()
-                        .max_w(px(275.))
-                        .text_center(),
-                    )
-                    .child(
-                        t.button(true)
-                            .id("continue")
-                            .mt_6()
-                            .px_6()
-                            .py_3()
-                            .child("Continue ↗")
-                            .active(|s| s.opacity(0.7))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.selection = None;
-                                this.connect(i, cx);
-                            })),
-                    )
-                }
-            })
+            .child(
+                t.caption(format!(
+                    "Read-only access to your EUR {} via {}.",
+                    if matches!(BANKS[i].id, "otp" | "revolut") {
+                        "balances and transactions"
+                    } else {
+                        "cash balances"
+                    },
+                    BANKS[i].provider.name
+                ))
+                .mt_2()
+                .max_w(px(275.))
+                .text_center(),
+            )
+            .child(
+                t.button(true)
+                    .id("continue")
+                    .mt_6()
+                    .px_6()
+                    .py_3()
+                    .child("Continue ↗")
+                    .active(|s| s.opacity(0.7))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.selection = None;
+                        this.connect(i, cx);
+                    })),
+            )
             .child(
                 t.caption("Back")
                     .id("back")
@@ -415,69 +393,13 @@ impl Dashboard {
             )
     }
 
-    /// Two ways to connect, which read different things.
-    fn trade_republic_ways(&self, i: usize, t: Theme, cx: &mut Context<Self>) -> Div {
-        let way = |id: &'static str, title: &'static str, detail: &'static str, mark| {
-            row()
-                .id(id)
-                .role(Role::Button)
-                .aria_label(title)
-                .focusable()
-                .tab_stop(true)
-                .w_full()
-                .justify_between()
-                .px_4()
-                .py_3()
-                .rounded(px(12.))
-                .cursor_pointer()
-                .hover(|s| s.bg(rgb(t.ink).alpha(0.05)))
-                .focus_visible(|s| s.bg(rgb(t.ink).alpha(0.05)))
-                .active(|s| s.opacity(0.7))
-                .child(
-                    div()
-                        .child(
-                            div()
-                                .text_size(px(15.))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .child(title),
-                        )
-                        .child(t.caption(detail).mt_1()),
-                )
-                .child(t.caption(mark))
-        };
-        div()
-            .mt_6()
-            .mb_2()
-            .w(px(340.))
-            .flex()
-            .flex_col()
-            .gap_1()
-            .child(
-                way(
-                    "direct",
-                    "Balance and payments",
-                    "Unofficial · Daily sign-in",
-                    "→",
-                )
-                .on_click(cx.listener(move |this, _, _, cx| this.sign_in(i, cx))),
-            )
-            .child(div().mx_4().h(px(1.)).bg(rgb(t.ink).alpha(0.075)))
-            .child(
-                way("continue", "Balance only", "Official · Enable Banking", "↗").on_click(
-                    cx.listener(move |this, _, _, cx| {
-                        this.selection = None;
-                        this.connect(i, cx);
-                    }),
-                ),
-            )
-    }
-
     fn bank_list(&self, t: Theme, cx: &mut Context<Self>) -> Div {
         let banks = section_card(t).children((0..BANKS.len()).map(|i| {
             div()
                 .when(i > 0, |d| d.child(rule(t)))
                 .child(self.integration(i, t, cx))
         }));
+        let banks = banks.child(rule(t)).child(self.gmail(t, cx));
         div()
             .flex()
             .flex_col()

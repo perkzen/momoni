@@ -23,6 +23,7 @@ impl Page {
     ];
 }
 mod assistants;
+mod gmail;
 pub(crate) use assistants::Assistants;
 mod lock;
 pub(crate) use lock::Guard;

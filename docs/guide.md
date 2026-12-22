@@ -46,7 +46,7 @@ Momoni includes a read-only [MCP](https://modelcontextprotocol.io) server, so an
 
 For another assistant that runs local MCP servers, use the path in that command, `Momoni.app/Contents/MacOS/momoni-mcp`, without arguments. If you move Momoni, add it again.
 
-The assistant can read visible accounts with their balances, transactions from Revolut and OTP banka, spending, subscriptions and cash history. It sees what Momoni last saved, even while Momoni is closed. It cannot refresh a bank, change anything or move money, and hidden accounts stay hidden.
+The assistant can read visible accounts with their balances, transactions from Revolut and OTP banka, spending, subscriptions and cash history. It sees what Momoni last saved, even while Momoni is closed. It cannot refresh a bank, change anything or move money. Hidden accounts are left out, although a transfer to one can still name its bank.
 
 **What an assistant reads leaves your Mac** and goes to its provider, such as Anthropic. The app lock does not stop an assistant. Turn off **Assistant access** to stop new questions right away. Use `claude mcp remove momoni` to remove it from Claude Code.
 

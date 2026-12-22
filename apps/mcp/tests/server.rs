@@ -1,6 +1,9 @@
 //! Runs the real server on made-up accounts, the way an assistant would.
 use chrono::{Days, Local, NaiveDate};
-use momoni_core::{Activity, Balance};
+use momoni_core::{
+    Activity, Balance,
+    coins::{Amount, Coin},
+};
 use momoni_storage::Store;
 use serde_json::{Value, json};
 use std::{
@@ -73,6 +76,13 @@ fn seed(name: &str, allowed: bool) -> Data {
     db.set_identity("otp", 0, "secret-hash-otp").unwrap();
     db.set_hidden("otp", &[false, true]).unwrap();
     db.set_setting("assistants", allowed).unwrap();
+    let decimal = |text| Amount::parse(text).unwrap();
+    let coin = Coin {
+        asset: "SECRETCOIN".into(),
+        amount: decimal("31337.5"),
+        price: Some(decimal("2")),
+    };
+    db.save_binance(&[coin], "", 1_800_000_000).unwrap();
     Data(dir)
 }
 
@@ -210,7 +220,16 @@ fn reports_what_the_app_shows_and_keeps_the_rest_private() {
     );
     assert_eq!(std::fs::read(&file).unwrap(), before, "nothing was written");
     let text = Value::from(replies.clone()).to_string();
-    for private in ["secret-", "Secret savings", "Hidden shop", "7777"] {
+    for private in [
+        "secret-",
+        "Secret savings",
+        "Hidden shop",
+        "7777",
+        "SECRETCOIN",
+        "31337",
+        "62675",
+        "inance",
+    ] {
         assert!(!text.contains(private), "{private}");
     }
     let r: Vec<_> = replies.iter().map(|r| &r["structuredContent"]).collect();

@@ -1,7 +1,8 @@
 //! Small native forms. Text fields get paste, undo and VoiceOver from macOS.
 use objc2::{MainThreadMarker, MainThreadOnly, rc::Retained, sel};
 use objc2_app_kit::{
-    NSAlert, NSApplication, NSControl, NSMenu, NSMenuItem, NSPopUpButton, NSTextField, NSView,
+    NSAlert, NSApplication, NSControl, NSMenu, NSMenuItem, NSPopUpButton, NSSecureTextField,
+    NSTextField, NSView,
 };
 use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
 
@@ -15,6 +16,8 @@ pub struct Field {
     /// A menu instead of a text field when there are any.
     options: Vec<String>,
     value: String,
+    /// Shows dots instead of what is typed.
+    secret: bool,
 }
 impl Field {
     pub fn text(label: &'static str, hint: &'static str, value: impl Into<String>) -> Self {
@@ -23,6 +26,13 @@ impl Field {
             hint,
             options: vec![],
             value: value.into(),
+            secret: false,
+        }
+    }
+    pub fn secret(label: &'static str, hint: &'static str) -> Self {
+        Self {
+            secret: true,
+            ..Self::text(label, hint, "")
         }
     }
     pub fn choice(
@@ -35,6 +45,7 @@ impl Field {
             hint: "",
             value: options.first().cloned().unwrap_or_default(),
             options,
+            secret: false,
         }
     }
 }
@@ -117,7 +128,13 @@ impl Form {
                 let frame = rect(LABEL, y, WIDTH - LABEL, 24.);
                 let value = NSString::from_str(&field.value);
                 let input = if field.options.is_empty() {
-                    let text = NSTextField::initWithFrame(NSTextField::alloc(mtm), frame);
+                    let text = if field.secret {
+                        let text =
+                            NSSecureTextField::initWithFrame(NSSecureTextField::alloc(mtm), frame);
+                        Retained::into_super(text)
+                    } else {
+                        NSTextField::initWithFrame(NSTextField::alloc(mtm), frame)
+                    };
                     text.setPlaceholderString(Some(&NSString::from_str(field.hint)));
                     text.setStringValue(&value);
                     Input::Text(text)

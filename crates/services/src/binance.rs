@@ -69,6 +69,12 @@ pub struct CoinCompletion {
     outcome: Outcome,
     new: bool,
 }
+impl CoinCompletion {
+    /// It was pasted just now.
+    pub fn new_key(&self) -> bool {
+        self.new
+    }
+}
 impl CoinJob {
     pub fn run(self) -> CoinCompletion {
         self.run_with(binance::fetch)

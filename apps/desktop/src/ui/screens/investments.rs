@@ -1,5 +1,6 @@
 //! Shares from the Trade Republic export, and the OTP INR: its value, what it
 //! holds, and forms for what OTP does not share.
+mod binance;
 mod ring;
 
 use crate::{
@@ -100,6 +101,10 @@ fn gain(cents: i128, base: i128) -> String {
     let percent = cents as f64 / base as f64 * 100.;
     let percent = format!("{percent:+.1}%").replace('-', "−");
     format!("{}  ·  {percent}", signed(cents))
+}
+
+fn gain_note(t: Theme, change: i128, base: i128) -> Div {
+    t.caption(gain(change, base)).text_color(tint(t, change))
 }
 
 fn tint(t: Theme, cents: i128) -> Rgba {
@@ -208,8 +213,8 @@ fn share_bar(parts: &[Part], t: Theme) -> Div {
         )
 }
 
-/// A row that opens a form.
-fn line(
+/// A row that only shows something.
+fn plain_line(
     id: ElementId,
     icon: Div,
     name: String,
@@ -220,18 +225,11 @@ fn line(
 ) -> Stateful<Div> {
     row()
         .id(id)
-        .role(Role::Button)
-        .aria_label(name.clone())
-        .focusable()
-        .tab_stop(true)
-        .focus_visible(|r| r.bg(rgb(t.active)))
         .h(px(60.))
         .px(px(12.))
         .gap_3()
         .rounded(px(11.))
-        .cursor_pointer()
         .hover(|r| r.bg(rgb(t.ink).alpha(0.07)))
-        .active(|r| r.opacity(0.8))
         .child(icon)
         .child(
             div()
@@ -249,6 +247,26 @@ fn line(
                 .child(div().font_weight(FontWeight::MEDIUM).child(amount))
                 .child(note.text_size(px(12.5)).mt(px(1.))),
         )
+}
+
+/// A row that opens a form or a page.
+fn line(
+    id: ElementId,
+    icon: Div,
+    name: String,
+    below: String,
+    bar: Option<Div>,
+    amount: (String, Div),
+    t: Theme,
+) -> Stateful<Div> {
+    plain_line(id, icon, name.clone(), below, bar, amount, t)
+        .role(Role::Button)
+        .aria_label(name)
+        .focusable()
+        .tab_stop(true)
+        .focus_visible(|r| r.bg(rgb(t.active)))
+        .cursor_pointer()
+        .active(|r| r.opacity(0.8))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -508,18 +526,23 @@ impl Dashboard {
         let shares = self.finance.shares();
         let exported = !shares.is_empty() || !self.finance.unclear_shares().is_empty();
         let portfolio = data.tracking.then(|| data.portfolio());
+        let crypto = self.finance.binance().connected;
+        let mut coins = self.coin_parts();
+        let count = coins.len();
         let held = portfolio.as_ref().map_or(&[][..], |p| &p.holdings);
         // One part for every row below, in the same order.
+        let part = |h: &Holding| Part {
+            isin: Some(h.isin.clone()),
+            name: self.finance.investment_name(&h.isin).to_owned(),
+            value: h.value,
+            color: 0,
+            share: 0.,
+        };
         let mut parts: Vec<_> = shares
             .iter()
-            .chain(held)
-            .map(|h| Part {
-                isin: Some(h.isin.clone()),
-                name: self.finance.investment_name(&h.isin).to_owned(),
-                value: h.value,
-                color: 0,
-                share: 0.,
-            })
+            .map(part)
+            .chain(coins.drain(..))
+            .chain(held.iter().map(part))
             .chain(portfolio.iter().map(|p| Part {
                 isin: None,
                 name: "Uninvested cash".into(),
@@ -529,22 +552,36 @@ impl Dashboard {
             }))
             .collect();
         ring::finish(&mut parts, t);
-        let (own, inr) = parts.split_at(shares.len());
+        let (own, rest) = parts.split_at(shares.len());
+        let (coins, inr) = rest.split_at(count);
         let message = self.investing.or(data.message);
         div()
             .flex()
             .flex_col()
             .child(heading("Investments"))
-            .when(!shares.is_empty() || data.tracking, |d| {
+            .when(!shares.is_empty() || data.tracking || crypto, |d| {
                 d.child(self.investment_hero(&shares, portfolio.as_ref(), &parts, t, cx))
             })
             .children(message.map(|m| t.caption(m).px(px(18.)).mt_3()))
             .when(exported, |d| {
-                d.child(self.shares(&shares, own, data.tracking, t, cx).mt_4())
+                d.child(
+                    self.shares(&shares, own, data.tracking || crypto, t, cx)
+                        .mt_4(),
+                )
+            })
+            .when(crypto, |d| {
+                let amounts = exported || data.tracking;
+                d.child(self.coins(coins, shares.len(), amounts, t, cx).mt_4())
             })
             .map(|d| match &portfolio {
-                Some(p) => d.child(self.inr(p, inr, shares.len(), exported, t, cx).mt_4()),
-                None => d.child(self.start_tracking(t, cx).when(exported, |d| d.mt_4())),
+                Some(p) => d.child(
+                    self.inr(p, inr, shares.len() + count, exported || crypto, t, cx)
+                        .mt_4(),
+                ),
+                None => d.child(
+                    self.start_tracking(t, cx)
+                        .when(exported || crypto, |d| d.mt_4()),
+                ),
             })
     }
 
@@ -562,6 +599,16 @@ impl Dashboard {
             value += p.value;
             base += p.paid_in;
         }
+        // Momoni does not know what the coins cost, so they are in the total
+        // and never in the gain.
+        let change = value - base;
+        let known = !shares.is_empty() || portfolio.is_some();
+        let crypto = self.finance.binance().connected;
+        value += self
+            .finance
+            .binance()
+            .total()
+            .map_or(0, |total| total.value);
         feature_card(t).py(px(24.)).child(
             row()
                 .justify_between()
@@ -572,14 +619,37 @@ impl Dashboard {
                         .min_w_0()
                         .child(t.caption("Total investments"))
                         .child(figure(t, money(value), 50.).mt_1())
-                        .child(div().flex().mt_2().child(chip(t, value - base, base)))
-                        .child(
-                            row()
-                                .mt(px(28.))
-                                .gap(px(36.))
-                                .child(stat(t, "Put in", base))
-                                .children(portfolio.map(|p| stat(t, "Uninvested cash", p.cash))),
-                        ),
+                        .when(known, |d| {
+                            d.child(
+                                row()
+                                    .mt_2()
+                                    .gap_2()
+                                    .child(chip(t, change, base))
+                                    .when(crypto, |r| {
+                                        r.child(t.caption("without Binance").text_size(px(12.5)))
+                                    }),
+                            )
+                        })
+                        .children(
+                            self.binance_note()
+                                .map(|note| t.caption(note).text_size(px(12.5)).mt_2()),
+                        )
+                        .when(known, |d| {
+                            let put_in = if crypto {
+                                "Put in, without Binance"
+                            } else {
+                                "Put in"
+                            };
+                            d.child(
+                                row()
+                                    .mt(px(28.))
+                                    .gap(px(36.))
+                                    .child(stat(t, put_in, base))
+                                    .children(
+                                        portfolio.map(|p| stat(t, "Uninvested cash", p.cash)),
+                                    ),
+                            )
+                        }),
                 )
                 .child(self.ring(parts, t, cx)),
         )
@@ -589,14 +659,14 @@ impl Dashboard {
     /// total above already says them.
     fn account_card(
         &self,
-        bank: &'static str,
+        tile: Div,
         name: &'static str,
-        (value, base, base_name): (i128, i128, &'static str),
+        below: String,
+        (value, note): (String, Div),
         parts: &[Part],
         amounts: bool,
         t: Theme,
     ) -> Div {
-        let change = value - base;
         card(t)
             .p(px(6.))
             .child(
@@ -605,7 +675,7 @@ impl Dashboard {
                     .pt(px(12.))
                     .pb(px(12.))
                     .gap_3()
-                    .child(self.icons.marks.tile_size(bank, "Bank", t, 38.))
+                    .child(tile)
                     .child(
                         div()
                             .flex_1()
@@ -616,10 +686,7 @@ impl Dashboard {
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .child(name),
                             )
-                            .child(
-                                t.caption(format!("{} {base_name}", money(base)))
-                                    .text_size(px(12.5)),
-                            ),
+                            .child(t.caption(below).text_size(px(12.5))),
                     )
                     .when(amounts, |d| {
                         d.child(share_bar(parts, t)).child(
@@ -627,12 +694,8 @@ impl Dashboard {
                                 .flex_shrink_0()
                                 .min_w(px(128.))
                                 .text_right()
-                                .child(figure(t, money(value), 19.))
-                                .child(
-                                    t.caption(gain(change, base))
-                                        .text_size(px(12.5))
-                                        .text_color(tint(t, change)),
-                                ),
+                                .child(figure(t, value, 19.))
+                                .child(note.text_size(px(12.5))),
                         )
                     }),
             )
@@ -709,9 +772,10 @@ impl Dashboard {
         let entries = !data.trades.is_empty() || !data.cash.is_empty();
         let cash = self.link_part(cash, first + p.holdings.len(), t, cx);
         self.account_card(
-            "OTP banka",
+            self.icons.marks.tile_size("OTP banka", "Bank", t, 38.),
             INR_NAME,
-            (p.value, p.paid_in, "paid in"),
+            format!("{} paid in", money(p.paid_in)),
+            (money(p.value), gain_note(t, p.gain(), p.paid_in)),
             parts,
             amounts,
             t,
@@ -808,7 +872,15 @@ impl Dashboard {
         let (value, cost) = totals(holdings);
         let unclear = self.finance.unclear_shares();
         let name = BANKS[bank()].name;
-        self.account_card(name, name, (value, cost, "invested"), parts, amounts, t)
+        self.account_card(
+            self.icons.marks.tile_size(name, "Bank", t, 38.),
+            name,
+            format!("{} invested", money(cost)),
+            (money(value), gain_note(t, value - cost, cost)),
+            parts,
+            amounts,
+            t,
+        )
             .children(self.holding_lines("share", holdings, parts, 0, t, cx))
             .when(!unclear.is_empty(), |d| {
                 d.child(
@@ -882,7 +954,7 @@ impl Dashboard {
         let delete = setting(
             tile("Data"),
             "Investment data",
-            "Trades, deposits and prices, saved on this Mac",
+            "Trades, deposits and share prices, saved on this Mac",
             t,
         )
         .child(
@@ -891,7 +963,7 @@ impl Dashboard {
                     this.confirm_investment(
                         (
                             "Delete all investment data?",
-                            "This removes every trade and deposit you added, all prices and your EODHD key from this Mac. Your bank connections and imported shares stay.",
+                            "This removes every trade and deposit you added, all their prices and your EODHD key from this Mac. Your bank connections, imported shares and Binance stay.",
                             "Delete all",
                         ),
                         PromptLevel::Warning,
@@ -950,15 +1022,23 @@ impl Dashboard {
     }
 
     /// Each investment account with its value and hue, for net worth.
-    pub(super) fn investment_values(&self) -> Vec<(&'static str, i128, &'static str)> {
+    pub(super) fn investment_values(&self) -> Vec<(&'static str, Option<i128>, &'static str)> {
         let shares = self.finance.shares();
         let data = self.finance.investments();
         let mut values = vec![];
         if !shares.is_empty() {
-            values.push(("Trade Republic shares", totals(&shares).0, "Taxes"));
+            values.push(("Trade Republic shares", Some(totals(&shares).0), "Taxes"));
         }
         if data.tracking {
-            values.push((INR_NAME, data.portfolio().value, "Groceries"));
+            values.push((INR_NAME, Some(data.portfolio().value), "Groceries"));
+        }
+        let binance = self.finance.binance();
+        if binance.connected {
+            values.push((
+                "Binance",
+                binance.total().map(|total| total.value),
+                "Dining",
+            ));
         }
         values
     }
@@ -967,42 +1047,54 @@ impl Dashboard {
     pub(super) fn investment_summary(&self, t: Theme, cx: &mut Context<Self>) -> Option<Div> {
         let data = self.finance.investments();
         let shares = self.finance.shares();
+        let bank_tile = |name| self.icons.marks.tile_size(name, "Bank", t, 38.);
         let mut lines = vec![];
         if !shares.is_empty() {
             let (value, cost) = totals(&shares);
             let name = BANKS[bank()].name;
-            lines.push((name, name, "Shares", value, value - cost, cost));
+            let note = gain_note(t, value - cost, cost);
+            lines.push((bank_tile(name), name, "Shares".into(), money(value), note));
+        }
+        let binance = self.finance.binance();
+        if binance.connected {
+            let total = binance.total();
+            let value = total.map_or_else(|| "Unavailable".into(), |total| money(total.value));
+            let tile = self.icons.marks.binance(38.);
+            lines.push((
+                tile,
+                "Binance",
+                self.binance_state(),
+                value,
+                t.caption("Crypto"),
+            ));
         }
         if data.tracking {
             let p = data.portfolio();
-            let below = "Investment account";
-            lines.push(("OTP banka", INR_NAME, below, p.value, p.gain(), p.paid_in));
+            let below = "Investment account".into();
+            let note = gain_note(t, p.gain(), p.paid_in);
+            lines.push((
+                bank_tile("OTP banka"),
+                INR_NAME,
+                below,
+                money(p.value),
+                note,
+            ));
         }
         if lines.is_empty() {
             return None;
         }
-        let lines =
-            lines
-                .into_iter()
-                .enumerate()
-                .map(|(i, (bank, name, below, value, change, base))| {
-                    line(
-                        ("open-investments", i).into(),
-                        self.icons.marks.tile_size(bank, "Bank", t, 38.),
-                        name.into(),
-                        below.into(),
-                        None,
-                        (
-                            money(value),
-                            t.caption(gain(change, base)).text_color(tint(t, change)),
-                        ),
-                        t,
-                    )
-                    .on_click(cx.listener(|this, _, _, cx| {
+        let lines = lines
+            .into_iter()
+            .enumerate()
+            .map(|(i, (tile, name, below, value, note))| {
+                let id = ("open-investments", i).into();
+                line(id, tile, name.into(), below, None, (value, note), t).on_click(cx.listener(
+                    |this, _, _, cx| {
                         this.go(Page::Investments);
                         cx.notify();
-                    }))
-                });
+                    },
+                ))
+            });
         Some(card(t).mt_4().p(px(6.)).children(lines))
     }
 }

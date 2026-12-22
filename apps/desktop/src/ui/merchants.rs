@@ -24,6 +24,13 @@ fn blank(size: f32) -> Div {
         .overflow_hidden()
 }
 
+/// GPUI clips child overflow to a rectangle, so the image itself is round.
+fn full_bleed(image: &Arc<RenderImage>, size: f32) -> Img {
+    img(image.clone())
+        .size(px(size))
+        .rounded(px(12. * size / 40.))
+}
+
 fn vertical(top: Rgba, bottom: Rgba) -> Background {
     linear_gradient(
         180.,
@@ -48,6 +55,9 @@ pub(super) struct Marks {
     symbols: HashMap<&'static str, Arc<RenderImage>>,
     glyphs: HashMap<&'static str, Arc<RenderImage>>,
     pngs: HashMap<&'static str, Arc<Image>>,
+    /// By ticker, with the name of the coin.
+    coins: HashMap<&'static str, (Arc<RenderImage>, &'static str)>,
+    binance: Option<Arc<RenderImage>>,
 }
 
 impl Marks {
@@ -128,6 +138,100 @@ impl Marks {
                 34.,
             ),
         );
+        macro_rules! coins {
+            ($($file:literal $ticker:literal $name:literal),* $(,)?) => {
+                $(self.coins.insert($ticker, (
+                    render(include_bytes!(concat!("../../../../assets/coins/", $file, ".svg")), 40.),
+                    $name,
+                ));)*
+            };
+        }
+        coins!(
+            "btc" "BTC" "Bitcoin",
+            "eth" "ETH" "Ethereum",
+            "bnb" "BNB" "BNB",
+            "sol" "SOL" "Solana",
+            "xrp" "XRP" "XRP",
+            "ada" "ADA" "Cardano",
+            "doge" "DOGE" "Dogecoin",
+            "usdt" "USDT" "Tether",
+            "usdc" "USDC" "USD Coin",
+            "fdusd" "FDUSD" "First Digital USD",
+            "dot" "DOT" "Polkadot",
+            "link" "LINK" "Chainlink",
+            "ltc" "LTC" "Litecoin",
+            "avax" "AVAX" "Avalanche",
+            "trx" "TRX" "TRON",
+            "matic" "MATIC" "Polygon (MATIC)",
+            "pol" "POL" "Polygon",
+            "shib" "SHIB" "Shiba Inu",
+            "pepe" "PEPE" "Pepe",
+            "uni" "UNI" "Uniswap",
+            "atom" "ATOM" "Cosmos",
+            "xlm" "XLM" "Stellar",
+            "etc" "ETC" "Ethereum Classic",
+            "bch" "BCH" "Bitcoin Cash",
+            "near" "NEAR" "NEAR Protocol",
+            "icp" "ICP" "Internet Computer",
+            "fil" "FIL" "Filecoin",
+            "apt" "APT" "Aptos",
+            "arb" "ARB" "Arbitrum",
+            "op" "OP" "Optimism",
+            "sui" "SUI" "Sui",
+            "ton" "TON" "Toncoin",
+            "hbar" "HBAR" "Hedera",
+            "vet" "VET" "VeChain",
+            "algo" "ALGO" "Algorand",
+            "aave" "AAVE" "Aave",
+            "mkr" "MKR" "Maker",
+            "ldo" "LDO" "Lido DAO",
+            "grt" "GRT" "The Graph",
+            "sand" "SAND" "The Sandbox",
+            "mana" "MANA" "Decentraland",
+            "axs" "AXS" "Axie Infinity",
+            "xtz" "XTZ" "Tezos",
+            "eos" "EOS" "EOS",
+            "theta" "THETA" "Theta Network",
+            "ftm" "FTM" "Fantom",
+            "inj" "INJ" "Injective",
+            "rune" "RUNE" "THORChain",
+            "imx" "IMX" "Immutable",
+            "sei" "SEI" "Sei",
+            "tia" "TIA" "Celestia",
+            "jup" "JUP" "Jupiter",
+            "wld" "WLD" "Worldcoin",
+            "tao" "TAO" "Bittensor",
+            "render" "RENDER" "Render",
+            "fet" "FET" "Artificial Superintelligence Alliance",
+            "cake" "CAKE" "PancakeSwap",
+            "crv" "CRV" "Curve DAO",
+            "comp" "COMP" "Compound",
+            "dash" "DASH" "Dash",
+            "zec" "ZEC" "Zcash",
+            "dai" "DAI" "Dai",
+            "wbtc" "WBTC" "Wrapped Bitcoin",
+            "wbeth" "WBETH" "Wrapped Beacon ETH",
+            "stx" "STX" "Stacks",
+            "kas" "KAS" "Kaspa",
+            "s" "S" "Sonic",
+            "pendle" "PENDLE" "Pendle",
+            "ens" "ENS" "Ethereum Name Service",
+            "pyth" "PYTH" "Pyth Network",
+            "gala" "GALA" "Gala",
+            "chz" "CHZ" "Chiliz",
+            "lunc" "LUNC" "Terra Classic",
+            "egld" "EGLD" "MultiversX",
+            "kava" "KAVA" "Kava",
+            "neo" "NEO" "NEO",
+            "iota" "IOTA" "IOTA",
+            "rose" "ROSE" "Oasis",
+            "1inch" "1INCH" "1inch",
+            "dydx" "DYDX" "dYdX",
+        );
+        self.binance = Some(render(
+            include_bytes!("../../../../assets/coins/binance.svg"),
+            56.,
+        ));
         macro_rules! pngs {
             ($($name:literal),*) => {
                 $(self.pngs.insert($name,Arc::new(Image::from_bytes(ImageFormat::Png,
@@ -451,6 +555,25 @@ impl Marks {
             .and_then(|logo| self.logo(logo, size))
             .or_else(|| self.initials(name, "Other", t, size))
             .unwrap_or_else(|| self.category_icon("Transfer", size))
+    }
+
+    /// The name of a known coin, else what Binance calls it.
+    pub(super) fn coin_name<'a>(&'a self, ticker: &'a str) -> &'a str {
+        self.coins.get(ticker).map_or(ticker, |(_, name)| name)
+    }
+
+    pub(super) fn coin(&self, ticker: &str, t: Theme, size: f32) -> Div {
+        match self.coins.get(ticker) {
+            Some((image, _)) => blank(size).child(full_bleed(image, size)),
+            None => self
+                .initials(ticker, "Other", t, size)
+                .unwrap_or_else(|| self.badge("Wallet", t, size)),
+        }
+    }
+
+    pub(super) fn binance(&self, size: f32) -> Div {
+        let images = self.binance.iter();
+        blank(size).children(images.map(|image| full_bleed(image, size)))
     }
 
     fn logo(&self, logo: &str, size: f32) -> Option<Div> {

@@ -1,6 +1,6 @@
 # Momoni terms of use
 
-Momoni is a private desktop prototype for the owner's personal, non-commercial use. Use it only with an account you own and are authorized to access.
+Momoni is a personal project, shared as open source under the [MIT License](LICENSE). Use it only with accounts you own or are authorized to access.
 
 The prototype can show saved balances from a previous session. Balances can be delayed, incomplete or unavailable. Check your bank's records before making financial decisions. Momoni does not provide financial advice or initiate payments.
 

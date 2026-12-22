@@ -95,14 +95,6 @@ This builds Momoni, signs it for your Mac and opens it. To connect a bank you ne
 
 ## Your data
 
-```mermaid
-flowchart LR
-    A[Your bank] -->|read-only| B[Enable Banking]
-    B --> C[Momoni on your Mac]
-    C --> D[(Local database<br>balances and payments)]
-    C --> E[macOS Keychain<br>bank sessions]
-```
-
 - **Read-only.** Momoni asks for balances and transactions. It never requests payments.
 - **Local.** There is no Momoni server, account or analytics.
 - **Yours to remove.** Disconnecting a bank deletes its session, balances and history from this Mac.

@@ -1,0 +1,35 @@
+docs/guide.md
+  s_d620c5dd29921b::t_de0f423b1a39ef 48,51-52,54,56
+README.md
+  s_d620c5dd29921b::t_de0f423b1a39ef 73
+apps/desktop/src/form.rs
+  s_d620c5dd29921b::t_de0f423b1a39ef 3,77,89-92,98,105-106,118
+crates/core/src/investments.rs
+  s_d620c5dd29921b::t_de0f423b1a39ef 37-45
+apps/desktop/src/ui/screens/investments.rs
+  s_d620c5dd29921b::t_df0df540a27f91 2,166,173,197,501,554,556,568-573,583-584,624,824
+  s_d620c5dd29921b::t_de0f423b1a39ef 21,574-578,580
+  s_d620c5dd29921b::t_cdc746ef763894 201-212,627,808,812
+apps/desktop/Cargo.toml
+  s_d620c5dd29921b::t_de0f423b1a39ef 25
+crates/services/src/investments.rs
+  s_d620c5dd29921b::t_de0f423b1a39ef 2,870-871,873-876,1024
+docs/architecture.md
+  s_d620c5dd29921b::t_de0f423b1a39ef 38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9bdf51ab77d50ec4375f8e59e5b37c1bb14ec0f5",
+  "prompts": {},
+  "sessions": {
+    "s_d620c5dd29921b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "96bfce51-f7cf-4061-bd69-81e0a1235ae7",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

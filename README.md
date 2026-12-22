@@ -76,7 +76,7 @@ Personal EUR cash accounts in Slovenia, connected through [Enable Banking](https
 | :---: | --- | :---: | :---: |
 | <img src="docs/images/revolut.svg" width="28" alt=""> | **Revolut** | ✓ | ✓ |
 | <img src="docs/images/otp.svg" width="28" alt=""> | **OTP banka** | ✓ | ✓ |
-| <img src="docs/images/trade-republic.svg" width="28" alt=""> | **Trade Republic** | ✓ | Experimental |
+| <img src="docs/images/trade-republic.svg" width="28" alt=""> | **Trade Republic** | ✓ | [From Gmail](docs/setup.md#trade-republic-statements-from-gmail) |
 
 > [!WARNING]
 > The experimental Trade Republic sync is unofficial and off by default. Trade Republic's customer agreement prohibits unofficial access and allows it to close your account. [Read this first](docs/setup.md#experimental-trade-republic-sync).
@@ -130,4 +130,4 @@ Momoni is a personal project and an early prototype. Investments are planned and
 
 Momoni's code is available under the [MIT License](LICENSE). Bank and merchant logos are not covered by it.
 
-<sub>Bank, merchant and assistant logos belong to their owners and are used only to identify them. Sources: [Revolut](https://simpleicons.org/?q=revolut), [OTP banka](https://www.otpbanka.si/), [Trade Republic](https://traderepublic.com/favicon.ico), [merchants](assets/merchants/README.md), [assistants](assets/assistants/README.md). The experimental Trade Republic sync was written with reference to [pytr](https://github.com/pytr-org/pytr).</sub>
+<sub>Bank, merchant and assistant logos belong to their owners and are used only to identify them. Sources: [Revolut](https://simpleicons.org/?q=revolut), [OTP banka](https://www.otpbanka.si/), [Trade Republic](https://traderepublic.com/favicon.ico), [Gmail](https://github.com/gilbarbara/logos/blob/main/logos/google-gmail.svg), [merchants](assets/merchants/README.md), [assistants](assets/assistants/README.md). The experimental Trade Republic sync was written with reference to [pytr](https://github.com/pytr-org/pytr).</sub>

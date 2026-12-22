@@ -155,7 +155,7 @@ pub(super) const SETTING_HEIGHT: f32 = 68.;
 pub(super) fn setting(
     tile: impl IntoElement,
     name: &'static str,
-    detail: &'static str,
+    detail: impl Into<SharedString>,
     t: Theme,
 ) -> Div {
     row()
@@ -188,6 +188,51 @@ pub(super) fn reveal(t: Theme, position: f32, rows: Vec<Div>) -> Div {
         .when(position < 1., |d| {
             d.child(div().absolute().inset_0().occlude())
         })
+}
+
+/// How a connection is doing, with a dot in the same color.
+pub(super) fn status(name: &'static str, color: u32) -> Div {
+    row()
+        .flex_shrink_0()
+        .gap(px(6.))
+        .rounded_full()
+        .px(px(10.))
+        .py_1()
+        .bg(rgb(color).alpha(0.10))
+        .child(div().size(px(6.)).rounded_full().bg(rgb(color)))
+        .child(
+            div()
+                .text_size(px(12.))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(rgb(color))
+                .child(name),
+        )
+}
+
+/// The three dots that open a menu.
+pub(super) fn more(
+    t: Theme,
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    enabled: bool,
+) -> Stateful<Div> {
+    row()
+        .id(id)
+        .role(Role::Button)
+        .focusable()
+        .tab_stop(enabled)
+        .focus_visible(|r| r.bg(rgb(t.active)))
+        .flex_shrink_0()
+        .size(px(34.))
+        .justify_center()
+        .gap(px(3.))
+        .rounded(px(9.))
+        .when(enabled, |s| s.cursor_pointer())
+        .when(!enabled, |s| s.opacity(0.35))
+        .aria_label(label)
+        .hover(|s| s.bg(rgb(t.active)))
+        .active(|s| s.opacity(0.65))
+        .children((0..3).map(|_| div().size(px(4.)).rounded_full().bg(rgb(t.muted))))
 }
 
 /// The quiet button at the end of a setting.

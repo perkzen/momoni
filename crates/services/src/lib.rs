@@ -1,4 +1,5 @@
 //! Session state and bank workflows shared by clients. No UI or clipboard access.
+pub mod gmail;
 pub mod lock;
 mod session;
 use chrono::{Days, NaiveDate};
@@ -32,6 +33,8 @@ pub struct AccountSnapshot {
     identity: Option<String>,
     rules: std::collections::BTreeMap<(String, bool), String>,
     pub activity: Vec<momoni_core::Activity>,
+    /// Payments from emailed statements. Only Trade Republic has them.
+    pub statements: Vec<momoni_core::Activity>,
     pub balance: Option<Balance>,
     pub cached: bool,
     pub updated_at: Option<i64>,
@@ -94,6 +97,7 @@ pub struct Finance {
     store: Store,
     persistent: bool,
     assistants: bool,
+    gmail: gmail::Gmail,
     activity_revision: u64,
 }
 
@@ -212,6 +216,7 @@ impl Default for Finance {
             links: BANKS.iter().map(|_| Connection::default()).collect(),
             persistent: false,
             assistants: false,
+            gmail: Default::default(),
             activity_revision: 0,
             store: Store::session().expect("initialize session database"),
         }
@@ -229,12 +234,14 @@ impl Finance {
         let store = Store::open(dir).map_err(|_| error)?;
         let links = Self::restore(&store, banks).map_err(|_| error)?;
         let assistants = store.setting(ASSISTANTS).map_err(|_| error)?;
+        let gmail = gmail::Gmail::restore(&store).map_err(|_| error)?;
         Ok(Self {
             banks,
             links,
             store,
             persistent: true,
             assistants,
+            gmail,
             activity_revision: 0,
         })
     }
@@ -300,6 +307,7 @@ impl Finance {
                     identity: store.identity(bank.id, slot as u32)?,
                     rules: store.rules(bank.id, slot as u32)?,
                     activity: store.activity(bank.id, slot as u32)?,
+                    statements: store.statements(bank.id, slot as u32)?,
                     balance,
                     updated_at,
                     error: None,
@@ -473,6 +481,20 @@ impl Finance {
         Some(momoni_core::insights::Route { from, to })
     }
 
+    /// The full record of an account. Recent events from the unofficial Trade
+    /// Republic sync are not one, so only its statements count.
+    pub fn payments<'a>(
+        &self,
+        bank: usize,
+        account: &'a AccountSnapshot,
+    ) -> &'a [momoni_core::Activity] {
+        if matches!(self.banks[bank].id, "otp" | "revolut") {
+            &account.activity
+        } else {
+            &account.statements
+        }
+    }
+
     pub fn entries(&self) -> Vec<momoni_core::insights::Entry<'_>> {
         use momoni_core::insights::{Entry, classify, key, name_key};
         let owned: HashMap<&str, usize> = self
@@ -489,7 +511,7 @@ impl Finance {
             .links
             .iter()
             .flat_map(|l| &l.accounts)
-            .flat_map(|a| &a.activity)
+            .flat_map(|a| a.activity.iter().chain(&a.statements))
             .filter(|row| {
                 row.counterparty
                     .as_deref()
@@ -499,11 +521,8 @@ impl Finance {
             .collect();
         let mut out = vec![];
         for (bank, link) in self.links.iter().enumerate() {
-            if !matches!(self.banks[bank].id, "otp" | "revolut") {
-                continue;
-            }
             for (slot, a) in link.accounts.iter().enumerate().filter(|(_, a)| !a.hidden) {
-                for row in &a.activity {
+                for row in self.payments(bank, a) {
                     let Some(date) = momoni_core::insights::booking_date(row) else {
                         continue;
                     };
@@ -634,6 +653,7 @@ impl Finance {
         match self.store.clear(self.banks[index].id) {
             Ok(()) => {
                 *link = Connection::default();
+                self.reset_statements(self.banks[index].id);
                 self.activity_revision += 1;
             }
             Err(_) => link.message = Some("Could not clear local balances."),

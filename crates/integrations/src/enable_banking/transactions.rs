@@ -20,14 +20,14 @@ fn iban(v: &Value) -> Option<String> {
         .then_some(iban)
 }
 
-pub(super) fn iban_hash(v: &Value) -> Option<String> {
+pub(crate) fn iban_hash(v: &Value) -> Option<String> {
     use sha2::{Digest, Sha256};
     Some(format!("{:x}", Sha256::digest(iban(v)?.as_bytes())))
 }
 
 // Trade Republic never shares an account number with Momoni, so its German bank
 // code (100 123 45) is the only proof that a transfer went there.
-fn iban_bank(v: &Value) -> Option<String> {
+pub(crate) fn iban_bank(v: &Value) -> Option<String> {
     let iban = iban(v)?;
     (iban.len() == 22 && iban.starts_with("DE") && &iban[4..12] == "10012345")
         .then(|| "trade-republic".into())

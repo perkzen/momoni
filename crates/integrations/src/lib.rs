@@ -1,4 +1,6 @@
 mod enable_banking;
+pub mod gmail;
+pub mod statement;
 pub mod trade_republic;
 use momoni_core::Balance;
 use std::path::Path;

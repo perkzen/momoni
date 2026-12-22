@@ -45,6 +45,15 @@ pub fn classify(a: &Activity, own: &BTreeSet<&str>) -> &'static str {
     if a.counterparty.as_deref().is_some_and(|id| own.contains(id)) {
         return "Transfer";
     }
+    // A statement says what a payment is. Buying shares is not spending.
+    match (a.kind.as_str(), a.cents > 0) {
+        ("Trade" | "Move", _) => return "Transfer",
+        ("Refund", true) => return "Refund",
+        ("Interest" | "Dividend" | "Reward", true) => return "Income",
+        ("Tax", false) => return "Taxes",
+        ("Fee", false) => return "Bank",
+        _ => {}
+    }
     let name = key(&a.title);
     let merchant = crate::merchant::identify(&a.title);
     if matches!(

@@ -157,14 +157,13 @@ impl Dashboard {
         }
         let mut enabled = false;
         let mut stale = false;
-        for (link, bank) in self.finance.connections().iter().zip(BANKS) {
-            if !matches!(bank.id, "otp" | "revolut") {
-                continue;
-            }
+        for (i, link) in self.finance.connections().iter().enumerate() {
+            let live = matches!(BANKS[i].id, "otp" | "revolut");
             for account in link.accounts.iter().filter(|a| !a.hidden) {
-                if link.transactions_enabled || !account.activity.is_empty() {
+                if link.transactions_enabled || !self.finance.payments(i, account).is_empty() {
                     enabled = true;
-                    stale |= account.cached || link.message.is_some() || account.error.is_some();
+                    stale |= live
+                        && (account.cached || link.message.is_some() || account.error.is_some());
                 }
             }
         }
@@ -585,7 +584,8 @@ impl Dashboard {
             .zip(BANKS)
             .filter(|(_, b)| b.id == "trade-republic")
             .flat_map(|(l, _)| &l.accounts)
-            .filter(|a| !a.hidden && !a.activity.is_empty())
+            // Statements bring the same payments into the lists above.
+            .filter(|a| !a.hidden && !a.activity.is_empty() && a.statements.is_empty())
         {
             let spent = account.activity.iter().map(|a| a.spending()).sum::<i128>();
             out = out

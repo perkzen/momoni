@@ -6,6 +6,7 @@
 - [Automatic return on macOS](#automatic-return-on-macos)
 - [Connect Revolut, OTP banka or Trade Republic](#connect-revolut-otp-banka-or-trade-republic)
 - [Transaction sync for OTP and Revolut](#transaction-sync-for-otp-and-revolut)
+- [Trade Republic statements from Gmail](#trade-republic-statements-from-gmail)
 - [Experimental Trade Republic sync](#experimental-trade-republic-sync)
 
 ## Build and run
@@ -43,6 +44,20 @@ The app prefers booked EUR balances and labels available balances separately. On
 Existing balance-only connections keep working. Choose **Settings → Integrations → ••• → Enable transactions** separately for each bank and approve the same accounts. Renewals match unique masked account labels and preserve account order and visibility. A mismatch stops the import. Bank approval can supersede an earlier consent.
 
 Overview lists the latest booked EUR transactions for visible accounts, including transfers. Transactions has the full list. A debit is not necessarily spending. The app requests a rolling 90-day snapshot at approval, startup, manual refresh and roughly every six hours while open. Banks may return shorter histories. Each successful import replaces the previous snapshot per account. A failed page keeps the last snapshot. The database is local and unencrypted.
+
+## Trade Republic statements from Gmail
+
+Trade Republic can email duplicate statements. Momoni reads the account statements among them, so card payments, transfers and interest appear in Transactions and Spending. Connect Trade Republic first.
+
+1. In Gmail, create a label named `Momoni` and a filter that adds it to Trade Republic’s statement emails. Apply the filter to existing emails too.
+2. Turn on 2-Step Verification for the Google account and [create an app password](https://myaccount.google.com/apppasswords).
+3. In Settings → Integrations → Gmail, choose **Connect** and enter the address and app password. If the PDFs are locked, choose **Add password**.
+
+Momoni checks the label on startup, every 30 minutes while open and when you choose **Check now**. It opens the label read-only and accepts only emails whose Trade Republic signature Google confirmed. An app password opens the whole mailbox, so the limit to one label is Momoni’s own. Revoke the password in your Google account at any time.
+
+A statement is imported only when every payment and all totals add up. Overlapping statements do not count a payment twice. Buying and selling investments counts as a transfer, not as spending. Trade confirmations are not imported. The reader knows the English, German, Italian and Spanish layouts and was built from public samples, so a new layout is refused, not guessed. It has not been tried with a real emailed statement yet.
+
+**Disconnect** removes the passwords from Keychain and keeps the imported payments. Disconnecting Trade Republic removes the payments.
 
 ## Experimental Trade Republic sync
 

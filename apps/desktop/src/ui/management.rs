@@ -7,6 +7,7 @@ use gpui::{prelude::*, *};
 
 pub(crate) enum BankOverlay {
     Menu(usize, Point<Pixels>),
+    Gmail(Point<Pixels>),
     Manage {
         bank: usize,
         hidden: Vec<bool>,
@@ -46,71 +47,93 @@ impl Dashboard {
             .flex()
             .items_center()
             .justify_center();
+        let viewport = window.viewport_size();
+        // Opens upwards when there is no room below.
+        let menu = |panel: Div, point: &Point<Pixels>, height: f32| {
+            let top = if point.y + px(height + 24.) > viewport.height {
+                point.y - px(height + 13.)
+            } else {
+                point.y + px(18.)
+            };
+            let left = (point.x - px(195.)).clamp(px(8.), viewport.width - px(220.));
+            panel
+                .absolute()
+                .top(top.max(px(8.)))
+                .left(left)
+                .w(px(212.))
+                .p(px(5.))
+        };
+        let item = |id: ElementId, name: &'static str, danger: bool| {
+            div()
+                .id(id)
+                .cursor_pointer()
+                .rounded(px(8.))
+                .text_size(px(14.))
+                .px_3()
+                .py_2()
+                .hover(|s| s.bg(rgb(t.active)))
+                .when(danger, |d| {
+                    d.text_color(rgb(if t.light() { 0xbd3535 } else { 0xff8585 }))
+                })
+                .child(name)
+        };
         match overlay {
+            BankOverlay::Gmail(point) => {
+                let actions = self.gmail_actions();
+                let menu = menu(panel, point, 86.).children(actions.into_iter().enumerate().map(
+                    |(index, name)| {
+                        item(("gmail-action", index).into(), name, index == 1).on_click(
+                            cx.listener(move |this, _, _, cx| {
+                                this.overlay = None;
+                                this.gmail_action(index, cx);
+                                cx.notify();
+                            }),
+                        )
+                    },
+                ));
+                root.child(backdrop).child(menu)
+            }
             BankOverlay::Menu(index, point) => {
                 let i = *index;
-                let viewport = window.viewport_size();
-                let top = if point.y + px(196.) > viewport.height {
-                    point.y - px(185.)
-                } else {
-                    point.y + px(18.)
-                };
-                let left = (point.x - px(195.)).clamp(px(8.), viewport.width - px(220.));
-                let menu = panel
-                    .absolute()
-                    .top(top.max(px(8.)))
-                    .left(left)
-                    .w(px(212.))
-                    .p(px(5.))
-                    .children(
-                        [
-                            "Manage accounts",
-                            "Refresh",
-                            if self.finance.connections()[i].transactions_enabled {
-                                "Renew access"
-                            } else {
-                                "Enable transactions"
-                            },
-                            "Disconnect",
-                        ]
-                        .into_iter()
-                        .enumerate()
-                        .filter(move |(n, _)| *n != 2 || matches!(BANKS[i].id, "otp" | "revolut"))
-                        .map(|(index, name)| {
-                            div()
-                                .id(("bank-action", index))
-                                .cursor_pointer()
-                                .rounded(px(8.))
-                                .text_size(px(14.))
-                                .px_3()
-                                .py_2()
-                                .hover(|s| s.bg(rgb(t.active)))
-                                .when(index == 3, |d| {
-                                    d.text_color(rgb(if t.light() { 0xbd3535 } else { 0xff8585 }))
-                                })
-                                .child(name)
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    this.overlay = None;
-                                    match index {
-                                        0 => {
-                                            this.overlay = Some(BankOverlay::Manage {
-                                                bank: i,
-                                                hidden: this.finance.connections()[i]
-                                                    .accounts
-                                                    .iter()
-                                                    .map(|a| a.hidden)
-                                                    .collect(),
-                                                error: None,
-                                            })
-                                        }
-                                        1 => this.connect(i, cx),
-                                        2 => this.confirm_transactions(i, window, cx),
-                                        _ => this.confirm_disconnect(i, window, cx),
+                let menu = menu(panel, point, 172.).children(
+                    [
+                        "Manage accounts",
+                        "Refresh",
+                        if self.finance.connections()[i].transactions_enabled {
+                            "Renew access"
+                        } else {
+                            "Enable transactions"
+                        },
+                        "Disconnect",
+                    ]
+                    .into_iter()
+                    .enumerate()
+                    .filter(move |(n, _)| *n != 2 || matches!(BANKS[i].id, "otp" | "revolut"))
+                    .map(|(index, name)| {
+                        item(("bank-action", index).into(), name, index == 3).on_click(cx.listener(
+                            move |this, _, window, cx| {
+                                this.overlay = None;
+                                match index {
+                                    0 => {
+                                        this.overlay = Some(BankOverlay::Manage {
+                                            bank: i,
+                                            hidden: this.finance.connections()[i]
+                                                .accounts
+                                                .iter()
+                                                .map(|a| a.hidden)
+                                                .collect(),
+                                            error: None,
+                                        })
                                     }
-                                    cx.notify();
-                                }))
-                        }),
-                    );
+                                    1 => this.connect(i, cx),
+                                    2 => this.confirm_transactions(i, window, cx),
+                                    _ => this.confirm_disconnect(i, window, cx),
+                                }
+                                cx.notify();
+                            },
+                        ))
+                    }),
+                );
                 root.child(backdrop).child(menu)
             }
             BankOverlay::Manage {

@@ -6,6 +6,7 @@ use momoni_core::Balance;
 use reqwest::{Url, blocking::Client};
 use serde_json::{Value, json};
 use std::{path::Path, time::Duration};
+pub(crate) use transactions::{iban_bank, iban_hash};
 use uuid::Uuid;
 
 const CALLBACK: &str = "https://127.0.0.1:28787/otp";
@@ -237,7 +238,7 @@ impl Authorization for Pending {
                     identity: session["accounts"]
                         .as_array()
                         .and_then(|rows| rows.iter().find(|r| r["uid"] == uid.to_string()))
-                        .and_then(|r| transactions::iban_hash(&r["account_id"]["iban"])),
+                        .and_then(|r| iban_hash(&r["account_id"]["iban"])),
                     transactions: self.transactions,
                     history: None,
                 }),

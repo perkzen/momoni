@@ -1,4 +1,5 @@
 mod callback;
+mod gmail_login;
 mod touch_id;
 mod trade_login;
 use momoni_services::{BANKS, Effect, Finance};
@@ -52,6 +53,11 @@ impl Dashboard {
                 }) else {
                     break;
                 };
+                let _ = this.update(cx, |this, cx| {
+                    if let Some(job) = this.finance.check_gmail(false) {
+                        this.run_gmail(job, cx);
+                    }
+                });
                 for job in jobs {
                     let result = cx
                         .background_executor()
@@ -70,6 +76,9 @@ impl Dashboard {
             }
         })
         .detach();
+        if let Some(job) = self.finance.check_gmail(true) {
+            self.run_gmail(job, cx);
+        }
         for job in self.finance.startup_checks() {
             let work = cx.background_spawn(async move { job.run(None) });
             cx.spawn(async move |this, cx| {

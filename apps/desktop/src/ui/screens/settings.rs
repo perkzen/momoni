@@ -1,5 +1,5 @@
 use crate::ui::{
-    components::{empty_card, heading, mark, row, rule, section, section_card},
+    components::{empty_card, heading, mark, more, row, rule, section, section_card, status},
     theme::Theme,
 };
 use crate::{BANKS, Dashboard};
@@ -58,7 +58,7 @@ impl Dashboard {
         }
         let count = link.accounts.len();
         let light = t.light();
-        let (status, color) = match link.status() {
+        let (name, color) = match link.status() {
             ConnectionStatus::Checking => ("Checking…", t.muted),
             ConnectionStatus::Connected => ("Connected", if light { 0x16814c } else { 0x50c88a }),
             ConnectionStatus::Reconnect => ("Reconnect", if light { 0xb85806 } else { 0xffb454 }),
@@ -67,55 +67,28 @@ impl Dashboard {
             }
         };
         let unit = if count == 1 { "account" } else { "accounts" };
-        let access = if link.transactions_enabled {
+        let imported = link.accounts.iter().any(|a| !a.statements.is_empty());
+        let access = if link.transactions_enabled || imported {
             "Balances and transactions"
         } else {
             "Balances only"
         };
         let detail = format!("{count} {unit}  ·  {access}");
-        let trigger = row()
-            .id(("bank-options", i))
-            .role(Role::Button)
-            .focusable()
-            .tab_stop(!link.busy)
-            .focus_visible(|r| r.bg(rgb(t.active)))
-            .size(px(34.))
-            .justify_center()
-            .gap(px(3.))
-            .rounded(px(9.))
-            .when(!link.busy, |s| s.cursor_pointer())
-            .when(link.busy, |s| s.opacity(0.35))
-            .aria_label(format!("{} options", BANKS[i].name))
-            .hover(|s| s.bg(rgb(t.active)))
-            .active(|s| s.opacity(0.65))
-            .children((0..3).map(|_| div().size(px(4.)).rounded_full().bg(rgb(t.muted))))
-            .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
+        let label = format!("{} options", BANKS[i].name);
+        let trigger = more(t, ("bank-options", i), label, !link.busy).on_click(cx.listener(
+            move |this, event: &ClickEvent, _, cx| {
                 if this.finance.connections()[i].busy {
                     return;
                 }
                 this.overlay = Some(crate::ui::BankOverlay::Menu(i, event.position()));
                 cx.notify();
-            }));
+            },
+        ));
         div()
             .child(
                 self.provider_row(i, t, cx)
                     .child(provider_name(i, detail, t))
-                    .child(
-                        row()
-                            .gap(px(6.))
-                            .rounded_full()
-                            .px(px(10.))
-                            .py_1()
-                            .bg(rgb(color).alpha(0.10))
-                            .child(div().size(px(6.)).rounded_full().bg(rgb(color)))
-                            .child(
-                                div()
-                                    .text_size(px(12.))
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .text_color(rgb(color))
-                                    .child(status),
-                            ),
-                    )
+                    .child(status(name, color))
                     .child(trigger),
             )
             .when_some(link.message, |d, m| d.child(t.caption(m).px_3().pb_3()))
@@ -442,6 +415,7 @@ impl Dashboard {
                 .when(i > 0, |d| d.child(rule(t)))
                 .child(self.integration(i, t, cx))
         }));
+        let banks = banks.child(rule(t)).child(self.gmail(t, cx));
         div()
             .flex()
             .flex_col()

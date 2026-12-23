@@ -1,0 +1,23 @@
+apps/desktop/src/ui/assistants.rs
+  s_6a575b54ff53f5::t_63d629a7d1e9fb 12
+  s_6a575b54ff53f5::t_80ef6a1dca09e9 98-114,133,224,238-252
+  s_6a575b54ff53f5::t_34be0800c9f2e9 253-254
+scripts/macos-app.sh
+  s_6a575b54ff53f5::t_80ef6a1dca09e9 15,35,44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e899d183ae3aa752ea793eb6a86330980a794193",
+  "prompts": {},
+  "sessions": {
+    "s_6a575b54ff53f5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3559c825-3781-479c-8111-c25e1b52e84f",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

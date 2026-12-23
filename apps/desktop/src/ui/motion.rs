@@ -2,7 +2,7 @@ use gpui::{Div, Styled, px};
 use std::time::Instant;
 
 // Retarget from the current value when a pointer reverses direction.
-#[derive(Default)]
+#[derive(Clone, Copy, Default)]
 pub(crate) struct Motion {
     from: f32,
     pub(super) to: f32,
@@ -18,10 +18,16 @@ impl Motion {
         }
     }
     pub(super) fn value(&self) -> f32 {
+        self.late(0.)
+    }
+    /// The value of something that sets off `delay` seconds later and is there
+    /// at the same time.
+    pub(super) fn late(&self, delay: f32) -> f32 {
         let Some(start) = self.started else {
             return self.to;
         };
-        let p = (start.elapsed().as_secs_f32() / self.duration).min(1.);
+        let p = (start.elapsed().as_secs_f32() - delay) / (self.duration - delay);
+        let p = p.clamp(0., 1.);
         // Most of the way at once, then a soft landing.
         self.to + (self.from - self.to) * (1. - p).powi(4)
     }

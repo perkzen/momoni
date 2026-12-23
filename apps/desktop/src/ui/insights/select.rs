@@ -101,8 +101,6 @@ impl Dashboard {
         if value != current {
             if self.page == Page::Spending {
                 self.filters.spending.change_filter(animate);
-            } else if animate {
-                self.fade_list();
             }
             value.apply(&mut self.filters);
         }

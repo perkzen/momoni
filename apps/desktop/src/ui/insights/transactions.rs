@@ -1,11 +1,12 @@
 //! Variable-height rows keep each date heading with its payment.
 use super::{
-    BANKS, Dashboard, Entry, Glow, Theme, bank_name, entry_name, row, spending::Selection,
+    BANKS, Dashboard, Entry, Glow, Motion, Theme, bank_name, entry_name, row, spending::Selection,
 };
 use crate::ui::merchants::Mark;
 use chrono::{Days, NaiveDate};
 use gpui::{prelude::*, *};
 use momoni_core::euro;
+use std::collections::HashMap;
 
 #[derive(Clone)]
 pub(in crate::ui) struct Transaction {
@@ -55,17 +56,129 @@ struct FilterKey {
     scope: Option<Selection>,
 }
 
+/// A payment without its date.
+const ROW: f32 = 68.;
+/// The text of a date, and the space below it.
+const DATE: f32 = 21.;
+const BELOW_DATE: f32 = 4.;
+
+/// How long the list takes to settle after a filter changed, how far a new row
+/// rises, and how much later than the one above it.
+const SETTLE: f32 = 0.26;
+const RISE: f32 = 8.;
+const STEP: f32 = 0.02;
+
+/// How far something still is below its place, and how much of it is missing.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Place {
+    below: f32,
+    hidden: f32,
+}
+
+impl Place {
+    fn scale(self, left: f32) -> Self {
+        Self {
+            below: self.below * left,
+            hidden: self.hidden * left,
+        }
+    }
+    fn apply(self, d: Div) -> Div {
+        if self == Self::default() {
+            return d;
+        }
+        d.relative().top(px(self.below)).opacity(1. - self.hidden)
+    }
+}
+
+/// Where a row and the date above it set off.
+#[derive(Clone, Copy, Debug, Default)]
+struct Start {
+    row: Place,
+    date: Place,
+    delay: f32,
+}
+
+/// The space above the date over a row, for the first row of each day.
+fn date_gap(rows: &[Transaction], n: usize) -> Option<f32> {
+    match n {
+        0 => Some(12.),
+        _ => (rows[n - 1].date != rows[n].date).then_some(24.),
+    }
+}
+
+/// Rows and dates that were in view glide from where they are right now. The
+/// others fade in. `view` is the height of the list.
+fn starts(old: &Feed, rows: &[Transaction], view: f32) -> Vec<Start> {
+    let (mut seen, mut dates) = (HashMap::new(), HashMap::new());
+    let top = old.state.logical_scroll_top();
+    let mut y = -f32::from(top.offset_in_item);
+    for (n, row) in old.rows.iter().enumerate().skip(top.item_ix) {
+        if y >= view {
+            break;
+        }
+        let now = old.now(n);
+        if let Some(gap) = date_gap(&old.rows, n) {
+            dates.insert(row.date, (y + gap + now.date.below, now.date.hidden));
+            y += gap + DATE + BELOW_DATE;
+        }
+        seen.insert(&row.id, (y + now.row.below, now.row.hidden));
+        y += ROW;
+    }
+    let glide = |from: Option<&(f32, f32)>, to: f32| {
+        from.map(|(y, hidden)| Place {
+            below: y - to,
+            hidden: *hidden,
+        })
+    };
+    let mut starts = vec![];
+    let (mut y, mut delay, mut rise) = (0., 0., RISE);
+    for (n, row) in rows.iter().enumerate() {
+        if y >= view {
+            break;
+        }
+        let date_at = date_gap(rows, n).map(|gap| y + gap);
+        if let Some(at) = date_at {
+            y = at + DATE + BELOW_DATE;
+        }
+        let place = glide(seen.get(&row.id), y);
+        match place {
+            // New rows below it come up with it, so they never cross.
+            Some(place) => rise = place.below.max(RISE),
+            None => delay = (delay + STEP).min(5. * STEP),
+        }
+        let place = place.unwrap_or(Place {
+            below: rise,
+            hidden: 1.,
+        });
+        let date = date_at.and_then(|at| glide(dates.get(&row.date), at));
+        starts.push(Start {
+            row: place,
+            date: date.unwrap_or(Place {
+                hidden: 1.,
+                ..place
+            }),
+            delay: if place.hidden > 0. { delay } else { 0. },
+        });
+        y += ROW;
+    }
+    starts
+}
+
 pub(super) struct Feed {
     key: FilterKey,
     revision: u64,
     rows: Vec<Transaction>,
     state: ListState,
+    /// For the rows in view, after a filter changed.
+    starts: Vec<Start>,
+    /// How much of the way from there is left.
+    left: Motion,
 }
 
 impl Feed {
     fn new(key: FilterKey, revision: u64, rows: Vec<Transaction>, old: Option<&Self>) -> Self {
         let state = ListState::new(rows.len(), ListAlignment::Top, px(240.))
-            .with_uniform_item_height(px(68.));
+            .with_uniform_item_height(px(ROW));
         // Preserve the first visible payment across a sync or category edit.
         if let Some(old) = old.filter(|feed| feed.key == key) {
             let mut top = old.state.logical_scroll_top();
@@ -82,6 +195,39 @@ impl Feed {
             revision,
             rows,
             state,
+            starts: vec![],
+            left: Motion::default(),
+        }
+    }
+
+    /// Come in from what `old` shows right now.
+    fn follow(&mut self, old: &Self) {
+        if self.rows.is_empty() && old.rows.is_empty() {
+            self.left = old.left;
+            return;
+        }
+        let view = old.state.viewport_bounds().size.height;
+        // Without rows there was no list to measure. This fills any window.
+        let view = if old.rows.is_empty() {
+            1600.
+        } else {
+            view.into()
+        };
+        self.starts = starts(old, &self.rows, view);
+        self.left.arrive(SETTLE);
+    }
+
+    pub(super) fn moves(&self) -> bool {
+        self.left.running()
+    }
+
+    fn now(&self, n: usize) -> Start {
+        let start = self.starts.get(n).copied().unwrap_or_default();
+        let left = self.left.late(start.delay);
+        Start {
+            row: start.row.scale(left),
+            date: start.date.scale(left),
+            delay: 0.,
         }
     }
 }
@@ -93,8 +239,9 @@ impl Dashboard {
         today: NaiveDate,
         query: String,
         t: Theme,
+        window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> Option<Div> {
+    ) -> Div {
         let f = &self.filters;
         let key = FilterKey {
             today,
@@ -115,10 +262,24 @@ impl Dashboard {
                 .filter(|e| f.matches(e, &key.query))
                 .map(Transaction::from)
                 .collect::<Vec<_>>();
-            self.filters.feed = Some(Feed::new(key, revision, rows, f.feed.as_ref()));
+            let old = f.feed.as_ref();
+            let mut feed = Feed::new(key, revision, rows, old);
+            if let Some(old) = old.filter(|old| old.key != feed.key) {
+                // Typing is no shortcut here: the rows show what it does.
+                let typed = old.key.query != feed.key.query;
+                let animate = self.moves() || typed && !self.reduced;
+                if animate && !self.arrival.running() {
+                    feed.follow(old);
+                }
+            }
+            self.filters.feed = Some(feed);
         }
         let f = &mut self.filters;
-        let feed = f.feed.as_mut()?;
+        let feed = f.feed.as_mut().expect("prepared transaction list");
+        // It can set off after this frame was checked.
+        if feed.moves() {
+            window.request_animation_frame();
+        }
         if std::mem::take(&mut f.reveal)
             && let Some(editor) = f.edit.get()
             && let Some(item_ix) = feed.rows.iter().position(|row| row.id == editor.payment.id)
@@ -128,22 +289,20 @@ impl Dashboard {
                 offset_in_item: px(0.),
             });
         }
+        let page = div().flex_1().min_h_0().mt_2().w_full();
         if feed.rows.is_empty() {
-            return None;
+            let text = t.caption("No matching transactions");
+            return page
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(text.opacity(1. - feed.left.value()));
         }
         let rows = list(
             feed.state.clone(),
             cx.processor(move |this, n, _, cx| this.transaction_row(n, t, cx).into_any()),
         );
-        Some(
-            div()
-                .flex_1()
-                .min_h_0()
-                .mt_2()
-                .w_full()
-                .opacity(1. - f.faded.value() * 0.85)
-                .child(rows.size_full()),
-        )
+        page.child(rows.size_full())
     }
 
     fn transaction_row(&self, n: usize, t: Theme, cx: &mut Context<Self>) -> Div {
@@ -152,8 +311,9 @@ impl Dashboard {
         let today = feed.key.today;
         let payment = e.clone();
         let account = self.account_name(e.id.0, &e.account);
+        let now = feed.now(n);
         let mut page = div().w_full();
-        if n == 0 || feed.rows[n - 1].date != e.date {
+        if let Some(gap) = date_gap(&feed.rows, n) {
             let day = if e.date == today {
                 "Today".into()
             } else if e.date == today - Days::new(1) {
@@ -162,13 +322,15 @@ impl Dashboard {
                 e.date.format("%A, %-d %B").to_string()
             };
             page = page.child(
-                t.caption(day)
-                    .when(n == 0, |d| d.mt_3())
-                    .when(n > 0, |d| d.mt_6())
-                    .px_2()
-                    .mb_1()
-                    .text_size(px(13.))
-                    .font_weight(FontWeight::MEDIUM),
+                now.date.apply(
+                    t.caption(day)
+                        .mt(px(gap))
+                        .px_2()
+                        .h(px(DATE))
+                        .mb(px(BELOW_DATE))
+                        .text_size(px(13.))
+                        .font_weight(FontWeight::MEDIUM),
+                ),
             );
         }
         let credit = e.cents > 0;
@@ -177,10 +339,11 @@ impl Dashboard {
         } else {
             euro(e.cents)
         };
+        let entry = now.row.apply(row());
         page = page.child(
-            row()
+            entry
                 .id(("entry", n))
-                .h(px(68.))
+                .h(px(ROW))
                 .px_2()
                 .gap_4()
                 .rounded(px(10.))
@@ -232,7 +395,7 @@ impl Dashboard {
 
 #[cfg(test)]
 mod tests {
-    use super::{Feed, FilterKey, Mark, Transaction};
+    use super::{DATE, Feed, FilterKey, Mark, Place, RISE, ROW, Transaction, starts};
     use gpui::{ListOffset, px};
     fn feed(start: usize, query: &str, old: Option<&Feed>) -> Feed {
         let key = FilterKey {
@@ -273,5 +436,40 @@ mod tests {
         assert_eq!(top.offset_in_item, px(12.));
         let filtered = feed(0, "cafe", Some(&synced));
         assert_eq!(filtered.state.logical_scroll_top().item_ix, 0);
+    }
+
+    #[test]
+    fn rows_that_stay_glide_and_new_ones_fade_in() {
+        let old = feed(0, "", None);
+        // Rows 3, 4 and 5 are left. The first two of them were in view.
+        let mut new = feed(3, "cafe", Some(&old));
+        let view = 5. * ROW;
+        let from = starts(&old, &new.rows, view);
+        let glide = |rows: f32, hidden| Place {
+            below: rows * ROW,
+            hidden,
+        };
+        assert_eq!(from[0].row, glide(3., 0.));
+        assert_eq!(from[1].row, glide(3., 0.));
+        assert_eq!(from[2].row, glide(3., 1.), "comes up with the others");
+        assert_eq!(from[0].date, Place::default(), "the same day stays still");
+        assert!(from[2].delay > 0. && from[0].delay == 0.);
+
+        // The next letter goes on from where the rows are, without a jump.
+        new.starts = from;
+        new.left.target(1., 0.);
+        let next = starts(&new, &new.rows, view);
+        assert_eq!(next[0].row, glide(3., 0.));
+        assert_eq!(next[2].row, glide(3., 1.));
+
+        // Nothing stayed, so everything rises a little.
+        let empty = Feed::new(new.key, 1, vec![], None);
+        let fresh = starts(&empty, &old.rows, 3. * ROW + DATE);
+        assert!(
+            fresh
+                .iter()
+                .all(|s| s.row.below == RISE && s.row.hidden == 1.)
+        );
+        assert!(fresh[1].delay > fresh[0].delay);
     }
 }

@@ -31,8 +31,6 @@ pub(crate) struct Filters {
     search: Option<Entity<Field>>,
     category: Option<String>,
     edit: Layer<editor::Editor>,
-    /// How faded the list still is after its filter changed.
-    faded: Motion,
     feed: Option<transactions::Feed>,
     reveal: bool,
     more: usize,
@@ -63,7 +61,9 @@ pub(super) fn entry_name(e: &Entry<'_>) -> String {
 }
 impl Filters {
     pub(super) fn animating(&self) -> bool {
-        self.menu.running() || self.faded.running() || self.spending.animating()
+        self.menu.running()
+            || self.spending.animating()
+            || self.feed.as_ref().is_some_and(transactions::Feed::moves)
     }
     /// Whether the category picker still moves.
     pub(super) fn edit_moves(&mut self) -> bool {
@@ -170,13 +170,6 @@ impl Dashboard {
         self.search_field(window, cx)
             .update(cx, |field, cx| field.start(window, cx));
         cx.notify();
-    }
-
-    /// The list comes in again after a click on a filter. Typing never does this.
-    fn fade_list(&mut self) {
-        self.filters
-            .faded
-            .arrive(if self.moves() { 0.15 } else { 0. });
     }
 
     fn recent_entries(&self, start: NaiveDate, today: NaiveDate) -> Vec<Entry<'_>> {
@@ -380,16 +373,12 @@ impl Dashboard {
                         .aria_label("Clear spending filter")
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.filters.reset_scope();
-                            this.fade_list();
                             cx.notify();
                         })),
                 ),
             );
         }
-        let Some(feed) = self.transaction_list(start, today, query, t, cx) else {
-            return outer
-                .child(page.child(t.caption("No matching transactions").p_6().text_center()));
-        };
+        let feed = self.transaction_list(start, today, query, t, window, cx);
         // Keep the filters above the virtual list. Only the list scrolls.
         outer
             .flex()

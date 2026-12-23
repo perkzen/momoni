@@ -1,5 +1,5 @@
 //! Coins at Binance, with their gain where the purchases are known.
-use super::{Part, gain_note, line, share_bar};
+use super::{PERCENT, Part, gain_note, line, share_bar};
 use crate::{
     Dashboard,
     ui::{
@@ -99,7 +99,7 @@ impl Dashboard {
             };
             let value = coin.value().unwrap_or_default();
             let cost = data.paid(&coin.asset);
-            let change = cost.map(|cost| gain_note(t, value - cost, cost));
+            let change = cost.map(|cost| gain_note(t, value - cost, cost, PERCENT));
             let line = line(
                 (("coin", i).into(), self.allocation.hover == Some(first + i)),
                 self.icons.marks.coin(&coin.asset, t),

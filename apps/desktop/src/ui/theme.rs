@@ -126,6 +126,10 @@ impl Theme {
     pub(super) fn gain(self) -> u32 {
         if self.light() { 0x19744e } else { 0x79c6a1 }
     }
+    /// An investment worth less than it cost. Quiet like `gain`, `bad` is for errors.
+    pub(super) fn loss(self) -> u32 {
+        if self.light() { 0xa84a47 } else { 0xe29c96 }
+    }
     /// Charts that are not about one category.
     pub(super) fn accent(self) -> u32 {
         if self.light() { 0x4a62c9 } else { 0x99aefb }

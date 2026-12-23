@@ -23,8 +23,14 @@ use gpui::{prelude::*, *};
 use momoni_core::investments::{Holding, INR_NAME, Portfolio, micros, parse_isin, parse_micros};
 pub(crate) use ring::Allocation;
 use ring::Part;
+use std::{cmp::Ordering, sync::Arc};
 
 type Apply = Box<dyn Fn(&mut Dashboard, &[&str]) -> Result<(), &'static str>>;
+
+/// Room for a value and a change of thousands, so the bars beside them line up.
+const WORTH: f32 = 144.;
+/// Room for an arrow and two digits before the point.
+const PERCENT: f32 = 52.;
 
 const DATE: &str = "Write the date as YYYY-MM-DD.";
 
@@ -65,22 +71,76 @@ fn signed(cents: i128) -> String {
     }
 }
 
-/// The change with its share of the money put in, when there is any.
-fn gain(cents: i128, base: i128) -> String {
+/// The change as a share of the money put in, when there is any, and which way
+/// it goes. What rounds to nothing goes nowhere.
+fn gain(cents: i128, base: i128) -> (Option<String>, Ordering) {
+    let way = cents.cmp(&0);
     if base <= 0 {
-        return signed(cents);
+        return (None, way);
     }
-    let percent = cents as f64 / base as f64 * 100.;
-    let percent = format!("{percent:+.1}%").replace('-', "−");
-    format!("{}  ·  {percent}", signed(cents))
+    let percent = format!("{:.1}%", (cents as f64 / base as f64 * 100.).abs());
+    let way = if percent == "0.0%" {
+        Ordering::Equal
+    } else {
+        way
+    };
+    (Some(percent), way)
 }
 
-fn gain_note(t: Theme, change: i128, base: i128) -> Div {
-    t.caption(gain(change, base)).text_color(tint(t, change))
+/// Digits of one width, so amounts in a column line up.
+fn even_digits() -> FontFeatures {
+    FontFeatures(Arc::new(vec![("tnum".into(), 1)]))
 }
 
-fn tint(t: Theme, cents: i128) -> Rgba {
-    rgb(if cents > 0 { t.gain() } else { t.muted })
+/// A small triangle that points up or down.
+fn arrow(up: bool, color: Rgba) -> impl IntoElement {
+    canvas(
+        |_, _, _| (),
+        move |b, _, window, _| {
+            let (tip, base) = if up {
+                (b.top(), b.bottom())
+            } else {
+                (b.bottom(), b.top())
+            };
+            let mut path = PathBuilder::fill();
+            path.move_to(point(b.center().x, tip));
+            path.line_to(point(b.right(), base));
+            path.line_to(point(b.left(), base));
+            path.close();
+            if let Ok(path) = path.build() {
+                window.paint_path(path, color);
+            }
+        },
+    )
+    .flex_shrink_0()
+    .w(px(7.))
+    .h(px(5.5))
+}
+
+/// The change in euros, then how much that is. Only the last one has a colour.
+/// In a list the percentage gets a `column`, so the euros line up as well.
+fn gain_note(t: Theme, change: i128, base: i128, column: f32) -> Div {
+    let (percent, way) = gain(change, base);
+    let color = rgb(match way {
+        Ordering::Greater => t.gain(),
+        Ordering::Equal => t.muted,
+        Ordering::Less => t.loss(),
+    });
+    let note = row().gap(px(8.)).font_features(even_digits());
+    let amount = div().child(signed(change));
+    let Some(percent) = percent else {
+        return note.child(amount.text_color(color));
+    };
+    note.child(amount.text_color(rgb(t.muted))).child(
+        row()
+            .justify_end()
+            .gap(px(4.))
+            .min_w(px(column))
+            .text_color(color)
+            .font_weight(FontWeight::MEDIUM)
+            .children((way != Ordering::Equal).then(|| arrow(way == Ordering::Greater, color)))
+            .child(percent),
+    )
 }
 
 /// A share of the whole. Something small is never shown as nothing.
@@ -175,10 +235,11 @@ fn line(
         .child(
             div()
                 .flex_shrink_0()
-                .min_w(px(128.))
+                .min_w(px(WORTH))
                 .text_right()
+                .font_features(even_digits())
                 .child(div().font_weight(FontWeight::MEDIUM).child(amount))
-                .children(change.map(|c| c.text_size(px(12.5)).mt(px(1.)))),
+                .children(change.map(|c| c.justify_end().text_size(px(12.5)).mt(px(1.)))),
         )
 }
 
@@ -435,9 +496,7 @@ impl Dashboard {
                                 row()
                                     .mt_2()
                                     .gap_2()
-                                    .child(
-                                        gain_note(t, change, base).font_weight(FontWeight::MEDIUM),
-                                    )
+                                    .child(gain_note(t, change, base, 0.).text_size(px(14.)))
                                     .children(
                                         without.map(|note| t.caption(note).text_size(px(12.5))),
                                     ),
@@ -499,7 +558,7 @@ impl Dashboard {
                     d.children(filled.then(|| share_bar(parts, t))).child(
                         div()
                             .flex_shrink_0()
-                            .min_w(px(128.))
+                            .min_w(px(WORTH))
                             .text_right()
                             .child(figure(t, value, 19.)),
                     )
@@ -608,7 +667,7 @@ impl Dashboard {
             } else {
                 format!("{}  ·  Click to type the price", units(h.units))
             };
-            let change = (h.price > 0).then(|| gain_note(t, h.value - h.cost, h.cost));
+            let change = (h.price > 0).then(|| gain_note(t, h.value - h.cost, h.cost, PERCENT));
             let isin = h.isin.clone();
             let from = (h.price > 0).then(|| {
                 let source = if h.from_trade {
@@ -858,7 +917,7 @@ impl Dashboard {
             let name = BANKS[bank()].name;
             let below = (
                 self.price_state(&shares),
-                Some(gain_note(t, value - cost, cost)),
+                Some(gain_note(t, value - cost, cost, PERCENT)),
             );
             lines.push((bank_tile(name), name, below, money(value)));
         }
@@ -868,13 +927,13 @@ impl Dashboard {
             let value = total.map_or_else(|| "Unavailable".into(), money);
             // Like above, but only when every coin has a known cost.
             let known = binance.known().filter(|_| binance.all_known());
-            let change = known.map(|(value, cost)| gain_note(t, value - cost, cost));
+            let change = known.map(|(value, cost)| gain_note(t, value - cost, cost, PERCENT));
             let below = (self.binance_state(), change);
             lines.push((self.icons.marks.binance(38.), "Binance", below, value));
         }
         if data.tracking {
             let p = data.portfolio();
-            let change = gain_note(t, p.gain(), p.paid_in);
+            let change = gain_note(t, p.gain(), p.paid_in, PERCENT);
             let below = (self.price_state(&p.holdings), Some(change));
             lines.push((bank_tile("OTP banka"), INR_NAME, below, money(p.value)));
         }
@@ -900,6 +959,7 @@ impl Dashboard {
 #[cfg(test)]
 mod tests {
     use super::{day, gain, percent, price, units};
+    use std::cmp::Ordering;
 
     #[test]
     fn days_are_short() {
@@ -917,9 +977,10 @@ mod tests {
             (units(1_000_000), units(2_500_000)),
             ("1 unit".into(), "2.5 units".into())
         );
-        assert_eq!(gain(550, 10_000), "+€5.50  ·  +5.5%");
-        assert_eq!(gain(-550, 10_000), "−€5.50  ·  −5.5%");
-        assert_eq!(gain(5, 0), "+€0.05");
+        assert_eq!(gain(550, 10_000), (Some("5.5%".into()), Ordering::Greater));
+        assert_eq!(gain(-550, 10_000), (Some("5.5%".into()), Ordering::Less));
+        assert_eq!(gain(-4, 10_000), (Some("0.0%".into()), Ordering::Equal));
+        assert_eq!(gain(5, 0), (None, Ordering::Greater));
         assert_eq!(
             [0., 0.0004, 0.1234, 1.].map(percent),
             ["0.0%", "<0.1%", "12.3%", "100.0%"]

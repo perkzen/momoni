@@ -522,8 +522,7 @@ impl Dashboard {
             .justify_center()
             .bg(rgb(t.page))
             .text_color(rgb(t.ink))
-            .text_size(px(15.))
-            .child(self.backdrop.render(t, cx));
+            .text_size(px(15.));
         // The first read takes a moment. Show nothing that would flash.
         if self.guard.lock.unread() {
             return Some(root);

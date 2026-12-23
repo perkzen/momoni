@@ -368,13 +368,9 @@ pub(in crate::ui) fn change_note(t: Theme, change: Option<i64>, period: String) 
             };
             r.child(
                 div()
-                    .px_2()
-                    .py(px(3.))
-                    .rounded_full()
-                    .bg(rgb(tint).alpha(0.11))
                     .text_color(rgb(tint))
-                    .text_size(px(12.))
-                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_size(px(14.))
+                    .font_weight(FontWeight::MEDIUM)
                     .child(text),
             )
         })

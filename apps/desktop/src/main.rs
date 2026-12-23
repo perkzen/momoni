@@ -9,7 +9,6 @@ use std::path::PathBuf;
 #[derive(Default)]
 struct Dashboard {
     icons: ui::ProviderIcons,
-    backdrop: ui::Backdrop,
     root_focus: Option<FocusHandle>,
     finance: Finance,
     guard: ui::Guard,

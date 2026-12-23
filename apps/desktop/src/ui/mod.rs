@@ -1,6 +1,4 @@
 use gpui::{prelude::*, *};
-mod backdrop;
-pub(crate) use backdrop::Backdrop;
 mod components;
 mod insights;
 pub(crate) use insights::Filters;
@@ -129,7 +127,6 @@ impl Render for Dashboard {
                 cx.notify();
             }))
             .child(self.activity_watch())
-            .child(self.backdrop.render(t, cx))
             .child(self.sidebar(t, cx))
             .child(
                 div()

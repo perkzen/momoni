@@ -684,14 +684,7 @@ impl Dashboard {
         Some(
             div()
                 .mt_8()
-                .child(
-                    row()
-                        .px_1()
-                        .mb_3()
-                        .justify_between()
-                        .child(title("Coming up"))
-                        .child(t.caption("Expected charges").text_size(px(13.))),
-                )
+                .child(title("Coming up").px_1().mb_3())
                 // One card each, so a price never reads as the next charge's.
                 .child(div().flex().flex_wrap().gap_4().children(
                     items.iter().take(3).enumerate().map(|(i, item)| {

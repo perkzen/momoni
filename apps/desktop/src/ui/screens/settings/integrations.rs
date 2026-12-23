@@ -214,7 +214,7 @@ impl Dashboard {
                     .justify_center()
                     .rounded(px(17.))
                     .bg(rgb(0x202125))
-                    .child(mark()),
+                    .child(mark(1.)),
             )
     }
 

@@ -1,5 +1,6 @@
 use gpui::{prelude::*, *};
 mod components;
+mod empty;
 mod field;
 pub(crate) use field::bind_keys as bind_field_keys;
 mod insights;
@@ -100,6 +101,7 @@ impl Render for Dashboard {
             || self.filters.animating()
             || self.overview.animating()
             || self.allocation.animating()
+            || self.scene.running()
             || self.hover.iter().any(Motion::running)
             || self.nav_hover.iter().any(Motion::running)
             || self.binance_hover.running()
@@ -253,6 +255,9 @@ impl Dashboard {
         if page == Page::Spending && moves {
             self.filters.light_dial();
         }
+        if moves {
+            self.scene.arrive(empty::TIME);
+        }
         self.page = page;
         self.arrival.start(Origin::Below, moves);
         self.highlight
@@ -294,6 +299,7 @@ mod tests {
                     || d.highlight.running()
                     || d.overview.animating()
                     || d.allocation.animating()
+                    || d.scene.running()
                     || d.filters.animating();
                 assert_eq!(moving, !keys && !reduced);
             }

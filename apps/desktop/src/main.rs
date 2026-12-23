@@ -25,6 +25,8 @@ struct Dashboard {
     allocation: ui::Allocation,
     setup: ui::Setup,
     arrival: ui::Arrival,
+    /// The picture on a page that has nothing yet.
+    scene: ui::Motion,
     highlight: ui::Motion,
     sidebar_width: ui::Motion,
     nav_hover: [ui::Motion; ui::Page::ALL.len()],

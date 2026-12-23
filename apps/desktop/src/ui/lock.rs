@@ -560,7 +560,7 @@ impl Dashboard {
                 surface(row(), t, 20.)
                     .size(px(68.))
                     .justify_center()
-                    .child(mark()),
+                    .child(mark(1.)),
             )
             .child(
                 div()

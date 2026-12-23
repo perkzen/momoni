@@ -7,11 +7,12 @@ use crate::{
     BANKS, Dashboard,
     form::{Field, Form},
     ui::{
-        Page,
+        Page, Section, Setup,
         components::{
-            Glow, TILE, card, empty_card, even_digits, feature_card, figure, heading, pill, row,
-            setting, switch, trend,
+            Glow, TILE, card, even_digits, feature_card, figure, heading, pill, row, setting,
+            switch, trend,
         },
+        empty::{Scene, empty_line},
         import::bank,
         insights::money,
         screens::overview::fresh_at,
@@ -23,6 +24,7 @@ use gpui::{prelude::*, *};
 use momoni_core::investments::{Holding, INR_NAME, Portfolio, micros, parse_isin, parse_micros};
 pub(crate) use ring::Allocation;
 use ring::Part;
+pub(in crate::ui) use ring::segment as arc;
 use std::cmp::Ordering;
 
 type Apply = Box<dyn Fn(&mut Dashboard, &[&str]) -> Result<(), &'static str>>;
@@ -404,10 +406,8 @@ impl Dashboard {
                     self.inr(p, inr, shares.len() + count, exported || crypto, t, cx)
                         .mt_4(),
                 ),
-                None => d.child(
-                    self.start_tracking(t, cx)
-                        .when(exported || crypto, |d| d.mt_4()),
-                ),
+                None if exported || crypto => d.child(self.offer_inr(t, cx).mt_4()),
+                None => d.child(self.no_investments(t, cx)),
             })
     }
 
@@ -523,38 +523,108 @@ impl Dashboard {
         )
     }
 
-    fn start_tracking(&self, t: Theme, cx: &mut Context<Self>) -> Div {
+    /// Every way to get investments into Momoni, while there are none.
+    fn no_investments(&self, t: Theme, cx: &mut Context<Self>) -> Div {
         let found = match self.finance.inr_payments() {
-            0 => {
-                "Momoni adds deposits from your connected OTP account. Your AI agent adds the rest from a screenshot.".into()
-            }
-            1 => "Momoni found 1 payment to or from your INR and can add it for you.".into(),
-            n => format!("Momoni found {n} payments to or from your INR and can add them for you."),
+            0 => "Start tracking".into(),
+            1 => "1 payment found".into(),
+            n => format!("{n} payments found"),
         };
-        empty_card(t)
-            .child(self.icons.connections(t))
-            .child(
-                div()
-                    .mt_6()
-                    .text_size(px(23.))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child("Track your OTP INR"),
-            )
-            .child(t.caption(found).text_center().mt_2().max_w(px(380.)))
-            .children(
-                self.investing
-                    .map(|error| t.caption(error).text_center().mt_2()),
-            )
-            .child(
-                t.button("start-investments", true)
-                    .aria_label("Start tracking")
-                    .mt_5()
+        let marks = &self.icons.marks;
+        let choice = |id: &'static str, icon: Div, name: &'static str, action: String| {
+            row()
+                .id(id)
+                .role(Role::Button)
+                .aria_label(format!("{name}: {action}"))
+                .focusable()
+                .tab_stop(true)
+                .flex_1()
+                .min_w(px(196.))
+                .gap_3()
+                .p(px(12.))
+                .rounded(px(16.))
+                .border_1()
+                .border_color(rgba(0))
+                .bg(rgb(t.ink).alpha(0.055))
+                .cursor_pointer()
+                .glow(rgb(t.ink).alpha(0.06), 16.)
+                .focus_visible(|r| r.border_color(rgb(t.ink)))
+                .active(|r| r.opacity(0.7))
+                .child(icon)
+                .child(
+                    div()
+                        .min_w_0()
+                        .child(div().font_weight(FontWeight::SEMIBOLD).child(name))
+                        .child(t.caption(action).text_size(px(13.))),
+                )
+        };
+        let shares = choice(
+            "import-shares",
+            marks.tile_size("Trade Republic", "Bank", t, 38.),
+            "Trade Republic",
+            "Import a CSV file".into(),
+        )
+        .on_click(cx.listener(|this, _, _, cx| this.choose_export(cx)));
+        let coins = choice(
+            "connect-coins",
+            marks.binance(38.),
+            "Binance",
+            "Connect a key".into(),
+        )
+        .on_click(cx.listener(|this, event, _, cx| {
+            this.open_settings(Section::Integrations);
+            // A connection that is still running stays in view.
+            if matches!(this.setup, Setup::Open(_)) {
+                this.show_setup(Setup::binance(), event);
+            }
+            cx.notify();
+        }));
+        let inr = choice(
+            "start-investments",
+            marks.tile_size("OTP banka", "Bank", t, 38.),
+            INR_NAME,
+            found,
+        )
+        .on_click(cx.listener(|this, _, _, cx| this.start_tracking(cx)));
+        self.empty_page(
+            Scene::Investments,
+            "Watch your investments grow",
+            "Shares, coins and funds in one total. Start with what you have.",
+            t,
+        )
+        .child(
+            row()
+                .mt(px(28.))
+                .w_full()
+                .max_w(px(680.))
+                .flex_wrap()
+                .gap(px(10.))
+                .child(shares)
+                .child(coins)
+                .child(inr),
+        )
+    }
+
+    fn start_tracking(&mut self, cx: &mut Context<Self>) {
+        self.investing = self.finance.track_investments().err();
+        cx.notify();
+    }
+
+    /// Below other investments, the INR only needs a row.
+    fn offer_inr(&self, t: Theme, cx: &mut Context<Self>) -> Div {
+        let found = match self.finance.inr_payments() {
+            0 => "Deposits come from your OTP account, the rest from a screenshot.".into(),
+            1 => "Momoni found 1 payment to or from it.".into(),
+            n => format!("Momoni found {n} payments to or from it."),
+        };
+        let icon = self.icons.marks.tile_size("OTP banka", "Bank", t, 38.);
+        card(t).p(px(16.)).child(
+            empty_line(icon, "Track your OTP INR", found, t).child(
+                pill(t, "start-investments", "Start tracking")
                     .child("Start tracking")
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.investing = this.finance.track_investments().err();
-                        cx.notify();
-                    })),
-            )
+                    .on_click(cx.listener(|this, _, _, cx| this.start_tracking(cx))),
+            ),
+        )
     }
 
     /// The OTP INR. `first` is the index of its first part.

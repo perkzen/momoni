@@ -195,7 +195,7 @@ impl Dashboard {
                 row()
                     .relative()
                     .justify_center()
-                    .child(mark().group_hover("sidebar-logo", |s| s.opacity(0.)))
+                    .child(mark(1.).group_hover("sidebar-logo", |s| s.opacity(0.)))
                     .child(
                         panel_icon(t.ink)
                             .absolute()

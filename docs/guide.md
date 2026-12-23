@@ -49,7 +49,7 @@ The shares count toward net worth on Overview and never toward total cash. **Rem
 
 Momoni follows one INR. OTP does not share its cash or holdings with other apps, so an [AI agent](#ai-agents) reads them from a screenshot.
 
-1. Click **Start tracking**. Momoni adds the payments between your connected accounts and the account OTP publishes for INR deposits. New ones are added after each refresh or import.
+1. On Investments, click **Start tracking** for OTP INR. Momoni adds the payments between your connected accounts and the account OTP publishes for INR deposits. New ones are added after each refresh or import.
 2. Turn on [agent access](#ai-agents), share a screenshot of your INR in OTP and ask your agent to update your INR in Momoni.
 3. Share a new screenshot after you buy or sell, or when the cash is different. If you made a deposit, refresh OTP in Momoni first.
 

@@ -10,6 +10,7 @@ use super::{Dashboard, Entry, Glow, PILL, Page, Theme, money, row};
 use crate::ui::{
     Motion,
     components::{card, feature_card, figure, segment, segments, trend},
+    empty::{Scene, quiet},
 };
 use chrono::{Datelike, Days, Months, NaiveDate};
 use gpui::{prelude::*, *};
@@ -505,11 +506,12 @@ impl Dashboard {
         let data = state.report.as_ref().expect("prepared spending report");
         let current = &data.current;
         let scoped = !state.path.is_empty();
-        let empty =
-            |message: &'static str| row().h(px(220.)).justify_center().child(t.caption(message));
+        let name = period.month.format("%B");
         let mut panel = feature_card(t);
         if !data.booked {
-            return page.child(panel.child(empty("No booked transactions this month")));
+            let title = format!("No payments in {name}");
+            let detail = "Choose another month or account at the top.";
+            return page.child(self.empty_page(Scene::Month(period.month), title, detail, t));
         }
         page = page.children(self.month_summary(current, t, cx));
         if scoped {
@@ -526,7 +528,8 @@ impl Dashboard {
                 }),
         );
         if current.spent == 0 {
-            panel = panel.child(empty("No spending this month"));
+            let text = format!("Nothing spent in {name}");
+            panel = panel.child(quiet(period.month, t, &self.scene, text).h(px(180.)));
         } else if data.chart() != Some(true) || data.key.scope.day.is_none() {
             panel = panel.child(self.spending_chart(t, data, cx));
         }

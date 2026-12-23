@@ -16,10 +16,13 @@ fn silver() -> Background {
         linear_color_stop(rgb(0x797980), 1.),
     )
 }
-pub(super) fn mark() -> Div {
-    row()
-        .gap(px(3.))
-        .children([13., 20., 27.].map(|h| div().w(px(5.)).h(px(h)).rounded_full().bg(silver())))
+/// The bars of Momoni. At a `scale` of one they are 27 points high.
+pub(super) fn mark(scale: f32) -> Div {
+    let bar = |h: f32| {
+        let (w, h) = (px(5. * scale), px(h * scale));
+        div().w(w).h(h).rounded_full().bg(silver())
+    };
+    row().gap(px(3. * scale)).children([13., 20., 27.].map(bar))
 }
 const MARK_SIZE: f32 = 32.;
 #[derive(Default)]
@@ -27,7 +30,6 @@ pub(crate) struct ProviderIcons {
     pub(super) nav: super::sidebar::NavIcons,
     pub(super) marks: super::merchants::Marks,
     pixels: i32,
-    wires: Option<std::sync::Arc<RenderImage>>,
     images: Vec<std::sync::Arc<RenderImage>>,
 }
 
@@ -51,17 +53,6 @@ impl ProviderIcons {
                     .expect("render provider mark")
             })
             .collect();
-        let wires = renderer
-            .parse_svg(include_bytes!("../../../../assets/connections.svg"))
-            .expect("valid connection illustration");
-        self.wires = Some(
-            renderer
-                .render_parsed(
-                    &wires,
-                    SvgSize::ExactSize(size(DevicePixels(pixels * 5), DevicePixels(pixels * 3))),
-                )
-                .expect("render connections"),
-        );
         self.nav.prepare(scale, cx);
         self.marks.prepare(scale, cx);
         self.pixels = pixels;
@@ -80,25 +71,6 @@ impl ProviderIcons {
             .border_1()
             .border_color(rgba(0x00000014))
             .child(img(self.images[index].clone()).size(px(MARK_SIZE)))
-    }
-
-    pub(super) fn connections(&self, t: Theme) -> Div {
-        row()
-            .relative()
-            .w(px(160.))
-            .h(px(96.))
-            .justify_end()
-            .when_some(self.wires.clone(), |d, image| {
-                d.child(img(image).absolute().inset_0().size_full())
-            })
-            .child(
-                row()
-                    .size(px(56.))
-                    .justify_center()
-                    .rounded(px(16.))
-                    .bg(rgb(t.page))
-                    .child(mark()),
-            )
     }
 }
 /// Every page starts on the same baseline. Controls wrap as a group.
@@ -395,24 +367,7 @@ pub(super) fn feature_card(t: Theme) -> Div {
     card(t).px(px(24.)).pt(px(20.)).pb(px(18.))
 }
 
-pub(super) fn empty_card(t: Theme) -> Div {
-    card(t).flex().flex_col().items_center().py(px(56.)).px_5()
-}
-
 impl crate::Dashboard {
-    pub(super) fn empty_state(&self, t: Theme, title: &'static str, detail: &'static str) -> Div {
-        empty_card(t)
-            .child(self.icons.connections(t))
-            .child(
-                div()
-                    .mt_6()
-                    .text_size(px(23.))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(title),
-            )
-            .child(t.caption(detail).text_center().mt_2())
-    }
-
     /// Ask first, then call `run` unless Momoni was locked in the meantime.
     pub(super) fn confirm(
         &self,

@@ -10,6 +10,7 @@ pub(super) use transactions::Transaction;
 use super::{
     Layer, Motion, Page, Section,
     components::{Glow, PILL, card, heading, row, veil},
+    empty::Scene,
     field::{self, Field},
     theme::Theme,
 };
@@ -220,16 +221,29 @@ impl Dashboard {
         let header = heading(if spending { "Spending" } else { "Transactions" });
         let mut page = div();
         if banks.is_empty() {
-            page = self.empty_state(
-                t,
-                "Bring in your transactions",
-                "Approve read-only access to see up to 90 days of booked EUR activity.",
-            );
+            let (scene, title) = if spending {
+                (Scene::Spending, "See where your money goes")
+            } else {
+                (Scene::Payments, "Every payment in one list")
+            };
+            let linked = self.finance.connections().iter().any(|l| l.linked());
+            let detail = match (needs.is_empty(), spending) {
+                (false, _) => "Momoni needs your permission to read your payments.",
+                _ if linked => "No payments from the accounts you show.",
+                (_, true) => "Connect a bank to see your month by category and shop.",
+                (_, false) => "Connect a bank to see and search the last 90 days.",
+            };
+            page = self.empty_page(scene, title, detail, t);
             if needs.is_empty() {
                 self.filters.clear_report();
+                let action = if linked {
+                    "Manage integrations"
+                } else {
+                    "Connect a bank"
+                };
                 return div()
                     .child(header)
-                    .child(page.child(self.settings_button("Manage integrations", t, cx).mt_5()));
+                    .child(page.child(self.settings_button(action, t, cx).mt_5()));
             }
         }
         if !needs.is_empty() {

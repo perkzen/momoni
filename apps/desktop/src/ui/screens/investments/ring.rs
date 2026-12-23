@@ -96,7 +96,13 @@ fn hit(arcs: &[(f32, f32)], x: f32, y: f32) -> Option<usize> {
 }
 
 /// A band with rounded corners between two angles.
-fn segment(center: Point<Pixels>, inner: f32, outer: f32, from: f32, to: f32) -> PathBuilder {
+pub(in crate::ui) fn segment(
+    center: Point<Pixels>,
+    inner: f32,
+    outer: f32,
+    from: f32,
+    to: f32,
+) -> PathBuilder {
     let at = |radius: f32, angle: f32| {
         center + point(px(radius * angle.cos()), px(radius * angle.sin()))
     };
@@ -163,10 +169,15 @@ impl Dashboard {
                 let inner = outer - BAND;
                 let gap = if only { 0. } else { GAP / (outer - BAND / 2.) };
                 if colors.is_empty() || painted.iter().all(|(_, length)| *length == 0.) {
-                    let path = segment(center, inner, outer, 0., TAU).build();
-                    if let Ok(path) = path {
-                        window.paint_path(path, track);
-                    }
+                    let origin = center - point(px(outer), px(outer));
+                    window.paint_quad(quad(
+                        Bounds::new(origin, size(px(2. * outer), px(2. * outer))),
+                        px(outer),
+                        rgba(0),
+                        px(BAND),
+                        track,
+                        BorderStyle::default(),
+                    ));
                     return;
                 }
                 for (i, (start, length)) in painted.iter().enumerate() {

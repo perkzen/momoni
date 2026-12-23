@@ -4,11 +4,12 @@ use super::investments::percent;
 use crate::ui::{
     Motion, Page, Section,
     components::{Glow, card, feature_card, figure, heading, link, row, segment, segments},
+    empty::{Scene, quiet},
     insights::{Glance, Transaction, change_note, due, money, plan, whole_percent},
     theme::Theme,
 };
 use crate::{BANKS, Dashboard};
-use chrono::{DateTime, Days, Local, NaiveDate, NaiveDateTime};
+use chrono::{DateTime, Datelike, Days, Local, NaiveDate, NaiveDateTime};
 use gpui::{prelude::*, *};
 use momoni_core::{euro, insights::pretty};
 use std::{cell::Cell, rc::Rc};
@@ -289,19 +290,25 @@ impl Dashboard {
     fn nothing_to_show(&self, empty: bool, t: Theme, cx: &mut Context<Self>) -> Div {
         let (name, detail, action) = if empty {
             (
-                "No accounts connected",
-                "Your balances will appear here once you connect a bank.",
+                "All your money in one place",
+                "Connect a bank to start. Momoni can only read, never pay.",
                 "Connect a bank",
             )
         } else {
             (
                 "All accounts are hidden",
-                "Choose which accounts to show and count.",
+                "Choose which ones to show and count.",
                 "Manage accounts",
             )
         };
-        self.empty_state(t, name, detail)
-            .child(self.settings_button(action, t, cx).mt_5())
+        let button = self.settings_button(action, t, cx);
+        // With investments above, the page is not empty.
+        if !self.investment_values().is_empty() {
+            let icon = self.icons.marks.badge("Bank", t, 40.);
+            return self.empty_row(icon, name, detail, t).child(button.mt_4());
+        }
+        self.empty_page(Scene::Accounts, name, detail, t)
+            .child(button.mt_5())
     }
 
     fn hover_asset(&mut self, asset: usize, over: bool, cx: &mut Context<Self>) {
@@ -625,7 +632,9 @@ impl Dashboard {
             );
         let out = card(t).flex().flex_col().p(px(6.)).pb(px(8.)).child(head);
         if data.spent == 0 {
-            return out.child(t.caption("No spending yet").px(px(12.)).py_4());
+            let month = Local::now().date_naive().with_day(1).expect("a first day");
+            let text = "Nothing spent yet this month";
+            return out.child(quiet(month, t, &self.scene, text).flex_1().py_4());
         }
         let last = parts.len() - 1;
         out.child(
@@ -754,11 +763,19 @@ impl Dashboard {
                 ),
         );
         if data.recent.is_empty() {
-            return out.child(t.caption(if stale {
-                "Transaction history unavailable"
+            let (name, detail) = if stale {
+                (
+                    "Transaction history unavailable",
+                    "Check the connection in Settings.",
+                )
             } else {
-                "No booked EUR transactions"
-            }));
+                (
+                    "No payments yet",
+                    "They show up here once your bank has some.",
+                )
+            };
+            let icon = self.icons.marks.badge("Tags", t, 40.);
+            return out.child(self.empty_row(icon, name, detail, t));
         }
         out.child(
             card(t)

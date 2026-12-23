@@ -2,7 +2,10 @@
 use super::{
     BANKS, Dashboard, Entry, Glow, Motion, Theme, bank_name, entry_name, row, spending::Selection,
 };
-use crate::ui::merchants::Mark;
+use crate::ui::{
+    empty::{Scene, words},
+    merchants::Mark,
+};
 use chrono::{Days, NaiveDate};
 use gpui::{prelude::*, *};
 use momoni_core::euro;
@@ -291,18 +294,74 @@ impl Dashboard {
         }
         let page = div().flex_1().min_h_0().mt_2().w_full();
         if feed.rows.is_empty() {
-            let text = t.caption("No matching transactions");
+            let left = feed.left.value();
+            let room = window.viewport_size().height >= px(620.);
             return page
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(text.opacity(1. - feed.left.value()));
+                .overflow_hidden()
+                .child(self.no_transactions(room, t, cx).opacity(1. - left));
         }
         let rows = list(
             feed.state.clone(),
             cx.processor(move |this, n, _, cx| this.transaction_row(n, t, cx).into_any()),
         );
         page.child(rows.size_full())
+    }
+
+    /// Says why the list is empty. The picture needs some room.
+    fn no_transactions(&self, room: bool, t: Theme, cx: &mut Context<Self>) -> Div {
+        let f = &self.filters;
+        let query = f.search.as_ref().map(|field| field.read(cx).text().trim());
+        let query = query.filter(|text| !text.is_empty());
+        let filtered = f.account.is_some()
+            || f.month.is_some()
+            || f.category.is_some()
+            || f.spending.selection.is_some();
+        let (scene, title, detail) = match query {
+            Some(text) => {
+                let mut short: String = text.chars().take(24).collect();
+                if short.len() < text.len() {
+                    short.push('…');
+                }
+                let detail = if filtered {
+                    "There may be some outside your filters."
+                } else {
+                    "Try a shop, a category or an amount."
+                };
+                (Scene::Search, format!("No results for “{short}”"), detail)
+            }
+            None if filtered => (
+                Scene::Search,
+                "Nothing matches your filters".into(),
+                "Try another month, account or category.",
+            ),
+            None => (
+                Scene::Payments,
+                "No payments yet".into(),
+                "They show up here once your bank has some.",
+            ),
+        };
+        let action = match (query.is_some(), filtered) {
+            (_, true) => Some("Clear filters"),
+            (true, false) => Some("Clear search"),
+            _ => None,
+        };
+        div()
+            .flex()
+            .flex_col()
+            .items_center()
+            .px_4()
+            .when(room, |d| d.child(self.scene(scene, t).mb(px(26.))))
+            .child(words(title, detail, t))
+            .children(action.map(|label| {
+                t.button("clear-filters", false)
+                    .mt_5()
+                    .aria_label(label)
+                    .child(label)
+                    .on_click(cx.listener(|this, _, _, cx| this.open_transactions(None, cx)))
+            }))
     }
 
     fn transaction_row(&self, n: usize, t: Theme, cx: &mut Context<Self>) -> Div {

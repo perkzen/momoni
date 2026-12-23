@@ -1,21 +1,21 @@
 //! The Settings section that lets AI agents read Momoni through MCP.
 use super::{
-    components::{lined_card, pill, plain, row, section_card, setting, switch},
+    backdrop::menu,
+    components::{pill, row, section_card, setting, switch},
     motion::Motion,
-    screens::settings::{group, note},
+    screens::settings::note,
     theme::Theme,
 };
 use crate::Dashboard;
 use gpui::{prelude::*, *};
 use std::{
     path::Path,
+    sync::Arc,
     time::{Duration, Instant},
 };
 
 /// Long enough to read where to paste.
 const COPIED: Duration = Duration::from_secs(4);
-
-const MARK: f32 = 24.;
 
 #[derive(Default)]
 pub(crate) struct Assistants {
@@ -43,17 +43,38 @@ impl Assistants {
     }
 }
 
-/// What agents may do, as the tools in `apps/mcp` allow.
-const CAN: [&str; 3] = [
-    "See accounts and transactions",
-    "See spending and subscriptions",
-    "See and change your OTP INR",
+/// What agents may do, as the tools in `apps/mcp` allow. The INR they update
+/// is the one in Momoni, never the account at OTP.
+const RIGHTS: [(bool, &str); 3] = [
+    (true, "Read accounts, transactions and INR"),
+    (true, "Update the INR shown in Momoni"),
+    (false, "Change your real accounts or move money"),
 ];
-const CANNOT: [&str; 3] = [
-    "Move money or trade",
-    "Change accounts or transactions",
-    "See your other holdings",
-];
+
+/// The rights, while the pointer is on the info icon.
+struct Rights([(Arc<RenderImage>, &'static str); 3], Theme);
+impl Render for Rights {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let t = self.1;
+        let lines = self.0.iter().map(|(mark, text)| {
+            row()
+                .gap(px(10.))
+                .child(img(mark.clone()).size(px(13.)).flex_shrink_0())
+                .child(*text)
+        });
+        let lines = menu(t, 14.)
+            .px_4()
+            .py_3()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .text_size(px(13.))
+            .text_color(rgb(t.ink))
+            .children(lines);
+        // Below the pointer, clear of the icon.
+        div().pt_3().child(lines)
+    }
+}
 
 /// Asks any agent to add the server that ships next to the app. Each one
 /// knows its own configuration, so Momoni does not have to.
@@ -67,7 +88,7 @@ Transport: stdio
 Command: {}
 Arguments: none
 
-The command is one path, so quote it if it contains spaces or quotes. Add it for my user account, not only this project, and keep my other servers. It cannot move money, and the only thing it can change is my OTP INR in Momoni, for example from a screenshot. It needs no keys or environment variables.
+The command is one path, so quote it if it contains spaces or quotes. Add it for my user account, not only this project, and keep my other servers. It cannot move money, and the only thing it can change is the copy of my OTP INR in Momoni, for example from a screenshot. It needs no keys or environment variables.
 
 When it is added, tell me whether I need to restart you and suggest a first question.",
         server.display()
@@ -109,10 +130,33 @@ impl Dashboard {
         let shown = self.assistants.switch.value();
         let copied = self.assistants.copied.is_some_and(|c| c.elapsed() < COPIED);
         let marks = &self.icons.marks;
+        let lines = RIGHTS.map(|(can, text)| (marks.permission(can), text));
+        let rights = row()
+            .id("agent-rights")
+            .role(Role::Image)
+            .aria_label(
+                RIGHTS
+                    .map(|(can, text)| {
+                        format!(
+                            "{}: {text}. ",
+                            if can { "Agents can" } else { "Agents cannot" }
+                        )
+                    })
+                    .concat(),
+            )
+            // Easy to hit, without making the row higher.
+            .size(px(26.))
+            .my(px(-4.))
+            .justify_center()
+            .opacity(0.7)
+            .hover(|s| s.opacity(1.))
+            .child(marks.symbol("Info", 15.))
+            .tooltip_show_delay(Duration::from_millis(80))
+            .tooltip(move |_, cx| cx.new(|_| Rights(lines.clone(), t)).into());
         let card = section_card(t).child(
             setting(
                 marks.assistants(t),
-                "Agent access",
+                row().gap(px(2.)).child("Agent access").child(rights),
                 if copied {
                     "Paste it into your agent"
                 } else {
@@ -150,49 +194,11 @@ impl Dashboard {
                 )),
             ),
         );
-        div()
-            .child(card)
-            .children(
-                self.assistants
-                    .error
-                    .map(|error| note(error, t).text_color(rgb(t.warn()))),
-            )
-            .child(
-                div()
-                    .mt_6()
-                    .grid()
-                    .grid_cols(2)
-                    .gap_3()
-                    .child(self.rights("Agents can", CAN, Some(shown), t))
-                    .child(self.rights("Agents cannot", CANNOT, None, t)),
-            )
-    }
-
-    /// Checks turn green with the access they depend on. Without one, crosses.
-    fn rights(
-        &self,
-        name: &'static str,
-        rights: [&'static str; 3],
-        access: Option<f32>,
-        t: Theme,
-    ) -> Div {
-        let marks = &self.icons.marks;
-        let layer = || row().absolute().inset_0().justify_center().rounded_full();
-        let rows = rights.map(|right| {
-            let quiet = if access.is_some() { "Check" } else { "Close" };
-            let shown = access.unwrap_or(0.);
-            let quiet = layer()
-                .bg(rgb(t.ink).alpha(0.07))
-                .opacity(1. - shown)
-                .child(marks.symbol(quiet, 13.));
-            let green = layer()
-                .bg(rgb(t.good()).alpha(0.16))
-                .opacity(shown)
-                .child(marks.glyph("Check", 13.));
-            let mark = div().relative().size(px(MARK)).flex_shrink_0();
-            plain(mark.child(quiet).child(green), right)
-        });
-        div().child(group(name, t)).child(lined_card(t, MARK, rows))
+        div().child(card).children(
+            self.assistants
+                .error
+                .map(|error| note(error, t).text_color(rgb(t.warn()))),
+        )
     }
 }
 

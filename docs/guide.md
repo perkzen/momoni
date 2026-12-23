@@ -107,7 +107,7 @@ The lock hides Momoni from someone using your Mac. It does not encrypt the local
 
 ## AI agents
 
-Momoni includes an [MCP](https://modelcontextprotocol.io) server, so an agent can answer questions such as “What did I spend on groceries this month?” and update your OTP INR from a screenshot.
+Momoni includes an [MCP](https://modelcontextprotocol.io) server, so an agent can answer questions such as “What did I spend on groceries this month?” and update the INR shown in Momoni from a screenshot.
 
 1. Turn on **Agent access** in Settings → AI agents.
 2. Click **Copy prompt** and paste it into your agent, such as Claude Code, Codex or Antigravity. It adds Momoni to its own MCP servers.
@@ -115,7 +115,7 @@ Momoni includes an [MCP](https://modelcontextprotocol.io) server, so an agent ca
 
 To add it by hand, use the path in that prompt as the server command, without arguments. If you move Momoni, copy the prompt again.
 
-The agent can read visible accounts with their balances, their transactions, spending, subscriptions, cash history and OTP INR. It sees what Momoni last saved, even while Momoni is closed. The INR is the only thing it can change. It cannot refresh a bank, trade or move money. Hidden accounts are left out, although a transfer to one can still name its bank.
+The agent can read visible accounts with their balances, their transactions, spending, subscriptions, cash history and OTP INR. It sees what Momoni last saved, even while Momoni is closed. The INR shown in Momoni is the only thing it can change, never your account at OTP. It cannot refresh a bank, trade or move money. Hidden accounts are left out, although a transfer to one can still name its bank.
 
 **What an agent reads leaves your Mac** and goes to its provider, such as Anthropic or OpenAI. The app lock does not stop an agent. Let your agent ask you before it removes or deletes something. Turn off **Agent access** to stop new questions and changes right away. To remove Momoni from an agent, ask it to or delete `momoni` from its MCP servers.
 

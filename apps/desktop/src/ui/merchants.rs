@@ -317,6 +317,7 @@ impl Marks {
             &"Theme",
             &"Glass",
             &"Assistants",
+            &"Info",
         ]) {
             let path = match name {
                 "Groceries" => "M3 9h18l-2 11H5z M7 9l3-6 M17 9l-3-6 M9 13v3 M15 13v3",
@@ -366,6 +367,7 @@ impl Marks {
                 "Assistants" => {
                     "M11 4c.9 5 3 7.100 8 8-5 .9-7.100 3-8 8-.9-5-3-7.100-8-8 5-.9 7.100-3 8-8z M19 2.500v4 M17 4.500h4"
                 }
+                "Info" => "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 11v5.500 M12 7.800h.01",
                 "Back" => "M15 6l-6 6 6 6",
                 "Transfer" => "M3 8h17l-5-5 M21 16H4l5 5",
                 "Income" => "M19 5L5 19 M5 8v11h11",
@@ -434,6 +436,15 @@ impl Marks {
             .flex_shrink_0()
             .justify_center()
             .child(self.symbol(name, 22.))
+    }
+
+    /// A green check for what is allowed, a quiet cross for what is not.
+    pub(super) fn permission(&self, allowed: bool) -> Arc<RenderImage> {
+        if allowed {
+            self.glyphs["Check"].clone()
+        } else {
+            self.symbols["Close"].clone()
+        }
     }
 
     /// A few AI agents and a plus for any other, like apps in a folder.

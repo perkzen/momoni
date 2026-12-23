@@ -229,7 +229,7 @@ pub(super) const PLAIN_HEIGHT: f32 = 56.;
 /// One line in Settings. Add the control as a child.
 pub(super) fn setting(
     icon: impl IntoElement,
-    name: &'static str,
+    name: impl IntoElement,
     detail: impl Into<SharedString>,
     t: Theme,
 ) -> Div {

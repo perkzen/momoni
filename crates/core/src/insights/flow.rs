@@ -11,7 +11,16 @@ pub struct Portion {
 #[derive(Debug)]
 pub struct Branch {
     pub category: Portion,
-    pub merchants: Vec<Portion>,
+    /// Merchants, or categories when this is a bundle.
+    pub parts: Vec<Portion>,
+}
+
+impl Branch {
+    /// Several small categories in one. Splitting it by merchant would show two
+    /// fuel stations apart without saying that both are fuel.
+    pub fn bundled(&self) -> bool {
+        self.category.names.len() > 1
+    }
 }
 
 fn portions(amounts: &BTreeMap<String, i128>, limit: usize) -> Vec<Portion> {
@@ -40,18 +49,17 @@ impl Summary {
         let categories = portions(&self.categories, category_limit.min(merchant_limit));
         let mut branches = Vec::new();
         for category in categories {
-            let mut shops = BTreeMap::new();
-            for name in &category.names {
-                if let Some(amounts) = self.category_merchants.get(name) {
-                    for (merchant, cents) in amounts {
-                        *shops.entry(merchant.clone()).or_default() += cents;
-                    }
+            let parts = match category.names.as_slice() {
+                [name] => self.category_merchants.get(name).cloned(),
+                names => {
+                    let cents = |name: &String| (name.clone(), self.categories[name]);
+                    Some(names.iter().map(cents).collect())
                 }
-            }
-            branches.push((category, shops));
+            };
+            branches.push((category, parts.unwrap_or_default()));
         }
         // Every category gets one place. The others go where the most money would
-        // still be hidden behind a larger merchant, so loose change comes last.
+        // still be hidden behind a larger part, so loose change comes last.
         // Each place already taken counts against a category, to spread them out.
         let mut slots = vec![1; branches.len()];
         for _ in branches.len()..merchant_limit {
@@ -59,9 +67,9 @@ impl Summary {
                 .iter()
                 .zip(&slots)
                 .enumerate()
-                .filter(|(_, ((_, shops), slots))| **slots < shops.len())
-                .max_by_key(|(i, ((_, shops), slots))| {
-                    let rest = ranked(shops).into_iter().skip(**slots);
+                .filter(|(_, ((_, parts), slots))| **slots < parts.len())
+                .max_by_key(|(i, ((_, parts), slots))| {
+                    let rest = ranked(parts).into_iter().skip(**slots);
                     let hidden = rest.map(|(_, cents)| cents).sum::<i128>();
                     (hidden / **slots as i128, Reverse(*i))
                 });
@@ -71,9 +79,9 @@ impl Summary {
         branches
             .into_iter()
             .zip(slots)
-            .map(|((category, shops), slots)| Branch {
+            .map(|((category, parts), slots)| Branch {
                 category,
-                merchants: portions(&shops, slots),
+                parts: portions(&parts, slots),
             })
             .collect()
     }
@@ -119,10 +127,10 @@ mod tests {
         let branches = s.flow(5, 9);
         assert_eq!(branches.len(), 2);
         assert_eq!(branches[0].category.names, ["Fuel"]);
-        assert_eq!(branches[0].merchants[0].names, ["Petrol"]);
-        assert_eq!(branches[0].merchants[0].cents, 1001);
-        assert_eq!(branches[1].merchants[0].cents, 350);
-        assert_eq!(s.flow(1, 1)[0].merchants[0].cents, 1351);
+        assert_eq!(branches[0].parts[0].names, ["Petrol"]);
+        assert_eq!(branches[0].parts[0].cents, 1001);
+        assert_eq!(branches[1].parts[0].cents, 350);
+        assert_eq!(s.flow(1, 1)[0].parts[0].cents, 1351);
     }
 
     #[test]
@@ -140,13 +148,31 @@ mod tests {
         let shown = |limit| {
             s.flow(5, limit)
                 .iter()
-                .map(|b| b.merchants.len())
+                .map(|b| b.parts.len())
                 .collect::<Vec<_>>()
         };
         assert_eq!(shown(2), [1, 1]);
         assert_eq!(shown(3), [1, 2]);
         assert_eq!(shown(4), [1, 3]);
         assert_eq!(shown(5), [2, 3]);
+    }
+
+    #[test]
+    fn a_bundle_of_small_categories_splits_into_categories() {
+        let mut s = Summary::default();
+        for (category, title, cents) in [
+            ("Taxes", "FURS", -60_000),
+            ("Fuel", "MOL", -8_000),
+            ("Fuel", "Shell", -5_000),
+            ("Dining", "Sushi", -9_000),
+        ] {
+            add(&mut s, category, title, cents, true);
+        }
+        let branches = s.flow(2, 9);
+        assert!(!branches[0].bundled() && branches[1].bundled());
+        let parts = branches[1].parts.iter();
+        let parts: Vec<_> = parts.map(|p| (p.names.join(" "), p.cents)).collect();
+        assert_eq!(parts, [("Fuel".into(), 13_000), ("Dining".into(), 9_000)]);
     }
 
     #[test]
@@ -167,25 +193,28 @@ mod tests {
         for limit in 1..=15 {
             let branches = s.flow(5, limit);
             assert!(branches.len() <= 5);
-            assert_eq!(
-                branches.iter().map(|b| b.merchants.len()).sum::<usize>(),
-                limit
-            );
+            assert_eq!(branches.iter().map(|b| b.parts.len()).sum::<usize>(), limit);
             assert_eq!(
                 branches.iter().map(|b| b.category.cents).sum::<i128>(),
                 s.spent
             );
             let mut names = Vec::new();
             for branch in branches {
-                names.extend(branch.category.names);
+                let bundled = branch.bundled();
+                let mut categories = branch.category.names;
+                names.extend(categories.clone());
+                categories.sort();
                 assert_eq!(
-                    branch.merchants.iter().map(|m| m.cents).sum::<i128>(),
+                    branch.parts.iter().map(|m| m.cents).sum::<i128>(),
                     branch.category.cents
                 );
-                let mut shops: Vec<_> =
-                    branch.merchants.into_iter().flat_map(|m| m.names).collect();
-                shops.sort();
-                assert!(shops.iter().eq(s.merchants.keys()));
+                let mut parts: Vec<_> = branch.parts.into_iter().flat_map(|m| m.names).collect();
+                parts.sort();
+                if bundled {
+                    assert_eq!(parts, categories);
+                } else {
+                    assert!(parts.iter().eq(s.merchants.keys()));
+                }
             }
             names.sort();
             assert!(names.iter().eq(s.categories.keys()));

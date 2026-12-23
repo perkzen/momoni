@@ -49,13 +49,15 @@ struct Target(usize, Option<usize>);
 impl Target {
     fn selection(self, branches: &[Branch], scope: &Selection) -> Selection {
         let branch = &branches[self.0];
+        let part = self.1.map(|j| branch.parts[j].names.clone());
+        let (categories, merchants) = match part {
+            Some(categories) if branch.bundled() => (categories, None),
+            merchants => (branch.category.names.clone(), merchants),
+        };
         Selection {
             day: scope.day,
-            categories: branch.category.names.clone(),
-            merchants: self
-                .1
-                .map(|j| branch.merchants[j].names.clone())
-                .unwrap_or_else(|| scope.merchants.clone()),
+            categories,
+            merchants: merchants.unwrap_or_else(|| scope.merchants.clone()),
         }
     }
 
@@ -97,11 +99,11 @@ impl Layout {
             |portion: &Portion, ink: f32| ink * (portion.cents as f64 / total as f64) as f32;
         let space = |shop: &Portion, ink| (width(shop, ink) + HEADING).max(LABEL);
         let group_height =
-            |g: &Branch, ink| g.merchants.iter().map(|m| space(m, ink)).sum::<f32>() + GAP;
+            |g: &Branch, ink| g.parts.iter().map(|m| space(m, ink)).sum::<f32>() + GAP;
         let height = |ink| groups.iter().map(|g| group_height(g, ink)).sum::<f32>();
         // Keep a single purchase compact. The labels set the smallest possible
         // height, so leave room on top of it for the ribbons themselves.
-        let count = groups.iter().map(|g| g.merchants.len()).sum::<usize>();
+        let count = groups.iter().map(|g| g.parts.len()).sum::<usize>();
         let limit = height(0.) + 116.;
         let mut ink = (count as f32 * 64.).min(226.);
         if height(ink) > limit {
@@ -136,7 +138,7 @@ impl Layout {
             };
             categories.push(category);
             let mut source = category.to;
-            for (j, m) in g.merchants.iter().enumerate() {
+            for (j, m) in g.parts.iter().enumerate() {
                 let w = width(m, ink);
                 let slot = space(m, ink);
                 merchants.push(Band {
@@ -232,10 +234,10 @@ fn hit(
         .map(|b| b.target)
 }
 
-fn title(portion: &Portion, target: Target) -> String {
+fn title(portion: &Portion, target: Target, bundled: bool) -> String {
     match portion.names.as_slice() {
         [one] => pretty(one).into_owned(),
-        many if target.1.is_none() => format!("{} categories", many.len()),
+        many if bundled || target.1.is_none() => format!("{} categories", many.len()),
         many if target.1 == Some(0) => format!("{} merchants", many.len()),
         many => format!("{} more", many.len()),
     }
@@ -283,7 +285,7 @@ impl Diagram {
             1. + 0.25 * level
         };
         // The grouped rest stays behind the categories with a name.
-        if self.groups[target.0].category.names.len() > 1 {
+        if self.groups[target.0].bundled() {
             strength *= 0.62;
         }
         // One hue that gathers strength from the total to the merchant. The second
@@ -401,7 +403,7 @@ impl Diagram {
     fn item(self: &Rc<Self>, target: Target, cx: &mut Context<Dashboard>) -> Stateful<Div> {
         let t = self.theme;
         let portion = self.portion(target);
-        let label = title(portion, target);
+        let label = title(portion, target, self.groups[target.0].bundled());
         let value = money(portion.cents);
         let share = self.share(portion);
         let hint = if portion.names.len() == 1 {
@@ -444,7 +446,7 @@ impl Diagram {
 
     fn portion(&self, target: Target) -> &Portion {
         let branch = &self.groups[target.0];
-        target.1.map_or(&branch.category, |j| &branch.merchants[j])
+        target.1.map_or(&branch.category, |j| &branch.parts[j])
     }
 
     fn share(&self, portion: &Portion) -> String {
@@ -480,7 +482,7 @@ impl Diagram {
                                     .flex_shrink_0()
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .text_size(px(13.))
-                                    .child(title(portion, band.target)),
+                                    .child(title(portion, band.target, false)),
                             )
                             .child(
                                 t.caption(format!(
@@ -504,9 +506,11 @@ impl Diagram {
         for &band in &self.layout.merchants {
             let target = band.target;
             let portion = self.portion(target);
+            let bundled = self.groups[target.0].bundled();
             let kind = &self.groups[target.0].category.names[0];
             let icon = |name: &str, size| dashboard.icons.marks.tile_size(name, kind, t, size);
             let icon = match portion.names.as_slice() {
+                [first, ..] if bundled => dashboard.icons.marks.badge(first, t, 29.),
                 [only] => icon(only, 29.),
                 names => div()
                     .size(px(29.))
@@ -664,7 +668,7 @@ impl Dashboard {
 
 #[cfg(test)]
 mod tests {
-    use super::{Band, Branch, Highlight, Layout, Portion, Target, hit};
+    use super::{Band, Branch, Highlight, Layout, Portion, Selection, Target, hit};
     use gpui::{Bounds, point, px, size};
 
     fn branch(shops: &[i128]) -> Branch {
@@ -674,7 +678,7 @@ mod tests {
         };
         Branch {
             category: portion(shops.iter().sum()),
-            merchants: shops.iter().copied().map(portion).collect(),
+            parts: shops.iter().copied().map(portion).collect(),
         }
     }
 
@@ -692,6 +696,33 @@ mod tests {
         assert!(highlight.set(None, true));
         assert!(!highlight.running());
         assert!(highlight.snapshot().iter().all(|(_, weight)| *weight == 0.));
+    }
+
+    #[test]
+    fn a_part_of_a_bundle_opens_as_a_category() {
+        let portion = |names: &[&str]| Portion {
+            names: names.iter().map(|name| name.to_string()).collect(),
+            cents: 1,
+        };
+        let branches = [
+            Branch {
+                category: portion(&["Taxes"]),
+                parts: vec![portion(&["FURS"])],
+            },
+            Branch {
+                category: portion(&["Fuel", "Dining", "Health"]),
+                parts: vec![portion(&["Fuel"]), portion(&["Dining", "Health"])],
+            },
+        ];
+        let open = |target: Target| {
+            let scope = target.selection(&branches, &Selection::default());
+            (scope.categories.join(" "), scope.merchants.join(" "))
+        };
+        let of = |a: &str, b: &str| (a.to_string(), b.to_string());
+        assert_eq!(open(Target(0, Some(0))), of("Taxes", "FURS"));
+        assert_eq!(open(Target(1, Some(0))), of("Fuel", ""));
+        assert_eq!(open(Target(1, Some(1))), of("Dining Health", ""));
+        assert_eq!(open(Target(1, None)), of("Fuel Dining Health", ""));
     }
 
     #[test]
@@ -715,7 +746,7 @@ mod tests {
         ];
         let total = groups.iter().map(|g| g.category.cents).sum();
         let layout = Layout::new(&groups, total);
-        let count = groups.iter().map(|g| g.merchants.len()).sum::<usize>();
+        let count = groups.iter().map(|g| g.parts.len()).sum::<usize>();
         let floor = count as f32 * super::LABEL + groups.len() as f32 * super::GAP;
         assert!(layout.height <= floor + 117.);
         assert!(layout.categories[0].width > 100.);

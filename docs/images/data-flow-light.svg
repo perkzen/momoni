@@ -53,7 +53,7 @@ text{font-size:12.5px;fill:#17191c}.b{font-weight:600;font-size:13px}.s{font-siz
 <text x="466" y="157" class="when hand" text-anchor="start">when you export</text>
 <path d="M517.5 170V198" class="wire hand"/>
 <rect x="454" y="198" width="127" height="34" rx="17" class="pill hand"/>
-<text x="517.5" y="219.5" class="b s" text-anchor="middle">Drop on window</text>
+<text x="517.5" y="219.5" class="b s" text-anchor="middle">Drop, or AI agent</text>
 <rect x="591" y="40" width="127" height="130" rx="12" class="card"/>
 <rect x="603" y="50" width="27" height="27" rx="7" class="tile"/>
 <svg x="607.5" y="54.5" width="18" height="18" viewBox="0 0 18 18"><image width="18" height="18" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMiIgaGVpZ2h0PSIzMiIgdmlld0JveD0iLTYuNSAtNi41IDY5LjM1IDY5LjM1Ij4KICA8dGl0bGU+T1RQIGJhbmthPC90aXRsZT4KICA8cGF0aCBmaWxsPSIjMDA3NzVBIiBkPSJNMCwyOC4xNzcgQzAsMTIuNjI1LDEyLjU5OCwwLjAxOSwyOC4xNDQsMHYxMC4xODNDMTguMjIxLDEwLjIsMTAuMTgzLDE4LjI1LDEwLjE4MywyOC4xNzdjMCw5Ljk0LDguMDU2LDE3Ljk5MywxNy45OTQsMTcuOTkzIGM5Ljg3OSwwLDE3Ljk5NS03Ljk3NywxNy45OTUtMTguMDYxbDEwLjE4MywwLjAwOGMwLDE1LjYyMy0xMi42MTYsMjguMjM3LTI4LjE3OCwyOC4yMzdDMTIuNjE2LDU2LjM1NCwwLDQzLjczOSwwLDI4LjE3NyIvPgogIDxwYXRoIGZpbGw9IiM2MUI4M0UiIGQ9Ik0xNS43NDgsMjguMTc3YzAtNi45MDMsNS41OTYtMTIuNDk5LDEyLjQ5OS0xMi40OTkgYzYuOTAyLDAsMTIuNDk4LDUuNTk2LDEyLjQ5OCwxMi40OTljMCw2LjkwMy01LjU5NiwxMi40OTktMTIuNDk4LDEyLjQ5OUMyMS4zNDQsNDAuNjc2LDE1Ljc0OCwzNS4wOCwxNS43NDgsMjguMTc3Ii8+CiAgPHBhdGggZmlsbD0iIzAwNzc1QSIgZD0iTTM2LjkxNCwxMi4zNDVjMC0zLjk1NiwzLjIwNy03LjE2NCw3LjE2NC03LjE2NCBjMy45NTYsMCw3LjE2NCwzLjIwOCw3LjE2NCw3LjE2NGMwLDMuOTU4LTMuMjA4LDcuMTY1LTcuMTY0LDcuMTY1QzQwLjEyMSwxOS41MSwzNi45MTQsMTYuMzAzLDM2LjkxNCwxMi4zNDUiLz4KPC9zdmc+Cg==" style="clip-path:inset(0 round 0px)"/></svg>
@@ -64,6 +64,7 @@ text{font-size:12.5px;fill:#17191c}.b{font-weight:600;font-size:13px}.s{font-siz
 <path d="M654.5 170V198" class="wire hand"/>
 <rect x="591" y="198" width="127" height="34" rx="17" class="pill hand"/>
 <text x="654.5" y="219.5" class="b s" text-anchor="middle">Your AI agent</text>
+<path d="M581 215H591" class="wire hand"/>
 <rect x="0" y="322" width="728" height="398" rx="22" class="mac"/>
 <text x="20" y="350" class="zt" text-anchor="start">Your Mac</text>
 <rect x="20" y="366" width="504" height="96" rx="14" class="app"/>
@@ -97,7 +98,7 @@ text{font-size:12.5px;fill:#17191c}.b{font-weight:600;font-size:13px}.s{font-siz
 <path d="M640 232V362" pathLength="100" class="pulse hand" style="animation-delay:-0.5s;animation-duration:3.2s"/>
 <path d="M672 366V236" class="wire out" marker-end="url(#out)"/>
 <path d="M672 366V236" pathLength="100" class="pulse out" style="animation-delay:-1.4s;animation-duration:3.2s"/>
-<text x="630" y="284" class="lab hand" text-anchor="end">new holdings</text>
+<text x="630" y="284" class="lab hand" text-anchor="end">INR and CSV</text>
 <text x="680" y="284" class="lab" text-anchor="start">answers</text>
 <rect x="20" y="530" width="180" height="82" rx="14" class="card"/>
 <text x="34" y="554" class="b" text-anchor="start">Keychain</text>
@@ -116,7 +117,7 @@ text{font-size:12.5px;fill:#17191c}.b{font-weight:600;font-size:13px}.s{font-siz
 <path d="M694 466V555Q694 571 678 571H528" class="wire out" marker-end="url(#out)" marker-start="url(#out)"/>
 <path d="M694 466V555Q694 571 678 571H528" pathLength="100" class="pulse out" style="animation-delay:-2s;animation-duration:4s"/>
 <text x="684" y="500" class="lab" text-anchor="end">reads accounts and INR,</text>
-<text x="684" y="515" class="lab" text-anchor="end">writes only the INR</text>
+<text x="684" y="515" class="lab" text-anchor="end">saves INR and CSV</text>
 <path d="M231 462V640" class="wire out"/><path d="M101.5 664V648Q101.5 640 109.5 640H618.5Q626.5 640 626.5 648V664" class="wire out" marker-start="url(#out)" marker-end="url(#out)"/><path d="M276.5 640V664" class="wire out" marker-end="url(#out)"/><path d="M451.5 640V664" class="wire out" marker-end="url(#out)"/>
 <path d="M231 462V640" pathLength="100" class="pulse out"/>
 <text x="239" y="628" class="lab" text-anchor="start">what you see</text>

@@ -45,14 +45,15 @@ impl Assistants {
 
 /// What agents may do, as the tools in `apps/mcp` allow. The INR they update
 /// is the one in Momoni, never the account at OTP.
-const RIGHTS: [(bool, &str); 3] = [
+const RIGHTS: [(bool, &str); 4] = [
     (true, "Read accounts, transactions and INR"),
     (true, "Update the INR shown in Momoni"),
+    (true, "Import a Trade Republic export"),
     (false, "Change your real accounts or move money"),
 ];
 
 /// The rights, while the pointer is on the info icon.
-struct Rights([(Arc<RenderImage>, &'static str); 3], Theme);
+struct Rights([(Arc<RenderImage>, &'static str); 4], Theme);
 impl Render for Rights {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let t = self.1;
@@ -88,7 +89,7 @@ Transport: stdio
 Command: {}
 Arguments: none
 
-The command is one path, so quote it if it contains spaces or quotes. Add it for my user account, not only this project, and keep my other servers. It cannot move money, and the only thing it can change is the copy of my OTP INR in Momoni, for example from a screenshot. It needs no keys or environment variables.
+The command is one path, so quote it if it contains spaces or quotes. Add it for my user account, not only this project, and keep my other servers. It cannot move money. It can only change what Momoni shows: update my OTP INR, for example from a screenshot, and import a Trade Republic export from my Mac. It needs no keys or environment variables.
 
 When it is added, tell me whether I need to restart you and suggest a first question.",
         server.display()

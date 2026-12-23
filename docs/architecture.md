@@ -5,7 +5,7 @@ The Cargo workspace has two executables and four libraries. Only the desktop app
 | Package | Owns |
 | --- | --- |
 | `apps/desktop` | Window, clipboard, key picker, browser launch and background scheduling |
-| `apps/mcp` | MCP server for AI agents. Reads, and changes only the OTP INR |
+| `apps/mcp` | MCP server for AI agents. Reads, updates the OTP INR and imports Trade Republic exports |
 | `crates/services` | Session state, authorization workflow, refresh, clearing and checked cash totals |
 | `crates/integrations` | Bank registry, provider interfaces, Enable Banking, Lang & Schwarz and Binance HTTP requests and the Trade Republic export reader |
 | `crates/storage` | SQLite schema, migrations and balance history |
@@ -96,9 +96,11 @@ Append numbered SQL migrations to `crates/storage/migrations` and register them 
 
 `Finance::shared` runs again for every question, so answers follow the app and the Settings switch. It uses `Store::snapshot`, which opens SQLite read-only, loads everything in one transaction and closes the file, so it never holds up a save. It refuses a missing file or another schema version, because only the app creates and migrates the database. Never use `Finance::open` there: it creates and migrates.
 
-Only the INR tools write, through `Finance::shared_investments`. It opens the existing file with the same checks and uses the same rules as the app. `match_investments` takes the totals OTP shows and saves the difference as trades and cash, so repeating it is safe.
+The INR tools write through `Finance::shared_investments`. It opens the existing file with the same checks and uses the same rules as the app. `match_investments` takes the totals OTP shows and saves the difference as trades and cash, so repeating it is safe.
 
-The app keeps investments in memory, so it calls `sync_investments` before it saves any and when its window becomes active. That compares SQLite's `data_version`, which changes only when another connection saves. Without it, the app would bring removed entries back.
+`import_trade_republic` takes only a path. `import::shared` reads the file with the same reader, checks and transaction as a file dropped on the window. The reply has counts, never a name, an ISIN or a line of the file, because agents cannot see shares.
+
+The app keeps investments and imported payments in memory, so it calls `sync_shared` before it saves any and when its window becomes active. That compares SQLite's `data_version`, which changes only when another connection saves. Without it, the app would bring removed entries back and drop payments that an agent imported.
 
 `answers.rs` builds each reply from the same reports as the app. Leave out hidden accounts, account hashes and bank references. Amounts are decimal strings, because a float could change a cent. Names in transactions are untrusted text.
 

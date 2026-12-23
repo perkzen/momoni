@@ -209,7 +209,7 @@ impl Finance {
 
     /// Bank activity only covers 90 days, so copy new INR payments right away.
     pub(super) fn detect_inr(&mut self) {
-        self.sync_investments();
+        self.sync_shared();
         if !self.investments.tracking {
             return;
         }
@@ -225,7 +225,7 @@ impl Finance {
     }
 
     /// Take over what an assistant changed. True when there was something new.
-    pub fn sync_investments(&mut self) -> bool {
+    pub fn sync_shared(&mut self) -> bool {
         let Ok(revision) = self.store.revision() else {
             return false;
         };
@@ -235,6 +235,19 @@ impl Finance {
         let Ok(saved) = Investments::load(&self.store) else {
             return false;
         };
+        // It can import an export too.
+        if let Some(bank) = super::import_bank(self.banks) {
+            let banks = &self.banks[bank..=bank];
+            let (Ok(mut links), Ok(shares)) = (
+                Self::restore(&self.store, banks),
+                self.store.shares(self.banks[bank].id),
+            ) else {
+                return false;
+            };
+            self.links[bank] = links.remove(0);
+            self.shares = shares;
+            self.activity_revision += 1;
+        }
         self.revision = revision;
         let old = std::mem::take(&mut self.investments);
         self.investments = Investments {
@@ -269,7 +282,7 @@ impl Finance {
         if trade.date > today {
             return Err("Use a date up to today.");
         }
-        self.sync_investments();
+        self.sync_shared();
         let mut trades = self.investments.trades.clone();
         // Not saved yet, so sort it after everything else on that day.
         trades.push(Trade {
@@ -424,7 +437,7 @@ impl Finance {
     }
 
     fn update_instrument(&mut self, isin: &str, edit: impl FnOnce(&mut Instrument)) -> Result<()> {
-        self.sync_investments();
+        self.sync_shared();
         let mut known = self
             .investments
             .instruments
@@ -494,7 +507,7 @@ impl Finance {
     }
 
     pub fn finish_prices(&mut self, done: PriceCompletion) {
-        self.sync_investments();
+        self.sync_shared();
         self.investments.busy = false;
         self.investments.message = done.result.err();
         // Something can be sold or removed while the service answers.
@@ -698,7 +711,7 @@ mod tests {
         app.track_investments().unwrap();
         app.add_trade(trade(FUND, "2026-03-02", 1, 10), "World", today())
             .unwrap();
-        assert!(!app.sync_investments(), "its own changes are not news");
+        assert!(!app.sync_shared(), "its own changes are not news");
         assert!(Finance::shared_investments(&dir).is_err(), "access is off");
         app.set_assistants(true).unwrap();
 
@@ -715,7 +728,7 @@ mod tests {
         app.detect_inr();
         assert!(app.investments.busy && !app.investments.tracking);
         assert!(app.store.investment_cash().unwrap().is_empty());
-        assert!(!app.sync_investments());
+        assert!(!app.sync_shared());
         std::fs::remove_dir_all(dir).unwrap();
     }
 

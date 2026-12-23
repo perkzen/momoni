@@ -160,7 +160,7 @@ fn answers_old_and_new_clients_and_marks_what_can_change() {
     assert_eq!(new[0]["result"]["capabilities"], json!({"tools": {}}));
     for list in [&old[1], &new[1]] {
         let tools = list["result"]["tools"].as_array().unwrap();
-        assert_eq!(tools.len(), 9);
+        assert_eq!(tools.len(), 10);
         let with = |hint: &str, value: bool| {
             let mut names: Vec<_> = tools
                 .iter()
@@ -170,10 +170,18 @@ fn answers_old_and_new_clients_and_marks_what_can_change() {
             names.sort();
             names
         };
-        let changing = ["delete_inr", "remove_inr_entry", "update_inr"];
+        let changing = [
+            "delete_inr",
+            "import_trade_republic",
+            "remove_inr_entry",
+            "update_inr",
+        ];
         assert_eq!(with("readOnlyHint", false), changing);
         assert_eq!(with("readOnlyHint", true).len(), 6);
-        assert_eq!(with("destructiveHint", true), changing[..2]);
+        assert_eq!(
+            with("destructiveHint", true),
+            ["delete_inr", "remove_inr_entry"]
+        );
     }
     assert_eq!(old[2]["result"]["structuredContent"]["total"], "1250.11");
 }
@@ -319,6 +327,7 @@ fn explains_mistakes_and_missing_access() {
             ("update_inr", json!({"cash": "1"})),
             ("remove_inr_entry", json!({"id": "cash-1"})),
             ("delete_inr", json!({})),
+            ("import_trade_republic", json!({"path": "/none.csv"})),
         ] {
             let reply = ask(data, &[(tool, arguments)]).remove(0);
             assert_eq!(reply["isError"], true, "{tool}");
@@ -393,4 +402,62 @@ fn updates_the_inr_from_what_otp_shows() {
         (&json!(false), &json!([]))
     );
     assert_eq!(good("accounts", json!({})), accounts);
+}
+
+#[test]
+fn imports_an_export_without_showing_what_is_in_it() {
+    let data = seed("handed", true);
+    let call = |tool: &str, arguments: Value| ask(&data, &[(tool, arguments)]).remove(0);
+    let file = data.0.join("export.csv");
+    let path = json!({"path": file});
+    let import = || call("import_trade_republic", path.clone());
+    let head = "datetime,date,account_type,category,type,asset_class,name,symbol,shares,price,\
+        amount,fee,tax,currency,original_amount,original_currency,fx_rate,description,\
+        transaction_id,counterparty_name,counterparty_iban,payment_reference,mcc_code";
+    let paid_in = "2026-12-01T10:00:00Z,2026-12-01,DEFAULT,CASH,CUSTOMER_INBOUND,,,,,,500.00,,,\
+        EUR,,,,,id-1,Secret Name,,,";
+    let bought = "2026-12-02T10:00:00Z,2026-12-02,DEFAULT,TRADING,BUY,FUND,Secret Fund,\
+        IE00B4L5Y983,2,50,-100.00,-1.00,,EUR,,,,,id-2,,,,";
+    std::fs::write(&file, format!("{head}\n{paid_in}\n{bought}\n")).unwrap();
+    let reply = import();
+    assert_eq!(
+        reply["structuredContent"],
+        json!({"new_payments": 2, "new_trades": true, "first_import": true}),
+        "{reply}"
+    );
+    assert!(!reply.to_string().contains("Secret"));
+    let accounts = || call("accounts", json!({}))["structuredContent"].clone();
+    let after = accounts();
+    assert_eq!(after["total"], "1649.11", "399 more");
+    assert_eq!(
+        import()["structuredContent"],
+        json!({"new_payments": 0, "new_trades": false, "first_import": false})
+    );
+    let inr = call("inr", json!({}));
+    assert!(
+        !inr.to_string().contains("IE00B4L5Y983"),
+        "shares stay private"
+    );
+
+    std::fs::write(&file, "secret,words\n1,2\n").unwrap();
+    for (reply, part) in [
+        (import(), "not a Trade Republic"),
+        (
+            call("import_trade_republic", json!({"path": "export.csv"})),
+            "full path",
+        ),
+        (
+            call("import_trade_republic", json!({"path": "/no/such.csv"})),
+            "Could not read",
+        ),
+    ] {
+        assert_eq!(reply["isError"], true);
+        let text = reply["content"][0]["text"].as_str().unwrap();
+        assert!(text.contains(part) && !text.contains("secret"), "{text}");
+    }
+    assert_eq!(
+        accounts()["total"],
+        after["total"],
+        "mistakes change nothing"
+    );
 }

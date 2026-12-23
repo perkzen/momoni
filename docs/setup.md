@@ -63,7 +63,7 @@ Overview lists the latest EUR transactions for visible accounts, including trans
 Trade Republic has no connection that works for every account, so Momoni reads the transaction export from its app. Enable Banking is not needed.
 
 1. In the Trade Republic app, open **Profile → Statements → Transaction export**, choose all transactions and create the CSV file. Names can differ between app versions.
-2. Send the file to your Mac and drop it anywhere on the Momoni window. You can also choose **Import** next to Trade Republic in Settings → Integrations.
+2. Send the file to your Mac and drop it anywhere on the Momoni window. You can also choose **Import** next to Trade Republic in Settings → Integrations, or [ask your AI agent](guide.md#ai-agents) to import it.
 3. To update later, export again and drop the new file. Exports may overlap, because each payment has its own ID and counts once.
 
 The export has no balance, so Momoni adds up all payments and shows the result as **Uninvested cash**. Shares are not part of it. Compare it with your cash in the Trade Republic app after the first import. Choose all transactions, because an export that starts later gives a balance that is too low or too high. Momoni refuses a first export when the account would be overdrawn, and a later one that shares no payment with those already imported or misses older purchases. A refused file changes nothing.

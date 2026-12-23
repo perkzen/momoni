@@ -218,7 +218,9 @@ fn main() {
                             if this.lock_when_idle() {
                                 cx.notify();
                             }
-                            if this.finance.sync_investments() {
+                            if this.finance.sync_shared() {
+                                // There can be new shares.
+                                this.check_prices(cx);
                                 cx.notify();
                             }
                             this.offer_touch_id(cx);

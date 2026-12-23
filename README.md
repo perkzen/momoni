@@ -125,7 +125,7 @@ To connect Revolut or OTP banka you need your own Enable Banking application and
 <p>
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/data-flow-light.svg">
-  <img src="docs/images/data-flow-dark.svg" alt="Revolut, OTP banka, Binance and share prices reach Momoni on their own. Trade Republic exports and INR screenshots are given by hand. Everything is saved on your Mac." width="100%">
+  <img src="docs/images/data-flow-dark.svg" alt="Revolut, OTP banka, Binance and share prices reach Momoni on their own. You give Trade Republic exports and INR screenshots by hand, or through your AI agent. Everything is saved on your Mac." width="100%">
 </picture>
 </p>
 
@@ -133,7 +133,7 @@ Blue updates on its own while Momoni is open, after a one-time setup. Orange wai
 
 - **Read-only at banks and Binance.** Momoni asks for balances and transactions. It never requests payments or trades.
 - **Local.** There is no Momoni server, account or analytics.
-- **AI agents are your choice.** Claude, Codex and other AI agents can read your data and update the INR shown in Momoni only after you turn it on in Settings. They never change your real accounts. What they read goes to their provider.
+- **AI agents are your choice.** Claude, Codex and other AI agents can read your data, update the INR shown in Momoni and import a Trade Republic export only after you turn it on in Settings. They never change your real accounts. What they read goes to their provider.
 - **Locked if you want.** Set a PIN in Settings and unlock with Touch ID.
 - **Prices are your choice.** Momoni asks Lang & Schwarz for prices only after you turn it on. It sends the ISINs you hold, never how much. Coin prices come from Binance.
 - **Yours to remove.** Disconnecting a bank deletes its session, balances and history from this Mac.

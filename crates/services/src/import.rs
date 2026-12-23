@@ -59,6 +59,18 @@ fn balance(rows: &[Activity], first: bool) -> Result<i64> {
     })
 }
 
+/// For an assistant that the owner hands an export. Only the path comes from
+/// the assistant. It never sees the shares.
+pub fn shared(dir: &Path, path: &Path) -> Result<Imported> {
+    let mut finance = Finance::shared_investments(dir)?;
+    let bank = super::import_bank(finance.banks).ok_or(FAILED)?;
+    finance.shares = finance
+        .store
+        .shares(finance.banks[bank].id)
+        .map_err(|_| UNSAVED)?;
+    finance.import(read(path)?)
+}
+
 /// A payment for shares. The part after the id is the type of the booking.
 fn needs_trade(row: &Activity) -> bool {
     matches!(row.id.split(':').nth(1), Some("BUY" | "SELL"))
@@ -72,6 +84,8 @@ impl Finance {
             payments: rows,
             trades,
         } = export.into();
+        // An assistant may have imported another one in the meantime.
+        self.sync_shared();
         let bank = super::import_bank(self.banks).ok_or(FAILED)?;
         if rows.is_empty() {
             return Err(EMPTY);
@@ -312,6 +326,39 @@ mod tests {
         assert_eq!(f.investment_name(fund), fund, "its name and price go too");
         assert!(f.store.instruments().unwrap().is_empty());
         assert!(f.store.shares("trade-republic").unwrap().is_empty());
+    }
+
+    #[test]
+    fn the_open_app_keeps_what_an_assistant_imported() {
+        let dir = std::env::temp_dir().join(format!("momoni-handed-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let trade = bank("trade-republic");
+        let mut app = Finance::open(&dir).unwrap();
+        app.set_assistants(true).unwrap();
+        let mut other = Finance::shared_investments(&dir).unwrap();
+        let mut payments = december();
+        payments[0].id = "1:BUY".into();
+        let trades = vec![share("1:BUY", "2026-12-22", 2)];
+        other.import(Export { payments, trades }).unwrap();
+
+        assert!(!app.links[trade].linked());
+        let revision = app.activity_revision();
+        assert!(app.sync_shared());
+        assert_ne!(app.activity_revision(), revision);
+        assert_eq!(app.total_cents(), Some(33_900));
+        assert_eq!(app.shares().len(), 1);
+        assert!(!app.sync_shared());
+
+        // Dropped on the window before the app noticed the other one.
+        let coffee = row("coffee", "2026-12-23", "Coffee", "Purchase", -300);
+        let tea = row("tea", "2026-12-23", "Tea", "Purchase", -200);
+        let fuel = december().remove(1);
+        other.import(vec![coffee, fuel.clone()]).unwrap();
+        assert_eq!(app.import(vec![tea, fuel]).unwrap().new, 1);
+        assert_eq!(app.total_cents(), Some(33_400));
+        drop(app);
+        assert_eq!(Finance::open(&dir).unwrap().total_cents(), Some(33_400));
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

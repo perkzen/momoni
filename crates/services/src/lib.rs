@@ -421,16 +421,18 @@ impl Finance {
         .map_err(|Refused(reason)| reason)
     }
 
-    /// For an assistant that the owner asks to change the INR. Connected to
+    /// For an assistant that the owner asks to change something. Connected to
     /// the database, but still without Keychain or bank access.
     pub fn shared_investments(dir: &std::path::Path) -> Result<Self> {
         let open = || {
             let store = Store::existing(dir)?;
             Refused::unless_allowed(&store)?;
+            // First, so a change during the reads below is noticed later.
+            let revision = store.revision().map_err(Refused::failed)?;
             Ok(Self {
                 links: Self::restore(&store, BANKS).map_err(Refused::failed)?,
                 investments: investments::Investments::load(&store).map_err(Refused::failed)?,
-                revision: store.revision().map_err(Refused::failed)?,
+                revision,
                 assistants: true,
                 store,
                 ..Self::default()

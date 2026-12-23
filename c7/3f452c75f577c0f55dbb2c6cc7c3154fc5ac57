@@ -1,0 +1,21 @@
+apps/desktop/src/ui/components.rs
+  s_6a575b54ff53f5::t_a8abfcc9f6dbad 461,463
+apps/desktop/src/ui/screens/overview.rs
+  s_6a575b54ff53f5::t_a8abfcc9f6dbad 589,738
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c73f452c75f577c0f55dbb2c6cc7c3154fc5ac57",
+  "prompts": {},
+  "sessions": {
+    "s_6a575b54ff53f5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3559c825-3781-479c-8111-c25e1b52e84f",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

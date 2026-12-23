@@ -1,0 +1,20 @@
+apps/desktop/src/ui/screens/investments.rs
+  s_d620c5dd29921b::t_eca30515ddf817 174,198,207-208
+  s_d620c5dd29921b::t_340d8d8c12be63 786,789-797,799-812,814-815
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e52a7e251ea0180e55f42ccc49f986328427ada3",
+  "prompts": {},
+  "sessions": {
+    "s_d620c5dd29921b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "96bfce51-f7cf-4061-bd69-81e0a1235ae7",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

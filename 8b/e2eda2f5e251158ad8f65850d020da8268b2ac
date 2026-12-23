@@ -1,0 +1,25 @@
+apps/desktop/src/ui/screens/investments/binance.rs
+  s_d620c5dd29921b::t_ca6867cad7bca6 101
+  s_d620c5dd29921b::t_e7e0a500bea35b 103,114
+apps/desktop/src/ui/screens/investments.rs
+  s_d620c5dd29921b::t_e7e0a500bea35b 50,52,107-108,110-113,174-175,182,198-204,213-214,254-255,261,511,538,544,613,620-621,659,663,665-674,682,686,706-707,904
+  s_d620c5dd29921b::t_ca6867cad7bca6 180,611,680,854-855,861-862,866-868,876,878-882
+docs/guide.md
+  s_d620c5dd29921b::t_e7e0a500bea35b 42,80
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8be2eda2f5e251158ad8f65850d020da8268b2ac",
+  "prompts": {},
+  "sessions": {
+    "s_d620c5dd29921b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "96bfce51-f7cf-4061-bd69-81e0a1235ae7",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

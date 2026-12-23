@@ -1,8 +1,8 @@
 //! The Settings section for the theme, the pattern behind pages and glass cards.
 use super::{
     backdrop,
-    components::{card, reveal, setting, switch},
-    screens::settings::note,
+    components::{card, reveal, row, switch},
+    screens::settings::{SECTION_HEIGHT, group, note},
     theme::{Cards, Theme},
 };
 use crate::Dashboard;
@@ -15,7 +15,7 @@ const CHOICES: [(Appearance, &str); 3] = [
     (Appearance::Light, "Light"),
     (Appearance::Dark, "Dark"),
 ];
-const PREVIEW: f32 = 124.;
+const PREVIEW: f32 = 92.;
 
 /// Applies to the whole app, so the title bar and native dialogs match.
 pub(crate) fn apply(choice: Appearance, cx: &App) {
@@ -30,7 +30,7 @@ pub(crate) fn apply(choice: Appearance, cx: &App) {
 fn window(t: Theme, pattern: Option<Arc<RenderImage>>) -> Div {
     let line = |width: f32, alpha: f32| {
         div()
-            .h(px(5.))
+            .h(px(4.))
             .w(relative(width))
             .rounded_full()
             .bg(rgb(t.ink).alpha(alpha))
@@ -46,10 +46,10 @@ fn window(t: Theme, pattern: Option<Arc<RenderImage>>) -> Div {
             .h_full()
             .rounded(px(6.))
             .bg(tile_color)
-            .p(px(8.))
+            .p(px(6.))
             .flex()
             .flex_col()
-            .gap(px(5.))
+            .gap(px(4.))
     };
     div()
         .relative()
@@ -63,26 +63,24 @@ fn window(t: Theme, pattern: Option<Arc<RenderImage>>) -> Div {
                 .object_fit(ObjectFit::Cover)
                 .rounded(px(12.))
         }))
-        .p(px(12.))
+        .p(px(10.))
         .flex()
         .flex_col()
-        .gap(px(9.))
+        .gap(px(7.))
         .child(line(0.34, 0.85))
         .child(
             div()
                 .flex()
-                .gap(px(7.))
-                .h(px(34.))
+                .gap(px(6.))
+                .h(px(24.))
                 .child(tile().child(line(0.5, 0.25)).child(line(0.8, 0.7)))
                 .child(tile().child(line(0.5, 0.25)).child(line(0.65, 0.7))),
         )
         .child(
-            div().flex().flex_1().child(
-                tile()
-                    .child(line(0.9, 0.18))
-                    .child(line(0.7, 0.18))
-                    .child(line(0.8, 0.18)),
-            ),
+            div()
+                .flex()
+                .flex_1()
+                .child(tile().child(line(0.9, 0.18)).child(line(0.7, 0.18))),
         )
 }
 
@@ -156,6 +154,7 @@ fn pattern_name(pattern: Pattern) -> &'static str {
         Pattern::Silk => "Silk",
         Pattern::Contours => "Contours",
         Pattern::Rings => "Rings",
+        Pattern::Banknote => "Banknote",
         Pattern::Dots => "Dots",
     }
 }
@@ -194,8 +193,9 @@ fn option(t: Theme, name: &'static str, on: bool, picture: impl IntoElement) -> 
         .child(
             div()
                 .text_center()
-                .py(px(10.))
-                .text_size(px(14.))
+                .pt(px(7.))
+                .pb(px(9.))
+                .text_size(px(13.))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(rgb(if on { t.ink } else { t.muted }))
                 .child(name),
@@ -277,32 +277,37 @@ impl Dashboard {
         });
         let patterns = div().grid().grid_cols(4).gap_x_3().children(patterns);
         let shown = self.glass_row.value();
-        let row = setting(
-            self.icons.marks.setting_icon("Glass"),
-            "Glass cards",
-            "The pattern shows softly through every card",
-            t,
-        )
-        .child(
-            switch(t, "glass", "Glass cards", glass, self.glass_switch.value())
-                .on_click(cx.listener(|this, _, _, cx| this.switch_glass(cx))),
-        );
+        let row = row()
+            .px_3()
+            .gap_4()
+            .child(self.icons.marks.setting_icon("Glass"))
+            .child(
+                div()
+                    .flex_1()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child("Glass cards"),
+            )
+            .child(
+                switch(t, "glass", "Glass cards", glass, self.glass_switch.value())
+                    .on_click(cx.listener(|this, _, _, cx| this.switch_glass(cx))),
+            );
         div()
+            .child(group("Theme", t))
             .child(
                 card(t)
                     .child(options("theme", "Theme").child(div().flex().gap_3().children(theme))),
             )
+            .child(group("Background", t).mt_6())
             .child(
                 card(t)
-                    .mt_4()
                     .child(options("pattern", "Background").child(patterns))
                     .when(shown > 0., |d| {
-                        d.child(
-                            div()
-                                .px(px(6.))
-                                .pb(px(6.))
-                                .child(reveal(t, shown, vec![row])),
-                        )
+                        d.child(div().px(px(6.)).pb(px(6.)).child(reveal(
+                            t,
+                            shown,
+                            SECTION_HEIGHT,
+                            vec![row],
+                        )))
                     }),
             )
             .children(

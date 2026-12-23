@@ -138,9 +138,13 @@ impl Dashboard {
         );
         div()
             .child(card)
-            .children(self.assistants.error.map(|error| note(error, t).text_color(rgb(t.warn()))))
+            .children(
+                self.assistants
+                    .error
+                    .map(|error| note(error, t).text_color(rgb(t.warn()))),
+            )
             .child(note(
-                "An assistant can read your accounts and payments. It cannot move money. The only thing it can change is your OTP INR.",
+                "Assistants can read your data and update your OTP INR. They cannot move money.",
                 t,
             ))
     }

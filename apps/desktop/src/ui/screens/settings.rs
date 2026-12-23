@@ -11,8 +11,14 @@ use gpui::{prelude::*, *};
 pub(in crate::ui) use integrations::connect_page;
 use momoni_services::ConnectionStatus;
 
-/// A section has only its name, so it is lower than a setting.
-const SECTION_HEIGHT: f32 = 56.;
+/// A row with only a name is lower than a setting.
+pub(in crate::ui) const SECTION_HEIGHT: f32 = 56.;
+
+/// The name of a group, above its card.
+pub(in crate::ui) fn group(name: &'static str, t: Theme) -> Div {
+    let name = t.caption(name).text_size(px(13.));
+    name.font_weight(FontWeight::MEDIUM).px(px(18.)).mb_2()
+}
 
 /// A quiet remark under a card.
 pub(in crate::ui) fn note(text: impl Into<SharedString>, t: Theme) -> Div {

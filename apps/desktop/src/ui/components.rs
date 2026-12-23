@@ -247,17 +247,17 @@ pub(super) fn setting(
         )
 }
 
-/// Settings that slide open under their switch. They take no clicks until open.
-pub(super) fn reveal(t: Theme, position: f32, rows: Vec<Div>) -> Div {
-    let height = rows.len() as f32 * (RULE + SETTING_HEIGHT);
+/// Settings of one height that slide open under their switch. They take no clicks until open.
+pub(super) fn reveal(t: Theme, position: f32, height: f32, rows: Vec<Div>) -> Div {
+    let all = rows.len() as f32 * (RULE + height);
     div()
         .relative()
-        .h(px(height * position))
+        .h(px(all * position))
         .overflow_hidden()
         .opacity(position)
         .children(
             rows.into_iter()
-                .flat_map(|r| [rule(t, SETTING_ICON), r.h(px(SETTING_HEIGHT))]),
+                .flat_map(|r| [rule(t, SETTING_ICON), r.h(px(height))]),
         )
         .when(position < 1., |d| {
             d.child(div().absolute().inset_0().occlude())
@@ -352,7 +352,13 @@ pub(super) fn switch(
     position: f32,
 ) -> Stateful<Div> {
     const KNOB: f32 = 22.;
-    let off = if t.light() { 0xd5d7dd } else { 0x3a3c43 };
+    // Glass is brighter than a flat card, so the track must be too.
+    let off = match (t.light(), t.cards) {
+        (true, Cards::Glass) => 0xc9ccd4,
+        (true, _) => 0xd5d7dd,
+        (false, Cards::Glass) => 0x565962,
+        (false, _) => 0x3a3c43,
+    };
     let stretch = 6. * (std::f32::consts::PI * position).sin();
     div()
         .id(id)

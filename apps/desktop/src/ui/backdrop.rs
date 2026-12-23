@@ -81,6 +81,10 @@ fn lines(pattern: Pattern) -> (String, f32, f32) {
             }
             (1., 0.17)
         }
+        Pattern::Banknote => {
+            rosette(&mut d);
+            (0.8, 0.14)
+        }
         Pattern::Dots => {
             for x in (4..WIDTH as i32).step_by(20) {
                 for y in (16..HEIGHT as i32).step_by(20) {
@@ -91,6 +95,31 @@ fn lines(pattern: Pattern) -> (String, f32, f32) {
         }
     };
     (d, width, strength)
+}
+
+/// The engraved rosette of a banknote: rings of waves, each a little turned.
+fn rosette(d: &mut String) {
+    use std::f32::consts::TAU;
+    for (radius, wave, petals, turns) in [
+        (130., 80., 6., 12),
+        (330., 110., 10., 16),
+        (590., 135., 16., 20),
+        (900., 160., 22., 24),
+        (1260., 185., 28., 28),
+    ] {
+        let steps = petals as usize * 28;
+        for turn in 0..turns {
+            let phase = TAU * turn as f32 / turns as f32;
+            for step in 0..steps {
+                let angle = TAU * step as f32 / steps as f32;
+                let r = radius + wave * (petals * angle + phase).sin();
+                let (x, y) = (WIDTH - 300. + r * angle.cos(), 110. + r * angle.sin());
+                let pen = if step == 0 { 'M' } else { 'L' };
+                let _ = write!(d, "{pen}{x:.1} {y:.1} ");
+            }
+            d.push_str("Z ");
+        }
+    }
 }
 
 /// The height lines of a smooth landscape, by marching squares.

@@ -42,17 +42,19 @@ pub enum Pattern {
     Silk,
     Contours,
     Rings,
+    Banknote,
     Dots,
 }
 
 impl Pattern {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Plain,
         Self::Graphite,
         Self::Waves,
         Self::Silk,
         Self::Contours,
         Self::Rings,
+        Self::Banknote,
         Self::Dots,
     ];
 
@@ -64,6 +66,7 @@ impl Pattern {
             Self::Silk => Some("pattern-silk"),
             Self::Contours => Some("pattern-contours"),
             Self::Rings => Some("pattern-rings"),
+            Self::Banknote => Some("pattern-banknote"),
             Self::Dots => Some("pattern-dots"),
         }
     }

@@ -1,5 +1,5 @@
 //! The banks, Binance and prices in Settings, and connecting one of them.
-use super::note;
+use super::{group, note};
 use crate::ui::screens::overview::updated_at;
 use crate::ui::{
     Section, Setup,
@@ -384,33 +384,30 @@ impl Dashboard {
         let mut banks = vec![];
         let mut investments = vec![];
         for (i, bank) in BANKS.iter().enumerate() {
-            let group = match bank.provider {
+            let kind = match bank.provider {
                 Some(_) => &mut banks,
                 None => &mut investments,
             };
-            group.push(self.integration(i, t, cx).into_any_element());
+            kind.push(self.integration(i, t, cx).into_any_element());
         }
         investments.push(self.binance_row(t, cx).into_any_element());
         let prices = self
             .can_price()
-            .then(|| group("Prices", [self.price_row(t, cx)], t));
+            .then(|| kind("Prices", [self.price_row(t, cx)], t));
         let error = self.investing.or(self.price_problem());
         div()
             .flex()
             .flex_col()
-            .child(group("Banks", banks, t))
-            .child(group("Investments", investments, t).mt_6())
+            .child(kind("Banks", banks, t))
+            .child(kind("Investments", investments, t).mt_6())
             .children(prices.map(|prices| prices.mt_6()))
             .children(error.map(|error| note(error, t).text_color(rgb(t.warn()))))
     }
 }
 
-/// A card of integrations of one kind, under its name.
-fn group<R: IntoElement>(name: &'static str, rows: impl IntoIterator<Item = R>, t: Theme) -> Div {
-    let name = t.caption(name).text_size(px(13.));
-    div()
-        .child(name.font_weight(FontWeight::MEDIUM).px(px(18.)).mb_2())
-        .child(lined_card(t, TILE, rows))
+/// Integrations of one kind.
+fn kind<R: IntoElement>(name: &'static str, rows: impl IntoIterator<Item = R>, t: Theme) -> Div {
+    div().child(group(name, t)).child(lined_card(t, TILE, rows))
 }
 
 /// An import is as recent as its last payment.

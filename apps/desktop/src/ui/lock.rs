@@ -2,7 +2,7 @@
 use super::{
     Section,
     backdrop::{backdrop, surface},
-    components::{mark, pill, reveal, row, section_card, setting, switch, veil},
+    components::{SETTING_HEIGHT, mark, pill, reveal, row, section_card, setting, switch, veil},
     motion::{Motion, Origin},
     screens::settings::note,
     theme::Theme,
@@ -817,7 +817,9 @@ impl Dashboard {
                     }),
                 )),
             )
-            .when(open > 0., |d| d.child(reveal(t, open, rows)));
+            .when(open > 0., |d| {
+                d.child(reveal(t, open, SETTING_HEIGHT, rows))
+            });
         div()
             .child(card)
             .children(
@@ -825,10 +827,12 @@ impl Dashboard {
                     .error
                     .map(|error| note(error, t).text_color(rgb(t.warn()))),
             )
-            .child(note(
-                "If you forget the PIN, your Mac password removes the lock.",
-                t,
-            ))
+            .when(on, |d| {
+                d.child(note(
+                    "If you forget the PIN, your Mac password removes the lock.",
+                    t,
+                ))
+            })
     }
 }
 

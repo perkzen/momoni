@@ -1,0 +1,26 @@
+assets/coins/eur.svg
+  s_54534f048c0012::t_8143f2202efd9a 1-2,4
+  s_54534f048c0012::t_587831aef017c2 3
+apps/desktop/src/ui/merchants.rs
+  s_54534f048c0012::t_669d9688f4699c 10,149,576-577
+apps/desktop/src/ui/screens/investments.rs
+  s_54534f048c0012::t_d8bca025c38f3d 557
+apps/desktop/src/ui/screens/investments/binance.rs
+  s_54534f048c0012::t_501a356c697282 105
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "289118c4b8bbeda361ee63ed7dc84b7d6a77b796",
+  "prompts": {},
+  "sessions": {
+    "s_54534f048c0012": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a373-6fce-7051-8dc5-2125c24c2ddb",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

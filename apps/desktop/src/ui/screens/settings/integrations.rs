@@ -402,10 +402,6 @@ impl Dashboard {
             .child(group("Investments", investments, t).mt_6())
             .children(prices.map(|prices| prices.mt_6()))
             .children(error.map(|error| note(error, t).text_color(rgb(t.warn()))))
-            .child(note(
-                "Momoni only reads. It cannot pay, transfer or trade.",
-                t,
-            ))
     }
 }
 

@@ -3,13 +3,14 @@ mod integrations;
 
 use crate::ui::{
     Section, Setup,
+    appearance::summary,
     components::{Glow, PILL, SETTING_HEIGHT, SETTING_ICON, heading, lined_card, row},
     theme::Theme,
 };
 use crate::{BANKS, Dashboard};
 use gpui::{prelude::*, *};
 pub(in crate::ui) use integrations::connect_page;
-use momoni_services::{Appearance, ConnectionStatus};
+use momoni_services::ConnectionStatus;
 
 /// A quiet remark under a card.
 pub(in crate::ui) fn note(text: impl Into<SharedString>, t: Theme) -> Div {
@@ -208,12 +209,7 @@ impl Dashboard {
         if let Some(error) = self.appearance_error {
             return Err(error.into());
         }
-        Ok(match self.finance.appearance() {
-            Appearance::System => "Follows your Mac",
-            Appearance::Light => "Light",
-            Appearance::Dark => "Dark",
-        }
-        .into())
+        Ok(summary(self.finance.appearance(), self.finance.pattern()))
     }
 }
 

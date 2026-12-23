@@ -1,0 +1,436 @@
+//! The pattern behind every page, and the glass that cards are made of.
+//!
+//! The pattern never moves, so a card needs no live blur. It shows its part of
+//! a second picture, in which the same pattern is already blurred.
+use super::theme::Theme;
+use gpui::{prelude::*, *};
+use image::{Frame, RgbaImage};
+use momoni_services::Pattern;
+use std::{fmt::Write, sync::Arc};
+
+// Larger than most windows. The top right corner is the one of the window, so
+// resizing only shows more or less of it.
+const WIDTH: f32 = 1600.;
+const HEIGHT: f32 = 1000.;
+/// Lines, how wide they are, and how strong where the light falls.
+fn lines(pattern: Pattern) -> (String, f32, f32) {
+    let mut d = String::new();
+    let (width, strength) = match pattern {
+        Pattern::Plain => (0., 0.),
+        Pattern::Waves => {
+            for i in 0..64 {
+                let p = i as f32 / 63.;
+                let _ = write!(
+                    d,
+                    "M100 {} C700 {} {} {} {} {} ",
+                    560. + p * 300.,
+                    560. - p * 330.,
+                    800. + p * 330.,
+                    150. + p * 420.,
+                    1180. + p * 420.,
+                    p * 60. - 60.,
+                );
+            }
+            (0.9, 0.22)
+        }
+        Pattern::Silk => {
+            for i in 0..70 {
+                let p = i as f32 / 69.;
+                for step in 0..=80 {
+                    let u = step as f32 / 80.;
+                    let spread = 0.22 + 0.78 * (u * 4.1 + 0.5).sin().powi(2);
+                    let y = 330.
+                        + (p - 0.5) * 820. * spread
+                        + 120. * (u * 6.3 + 0.4).sin()
+                        + 40. * (u * 11. + p * 3.).sin();
+                    let pen = if step == 0 { 'M' } else { 'L' };
+                    let _ = write!(d, "{pen}{} {y:.1} ", u * WIDTH);
+                }
+            }
+            (0.9, 0.2)
+        }
+        Pattern::Contours => {
+            contours(&mut d);
+            (1.1, 0.19)
+        }
+        Pattern::Rings => {
+            for i in 0..67 {
+                let r = 40. + i as f32 * 22.;
+                let _ = write!(
+                    d,
+                    "M{} 60 a{r} {r} 0 1 0 {} 0 a{r} {r} 0 1 0 {} 0 ",
+                    WIDTH - 150. - r,
+                    2. * r,
+                    -2. * r
+                );
+            }
+            (1., 0.17)
+        }
+        Pattern::Dots => {
+            for x in (4..WIDTH as i32).step_by(20) {
+                for y in (16..HEIGHT as i32).step_by(20) {
+                    let _ = write!(d, "M{x} {y}h.01 ");
+                }
+            }
+            (2.4, 0.3)
+        }
+    };
+    (d, width, strength)
+}
+
+/// The height lines of a smooth landscape, by marching squares.
+fn contours(d: &mut String) {
+    const STEP: f32 = 10.;
+    let (columns, rows) = ((WIDTH / STEP) as usize, (HEIGHT / STEP) as usize);
+    let land = |column: usize, row: usize| {
+        let (x, y) = (column as f32 * STEP / 310., row as f32 * STEP / 310.);
+        (x * 1.1 + 0.6 * (y * 1.3).sin()).sin()
+            + (y * 1.2 - 0.7 * (x * 0.9 + 1.).sin()).cos()
+            + 0.5 * (x * 2.1 + y * 1.7).sin()
+            + 0.3 * (x * 0.7 - y * 2.6).cos()
+    };
+    let land: Vec<Vec<f32>> = (0..=rows)
+        .map(|row| (0..=columns).map(|column| land(column, row)).collect())
+        .collect();
+    for level in 0..32 {
+        let level = level as f32 * 0.17 - 2.6;
+        for row in 0..rows {
+            for column in 0..columns {
+                let corners = [(0, 0), (1, 0), (1, 1), (0, 1)].map(|(x, y)| {
+                    let (x, y) = (column + x, row + y);
+                    (x as f32 * STEP, y as f32 * STEP, land[y][x] - level)
+                });
+                let mut pen = 'M';
+                for i in 0..4 {
+                    let ((ax, ay, a), (bx, by, b)) = (corners[i], corners[(i + 1) % 4]);
+                    if a * b < 0. {
+                        let p = a / (a - b);
+                        let _ = write!(
+                            d,
+                            "{pen}{:.1} {:.1} ",
+                            ax + (bx - ax) * p,
+                            ay + (by - ay) * p
+                        );
+                        pen = if pen == 'M' { 'L' } else { 'M' };
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// `view` is the part to show. `blur` is in points.
+fn svg(pattern: Pattern, light: bool, view: Bounds<f32>, thicker: f32, blur: f32) -> String {
+    let t = Theme::new(!light);
+    let (lines, width, strength) = lines(pattern);
+    let strength = if light { strength * 0.85 } else { strength };
+    // Dots cover the page. Lines run out into the dark.
+    let rest = if pattern == Pattern::Dots { 0.25 } else { 0. };
+    let glow = if light { 0xdfe2e8 } else { 0x22242a };
+    let hex = |color: u32| format!("#{color:06x}");
+    let (page, ink, glow) = (hex(t.page), hex(t.ink), hex(glow));
+    let filter = if blur > 0. {
+        r##" filter="url(#blur)""##
+    } else {
+        ""
+    };
+    format!(
+        r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="{} {} {} {}"><defs>
+        <radialGradient id="light" gradientUnits="userSpaceOnUse" cx="{}" cy="-150" r="1000">
+          <stop offset="0" stop-color="{glow}"/>
+          <stop offset="1" stop-color="{glow}" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="ink" gradientUnits="userSpaceOnUse" cx="{}" cy="0" r="1300">
+          <stop offset="0" stop-color="{ink}" stop-opacity="{strength}"/>
+          <stop offset="1" stop-color="{ink}" stop-opacity="{}"/>
+        </radialGradient>
+        <filter id="blur" filterUnits="userSpaceOnUse" x="0" y="0" width="{WIDTH}" height="{HEIGHT}">
+          <feGaussianBlur stdDeviation="{blur}"/>
+        </filter></defs>
+        <rect width="{WIDTH}" height="{HEIGHT}" fill="{page}"/>
+        <rect width="{WIDTH}" height="{HEIGHT}" fill="url(#light)"/>
+        <path d="{lines}" fill="none" stroke="url(#ink)" stroke-width="{}" stroke-linecap="round"{filter}/>
+        </svg>"##,
+        view.origin.x,
+        view.origin.y,
+        view.size.width,
+        view.size.height,
+        WIDTH - 300.,
+        WIDTH - 200.,
+        strength * rest,
+        width * thicker,
+    )
+}
+
+fn raster(svg: &str, width: f32, height: f32, renderer: &SvgRenderer) -> Arc<RenderImage> {
+    let tree = renderer.parse_svg(svg.as_bytes()).expect("valid pattern");
+    let size = size(DevicePixels(width as i32), DevicePixels(height as i32));
+    renderer
+        .render_parsed(&tree, SvgSize::ExactSize(size))
+        .expect("render pattern")
+}
+
+/// Fine paper grain. Without it the soft light would show its steps.
+fn grain(image: &RenderImage) -> Arc<RenderImage> {
+    let size = image.size(0);
+    let mut bytes = image.as_bytes(0).unwrap_or_default().to_vec();
+    let mut seed = 0x7e35_43ad_u32;
+    for pixel in bytes.as_chunks_mut::<4>().0 {
+        seed ^= seed << 13;
+        seed ^= seed >> 17;
+        seed ^= seed << 5;
+        let speck = (seed >> 30) as i8 - 1;
+        for part in &mut pixel[..3] {
+            *part = part.saturating_add_signed(speck);
+        }
+    }
+    let image = RgbaImage::from_raw(size.width.0 as u32, size.height.0 as u32, bytes)
+        .expect("the same size");
+    Arc::new(RenderImage::new([Frame::new(image)]))
+}
+
+#[derive(Clone, Copy, PartialEq)]
+struct Look {
+    pattern: Pattern,
+    light: bool,
+    scale: f32,
+}
+
+impl Look {
+    fn draw(self, renderer: &SvgRenderer) -> [Arc<RenderImage>; 2] {
+        let all = Bounds::new(point(0., 0.), size(WIDTH, HEIGHT));
+        [(self.scale, 0.), (1., 2.5)].map(|(scale, blur)| {
+            let svg = svg(self.pattern, self.light, all, 1., blur);
+            grain(&raster(&svg, WIDTH * scale, HEIGHT * scale, renderer))
+        })
+    }
+}
+
+struct Backdrop {
+    look: Look,
+    /// Sharp for the page, blurred for cards. None until drawn.
+    images: Option<[Arc<RenderImage>; 2]>,
+}
+impl Global for Backdrop {}
+
+/// The pictures are large, so old ones leave the graphics memory at once.
+fn replace(new: Backdrop, cx: &mut App) {
+    let old = cx.try_global::<Backdrop>().and_then(|b| b.images.clone());
+    if old != new.images {
+        for image in old.into_iter().flatten() {
+            cx.drop_image(image, None);
+        }
+    }
+    cx.set_global(new);
+}
+
+/// Draw the chosen pattern away from the main thread, once for each look.
+pub(super) fn prepare(pattern: Pattern, t: Theme, scale: f32, cx: &mut App) {
+    let look = Look {
+        pattern,
+        light: t.light(),
+        scale,
+    };
+    let old = cx.try_global::<Backdrop>();
+    if old.map_or(pattern == Pattern::Plain, |old| old.look == look) {
+        return;
+    }
+    // The last pattern stays until the new one is there, but not across themes.
+    let images = old
+        .filter(|old| pattern != Pattern::Plain && old.look.light == look.light)
+        .and_then(|old| old.images.clone());
+    replace(Backdrop { look, images }, cx);
+    if pattern == Pattern::Plain {
+        return;
+    }
+    let renderer = cx.svg_renderer();
+    let drawing = cx
+        .background_executor()
+        .spawn(async move { look.draw(&renderer) });
+    cx.spawn(async move |cx| {
+        let images = drawing.await;
+        cx.update(|cx| {
+            if cx.global::<Backdrop>().look == look {
+                let images = Some(images);
+                replace(Backdrop { look, images }, cx);
+                cx.refresh_windows();
+            }
+        });
+    })
+    .detach();
+}
+
+/// Where the whole pattern lies in a window.
+fn place(window: &Window) -> Bounds<Pixels> {
+    let view = window.viewport_size();
+    let scale = (view.width / px(WIDTH))
+        .max(view.height / px(HEIGHT))
+        .max(1.);
+    let all = size(px(WIDTH * scale), px(HEIGHT * scale));
+    Bounds::new(point(view.width - all.width, px(0.)), all)
+}
+
+/// The layer behind a page.
+pub(super) fn backdrop() -> impl IntoElement {
+    canvas(
+        |_, _, _| {},
+        |bounds, _, window, cx| {
+            let images = cx.try_global::<Backdrop>().and_then(|b| b.images.clone());
+            if let Some([sharp, _]) = images {
+                let all = place(window);
+                let _ = window.paint_image(bounds, all, Corners::default(), sharp, 0, false);
+            }
+        },
+    )
+    .absolute()
+    .inset_0()
+    .size_full()
+}
+
+/// What a card is made of: glass over a pattern, otherwise a flat colour.
+pub(super) fn surface(d: Div, t: Theme, radius: f32) -> Div {
+    let d = d.rounded(px(radius));
+    if !t.glass {
+        return d.bg(rgb(t.rail));
+    }
+    d.relative().child(
+        canvas(
+            |_, _, _| {},
+            move |bounds, _, window, cx| glass(bounds, t, radius, window, cx),
+        )
+        .absolute()
+        .inset_0()
+        .size_full(),
+    )
+}
+
+/// How far the edge of the glass bends what is behind it, and how wide it is.
+const BEND: f32 = 16.;
+const EDGE: f32 = 9.;
+const RINGS: usize = 6;
+
+fn glass(bounds: Bounds<Pixels>, t: Theme, radius: f32, window: &mut Window, cx: &mut App) {
+    let white = |alpha: f32| Hsla::from(rgb(0xffffff)).alpha(alpha);
+    let light = t.light();
+    window.paint_drop_shadows(
+        bounds,
+        Corners::all(px(radius)),
+        &[BoxShadow {
+            color: Hsla::from(rgb(0)).alpha(if light { 0.06 } else { 0.28 }),
+            offset: point(px(0.), px(8.)),
+            blur_radius: px(30.),
+            spread_radius: px(0.),
+            inset: false,
+        }],
+    );
+    let images = cx.try_global::<Backdrop>().and_then(|b| b.images.clone());
+    let Some([_, blurred]) = images else {
+        window.paint_quad(fill(bounds, rgb(t.rail)).corner_radii(px(radius)));
+        return;
+    };
+    let all = place(window);
+    for ring in 0..=RINGS {
+        let p = ring as f32 / RINGS as f32;
+        let inset = px(EDGE * p);
+        let part = bounds.inset(inset);
+        if part.size.width <= px(0.) || part.size.height <= px(0.) {
+            break;
+        }
+        // Bent most at the rim and not at all inside.
+        let bend = BEND * (1. - p) * (1. - p);
+        let zoom = |length: Pixels| 1. + 2. * bend / f32::from(length).max(80.);
+        let (x, y) = (zoom(bounds.size.width), zoom(bounds.size.height));
+        let middle = bounds.center();
+        let image = Bounds::new(
+            point(
+                middle.x + (all.left() - middle.x) * x,
+                middle.y + (all.top() - middle.y) * y,
+            ),
+            size(all.size.width * x, all.size.height * y),
+        );
+        let round = px(radius) - inset;
+        // An edge outside the window is not a rounded one.
+        let corner = |inside: bool| if inside { round } else { px(0.) };
+        let (above, below) = (part.top() >= image.top(), part.bottom() <= image.bottom());
+        let corners = Corners {
+            top_left: corner(above),
+            top_right: corner(above),
+            bottom_left: corner(below),
+            bottom_right: corner(below),
+        };
+        let _ = window.paint_image(part, image, corners, blurred.clone(), 0, false);
+    }
+    let (top, bottom, edge, shine) = if light {
+        (0.62, 0.5, 0.7, 1.)
+    } else {
+        (0.085, 0.05, 0.07, 0.26)
+    };
+    let tint = linear_gradient(
+        180.,
+        linear_color_stop(white(top), 0.),
+        linear_color_stop(white(bottom), 1.),
+    );
+    window.paint_quad(quad(
+        bounds,
+        px(radius),
+        tint,
+        px(1.),
+        white(edge),
+        BorderStyle::Solid,
+    ));
+    // Light on the upper edge, strongest in the middle.
+    let half = bounds.size.width / 2. - px(radius);
+    for (x, from, to) in [
+        (bounds.left() + px(radius), 0., shine),
+        (bounds.center().x, shine, 0.),
+    ] {
+        let line = Bounds::new(point(x, bounds.top()), size(half, px(1.)));
+        let shade = linear_gradient(
+            90.,
+            linear_color_stop(white(from), 0.),
+            linear_color_stop(white(to), 1.),
+        );
+        window.paint_quad(fill(line, shade));
+    }
+}
+
+/// A small picture of a pattern, for choosing one.
+pub(super) fn preview(
+    pattern: Pattern,
+    light: bool,
+    scale: f32,
+    renderer: &SvgRenderer,
+) -> Arc<RenderImage> {
+    // Bands need more room to show their shape than single lines do.
+    let zoom = match pattern {
+        Pattern::Waves | Pattern::Silk => 4.5,
+        _ => 3.,
+    };
+    let (width, height) = (214., 124.);
+    let view = size(width * zoom, height * zoom);
+    let view = Bounds::new(point(WIDTH - view.width, 0.), view);
+    let svg = svg(pattern, light, view, zoom * 0.55, 0.);
+    raster(&svg, width * scale, height * scale, renderer)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Pattern, preview};
+    use gpui::SvgRenderer;
+    use std::sync::Arc;
+
+    #[test]
+    fn every_pattern_draws_something_of_its_own() {
+        let renderer = SvgRenderer::new(Arc::new(()));
+        for light in [false, true] {
+            let mut seen = vec![];
+            for pattern in Pattern::ALL {
+                let image = preview(pattern, light, 1., &renderer);
+                let bytes = image.as_bytes(0).unwrap().to_vec();
+                assert!(bytes.chunks(4).all(|pixel| pixel[3] == 255));
+                assert!(!seen.contains(&bytes), "{pattern:?}");
+                seen.push(bytes);
+            }
+        }
+    }
+}

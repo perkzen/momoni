@@ -21,6 +21,8 @@ pub(super) struct Theme {
     pub(super) muted: u32,
     pub(super) rule: u32,
     pub(super) active: u32,
+    /// Cards are glass over a pattern.
+    pub(super) glass: bool,
 }
 impl Theme {
     pub(super) fn new(dark: bool) -> Self {
@@ -34,6 +36,7 @@ impl Theme {
                 muted: 0x9da0a9,
                 rule: 0x2f3137,
                 active: 0x2d2f35,
+                glass: false,
             }
         } else {
             Self {
@@ -45,7 +48,17 @@ impl Theme {
                 muted: 0x60636d,
                 rule: 0xe2e4e9,
                 active: 0xe9eaee,
+                glass: false,
             }
+        }
+    }
+    /// `rail` becomes what glass looks like on average, for the few things that
+    /// have to match the card they lie on.
+    pub(super) fn over_pattern(self) -> Self {
+        Self {
+            rail: if self.light() { 0xf6f7f9 } else { 0x222327 },
+            glass: true,
+            ..self
         }
     }
     pub(super) fn light(self) -> bool {

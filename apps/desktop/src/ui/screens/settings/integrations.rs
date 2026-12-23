@@ -3,6 +3,7 @@ use super::note;
 use crate::ui::screens::overview::updated_at;
 use crate::ui::{
     Section, Setup,
+    backdrop::surface,
     components::{Glow, TILE, lined_card, mark, more, row, status},
     theme::Theme,
 };
@@ -250,13 +251,11 @@ impl Dashboard {
             let checked = chosen.contains(&n);
             let checkbox = crate::ui::components::checkbox(t, checked);
             page = page.child(
-                row()
+                surface(row(), t, 12.)
                     .id(("choice", n))
                     .mt_3()
                     .w(px(288.))
                     .justify_between()
-                    .bg(rgb(t.rail))
-                    .rounded(px(12.))
                     .p_4()
                     .cursor_pointer()
                     .glow(rgb(t.ink).alpha(0.08), 12.)

@@ -306,6 +306,7 @@ impl Marks {
             &"Pin",
             &"Copy",
             &"Theme",
+            &"Glass",
             &"Prices",
             &"Assistants",
         ]) {
@@ -349,6 +350,10 @@ impl Marks {
                 // A circle with its right half shaded.
                 "Theme" => {
                     "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18v18 M12.9 7.5h4.4 M12.9 10.5h6.6 M12.9 13.5h6.6 M12.9 16.5h4.4"
+                }
+                // A pane with two streaks of light.
+                "Glass" => {
+                    "M7 3h10q4 0 4 4v10q0 4-4 4H7q-4 0-4-4V7q0-4 4-4 M7.500 12.500l5-5 M10 16.500l6.500-6.500"
                 }
                 "Prices" => "M3 17l6-6 4 4 8-8 M15 7h6v6",
                 "Assistants" => {

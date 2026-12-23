@@ -1,6 +1,7 @@
 //! The lock screen, the PIN dialogs and the Security section of Settings.
 use super::{
     Section,
+    backdrop::{backdrop, surface},
     components::{mark, pill, reveal, row, section_card, setting, switch, veil},
     motion::{Motion, Origin},
     screens::settings::note,
@@ -537,7 +538,8 @@ impl Dashboard {
             .justify_center()
             .bg(rgb(t.page))
             .text_color(rgb(t.ink))
-            .text_size(px(15.));
+            .text_size(px(15.))
+            .child(backdrop());
         // The first read takes a moment. Show nothing that would flash.
         if self.guard.lock.unread() {
             return Some(root);
@@ -552,11 +554,9 @@ impl Dashboard {
             .flex_col()
             .items_center()
             .child(
-                row()
+                surface(row(), t, 20.)
                     .size(px(68.))
                     .justify_center()
-                    .rounded(px(20.))
-                    .bg(rgb(t.rail))
                     .child(mark()),
             )
             .child(

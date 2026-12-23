@@ -19,6 +19,8 @@ type Result<T> = std::result::Result<T, &'static str>;
 const ASSISTANTS: &str = "assistants";
 const LIGHT: &str = "light";
 const DARK: &str = "dark";
+/// Cards are glass over a pattern unless this is on.
+const SOLID: &str = "solid-cards";
 const NO_CONNECTION: &str = "This bank has no connection.";
 
 /// How the app looks. Saved as two switches, both off to follow the Mac.
@@ -28,6 +30,40 @@ pub enum Appearance {
     System,
     Light,
     Dark,
+}
+
+/// What lies behind the pages. Each is saved as a switch, all off when plain.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Pattern {
+    #[default]
+    Plain,
+    Waves,
+    Silk,
+    Contours,
+    Rings,
+    Dots,
+}
+
+impl Pattern {
+    pub const ALL: [Self; 6] = [
+        Self::Plain,
+        Self::Waves,
+        Self::Silk,
+        Self::Contours,
+        Self::Rings,
+        Self::Dots,
+    ];
+
+    fn setting(self) -> Option<&'static str> {
+        match self {
+            Self::Plain => None,
+            Self::Waves => Some("pattern-waves"),
+            Self::Silk => Some("pattern-silk"),
+            Self::Contours => Some("pattern-contours"),
+            Self::Rings => Some("pattern-rings"),
+            Self::Dots => Some("pattern-dots"),
+        }
+    }
 }
 
 #[derive(Default)]
@@ -139,6 +175,8 @@ pub struct Finance {
     persistent: bool,
     assistants: bool,
     appearance: Appearance,
+    pattern: Pattern,
+    solid_cards: bool,
     investments: investments::Investments,
     binance: binance::Binance,
     /// Trades from the export of the bank that has no connection.
@@ -296,6 +334,8 @@ impl Default for Finance {
             persistent: false,
             assistants: false,
             appearance: Appearance::System,
+            pattern: Pattern::Plain,
+            solid_cards: false,
             investments: Default::default(),
             binance: Default::default(),
             shares: vec![],
@@ -325,6 +365,15 @@ impl Finance {
         } else {
             Appearance::System
         };
+        let mut pattern = Pattern::Plain;
+        for choice in Pattern::ALL {
+            if let Some(name) = choice.setting()
+                && store.setting(name).map_err(|_| error)?
+            {
+                pattern = choice;
+            }
+        }
+        let solid_cards = store.setting(SOLID).map_err(|_| error)?;
         let investments = investments::Investments::load(&store).map_err(|_| error)?;
         let binance = binance::Binance::load(&store).map_err(|_| error)?;
         let shares = match import_bank(banks) {
@@ -338,6 +387,8 @@ impl Finance {
             persistent: true,
             assistants,
             appearance,
+            pattern,
+            solid_cards,
             investments,
             binance,
             shares,
@@ -404,6 +455,35 @@ impl Finance {
             .and_then(|()| self.store.set_setting(DARK, choice == Appearance::Dark))
             .map_err(|_| "Could not save your changes.")?;
         self.appearance = choice;
+        Ok(())
+    }
+
+    pub fn pattern(&self) -> Pattern {
+        self.pattern
+    }
+
+    pub fn set_pattern(&mut self, choice: Pattern) -> Result<()> {
+        for pattern in Pattern::ALL {
+            if let Some(name) = pattern.setting() {
+                self.store
+                    .set_setting(name, pattern == choice)
+                    .map_err(|_| "Could not save your changes.")?;
+            }
+        }
+        self.pattern = choice;
+        Ok(())
+    }
+
+    /// Whether cards let the pattern through.
+    pub fn glass(&self) -> bool {
+        !self.solid_cards
+    }
+
+    pub fn set_glass(&mut self, on: bool) -> Result<()> {
+        self.store
+            .set_setting(SOLID, !on)
+            .map_err(|_| "Could not save your changes.")?;
+        self.solid_cards = !on;
         Ok(())
     }
 
@@ -1028,6 +1108,21 @@ mod tests {
             drop(f);
             f = Finance::open(&dir).unwrap();
             assert_eq!(f.appearance(), choice);
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn the_pattern_and_glass_are_remembered() {
+        let dir = std::env::temp_dir().join(format!("momoni-pattern-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut f = Finance::open(&dir).unwrap();
+        assert_eq!((f.pattern(), f.glass()), (Pattern::Plain, true));
+        for (i, choice) in Pattern::ALL.into_iter().rev().enumerate() {
+            f.set_pattern(choice).unwrap();
+            f.set_glass(i % 2 == 1).unwrap();
+            drop(f);
+            f = Finance::open(&dir).unwrap();
+            assert_eq!((f.pattern(), f.glass()), (choice, i % 2 == 1));
         }
         std::fs::remove_dir_all(dir).unwrap();
     }

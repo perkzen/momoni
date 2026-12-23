@@ -1,4 +1,4 @@
-use super::{Motion, Section, theme::Theme};
+use super::{Motion, Section, backdrop::surface, theme::Theme};
 use crate::BANKS;
 use gpui::{prelude::*, *};
 pub(super) fn row() -> Div {
@@ -174,9 +174,10 @@ pub(super) fn veil(id: &'static str, progress: f32, open: bool) -> Stateful<Div>
         .when(open, |d| d.occlude())
 }
 
-/// A flat surface. Only menus and dialogs have an edge and a shadow.
+/// A flat surface, or glass over a pattern. Menus and dialogs are never glass,
+/// because they lie above other text.
 pub(super) fn card(t: Theme) -> Div {
-    div().rounded(px(20.)).bg(rgb(t.rail))
+    surface(div(), t, 20.)
 }
 
 /// A group of rows, which bring their own padding.

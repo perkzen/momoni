@@ -23,7 +23,9 @@ impl Page {
     ];
 }
 mod appearance;
+pub(crate) use appearance::Patterns;
 mod assistants;
+mod backdrop;
 mod binance;
 pub(crate) use appearance::apply as apply_appearance;
 pub(crate) use assistants::Assistants;
@@ -44,7 +46,7 @@ mod theme;
 
 use crate::Dashboard;
 pub(crate) use components::ProviderIcons;
-use momoni_services::Appearance;
+use momoni_services::{Appearance, Pattern};
 use motion::Origin;
 pub(crate) use motion::{Arrival, Layer, Motion};
 use theme::Theme;
@@ -72,6 +74,13 @@ impl Render for Dashboard {
                 WindowAppearance::Dark | WindowAppearance::VibrantDark
             ),
         });
+        let pattern = self.finance.pattern();
+        backdrop::prepare(pattern, t, window.scale_factor(), cx);
+        let t = if pattern != Pattern::Plain && self.finance.glass() {
+            t.over_pattern()
+        } else {
+            t
+        };
         if let Some(screen) = self.lock_screen(t, window, cx) {
             // The pointer leaves the sidebar unnoticed while it is not there.
             self.nav_hover = Default::default();
@@ -92,8 +101,13 @@ impl Render for Dashboard {
             || self.nav_hover.iter().any(Motion::running)
             || self.binance_hover.running()
             || self.price_switch.running()
+            || self.glass_row.running()
+            || self.glass_switch.running()
         {
             window.request_animation_frame();
+        }
+        if self.page == Page::Settings && self.setup.section() == Some(Section::Appearance) {
+            self.patterns.prepare(t, window.scale_factor(), cx);
         }
         let content = if let Some(reason) = self.startup_error {
             t.caption(reason)
@@ -128,6 +142,7 @@ impl Render for Dashboard {
                 cx.notify();
             }))
             .on_action(cx.listener(|this, _: &crate::Find, window, cx| this.find(window, cx)))
+            .child(backdrop::backdrop())
             .child(self.activity_watch())
             .child(self.sidebar(t, cx))
             .child(

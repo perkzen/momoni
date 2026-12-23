@@ -136,24 +136,17 @@ impl Dashboard {
     }
 
     pub(super) fn confirm_binance_disconnect(&self, window: &mut Window, cx: &mut Context<Self>) {
-        let answer = window.prompt(
+        self.confirm(
+            (
+                "Disconnect Binance from Momoni?",
+                "This removes the key from Keychain and the saved coins and prices from this Mac. Nothing changes at Binance. To delete the key there too, open API Management.",
+                "Disconnect",
+            ),
             PromptLevel::Warning,
-            "Disconnect Binance from Momoni?",
-            Some("This removes the key from Keychain and the saved coins and prices from this Mac. Nothing changes at Binance. To delete the key there too, open API Management."),
-            &["Cancel", "Disconnect"],
+            |this, _| this.investing = this.finance.disconnect_binance().err(),
+            window,
             cx,
         );
-        cx.spawn(async move |this, cx| {
-            if let Ok(1) = answer.await {
-                let _ = this.update(cx, |this, cx| {
-                    if !this.guard.locked() {
-                        this.investing = this.finance.disconnect_binance().err();
-                        cx.notify();
-                    }
-                });
-            }
-        })
-        .detach();
     }
 
     /// What is going on, for Settings and the card in Investments.

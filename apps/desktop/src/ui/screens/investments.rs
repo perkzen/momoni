@@ -265,29 +265,6 @@ impl Dashboard {
         self.investment_form(form, Box::new(apply), cx);
     }
 
-    /// Ask first, then run `action` unless Momoni was locked in the meantime.
-    fn confirm_investment(
-        &self,
-        (title, detail, action): (&str, &str, &'static str),
-        level: PromptLevel,
-        run: impl FnOnce(&mut Self, &mut Context<Self>) + 'static,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let answer = window.prompt(level, title, Some(detail), &["Cancel", action], cx);
-        cx.spawn(async move |this, cx| {
-            if let Ok(1) = answer.await {
-                let _ = this.update(cx, |this, cx| {
-                    if !this.guard.locked() {
-                        run(this, cx);
-                        cx.notify();
-                    }
-                });
-            }
-        })
-        .detach();
-    }
-
     pub(crate) fn check_prices(&mut self, cx: &mut Context<Self>) {
         let job = self.finance.scheduled_prices();
         self.run_prices(job, cx);
@@ -334,7 +311,7 @@ impl Dashboard {
     }
 
     fn agree_to_prices(&self, window: &mut Window, cx: &mut Context<Self>) {
-        self.confirm_investment(
+        self.confirm(
             (
                 "Get prices from Lang & Schwarz?",
                 "This is the exchange Trade Republic trades on. It is free and needs no key. While Momoni is open it asks every half hour and sends only the ISINs you hold, never units or amounts. The prices are for private use, and the service can change without notice.",

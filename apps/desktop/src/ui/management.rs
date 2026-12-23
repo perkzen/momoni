@@ -236,24 +236,22 @@ impl Dashboard {
             cx.notify();
             return;
         }
-        let answer=window.prompt(PromptLevel::Info,
-            &format!("Sync {} transactions?",BANKS[i].name),
-            Some("Approve the same accounts at your bank. Momoni will read balances and up to 90 days of booked EUR transactions, including hidden accounts. History is saved locally without encryption. Your bank may replace the previous consent."),
-            &["Cancel","Continue"],cx);
-        cx.spawn(async move |this, cx| {
-            if let Ok(1) = answer.await {
-                let _ = this.update(cx, |this, cx| {
-                    if this.guard.locked() {
-                        return;
-                    }
-                    if let Some(job) = this.finance.upgrade_transactions(i) {
-                        this.go(Page::Settings);
-                        this.run_job(i, job, cx)
-                    }
-                });
-            }
-        })
-        .detach();
+        self.confirm(
+            (
+                &format!("Sync {} transactions?", BANKS[i].name),
+                "Approve the same accounts at your bank. Momoni will read balances and up to 90 days of booked EUR transactions, including hidden accounts. History is saved locally without encryption. Your bank may replace the previous consent.",
+                "Continue",
+            ),
+            PromptLevel::Info,
+            move |this, cx| {
+                if let Some(job) = this.finance.upgrade_transactions(i) {
+                    this.go(Page::Settings);
+                    this.run_job(i, job, cx)
+                }
+            },
+            window,
+            cx,
+        );
     }
 
     fn confirm_disconnect(&self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
@@ -272,24 +270,16 @@ impl Dashboard {
         } else {
             ("Remove", "This removes its payments, shares and balance history from this Mac. You can import the export again.".into())
         };
-        let answer = window.prompt(
+        self.confirm(
+            (
+                &format!("{action} {} from Momoni?", BANKS[i].name),
+                &detail,
+                action,
+            ),
             PromptLevel::Warning,
-            &format!("{action} {} from Momoni?", BANKS[i].name),
-            Some(&detail),
-            &["Cancel", action],
+            move |this, _| this.finance.clear(i),
+            window,
             cx,
         );
-        cx.spawn(async move |this, cx| {
-            if let Ok(1) = answer.await {
-                let _ = this.update(cx, |this, cx| {
-                    if this.guard.locked() {
-                        return;
-                    }
-                    this.finance.clear(i);
-                    cx.notify();
-                });
-            }
-        })
-        .detach();
     }
 }

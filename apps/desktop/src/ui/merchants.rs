@@ -136,6 +136,14 @@ impl Marks {
             self.logos.insert(name, (render(bytes, 40.), 0xffffff, 40.));
         }
         self.logos.insert(
+            "lang-schwarz",
+            (
+                render(include_bytes!("../../../../assets/lang-schwarz.svg"), 27.),
+                0xffffff,
+                27.,
+            ),
+        );
+        self.logos.insert(
             "trade-republic",
             (
                 render(include_bytes!("../../../../assets/trade-republic.svg"), 34.),
@@ -308,7 +316,6 @@ impl Marks {
             &"Copy",
             &"Theme",
             &"Glass",
-            &"Prices",
             &"Assistants",
         ]) {
             let path = match name {
@@ -356,7 +363,6 @@ impl Marks {
                 "Glass" => {
                     "M7 3h10q4 0 4 4v10q0 4-4 4H7q-4 0-4-4V7q0-4 4-4 M7.500 12.500l5-5 M10 16.500l6.500-6.500"
                 }
-                "Prices" => "M3 17l6-6 4 4 8-8 M15 7h6v6",
                 "Assistants" => {
                     "M11 4c.9 5 3 7.100 8 8-5 .9-7.100 3-8 8-.9-5-3-7.100-8-8 5-.9 7.100-3 8-8z M19 2.500v4 M17 4.500h4"
                 }
@@ -586,6 +592,14 @@ impl Marks {
     pub(super) fn binance(&self, size: f32) -> Div {
         let images = self.binance.iter();
         blank(size).children(images.map(|image| full_bleed(image, size)))
+    }
+
+    pub(super) fn lang_schwarz(&self, size: f32) -> Div {
+        let tile = self.logo("lang-schwarz", size);
+        // The same edge as the banks above it.
+        tile.unwrap_or_else(|| blank(size))
+            .border_1()
+            .border_color(rgba(0x00000014))
     }
 
     fn logo(&self, logo: &str, size: f32) -> Option<Div> {

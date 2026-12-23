@@ -81,15 +81,13 @@ Momoni refreshes Binance when it opens, about every 30 minutes while it is open 
 
 ### Prices
 
-Trade Republic and the INR use the same prices. Coins use Binance's own. Open **Settings → Integrations** and turn on **Prices**, below your accounts. They come from [Lang & Schwarz](https://www.ls-tc.de), the exchange Trade Republic trades on, in EUR. They are free and need no key. Momoni sends only the ISINs you hold, never units or amounts.
+Trade Republic and the INR use the same prices. Coins use Binance's own. Open **Settings → Integrations** and turn on **Lang & Schwarz** under **Prices**. They come from [Lang & Schwarz](https://www.ls-tc.de), the exchange Trade Republic trades on, in EUR. They are free and need no key. Momoni sends only the ISINs you hold, never units or amounts.
 
 Momoni asks when it opens, every half hour while it is open and when you click **Refresh**. A price is the middle between what buyers and sellers offer, so it can differ by a little from the one in your bank's app. When the exchange is closed, the last price stays.
 
 Each account shows when its newest price is from: the time for today, the day for an older one. Click a holding to see the same for its own price, and whether it is your last trade. Until a price is known, Momoni uses your last trade. If Lang & Schwarz does not have an investment, click it to type its price.
 
 The prices are for private use. Lang & Schwarz does not document this service for other apps, so it can change or stop. Momoni then keeps the last known prices and says so in Settings.
-
-Older versions of Momoni used EODHD. If you saved a key for it, **Remove key** in Settings → Integrations takes it out.
 
 ### Value and gain
 

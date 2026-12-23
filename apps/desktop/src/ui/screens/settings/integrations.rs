@@ -380,19 +380,41 @@ impl Dashboard {
     }
 
     fn bank_list(&self, t: Theme, cx: &mut Context<Self>) -> Div {
-        let binance = self.binance_row(t, cx).into_any_element();
-        let prices = self.price_rows(t, cx);
-        let banks = (0..BANKS.len()).map(|i| self.integration(i, t, cx).into_any_element());
-        let rows = banks.chain([binance]).chain(prices);
+        // A bank without a connection is a broker that shares an export.
+        let mut banks = vec![];
+        let mut investments = vec![];
+        for (i, bank) in BANKS.iter().enumerate() {
+            let group = match bank.provider {
+                Some(_) => &mut banks,
+                None => &mut investments,
+            };
+            group.push(self.integration(i, t, cx).into_any_element());
+        }
+        investments.push(self.binance_row(t, cx).into_any_element());
+        let prices = self
+            .can_price()
+            .then(|| group("Prices", [self.price_row(t, cx)], t));
         let error = self.investing.or(self.price_problem());
         div()
-            .child(lined_card(t, TILE, rows))
+            .flex()
+            .flex_col()
+            .child(group("Banks", banks, t))
+            .child(group("Investments", investments, t).mt_6())
+            .children(prices.map(|prices| prices.mt_6()))
             .children(error.map(|error| note(error, t).text_color(rgb(t.warn()))))
             .child(note(
                 "Momoni only reads. It cannot pay, transfer or trade.",
                 t,
             ))
     }
+}
+
+/// A card of integrations of one kind, under its name.
+fn group<R: IntoElement>(name: &'static str, rows: impl IntoIterator<Item = R>, t: Theme) -> Div {
+    let name = t.caption(name).text_size(px(13.));
+    div()
+        .child(name.font_weight(FontWeight::MEDIUM).px(px(18.)).mb_2())
+        .child(lined_card(t, TILE, rows))
 }
 
 /// An import is as recent as its last payment.

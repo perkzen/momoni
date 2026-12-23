@@ -689,7 +689,7 @@ impl Dashboard {
     /// Whether there is anything that needs a price.
     pub(super) fn can_price(&self) -> bool {
         let data = self.finance.investments();
-        data.tracking || data.old_key || !self.finance.shares().is_empty()
+        data.tracking || !self.finance.shares().is_empty()
     }
 
     pub(super) fn price_problem(&self) -> Option<&'static str> {
@@ -697,15 +697,12 @@ impl Dashboard {
         message.filter(|_| self.can_price())
     }
 
-    /// Below the banks in Settings, once there is something to price.
-    pub(super) fn price_rows(&self, t: Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        if !self.can_price() {
-            return vec![];
-        }
+    /// The service that prices come from, in Settings.
+    pub(super) fn price_row(&self, t: Theme, cx: &mut Context<Self>) -> Div {
         let data = self.finance.investments();
-        let badge = |name| self.icons.marks.badge(name, t, TILE);
+        let logo = self.icons.marks.lang_schwarz(TILE);
         let shown = self.price_switch.value();
-        let prices = setting(badge("Prices"), "Prices", self.priced(), t)
+        setting(logo, "Lang & Schwarz", self.priced(), t)
             .when(shown > 0., |d| {
                 d.child(
                     pill(t, "refresh-prices", "Refresh prices")
@@ -729,20 +726,7 @@ impl Dashboard {
                         }
                     },
                 )),
-            );
-        let old_key = data.old_key.then(|| {
-            let detail = "Still in Keychain. Momoni does not use it anymore";
-            setting(badge("Pin"), "EODHD key", detail, t).child(
-                pill(t, "forget-price-key", "Remove key")
-                    .child("Remove key")
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.investing = this.finance.forget_price_key().err();
-                        cx.notify();
-                    })),
             )
-        });
-        let rows = [Some(prices), old_key].into_iter().flatten();
-        rows.map(IntoElement::into_any_element).collect()
     }
 
     /// What has an ISIN, each once. With `found` only what the service priced.
@@ -766,7 +750,7 @@ impl Dashboard {
             return "Updating…".into();
         }
         if !data.prices || count == 0 {
-            return "From Lang & Schwarz, every half hour".into();
+            return "For shares and funds, every half hour".into();
         }
         let found = self.priced_holdings(true);
         let Some(at) = self.updated(&found) else {

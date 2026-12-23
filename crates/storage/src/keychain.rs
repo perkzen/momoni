@@ -6,8 +6,6 @@ use security_framework::passwords::{
 const SERVICE: &str = "com.domen.momoni.bank-session.v1";
 const LOCK_SERVICE: &str = "com.domen.momoni.lock.v1";
 const LOCK_ACCOUNT: &str = "app";
-const PRICES_SERVICE: &str = "com.domen.momoni.prices.v1";
-const PRICES_ACCOUNT: &str = "eodhd";
 const BINANCE_SERVICE: &str = "com.domen.momoni.binance.v1";
 const BINANCE_ACCOUNT: &str = "binance";
 const ITEM_NOT_FOUND: i32 = -25300;
@@ -35,10 +33,11 @@ pub fn remove(bank: &str) -> Result<(), &'static str> {
     }
 }
 
-/// Delete what earlier versions saved for the Gmail import and the bank
-/// connection of Trade Republic. Nothing uses either now.
+/// Delete what earlier versions saved for the Gmail import, the bank
+/// connection of Trade Republic and a price service. Nothing uses them now.
 pub fn remove_retired() {
     let _ = delete_generic_password("com.domen.momoni.mail.v1", "gmail");
+    let _ = delete_generic_password("com.domen.momoni.prices.v1", "eodhd");
     let _ = remove("trade-republic");
 }
 
@@ -62,15 +61,6 @@ pub fn remove_lock() -> Result<(), &'static str> {
         Ok(()) => Ok(()),
         Err(e) if e.code() == ITEM_NOT_FOUND => Ok(()),
         Err(_) => Err("Could not remove the app lock from Keychain."),
-    }
-}
-
-/// The key of EODHD, which older versions asked for prices.
-pub fn remove_price_key() -> Result<(), &'static str> {
-    match delete_generic_password(PRICES_SERVICE, PRICES_ACCOUNT) {
-        Ok(()) => Ok(()),
-        Err(e) if e.code() == ITEM_NOT_FOUND => Ok(()),
-        Err(_) => Err("Could not remove the price key from Keychain."),
     }
 }
 

@@ -136,4 +136,4 @@ Momoni is a personal project and an early prototype. See the [build plan](BUILD_
 
 Momoni's code is available under the [MIT License](LICENSE). Bank and merchant logos are not covered by it.
 
-<sub>Bank, merchant and assistant logos belong to their owners and are used only to identify them. Sources: [Revolut](https://simpleicons.org/?q=revolut), [OTP banka](https://www.otpbanka.si/), [Trade Republic](https://traderepublic.com/favicon.ico), [merchants](assets/merchants/README.md), [assistants](assets/assistants/README.md).</sub>
+<sub>Bank, merchant and assistant logos belong to their owners and are used only to identify them. Sources: [Revolut](https://simpleicons.org/?q=revolut), [OTP banka](https://www.otpbanka.si/), [Trade Republic](https://traderepublic.com/favicon.ico), [Lang & Schwarz](https://www.ls-x.de/), [merchants](assets/merchants/README.md), [assistants](assets/assistants/README.md).</sub>

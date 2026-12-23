@@ -15,8 +15,6 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 const TRACKING: &str = "investments";
 const PRICES: &str = "live_prices";
-/// Meant that a key for EODHD is in Keychain.
-const OLD_PRICES: &str = "investment_prices";
 /// Less than the half hour between two checks.
 const RECENT: i64 = 25 * 60;
 const SAVE: &str = "Could not save your changes.";
@@ -30,8 +28,6 @@ pub struct Investments {
     instruments: BTreeMap<String, Instrument>,
     /// The owner lets Momoni ask for prices.
     pub prices: bool,
-    /// A key that older versions needed is still in Keychain.
-    pub old_key: bool,
     pub busy: bool,
     pub message: Option<&'static str>,
     /// The last answer for each ISIN, and when it was last asked for.
@@ -44,7 +40,6 @@ impl Investments {
         Ok(Self {
             tracking: store.setting(TRACKING)?,
             prices: store.setting(PRICES)?,
-            old_key: store.setting(OLD_PRICES)?,
             trades: store.trades()?,
             cash: store.investment_cash()?,
             instruments: store.instruments()?,
@@ -543,18 +538,6 @@ impl Finance {
         let same = quote.price == holding.price && day_of(quote.at) == Some(holding.priced);
         same.then_some(quote.at)
     }
-
-    /// Remove the key of EODHD, which older versions asked for prices.
-    pub fn forget_price_key(&mut self) -> Result<()> {
-        if self.persistent {
-            momoni_storage::keychain::remove_price_key()?;
-        }
-        self.store
-            .set_setting(OLD_PRICES, false)
-            .map_err(|_| SAVE)?;
-        self.investments.old_key = false;
-        Ok(())
-    }
 }
 
 #[cfg(test)]
@@ -917,18 +900,6 @@ mod tests {
         f.switch_prices(false).unwrap();
         assert!(f.refresh_prices().is_none());
         assert_eq!(price(&f, FUND).0, 12);
-    }
-
-    #[test]
-    fn a_key_of_the_old_service_can_be_removed() {
-        let mut f = Finance::default();
-        f.store.set_setting(OLD_PRICES, true).unwrap();
-        f.investments = Investments::load(&f.store).unwrap();
-        // Agreeing to one service is not agreeing to another.
-        assert!(f.investments.old_key && !f.investments.prices);
-        f.forget_price_key().unwrap();
-        assert!(!f.investments.old_key);
-        assert!(!Investments::load(&f.store).unwrap().old_key);
     }
 
     #[test]

@@ -554,7 +554,7 @@ impl Dashboard {
         let index = first + p.holdings.len();
         let cash = line(
             ("inr-cash".into(), self.allocation.hover == Some(index)),
-            self.icons.marks.coin("EUR", t, 38.),
+            self.icons.marks.coin("EUR", t),
             "Euro".into(),
             (String::new(), None),
             Some(share_bar(&parts[p.holdings.len()..], t)),

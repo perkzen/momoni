@@ -7,6 +7,7 @@ use gpui::{prelude::*, *};
 use momoni_core::{insights::CATEGORIES, merchant};
 use std::{collections::HashMap, sync::Arc};
 
+const COIN_SIZE: f32 = 38.;
 const ASSISTANT_MARK: f32 = 11.;
 
 /// The same shape as a bank logo in Settings.
@@ -145,7 +146,7 @@ impl Marks {
         macro_rules! coins {
             ($($file:literal $ticker:literal $name:literal),* $(,)?) => {
                 $(self.coins.insert($ticker, (
-                    render(include_bytes!(concat!("../../../../assets/coins/", $file, ".svg")), 40.),
+                    render(include_bytes!(concat!("../../../../assets/coins/", $file, ".svg")), COIN_SIZE),
                     $name,
                 ));)*
             };
@@ -572,7 +573,8 @@ impl Marks {
         self.coins.get(ticker).map_or(ticker, |(_, name)| name)
     }
 
-    pub(super) fn coin(&self, ticker: &str, t: Theme, size: f32) -> Div {
+    pub(super) fn coin(&self, ticker: &str, t: Theme) -> Div {
+        let size = COIN_SIZE;
         match self.coins.get(ticker) {
             Some((image, _)) => blank(size).child(full_bleed(image, size)),
             None => self

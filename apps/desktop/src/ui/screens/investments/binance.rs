@@ -102,7 +102,7 @@ impl Dashboard {
             let change = cost.map(|cost| gain_note(t, value - cost, cost));
             let line = line(
                 (("coin", i).into(), self.allocation.hover == Some(first + i)),
-                self.icons.marks.coin(&coin.asset, t, 38.),
+                self.icons.marks.coin(&coin.asset, t),
                 self.icons.marks.coin_name(&coin.asset).to_owned(),
                 (below, change),
                 Some(share_bar(&parts[i..=i], t)),

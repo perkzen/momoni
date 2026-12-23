@@ -13,7 +13,7 @@
 
 ## Overview
 
-Click the Momoni logo or press **⌘B** to expand or collapse the sidebar. Overview, Transactions, Spending and Investments are at the top, with Settings at the bottom. Settings groups bank integrations, security and assistants. [App lock](#app-lock) adds a PIN and Touch ID, and [AI assistants](#ai-assistants) lets Claude, Codex and others read your data. The first successful balance fetch or import opens Overview. Totals include each selected EUR cash account once. Investments count toward net worth and never toward total cash.
+Click the Momoni logo or press **⌘B** to expand or collapse the sidebar. Overview, Transactions, Spending and Investments are at the top, with Settings at the bottom. Settings groups bank integrations, appearance, security and assistants. **Theme** follows your Mac until you choose **Light** or **Dark**. [App lock](#app-lock) adds a PIN and Touch ID, and [AI assistants](#ai-assistants) lets Claude, Codex and others read your data. The first successful balance fetch or import opens Overview. Totals include each selected EUR cash account once. Investments count toward net worth and never toward total cash.
 
 With investments, Overview opens with your net worth: total cash, Trade Republic shares, the OTP INR and Binance added together. Point at the bar or an amount to match them up. Investments use their last known prices. Net worth is unavailable until every visible account has a balance and Binance, if connected, has sent its first values.
 

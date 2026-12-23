@@ -66,7 +66,7 @@ Momoni spots regular charges in your history and shows the price, the account an
 </tr>
 </table>
 
-<sub>All screenshots use made-up accounts and payments. Dark and light mode follow your Mac.</sub>
+<sub>All screenshots use made-up accounts and payments. Dark and light mode follow your Mac, or choose one in Settings.</sub>
 
 ## Your investments
 

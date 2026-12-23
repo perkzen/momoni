@@ -17,7 +17,18 @@ use std::{
 type Result<T> = std::result::Result<T, &'static str>;
 
 const ASSISTANTS: &str = "assistants";
+const LIGHT: &str = "light";
+const DARK: &str = "dark";
 const NO_CONNECTION: &str = "This bank has no connection.";
+
+/// How the app looks. Saved as two switches, both off to follow the Mac.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Appearance {
+    #[default]
+    System,
+    Light,
+    Dark,
+}
 
 #[derive(Default)]
 pub struct Connection {
@@ -127,6 +138,7 @@ pub struct Finance {
     store: Store,
     persistent: bool,
     assistants: bool,
+    appearance: Appearance,
     investments: investments::Investments,
     binance: binance::Binance,
     /// Trades from the export of the bank that has no connection.
@@ -283,6 +295,7 @@ impl Default for Finance {
             links: BANKS.iter().map(|_| Connection::default()).collect(),
             persistent: false,
             assistants: false,
+            appearance: Appearance::System,
             investments: Default::default(),
             binance: Default::default(),
             shares: vec![],
@@ -305,6 +318,13 @@ impl Finance {
         let revision = store.revision().map_err(|_| error)?;
         let links = Self::restore(&store, banks).map_err(|_| error)?;
         let assistants = store.setting(ASSISTANTS).map_err(|_| error)?;
+        let appearance = if store.setting(DARK).map_err(|_| error)? {
+            Appearance::Dark
+        } else if store.setting(LIGHT).map_err(|_| error)? {
+            Appearance::Light
+        } else {
+            Appearance::System
+        };
         let investments = investments::Investments::load(&store).map_err(|_| error)?;
         let binance = binance::Binance::load(&store).map_err(|_| error)?;
         let shares = match import_bank(banks) {
@@ -317,6 +337,7 @@ impl Finance {
             store,
             persistent: true,
             assistants,
+            appearance,
             investments,
             binance,
             shares,
@@ -370,6 +391,19 @@ impl Finance {
             .set_setting(ASSISTANTS, on)
             .map_err(|_| "Could not save your changes.")?;
         self.assistants = on;
+        Ok(())
+    }
+
+    pub fn appearance(&self) -> Appearance {
+        self.appearance
+    }
+
+    pub fn set_appearance(&mut self, choice: Appearance) -> Result<()> {
+        self.store
+            .set_setting(LIGHT, choice == Appearance::Light)
+            .and_then(|()| self.store.set_setting(DARK, choice == Appearance::Dark))
+            .map_err(|_| "Could not save your changes.")?;
+        self.appearance = choice;
         Ok(())
     }
 
@@ -981,6 +1015,20 @@ impl Finance {
 mod tests {
     use super::*;
     use momoni_integrations::CashAccount;
+    #[test]
+    fn the_theme_follows_the_mac_until_one_is_chosen() {
+        let dir = std::env::temp_dir().join(format!("momoni-theme-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut f = Finance::open(&dir).unwrap();
+        assert_eq!(f.appearance(), Appearance::System);
+        for choice in [Appearance::Dark, Appearance::Light, Appearance::System] {
+            f.set_appearance(choice).unwrap();
+            drop(f);
+            f = Finance::open(&dir).unwrap();
+            assert_eq!(f.appearance(), choice);
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
     fn balance(cents: i64) -> Result<Balance> {
         Ok(Balance {
             cents,

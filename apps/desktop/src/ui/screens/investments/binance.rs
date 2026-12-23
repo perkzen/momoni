@@ -86,12 +86,20 @@ impl Dashboard {
         let total = data.total();
         let value = total.map_or_else(|| "Unavailable".into(), money);
         let lines = data.coins().into_iter().enumerate().map(|(i, coin)| {
-            let each = coin.price.map(|each| format!("{} each", price(each)));
+            // The value already says how many euros there are.
+            let euro = coin.asset == "EUR";
+            let each = coin.price.filter(|_| !euro);
+            let each = each.map(|each| format!("{} each", price(each)));
+            let below = if euro {
+                String::new()
+            } else {
+                format!("{} {}", amount(coin.amount), coin.asset)
+            };
             let line = line(
                 ("coin", i).into(),
                 self.icons.marks.coin(&coin.asset, t, 38.),
                 self.icons.marks.coin_name(&coin.asset).to_owned(),
-                format!("{} {}", amount(coin.amount), coin.asset),
+                below,
                 Some(share_bar(&parts[i..=i], t)),
                 (
                     money(coin.value().unwrap_or_default()),

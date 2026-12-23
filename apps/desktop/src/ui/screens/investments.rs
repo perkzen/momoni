@@ -168,7 +168,7 @@ fn share_bar(parts: &[Part], t: Theme) -> Div {
         )
 }
 
-/// One holding, or the cash.
+/// One holding, or the cash. Nothing is written under the name if `below` is empty.
 fn line(
     id: ElementId,
     icon: Div,
@@ -190,7 +190,9 @@ fn line(
                 .flex_1()
                 .min_w_0()
                 .child(div().truncate().font_weight(FontWeight::MEDIUM).child(name))
-                .child(t.caption(below).truncate().text_size(px(12.5)).mt(px(1.))),
+                .when(!below.is_empty(), |d| {
+                    d.child(t.caption(below).truncate().text_size(px(12.5)).mt(px(1.)))
+                }),
         )
         .children(bar)
         .child(
@@ -382,7 +384,7 @@ impl Dashboard {
             .chain(held.iter().map(part))
             .chain(portfolio.iter().map(|p| Part {
                 isin: None,
-                name: "Uninvested cash".into(),
+                name: "Euro".into(),
                 value: p.cash,
                 color: 0,
                 share: 0.,
@@ -595,8 +597,8 @@ impl Dashboard {
         let cash = line(
             "inr-cash".into(),
             self.icons.marks.coin("EUR", t, 38.),
-            "Uninvested cash".into(),
-            "Worked out from deposits and trades".into(),
+            "Euro".into(),
+            String::new(),
             Some(share_bar(&parts[p.holdings.len()..], t)),
             (money(p.cash), None),
             t,

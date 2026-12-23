@@ -14,6 +14,7 @@ struct Dashboard {
     finance: Finance,
     guard: ui::Guard,
     assistants: ui::Assistants,
+    appearance: ui::AppearanceSetting,
     overlay: Option<ui::BankOverlay>,
     notice: Option<ui::Notice>,
     startup_error: Option<&'static str>,
@@ -233,9 +234,11 @@ fn main() {
                         });
                     let startup_error = result.as_ref().err().copied();
                     let finance = result.unwrap_or_default();
+                    ui::apply_appearance(finance.appearance(), cx);
                     let restored = finance.connections().iter().any(|link| link.linked());
                     let mut dashboard = Dashboard {
                         assistants: ui::Assistants::new(finance.assistants()),
+                        appearance: ui::AppearanceSetting::new(finance.appearance()),
                         finance,
                         guard,
                         startup_error,

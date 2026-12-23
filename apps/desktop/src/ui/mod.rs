@@ -22,8 +22,10 @@ impl Page {
         (Self::Settings, "Settings"),
     ];
 }
+mod appearance;
 mod assistants;
 mod binance;
+pub(crate) use appearance::{AppearanceSetting, apply as apply_appearance};
 pub(crate) use assistants::Assistants;
 pub(crate) use binance::BinanceSetup;
 mod import;
@@ -41,6 +43,7 @@ mod theme;
 
 use crate::Dashboard;
 pub(crate) use components::ProviderIcons;
+use momoni_services::Appearance;
 pub(crate) use motion::Motion;
 use std::time::Instant;
 use theme::Theme;
@@ -48,7 +51,11 @@ use theme::Theme;
 impl Render for Dashboard {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.icons.prepare(window.scale_factor(), cx);
-        if self.guard.animating() || self.assistants.animating() || self.notice_moves() {
+        if self.guard.animating()
+            || self.assistants.animating()
+            || self.appearance.animating()
+            || self.notice_moves()
+        {
             window.request_animation_frame();
         }
         // Keep Tab dispatch on the dashboard even before the first click and
@@ -58,10 +65,15 @@ impl Render for Dashboard {
             root_focus.focus(window, cx);
         }
         let root_focus = root_focus.clone();
-        let t = Theme::new(matches!(
-            window.appearance(),
-            WindowAppearance::Dark | WindowAppearance::VibrantDark
-        ));
+        // The window only takes over a saved choice after its first frame.
+        let t = Theme::new(match self.finance.appearance() {
+            Appearance::Light => false,
+            Appearance::Dark => true,
+            Appearance::System => matches!(
+                window.appearance(),
+                WindowAppearance::Dark | WindowAppearance::VibrantDark
+            ),
+        });
         if let Some(screen) = self.lock_screen(t, window, cx) {
             // The pointer leaves the sidebar unnoticed while it is not there.
             self.nav_hover = Default::default();

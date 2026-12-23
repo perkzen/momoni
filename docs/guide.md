@@ -125,7 +125,7 @@ The assistant can read visible accounts with their balances, their transactions,
 
 **⌘B** shows or hides the sidebar, **⌘F** searches transactions, **⌘L** locks Momoni when a PIN is set and **⌘Q** quits.
 
-On Spending and Transactions, Tab moves between filters. Enter or Space opens the focused menu, the arrow keys move through the options, and Home and End jump to the first and last choices. Enter selects and Escape closes the menu. Keyboard selection is immediate. The charts and menus respect the macOS Reduce Motion setting at launch.
+On Spending and Transactions, Tab moves between filters. Enter or Space opens the focused menu, the arrow keys move through the options, and Home and End jump to the first and last choices. Enter selects and Escape closes the menu. Pages, menus and dialogs move briefly when you use the mouse, and change at once when you use the keyboard. If Reduce Motion is on in macOS when Momoni starts, these animations are off.
 
 ## How the numbers are worked out
 

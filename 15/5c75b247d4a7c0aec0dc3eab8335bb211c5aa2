@@ -1,0 +1,23 @@
+apps/desktop/src/ui/insights/spending/summary.rs
+  s_54534f048c0012::t_68f8ce74f62559 367
+  s_54534f048c0012::t_522411a2775b7e 85,317-318
+docs/guide.md
+  s_54534f048c0012::t_5af81e44e6ef72 134
+  s_54534f048c0012::t_c0638f50578eb4 132-133,135-136
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "155c75b247d4a7c0aec0dc3eab8335bb211c5aa2",
+  "prompts": {},
+  "sessions": {
+    "s_54534f048c0012": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a373-6fce-7051-8dc5-2125c24c2ddb",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

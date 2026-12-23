@@ -5,6 +5,8 @@ use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use uuid::Uuid;
 
+const BOOKED: &str = "BOOK";
+const PENDING: &str = "PDNG";
 const INVALID: &str = "Unexpected transaction data. Previous history kept.";
 
 fn text(v: &Value) -> Option<&str> {
@@ -33,18 +35,24 @@ pub(crate) fn iban_bank(v: &Value) -> Option<String> {
         .then(|| "trade-republic".into())
 }
 
-fn parse(row: &Value, from: NaiveDate, to: NaiveDate) -> Result<Option<Activity>> {
-    if text(&row["status"]).ok_or(INVALID)? != "BOOK" {
+fn parse(row: &Value, status: &str, from: NaiveDate, to: NaiveDate) -> Result<Option<Activity>> {
+    if text(&row["status"]).ok_or(INVALID)? != status {
         return Ok(None);
     }
+    let settled = status == BOOKED;
     let amount = &row["transaction_amount"];
     if text(&amount["currency"]).ok_or(INVALID)? != "EUR" {
         return Ok(None);
     }
     let date = ["booking_date", "transaction_date", "value_date"]
         .into_iter()
-        .find_map(|k| text(&row[k])?.parse::<NaiveDate>().ok())
-        .ok_or(INVALID)?;
+        .find_map(|k| text(&row[k])?.parse::<NaiveDate>().ok());
+    // A pending payment may have no date yet, or the day it will be booked.
+    let date = if settled {
+        date.ok_or(INVALID)?
+    } else {
+        date.unwrap_or(to).min(to)
+    };
     if date < from || date > to {
         return Ok(None);
     }
@@ -86,16 +94,38 @@ fn parse(row: &Value, from: NaiveDate, to: NaiveDate) -> Result<Option<Activity>
         title,
         kind: kind.into(),
         cents,
-        settled: true,
+        settled,
     }))
 }
 
-/// A complete rolling snapshot avoids accumulating duplicates across refreshes.
-/// Keep separate, identical purchases when the bank provides no reference.
+/// Booked payments, and those the bank still calls pending. A bank's own app can
+/// show the latter as done, so leaving them out looks like a missing payment.
 pub(super) fn fetch(
     uid: Uuid,
     to: NaiveDate,
     mut request: impl FnMut(&str) -> Result<Value>,
+) -> Result<Vec<Activity>> {
+    let mut rows = list(uid, BOOKED, to, &mut request)?;
+    // Not every bank shares these. That is no reason to lose the booked ones.
+    for mut row in list(uid, PENDING, to, &mut request).unwrap_or_default() {
+        // It can be booked between the two requests.
+        if row.id.starts_with("ref:") && rows.iter().any(|r| r.id == row.id) {
+            continue;
+        }
+        row.id.insert_str(0, "pending:");
+        rows.push(row);
+    }
+    rows.sort_by_key(|r| (std::cmp::Reverse(r.timestamp), r.settled));
+    Ok(rows)
+}
+
+/// A complete rolling snapshot avoids accumulating duplicates across refreshes.
+/// Keep separate, identical purchases when the bank provides no reference.
+fn list(
+    uid: Uuid,
+    status: &str,
+    to: NaiveDate,
+    request: &mut impl FnMut(&str) -> Result<Value>,
 ) -> Result<Vec<Activity>> {
     let from = to - Days::new(89);
     let mut keys = HashSet::new();
@@ -109,7 +139,7 @@ pub(super) fn fetch(
             .query_pairs_mut()
             .append_pair("date_from", &from.to_string())
             .append_pair("date_to", &to.to_string())
-            .append_pair("transaction_status", "BOOK");
+            .append_pair("transaction_status", status);
         if let Some(key) = &cursor {
             query.query_pairs_mut().append_pair("continuation_key", key);
         }
@@ -118,7 +148,7 @@ pub(super) fn fetch(
             query.query().ok_or(INVALID)?
         ))?;
         for entry in page["transactions"].as_array().ok_or(INVALID)? {
-            let Some(mut item) = parse(entry, from, to)? else {
+            let Some(mut item) = parse(entry, status, from, to)? else {
                 continue;
             };
             if item.id.is_empty() {
@@ -142,7 +172,6 @@ pub(super) fn fetch(
             _ => return Err("Incomplete transaction history. Previous history kept."),
         }
     }
-    rows.sort_by_key(|r| std::cmp::Reverse(r.timestamp));
     Ok(rows)
 }
 
@@ -172,6 +201,9 @@ mod tests {
         let mut pages = 0;
         let rows = fetch(Uuid::nil(), date(), |url| {
             assert!(url.contains("date_from=2026-09-23"));
+            if url.contains("transaction_status=PDNG") {
+                return Err("Not shared.");
+            }
             pages += 1;
             if pages == 1 {
                 Ok(json!({"transactions":[a],"continuation_key":"a&b+"}))
@@ -195,7 +227,9 @@ mod tests {
         ] {
             let mut row = debit();
             row["creditor_account"] = json!({ "iban": iban });
-            let parsed = parse(&row, date() - Days::new(9), date()).unwrap().unwrap();
+            let parsed = parse(&row, BOOKED, date() - Days::new(9), date())
+                .unwrap()
+                .unwrap();
             assert_eq!(parsed.counterparty_bank.as_deref(), bank);
             assert!(!format!("{parsed:?}").contains("10012345"));
         }
@@ -214,12 +248,48 @@ mod tests {
         pending["status"] = json!("PDNG");
         let mut usd = debit();
         usd["transaction_amount"]["currency"] = json!("USD");
+        let booked = |url: &str| {
+            assert!(url.contains("transaction_status=BOOK"));
+            Ok(json!({"transactions":[pending,usd]}))
+        };
         assert!(
-            fetch(Uuid::nil(), date(), |_| Ok(
-                json!({"transactions":[pending,usd]})
-            ))
-            .unwrap()
-            .is_empty()
+            list(Uuid::nil(), BOOKED, date(), &mut { booked })
+                .unwrap()
+                .is_empty()
         );
+    }
+
+    #[test]
+    fn pending_payments_join_the_booked_ones_once() {
+        let row = |status: &str, id: &str, day: Option<&str>| {
+            let mut row = debit();
+            row["status"] = json!(status);
+            row["entry_reference"] = json!(id);
+            row["booking_date"] = json!(day);
+            row
+        };
+        let rows = fetch(Uuid::nil(), date(), |url| {
+            Ok(if url.contains("transaction_status=PDNG") {
+                json!({"transactions":[
+                    row("PDNG", "1", Some("2026-12-20")),
+                    row("PDNG", "2", Some("2026-12-23")),
+                    row("PDNG", "3", None),
+                ]})
+            } else {
+                json!({"transactions":[row("BOOK", "1", Some("2026-12-21"))]})
+            })
+        })
+        .unwrap();
+        let seen: Vec<_> = rows.iter().map(|r| (r.id.as_str(), r.settled)).collect();
+        // The first was booked meanwhile. No date, or a later one, means today.
+        assert_eq!(
+            seen,
+            [
+                ("pending:ref:2", false),
+                ("pending:ref:3", false),
+                ("ref:1", true)
+            ]
+        );
+        assert!(rows.iter().all(|r| r.timestamp == rows[0].timestamp));
     }
 }

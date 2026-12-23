@@ -24,6 +24,19 @@ pub(in crate::ui) struct Transaction {
     pub(in crate::ui) account: String,
     pub(in crate::ui) date: NaiveDate,
     pub(in crate::ui) cents: i64,
+    /// The bank has not booked it, so totals leave it out.
+    pub(in crate::ui) pending: bool,
+}
+
+impl Transaction {
+    /// The line below the name.
+    pub(in crate::ui) fn kind(&self) -> String {
+        if self.pending {
+            format!("{}  ·  Pending", self.category)
+        } else {
+            self.category.clone()
+        }
+    }
 }
 
 impl From<&Entry<'_>> for Transaction {
@@ -45,6 +58,7 @@ impl From<&Entry<'_>> for Transaction {
             account: e.label.into(),
             date: e.date,
             cents: e.row.cents,
+            pending: !e.row.settled,
         }
     }
 }
@@ -419,11 +433,7 @@ impl Dashboard {
                                 .font_weight(FontWeight::MEDIUM)
                                 .child(e.label.clone()),
                         )
-                        .child(
-                            t.caption(e.category.to_owned())
-                                .mt(px(2.))
-                                .text_size(px(13.)),
-                        ),
+                        .child(t.caption(e.kind()).mt(px(2.)).text_size(px(13.))),
                 )
                 .child(
                     div()
@@ -477,6 +487,7 @@ mod tests {
                 account: String::new(),
                 date: Default::default(),
                 cents: -350,
+                pending: false,
             })
             .collect();
         Feed::new(key, 1, rows, old)

@@ -789,7 +789,7 @@ impl Dashboard {
                         .child(labels(
                             t,
                             item.label.clone(),
-                            format!("{}  ·  {}", day_name(item.date, data.today), item.category),
+                            format!("{}  ·  {}", day_name(item.date, data.today), item.kind()),
                         ))
                         .child(amounts(
                             t,

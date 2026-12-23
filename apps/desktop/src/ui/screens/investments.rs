@@ -9,12 +9,12 @@ use crate::{
     ui::{
         Page,
         components::{
-            Glow, card, empty_card, even_digits, feature_card, figure, heading, pill, row,
-            section_card, setting, switch, trend,
+            Glow, TILE, card, empty_card, even_digits, feature_card, figure, heading, pill, row,
+            setting, switch, trend,
         },
         import::bank,
         insights::money,
-        screens::{overview::fresh_at, settings::note},
+        screens::overview::fresh_at,
         theme::{Account, Theme},
     },
 };
@@ -692,81 +692,57 @@ impl Dashboard {
         data.tracking || data.old_key || !self.finance.shares().is_empty()
     }
 
-    pub(super) fn prices_state(&self) -> Result<String, String> {
-        let data = self.finance.investments();
-        if let Some(problem) = data.message {
-            return Err(problem.into());
-        }
-        Ok(match self.priced_holdings(true) {
-            _ if !data.prices => "Off".into(),
-            _ if data.busy => "Updating…".into(),
-            held => match self.updated(&held) {
-                Some(at) => format!("Updated {at}"),
-                None => "On".into(),
-            },
-        })
+    pub(super) fn price_problem(&self) -> Option<&'static str> {
+        let message = self.finance.investments().message;
+        message.filter(|_| self.can_price())
     }
 
-    pub(super) fn investment_settings(&self, t: Theme, cx: &mut Context<Self>) -> Div {
+    /// Below the banks in Settings, once there is something to price.
+    pub(super) fn price_rows(&self, t: Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        if !self.can_price() {
+            return vec![];
+        }
         let data = self.finance.investments();
-        let icon = |name| self.icons.marks.setting_icon(name);
-        let prices = setting(
-            icon("Prices"),
-            "Automatic prices",
-            if data.busy {
-                "Updating…"
-            } else {
-                "From Lang & Schwarz, every half hour"
-            },
-            t,
-        )
-        .child(
-            switch(
-                t,
-                "prices",
-                "Automatic prices",
-                data.prices,
-                self.price_switch.value(),
-            )
-            .on_click(cx.listener(|this, _, window, cx| {
-                if this.finance.investments().prices {
-                    this.switch_prices(false, cx);
-                } else {
-                    this.agree_to_prices(window, cx);
-                }
-            })),
-        );
-        let old_key = data.old_key.then(|| {
-            section_card(t).mt_4().child(
-                setting(
-                    icon("Pin"),
-                    "EODHD key",
-                    "Still in Keychain. Momoni does not use it anymore",
-                    t,
-                )
-                .child(
-                    pill(t, "forget-price-key", "Remove key")
-                        .child("Remove key")
+        let badge = |name| self.icons.marks.badge(name, t, TILE);
+        let shown = self.price_switch.value();
+        let prices = setting(badge("Prices"), "Prices", self.priced(), t)
+            .when(shown > 0., |d| {
+                d.child(
+                    pill(t, "refresh-prices", "Refresh prices")
+                        .opacity(shown)
+                        .child("Refresh")
                         .on_click(cx.listener(|this, _, _, cx| {
-                            this.investing = this.finance.forget_price_key().err();
+                            // Nothing to do while the button fades out.
+                            let job = this.finance.refresh_prices();
+                            this.run_prices(job, cx);
                             cx.notify();
                         })),
-                ),
+                )
+            })
+            .child(
+                switch(t, "prices", "Automatic prices", data.prices, shown).on_click(cx.listener(
+                    |this, _, window, cx| {
+                        if this.finance.investments().prices {
+                            this.switch_prices(false, cx);
+                        } else {
+                            this.agree_to_prices(window, cx);
+                        }
+                    },
+                )),
+            );
+        let old_key = data.old_key.then(|| {
+            let detail = "Still in Keychain. Momoni does not use it anymore";
+            setting(badge("Pin"), "EODHD key", detail, t).child(
+                pill(t, "forget-price-key", "Remove key")
+                    .child("Remove key")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.investing = this.finance.forget_price_key().err();
+                        cx.notify();
+                    })),
             )
         });
-        let error = self.investing.or(data.message);
-        div()
-            .child(
-                section_card(t)
-                    .child(prices)
-                    .children(self.priced(data.prices, t, cx)),
-            )
-            .children(old_key)
-            .children(error.map(|error| note(error, t).text_color(rgb(t.warn()))))
-            .child(note(
-                "Momoni sends only the ISINs you hold, never units or amounts. Prices for crypto come from Binance.",
-                t,
-            ))
+        let rows = [Some(prices), old_key].into_iter().flatten();
+        rows.map(IntoElement::into_any_element).collect()
     }
 
     /// What has an ISIN, each once. With `found` only what the service priced.
@@ -782,63 +758,26 @@ impl Dashboard {
         held
     }
 
-    /// The holdings with a price, or the ones that could get it while it is off.
-    fn priced(&self, on: bool, t: Theme, cx: &mut Context<Self>) -> Option<Div> {
-        const SHOWN: usize = 7;
-        let mut held = self.priced_holdings(false);
-        let count = held.len();
-        if count == 0 {
-            return None;
+    /// How many holdings have a price and since when, or where prices come from.
+    fn priced(&self) -> String {
+        let data = self.finance.investments();
+        let count = self.priced_holdings(false).len();
+        if data.busy {
+            return "Updating…".into();
         }
-        let holdings = if count == 1 { "holding" } else { "holdings" };
-        let text = if on {
-            held = self.priced_holdings(true);
-            match self.updated(&held) {
-                Some(at) => format!(
-                    "Prices for {} of {count} {holdings}  ·  Updated {at}",
-                    held.len(),
-                ),
-                None => "No prices found yet".into(),
-            }
-        } else {
-            format!("{count} {holdings} can get automatic prices")
+        if !data.prices || count == 0 {
+            return "From Lang & Schwarz, every half hour".into();
+        }
+        let found = self.priced_holdings(true);
+        let Some(at) = self.updated(&found) else {
+            return "No prices found yet".into();
         };
-        let logos = held.iter().take(SHOWN).map(|h| {
-            let name = self.finance.investment_name(&h.isin);
-            self.icons.marks.company(name, t, 24.)
-        });
-        let shown = self.price_switch.value();
-        Some(
-            row()
-                .min_h(px(46.))
-                .pl(px(58.))
-                .pr_3()
-                .pb(px(8.))
-                .gap_3()
-                .when(!held.is_empty(), |d| {
-                    d.child(row().gap(px(5.)).flex_shrink_0().children(logos))
-                })
-                .child(
-                    t.caption(text)
-                        .text_size(px(13.))
-                        .flex_1()
-                        .min_w_0()
-                        .truncate(),
-                )
-                .when(shown > 0., |d| {
-                    d.child(
-                        pill(t, "refresh-prices", "Refresh")
-                            .opacity(shown)
-                            .child("Refresh")
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                // Nothing to do while the button fades out.
-                                let job = this.finance.refresh_prices();
-                                this.run_prices(job, cx);
-                                cx.notify();
-                            })),
-                    )
-                }),
-        )
+        let of = match found.len() {
+            all if all == count => count.to_string(),
+            some => format!("{some} of {count}"),
+        };
+        let unit = if count == 1 { "holding" } else { "holdings" };
+        format!("{of} {unit}  ·  Updated {at}")
     }
 
     /// Each investment account with its value, for net worth.

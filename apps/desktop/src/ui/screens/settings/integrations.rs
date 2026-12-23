@@ -1,4 +1,4 @@
-//! The banks and Binance in Settings, and connecting one of them.
+//! The banks, Binance and prices in Settings, and connecting one of them.
 use super::note;
 use crate::ui::screens::overview::updated_at;
 use crate::ui::{
@@ -381,14 +381,13 @@ impl Dashboard {
 
     fn bank_list(&self, t: Theme, cx: &mut Context<Self>) -> Div {
         let binance = self.binance_row(t, cx).into_any_element();
+        let prices = self.price_rows(t, cx);
         let banks = (0..BANKS.len()).map(|i| self.integration(i, t, cx).into_any_element());
-        let banks = lined_card(t, TILE, banks.chain([binance]));
+        let rows = banks.chain([binance]).chain(prices);
+        let error = self.investing.or(self.price_problem());
         div()
-            .child(banks)
-            .children(
-                self.investing
-                    .map(|error| note(error, t).text_color(rgb(t.warn()))),
-            )
+            .child(lined_card(t, TILE, rows))
+            .children(error.map(|error| note(error, t).text_color(rgb(t.warn()))))
             .child(note(
                 "Momoni only reads. It cannot pay, transfer or trade.",
                 t,

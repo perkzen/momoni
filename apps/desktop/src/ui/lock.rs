@@ -102,6 +102,9 @@ impl Default for Guard {
 }
 
 impl Guard {
+    pub(super) fn error(&self) -> Option<&'static str> {
+        self.error
+    }
     pub(crate) fn saved() -> (Self, LockJob) {
         let (lock, job) = AppLock::saved();
         let guard = Self {
@@ -739,16 +742,6 @@ impl Dashboard {
                 )
                 .child(panel),
         )
-    }
-
-    pub(super) fn security_state(&self) -> Result<String, String> {
-        let guard = &self.guard;
-        match guard.error {
-            Some(error) => Err(error.into()),
-            None if !guard.lock.enabled() => Ok("App lock is off".into()),
-            None if guard.lock.touch_id() => Ok("App lock is on, with Touch ID".into()),
-            None => Ok("App lock is on".into()),
-        }
     }
 
     pub(super) fn security(&self, t: Theme, cx: &mut Context<Self>) -> Div {

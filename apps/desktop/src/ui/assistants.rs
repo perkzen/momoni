@@ -33,6 +33,9 @@ impl Assistants {
             ..Default::default()
         }
     }
+    pub(super) fn error(&self) -> Option<&'static str> {
+        self.error
+    }
     pub(super) fn animating(&self) -> bool {
         self.switch.running() || self.confirm.running()
     }
@@ -85,14 +88,6 @@ impl Dashboard {
             let _ = this.update(cx, |_, cx| cx.notify());
         })
         .detach();
-    }
-
-    pub(super) fn assistants_state(&self) -> Result<String, String> {
-        match self.assistants.error {
-            Some(error) => Err(error.into()),
-            None if self.finance.assistants() => Ok("On".into()),
-            None => Ok("Off".into()),
-        }
     }
 
     pub(super) fn assistant_access(&self, t: Theme, cx: &mut Context<Self>) -> Div {

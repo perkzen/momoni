@@ -3,14 +3,16 @@ mod integrations;
 
 use crate::ui::{
     Section, Setup,
-    appearance::summary,
-    components::{Glow, PILL, SETTING_HEIGHT, SETTING_ICON, heading, lined_card, row},
+    components::{Glow, PILL, SETTING_ICON, heading, lined_card, row},
     theme::Theme,
 };
 use crate::{BANKS, Dashboard};
 use gpui::{prelude::*, *};
 pub(in crate::ui) use integrations::connect_page;
 use momoni_services::ConnectionStatus;
+
+/// A section has only its name, so it is lower than a setting.
+const SECTION_HEIGHT: f32 = 56.;
 
 /// A quiet remark under a card.
 pub(in crate::ui) fn note(text: impl Into<SharedString>, t: Theme) -> Div {
@@ -27,10 +29,15 @@ fn list(names: &[&str]) -> String {
 }
 
 impl Section {
+    const ALL: [Self; 4] = [
+        Self::Integrations,
+        Self::Appearance,
+        Self::Security,
+        Self::Assistants,
+    ];
     fn title(self) -> &'static str {
         match self {
             Self::Integrations => "Integrations",
-            Self::Prices => "Prices",
             Self::Appearance => "Appearance",
             Self::Security => "Security",
             Self::Assistants => "Assistants",
@@ -41,7 +48,7 @@ impl Section {
             Self::Integrations => "Bank",
             Self::Appearance => "Theme",
             Self::Security => "Lock",
-            Self::Prices | Self::Assistants => self.title(),
+            Self::Assistants => "Assistants",
         }
     }
 }
@@ -57,7 +64,6 @@ impl Dashboard {
                     .child(self.section_heading(section, t, cx))
                     .child(match section {
                         Section::Integrations => self.integrations(t, cx),
-                        Section::Prices => self.investment_settings(t, cx),
                         Section::Appearance => self.appearance_settings(t, cx),
                         Section::Security => self.security(t, cx),
                         Section::Assistants => self.assistant_access(t, cx),
@@ -106,48 +112,27 @@ impl Dashboard {
     }
 
     fn section_list(&self, t: Theme, cx: &mut Context<Self>) -> Div {
-        let money = [
-            Some(self.section_row(Section::Integrations, self.integrations_state(), t, cx)),
-            self.can_price()
-                .then(|| self.section_row(Section::Prices, self.prices_state(), t, cx)),
-        ];
-        let app = [
-            (Section::Appearance, self.appearance_state()),
-            (Section::Security, self.security_state()),
-            (Section::Assistants, self.assistants_state()),
-        ]
-        .map(|(section, state)| self.section_row(section, state, t, cx));
-        div()
-            .flex()
-            .flex_col()
-            .gap_4()
-            .child(lined_card(t, SETTING_ICON, money.into_iter().flatten()))
-            .child(lined_card(t, SETTING_ICON, app))
+        let rows = Section::ALL.map(|section| self.section_row(section, t, cx));
+        lined_card(t, SETTING_ICON, rows)
     }
 
-    /// `state` is what is going on, or an error that needs a look.
-    fn section_row(
-        &self,
-        section: Section,
-        state: Result<String, String>,
-        t: Theme,
-        cx: &mut Context<Self>,
-    ) -> Stateful<Div> {
+    /// Only the name, and a dot when something inside needs a look.
+    fn section_row(&self, section: Section, t: Theme, cx: &mut Context<Self>) -> Stateful<Div> {
         let title = section.title();
         let marks = &self.icons.marks;
-        let (state, color) = match state {
-            Ok(state) => (state, t.muted),
-            Err(problem) => (problem, t.warn()),
+        let problem = self.section_problem(section);
+        let label = match &problem {
+            Some(problem) => format!("{title}, {problem}"),
+            None => title.into(),
         };
         row()
             .id(title)
             .role(Role::Button)
-            .aria_label(format!("{title}, {state}"))
+            .aria_label(label)
             .focusable()
             .tab_stop(true)
-            .min_h(px(SETTING_HEIGHT))
+            .h(px(SECTION_HEIGHT))
             .px_3()
-            .py_2()
             .gap_4()
             .rounded(px(14.))
             .cursor_pointer()
@@ -159,15 +144,12 @@ impl Dashboard {
                 div()
                     .flex_1()
                     .min_w_0()
-                    .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
-                    .child(
-                        t.caption(state)
-                            .truncate()
-                            .mt_1()
-                            .text_size(px(13.))
-                            .text_color(rgb(color)),
-                    ),
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(title),
             )
+            .when(problem.is_some(), |r| {
+                r.child(div().size(px(7.)).rounded_full().bg(rgb(t.warn())))
+            })
             .child(div().opacity(0.6).child(marks.symbol("Forward", 17.)))
             .on_click(cx.listener(move |this, event, _, cx| {
                 this.show_setup(Setup::Open(section), event);
@@ -175,41 +157,36 @@ impl Dashboard {
             }))
     }
 
-    /// Who is connected, or who needs a look.
-    fn integrations_state(&self) -> Result<String, String> {
+    /// What needs a look inside a section.
+    fn section_problem(&self, section: Section) -> Option<String> {
+        match section {
+            Section::Integrations => self.integrations_problem(),
+            Section::Appearance => self.appearance_error.map(Into::into),
+            Section::Security => self.guard.error().map(Into::into),
+            Section::Assistants => self.assistants.error().map(Into::into),
+        }
+    }
+
+    fn integrations_problem(&self) -> Option<String> {
         let links = self.finance.connections();
         let with = |status| {
             let of = links.iter().zip(BANKS);
             let of = of.filter(move |(link, _)| link.linked() && link.status() == status);
             of.map(|(_, bank)| bank.name).collect::<Vec<_>>()
         };
-        let coins = self.finance.binance();
         let ended = with(ConnectionStatus::Reconnect);
         if !ended.is_empty() {
-            return Err(format!("Reconnect {}", list(&ended)));
+            return Some(format!("Reconnect {}", list(&ended)));
         }
         let mut failed = with(ConnectionStatus::Error);
+        let coins = self.finance.binance();
         if coins.connected && !coins.busy && coins.failed() && coins.paused().is_none() {
             failed.push("Binance");
         }
         if !failed.is_empty() {
-            return Err(format!("Could not update {}", list(&failed)));
+            return Some(format!("Could not update {}", list(&failed)));
         }
-        let linked = links.iter().zip(BANKS).filter(|(link, _)| link.linked());
-        let mut names: Vec<_> = linked.map(|(_, bank)| bank.name).collect();
-        names.extend(coins.connected.then_some("Binance"));
-        Ok(if names.is_empty() {
-            "Connect your banks and Binance".into()
-        } else {
-            list(&names)
-        })
-    }
-
-    fn appearance_state(&self) -> Result<String, String> {
-        if let Some(error) = self.appearance_error {
-            return Err(error.into());
-        }
-        Ok(summary(self.finance.appearance(), self.finance.pattern()))
+        self.price_problem().map(Into::into)
     }
 }
 

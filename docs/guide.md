@@ -13,7 +13,7 @@
 
 ## Overview
 
-Click the Momoni logo or press **⌘B** to expand or collapse the sidebar. Overview, Transactions, Spending and Investments are at the top, with Settings at the bottom. Settings is a short list of sections: **Integrations**, **Prices**, **Appearance**, **Security** and **Assistants**. Each line says what is going on, or what needs a look. Click one to open it. The arrow or **Esc** goes back. **Appearance** follows your Mac until you choose **Light** or **Dark**. It also sets the background of every page: plain, or one of six patterns. **Glass cards** lets the pattern show softly through the cards and menus. [App lock](#app-lock) adds a PIN and Touch ID, and [AI assistants](#ai-assistants) lets Claude, Codex and others read your data. The first successful balance fetch or import opens Overview. Totals include each selected EUR cash account once. Investments count toward net worth and never toward total cash.
+Click the Momoni logo or press **⌘B** to expand or collapse the sidebar. Overview, Transactions, Spending and Investments are at the top, with Settings at the bottom. Settings is a short list of sections: **Integrations**, **Appearance**, **Security** and **Assistants**. An amber dot marks one that needs a look. Click a section to open it. The arrow or **Esc** goes back. **Appearance** follows your Mac until you choose **Light** or **Dark**. It also sets the background of every page: plain, or one of six patterns. **Glass cards** lets the pattern show softly through the cards and menus. [App lock](#app-lock) adds a PIN and Touch ID, and [AI assistants](#ai-assistants) lets Claude, Codex and others read your data. The first successful balance fetch or import opens Overview. Totals include each selected EUR cash account once. Investments count toward net worth and never toward total cash.
 
 With investments, Overview opens with your net worth: total cash, Trade Republic shares, the OTP INR and Binance added together. Point at the bar or an amount to match them up. Investments use their last known prices. Net worth is unavailable until every visible account has a balance and Binance, if connected, has sent its first values.
 
@@ -81,7 +81,7 @@ Momoni refreshes Binance when it opens, about every 30 minutes while it is open 
 
 ### Prices
 
-Trade Republic and the INR use the same prices. Coins use Binance's own. Open **Settings → Prices** and turn on **Automatic prices**. They come from [Lang & Schwarz](https://www.ls-tc.de), the exchange Trade Republic trades on, in EUR. They are free and need no key.
+Trade Republic and the INR use the same prices. Coins use Binance's own. Open **Settings → Integrations** and turn on **Prices**, below your accounts. They come from [Lang & Schwarz](https://www.ls-tc.de), the exchange Trade Republic trades on, in EUR. They are free and need no key. Momoni sends only the ISINs you hold, never units or amounts.
 
 Momoni asks when it opens, every half hour while it is open and when you click **Refresh**. A price is the middle between what buyers and sellers offer, so it can differ by a little from the one in your bank's app. When the exchange is closed, the last price stays.
 
@@ -89,7 +89,7 @@ Each account shows when its newest price is from: the time for today, the day fo
 
 The prices are for private use. Lang & Schwarz does not document this service for other apps, so it can change or stop. Momoni then keeps the last known prices and says so in Settings.
 
-Older versions of Momoni used EODHD. If you saved a key for it, **Remove key** in Settings → Prices takes it out.
+Older versions of Momoni used EODHD. If you saved a key for it, **Remove key** in Settings → Integrations takes it out.
 
 ### Value and gain
 

@@ -10,7 +10,6 @@ use std::{
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Section {
     Integrations,
-    Prices,
     Appearance,
     Security,
     Assistants,
@@ -261,7 +260,7 @@ mod tests {
     #[test]
     fn a_link_into_settings_opens_its_section() {
         for page in [Page::Overview, Page::Settings] {
-            let mut d = on(Setup::Open(Section::Prices));
+            let mut d = on(Setup::Open(Section::Appearance));
             d.page = page;
             d.open_settings(Section::Security);
             assert!(d.page == Page::Settings);

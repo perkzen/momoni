@@ -160,19 +160,6 @@ fn pattern_name(pattern: Pattern) -> &'static str {
     }
 }
 
-/// The theme in words, and the pattern when there is one.
-pub(super) fn summary(theme: Appearance, pattern: Pattern) -> String {
-    let theme = match theme {
-        Appearance::System => "Follows your Mac",
-        Appearance::Light => "Light",
-        Appearance::Dark => "Dark",
-    };
-    match pattern {
-        Pattern::Plain => theme.into(),
-        pattern => format!("{theme}, {}", pattern_name(pattern)),
-    }
-}
-
 /// One picture to choose, with its name below.
 fn option(t: Theme, name: &'static str, on: bool, picture: impl IntoElement) -> Stateful<Div> {
     div()
@@ -305,10 +292,9 @@ impl Dashboard {
                 card(t)
                     .child(options("theme", "Theme").child(div().flex().gap_3().children(theme))),
             )
-            .child(note("System follows light and dark on your Mac.", t))
             .child(
                 card(t)
-                    .mt_6()
+                    .mt_4()
                     .child(options("pattern", "Background").child(patterns))
                     .when(shown > 0., |d| {
                         d.child(
@@ -323,22 +309,5 @@ impl Dashboard {
                 self.appearance_error
                     .map(|error| note(error, t).text_color(rgb(t.warn()))),
             )
-            .child(note("The background lies behind every page.", t))
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{Appearance, Pattern, summary};
-
-    #[test]
-    fn settings_names_the_pattern_only_when_there_is_one() {
-        for (theme, pattern, text) in [
-            (Appearance::System, Pattern::Plain, "Follows your Mac"),
-            (Appearance::System, Pattern::Silk, "Follows your Mac, Silk"),
-            (Appearance::Dark, Pattern::Dots, "Dark, Dots"),
-        ] {
-            assert_eq!(summary(theme, pattern), text);
-        }
     }
 }

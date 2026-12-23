@@ -1,0 +1,44 @@
+apps/desktop/src/ui/import.rs
+  s_d620c5dd29921b::t_fb8aa17fc7de9e 78
+  s_d620c5dd29921b::t_5e0ba847c63ab6 2
+apps/desktop/src/main.rs
+  s_d620c5dd29921b::t_fb8aa17fc7de9e 148
+apps/desktop/src/ui/management.rs
+  s_d620c5dd29921b::t_fb8aa17fc7de9e 237,252
+  s_d620c5dd29921b::t_5e0ba847c63ab6 2
+apps/desktop/src/ui/insights.rs
+  s_d620c5dd29921b::t_fb8aa17fc7de9e 214
+apps/desktop/src/callback.rs
+  s_d620c5dd29921b::t_5e0ba847c63ab6 2
+  s_d620c5dd29921b::t_fb8aa17fc7de9e 134
+apps/desktop/src/ui/components.rs
+  s_d620c5dd29921b::t_fb8aa17fc7de9e 356
+  s_d620c5dd29921b::t_5e0ba847c63ab6 1
+apps/desktop/src/ui/lock.rs
+  s_d620c5dd29921b::t_5e0ba847c63ab6 3
+  s_d620c5dd29921b::t_fb8aa17fc7de9e 294
+apps/desktop/src/ui/mod.rs
+  s_d620c5dd29921b::t_fb8aa17fc7de9e 218
+crates/services/src/lib.rs
+  s_d620c5dd29921b::t_fb8aa17fc7de9e 758-763,779-782,889-894
+apps/desktop/src/ui/screens/overview.rs
+  s_d620c5dd29921b::t_fb8aa17fc7de9e 490
+crates/integrations/src/lib.rs
+  s_d620c5dd29921b::t_5e0ba847c63ab6 50-52,58
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fcaca441a542ed3b6cd8d9f525abdd2ec1a352b3",
+  "prompts": {},
+  "sessions": {
+    "s_d620c5dd29921b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "96bfce51-f7cf-4061-bd69-81e0a1235ae7",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

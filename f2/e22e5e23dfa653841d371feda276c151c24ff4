@@ -1,0 +1,25 @@
+apps/desktop/src/ui/components.rs
+  s_6a575b54ff53f5::t_56de5803ee643c 250-252,255,260
+apps/desktop/src/ui/lock.rs
+  s_6a575b54ff53f5::t_56de5803ee643c 5,820
+docs/guide.md
+  s_6a575b54ff53f5::t_56de5803ee643c 16
+apps/desktop/src/ui/appearance.rs
+  s_6a575b54ff53f5::t_56de5803ee643c 4,280-299,301,309,316-324
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f2e22e5e23dfa653841d371feda276c151c24ff4",
+  "prompts": {},
+  "sessions": {
+    "s_6a575b54ff53f5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3559c825-3781-479c-8111-c25e1b52e84f",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

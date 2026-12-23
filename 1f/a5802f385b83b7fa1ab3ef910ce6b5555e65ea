@@ -1,0 +1,36 @@
+apps/desktop/src/ui/assistants.rs
+  s_6a575b54ff53f5::t_b5d1f26abec355 36-38
+apps/desktop/src/ui/screens/settings/integrations.rs
+  s_6a575b54ff53f5::t_b309ce108c614b 384,386-387,390
+  s_6a575b54ff53f5::t_b5d1f26abec355 1,389
+apps/desktop/src/ui/appearance.rs
+  s_6a575b54ff53f5::t_b5d1f26abec355 297
+apps/desktop/src/ui/setup.rs
+  s_6a575b54ff53f5::t_b5d1f26abec355 263
+docs/guide.md
+  s_6a575b54ff53f5::t_b5d1f26abec355 16,84,92
+apps/desktop/src/ui/screens/settings.rs
+  s_6a575b54ff53f5::t_b309ce108c614b 189
+  s_6a575b54ff53f5::t_b5d1f26abec355 6,14-16,32-37,51,115-116,119-120,123-126,131,134,147-148,150-152,160-170,179,182,187
+apps/desktop/src/ui/lock.rs
+  s_6a575b54ff53f5::t_b309ce108c614b 105-107
+apps/desktop/src/ui/screens/investments.rs
+  s_6a575b54ff53f5::t_b309ce108c614b 695-697
+  s_6a575b54ff53f5::t_b5d1f26abec355 12-13,17,700-704,706-713,715-717,720-721,723-741,743-745,761-766,768-773,775-780
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1fa5802f385b83b7fa1ab3ef910ce6b5555e65ea",
+  "prompts": {},
+  "sessions": {
+    "s_6a575b54ff53f5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3559c825-3781-479c-8111-c25e1b52e84f",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

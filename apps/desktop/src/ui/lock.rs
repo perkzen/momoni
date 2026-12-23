@@ -336,11 +336,11 @@ impl Dashboard {
         });
     }
 
-    fn open_pin(&mut self, step: Step) {
+    fn open_pin(&mut self, step: Step, animate: bool) {
         self.guard.error = None;
         self.guard.focus = None;
         if self.guard.dialog.is_none() {
-            let time = if self.reduced { 0. } else { 0.18 };
+            let time = if animate && !self.reduced { 0.18 } else { 0. };
             self.guard.dialog_shown = Motion::default();
             self.guard.dialog_shown.set(true, time);
         }
@@ -399,7 +399,7 @@ impl Dashboard {
                         this.guard.dialog = None;
                         this.remove_lock(cx);
                     }
-                    Some(Step::Current { remove: false }) => this.open_pin(Step::New),
+                    Some(Step::Current { remove: false }) => this.open_pin(Step::New, false),
                     _ if locked => this.unlocked(),
                     // The dialog was closed during the check.
                     _ => {}
@@ -783,8 +783,9 @@ impl Dashboard {
                     .child(
                         pill(t, "change-pin", "Change PIN")
                             .child("Change")
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.open_pin(Step::Current { remove: false });
+                            .on_click(cx.listener(|this, event: &ClickEvent, _, cx| {
+                                let step = Step::Current { remove: false };
+                                this.open_pin(step, !event.is_keyboard());
                                 cx.notify();
                             })),
                     )
@@ -808,13 +809,14 @@ impl Dashboard {
                     t,
                 )
                 .child(switch(t, "app-lock", "App lock", on, open).on_click(
-                    cx.listener(move |this, _, _, cx| {
+                    cx.listener(move |this, event: &ClickEvent, _, cx| {
                         if !this.guard.lock.busy() {
-                            this.open_pin(if this.guard.lock.enabled() {
+                            let step = if this.guard.lock.enabled() {
                                 Step::Current { remove: true }
                             } else {
                                 Step::New
-                            });
+                            };
+                            this.open_pin(step, !event.is_keyboard());
                             cx.notify();
                         }
                     }),

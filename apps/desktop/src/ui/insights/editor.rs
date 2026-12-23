@@ -184,7 +184,7 @@ impl Dashboard {
                         } else {
                             rgba(0)
                         })
-                        .when(active, |r| r.bg(rgb(t.ink).alpha(0.1)))
+                        .when(active, |r| r.bg(rgb(t.active)))
                         .cursor_pointer()
                         .glow(rgb(t.ink).alpha(0.08), 9.)
                         .active(|r| r.opacity(0.7))

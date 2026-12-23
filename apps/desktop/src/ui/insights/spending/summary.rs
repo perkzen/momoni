@@ -82,7 +82,7 @@ impl Part {
     fn name(self) -> &'static str {
         match self {
             Self::Income => "Income",
-            Self::People => "From people",
+            Self::People => "Personal transfers",
             Self::Refunds => "Refunds",
             Self::Spent => "Spent",
             Self::Kept => "Net cash flow",
@@ -314,8 +314,8 @@ impl Dashboard {
                 div()
                     .id(("month-part", part as usize))
                     .flex_1()
-                    .min_w(px(116.))
-                    .px(px(12.))
+                    .min_w(px(if part == Part::People { 148. } else { 104. }))
+                    .px(px(8.))
                     .py(px(8.))
                     .rounded(px(11.))
                     .glow_or(hovered == Some(part), rgb(t.ink).alpha(0.065), 11.)
@@ -364,12 +364,7 @@ impl Dashboard {
                         .child(div().mt_2().children(bars))
                         .child(
                             // The text lines up with the total, the highlight goes past it.
-                            div()
-                                .mt_2()
-                                .mx(px(-12.))
-                                .flex()
-                                .flex_wrap()
-                                .children(legend),
+                            div().mt_2().mx(px(-8.)).flex().flex_wrap().children(legend),
                         ),
                 )
                 .child(self.savings_dial(month, t, cx)),

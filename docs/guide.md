@@ -129,4 +129,8 @@ On Spending and Transactions, Tab moves between filters. Enter or Space opens th
 
 ## How the numbers are worked out
 
-The first and current months in the rolling 90-day window may be partial. An imported Trade Republic account keeps its whole history, and its balance is the sum of its payments. The current month compares spending through today with the same period last month when available. Identified transfers are excluded and refunds are shown separately. Net cash flow equals income, refunds and money from people minus spending. Savings rate divides net cash flow by income. Money received from people is shown separately from income. Transfers are detected when the counterparty IBAN matches an imported account, or when the payee has the same name as the holder of your linked accounts. Trade Republic is identified by its German bank code. Missing identifiers, transfers to unlinked accounts and unlabeled refunds may require manual corrections.
+The first and current months in the rolling 90-day window may be partial. An imported Trade Republic account keeps its whole history, and its balance is the sum of its payments. The current month compares spending through today with the same period last month when available. Refunds are shown separately.
+
+The **Personal transfers** total includes money received from other people, such as a friend paying you back. Net cash flow equals income, refunds and personal transfers minus spending. Savings rate divides net cash flow by income.
+
+Momoni excludes transfers between your own accounts from cash flow. It identifies them when the counterparty IBAN matches an imported account, or when the payee has the same name as the holder of your linked accounts. Trade Republic is identified by its German bank code. Missing identifiers, transfers to unlinked accounts and unlabeled refunds may require manual corrections.

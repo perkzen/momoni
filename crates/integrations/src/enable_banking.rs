@@ -20,7 +20,6 @@ struct Api {
 struct Pending {
     api: Api,
     state: String,
-    transactions: bool,
     path: std::path::PathBuf,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -201,11 +200,7 @@ pub fn start(
         })
         .ok_or("Personal banking unavailable for this provider in Slovenia.")?;
     let state = Uuid::new_v4().to_string();
-    let transactions = matches!(provider.id, "revolut" | "otp");
-    let auth = api.request(
-        "auth",
-        Some(consent(&state, provider.country, bank, transactions)?),
-    )?;
+    let auth = api.request("auth", Some(consent(&state, provider.country, bank)?))?;
     let url = Url::parse(auth["url"].as_str().unwrap_or_default())
         .map_err(|_| "Missing bank redirect.")?;
     if url.scheme() != "https" {
@@ -215,14 +210,13 @@ pub fn start(
         Box::new(Pending {
             api,
             state,
-            transactions,
             path: path.to_owned(),
         }),
         url.to_string(),
     ))
 }
 
-fn consent(state: &str, country: &str, bank: &Value, transactions: bool) -> Result<Value> {
+fn consent(state: &str, country: &str, bank: &Value) -> Result<Value> {
     let until = bank["maximum_consent_validity"]
         .as_i64()
         .filter(|v| *v > 0)
@@ -232,7 +226,7 @@ fn consent(state: &str, country: &str, bank: &Value, transactions: bool) -> Resu
     Ok(json!({
         "access": {
             "balances": true,
-            "transactions": transactions,
+            "transactions": true,
             "valid_until": until.to_rfc3339_opts(chrono::SecondsFormat::Secs,true)
         },
         "aspsp": {"country": country, "name": bank["name"]},
@@ -288,7 +282,7 @@ impl Authorization for Pending {
         )
         .map_err(|_| "Missing consent expiry.")?
         .timestamp();
-        if self.transactions && session["access"]["transactions"] == false {
+        if session["access"]["transactions"] == false {
             return Err(
                 "Transaction access was declined. Approve transaction history at your bank.",
             );
@@ -306,7 +300,7 @@ impl Authorization for Pending {
                         .as_array()
                         .and_then(|rows| rows.iter().find(|r| r["uid"] == uid.to_string()))
                         .and_then(|r| iban_hash(&r["account_id"]["iban"])),
-                    transactions: self.transactions,
+                    transactions: true,
                     history: None,
                 }),
             })
@@ -469,13 +463,12 @@ mod tests {
     }
     #[test]
     fn read_only() {
-        for bank in crate::BANKS {
+        for bank in crate::BANKS.iter().filter(|b| b.provider.is_some()) {
             let before = Utc::now().timestamp();
             let body = consent(
                 "test",
                 bank.country,
                 &json!({"name":bank.name,"maximum_consent_validity":15552000}),
-                matches!(bank.id, "otp" | "revolut"),
             )
             .unwrap();
             let end = chrono::DateTime::parse_from_rfc3339(
@@ -487,7 +480,7 @@ mod tests {
             assert_eq!(body["aspsp"]["name"], bank.name);
             assert_eq!(body["psu_type"], "personal");
             assert_eq!(body["redirect_url"], CALLBACK);
-            assert_eq!(body["access"]["transactions"], bank.id != "trade-republic");
+            assert_eq!(body["access"]["transactions"], true);
             assert_eq!(body["access"]["balances"], true);
             assert_eq!(body["aspsp"]["country"], "SI");
         }

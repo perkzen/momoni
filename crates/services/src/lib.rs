@@ -804,7 +804,7 @@ impl Finance {
     pub fn upgrade_transactions(&mut self, index: usize) -> Option<Job> {
         let link = self.links.get_mut(index)?;
         let bank = &self.banks[index];
-        if !matches!(bank.id, "otp" | "revolut") || !link.linked() || link.busy || link.pending() {
+        if bank.provider.is_none() || !link.linked() || link.busy || link.pending() {
             return None;
         }
         link.busy = true;
@@ -1339,7 +1339,10 @@ mod tests {
                 start: |_, _| Ok((Box::new(Fake), "https://example.invalid/auth".into())),
             }),
         };
-        let mut session = Finance::default();
+        let mut session = Finance {
+            banks: std::slice::from_ref(&BANK),
+            ..Default::default()
+        };
         let job = Job {
             present: true,
             index: 0,
@@ -1360,6 +1363,9 @@ mod tests {
         assert!(!refresh.needs_key());
         session.finish(refresh.run(None));
         assert_eq!(session.total_cents(), Some(123));
+        let renew = session.upgrade_transactions(0).expect("for any provider");
+        assert!(renew.needs_key());
+        session.finish(renew.run(None));
         session.clear(0);
         assert_eq!(session.total_cents(), None);
     }

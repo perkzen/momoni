@@ -1,0 +1,50 @@
+apps/desktop/src/ui/setup.rs
+  s_d620c5dd29921b::t_a11bb678fc589b 5-8,281-282
+  s_d620c5dd29921b::t_8a180e23c70901 92-100,154-157
+apps/desktop/src/ui/management.rs
+  s_d620c5dd29921b::t_01b3318aa56c41 37,58,174,185,207
+apps/desktop/src/ui/insights/transactions.rs
+  s_d620c5dd29921b::t_01b3318aa56c41 226
+apps/desktop/src/ui/screens/investments.rs
+  s_d620c5dd29921b::t_01b3318aa56c41 294
+apps/desktop/src/ui/assistants.rs
+  s_d620c5dd29921b::t_01b3318aa56c41 65,81
+apps/desktop/src/ui/insights/spending/scope.rs
+  s_d620c5dd29921b::t_01b3318aa56c41 72,91,256
+apps/desktop/src/main.rs
+  s_d620c5dd29921b::t_01b3318aa56c41 35-36
+apps/desktop/src/ui/components.rs
+  s_d620c5dd29921b::t_01b3318aa56c41 117,161-162
+apps/desktop/src/ui/lock.rs
+  s_d620c5dd29921b::t_01b3318aa56c41 192,254
+  s_d620c5dd29921b::t_8a180e23c70901 355-356
+apps/desktop/src/ui/insights.rs
+  s_d620c5dd29921b::t_01b3318aa56c41 130,153,166
+apps/desktop/src/ui/insights/editor.rs
+  s_d620c5dd29921b::t_a11bb678fc589b 160,197-199
+  s_d620c5dd29921b::t_8a180e23c70901 37-38,228
+  s_d620c5dd29921b::t_01b3318aa56c41 82
+apps/desktop/src/ui/insights/select.rs
+  s_d620c5dd29921b::t_01b3318aa56c41 200
+  s_d620c5dd29921b::t_a11bb678fc589b 202
+  s_d620c5dd29921b::t_8a180e23c70901 99-100,194,264,290,300
+apps/desktop/src/ui/mod.rs
+  s_d620c5dd29921b::t_01b3318aa56c41 112-113,203-205,226,228-229,232,235,239
+  s_d620c5dd29921b::t_a11bb678fc589b 260-283
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "542bd0f0a548582937c0cc1fd87a4034928a38a7",
+  "prompts": {},
+  "sessions": {
+    "s_d620c5dd29921b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "96bfce51-f7cf-4061-bd69-81e0a1235ae7",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

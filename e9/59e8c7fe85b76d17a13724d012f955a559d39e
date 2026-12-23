@@ -1,0 +1,106 @@
+apps/desktop/src/ui/theme.rs
+  s_d620c5dd29921b::t_005db63f298b09 1,112-117,119-123,129-130,132-133
+apps/desktop/src/ui/screens/investments/ring.rs
+  s_d620c5dd29921b::t_a5de7bfbedc546 38
+apps/desktop/src/ui/insights/transactions.rs
+  s_d620c5dd29921b::t_a5de7bfbedc546 100,126,137-140,142-148,226
+  s_d620c5dd29921b::t_7ceaf7dab12f39 190
+  s_d620c5dd29921b::t_772e8225614e6b 2-4
+apps/desktop/src/ui/insights/editor.rs
+  s_d620c5dd29921b::t_772e8225614e6b 161-163,200-202
+  s_d620c5dd29921b::t_3653705a373bdf 2
+  s_d620c5dd29921b::t_a5de7bfbedc546 27-28,33-34,37-40,48-50,62-64,67-71,83,124-127,211,217,231,236,249
+  s_d620c5dd29921b::t_7ceaf7dab12f39 118-119,189
+apps/desktop/src/ui/insights/spending/subscriptions.rs
+  s_d620c5dd29921b::t_3653705a373bdf 2
+  s_d620c5dd29921b::t_7ceaf7dab12f39 169
+apps/desktop/src/ui/insights/spending.rs
+  s_d620c5dd29921b::t_3653705a373bdf 9
+  s_d620c5dd29921b::t_7ceaf7dab12f39 643
+apps/desktop/src/ui/insights.rs
+  s_d620c5dd29921b::t_a5de7bfbedc546 10,32-34,58-62,72,82,130,149,162-166,380
+  s_d620c5dd29921b::t_3653705a373bdf 11
+  s_d620c5dd29921b::t_005db63f298b09 245
+  s_d620c5dd29921b::t_7ceaf7dab12f39 367
+  s_d620c5dd29921b::t_a085a4be525da8 167-168
+apps/desktop/src/ui/setup.rs
+  s_d620c5dd29921b::t_3653705a373bdf 144,156,161,262,264
+  s_d620c5dd29921b::t_c4f8460cbe9042 2
+  s_d620c5dd29921b::t_a5de7bfbedc546 263,266
+  s_d620c5dd29921b::t_772e8225614e6b 165-166
+apps/desktop/src/ui/sidebar.rs
+  s_d620c5dd29921b::t_7ceaf7dab12f39 191,241,254
+  s_d620c5dd29921b::t_3653705a373bdf 3
+apps/desktop/src/ui/screens/investments/binance.rs
+  s_d620c5dd29921b::t_a5de7bfbedc546 104,112
+apps/desktop/src/ui/insights/spending/daily.rs
+  s_d620c5dd29921b::t_3653705a373bdf 1
+  s_d620c5dd29921b::t_7ceaf7dab12f39 96
+apps/desktop/src/ui/management.rs
+  s_d620c5dd29921b::t_3653705a373bdf 3
+  s_d620c5dd29921b::t_772e8225614e6b 137-138
+  s_d620c5dd29921b::t_7ceaf7dab12f39 33,132
+  s_d620c5dd29921b::t_005db63f298b09 171,178
+  s_d620c5dd29921b::t_a5de7bfbedc546 36-40,50-56,58,67-68,80-81,83,85,96,146-147,174,181,184-186,194,196,202,206-207
+apps/desktop/src/ui/binance.rs
+  s_d620c5dd29921b::t_a5de7bfbedc546 222-224
+  s_d620c5dd29921b::t_005db63f298b09 318
+apps/desktop/src/ui/insights/select.rs
+  s_d620c5dd29921b::t_a5de7bfbedc546 39,104-105,197
+  s_d620c5dd29921b::t_7ceaf7dab12f39 174
+  s_d620c5dd29921b::t_3653705a373bdf 2
+apps/desktop/src/ui/insights/spending/scope.rs
+  s_d620c5dd29921b::t_005db63f298b09 264
+  s_d620c5dd29921b::t_a5de7bfbedc546 256
+  s_d620c5dd29921b::t_7ceaf7dab12f39 137,218
+  s_d620c5dd29921b::t_3653705a373bdf 2
+apps/desktop/src/ui/components.rs
+  s_d620c5dd29921b::t_005db63f298b09 1,115-175,259,264-266,287,289,401
+apps/desktop/src/ui/screens/settings.rs
+  s_d620c5dd29921b::t_7ceaf7dab12f39 94,153,155
+  s_d620c5dd29921b::t_3653705a373bdf 6
+apps/desktop/src/ui/lock.rs
+  s_d620c5dd29921b::t_005db63f298b09 571,594
+  s_d620c5dd29921b::t_a5de7bfbedc546 77-78,95,118,232,342-346,672,688-690,733
+  s_d620c5dd29921b::t_3653705a373bdf 4-5,254
+  s_d620c5dd29921b::t_772e8225614e6b 734-736
+apps/desktop/src/ui/screens/investments.rs
+  s_d620c5dd29921b::t_a5de7bfbedc546 147,149,163,322,554,556,564,625,635,888
+  s_d620c5dd29921b::t_772e8225614e6b 12-13
+  s_d620c5dd29921b::t_005db63f298b09 533
+apps/desktop/src/ui/screens/settings/integrations.rs
+  s_d620c5dd29921b::t_3653705a373bdf 6
+  s_d620c5dd29921b::t_7ceaf7dab12f39 262
+  s_d620c5dd29921b::t_005db63f298b09 279,312,368
+  s_d620c5dd29921b::t_a5de7bfbedc546 111-113
+apps/desktop/src/ui/motion.rs
+  s_d620c5dd29921b::t_772e8225614e6b 159
+  s_d620c5dd29921b::t_3653705a373bdf 61,64,78-80
+  s_d620c5dd29921b::t_c4f8460cbe9042 50,72
+  s_d620c5dd29921b::t_005db63f298b09 1,25-26,37-41,47-49,51-60,62-63,65-71,73-77,81-158,160-186
+apps/desktop/src/ui/screens/overview.rs
+  s_d620c5dd29921b::t_a5de7bfbedc546 33-34,40-43,116,123,309-310,331-332,343,637,679,734
+  s_d620c5dd29921b::t_3653705a373bdf 6
+apps/desktop/src/main.rs
+  s_d620c5dd29921b::t_a5de7bfbedc546 17,27,236-240,247
+apps/desktop/src/ui/mod.rs
+  s_d620c5dd29921b::t_3653705a373bdf 48,237
+  s_d620c5dd29921b::t_772e8225614e6b 49
+  s_d620c5dd29921b::t_a5de7bfbedc546 81-82,84-85,148-149,158,187,203,213,230-232
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e959e8c7fe85b76d17a13724d012f955a559d39e",
+  "prompts": {},
+  "sessions": {
+    "s_d620c5dd29921b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "96bfce51-f7cf-4061-bd69-81e0a1235ae7",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

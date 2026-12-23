@@ -47,15 +47,9 @@ fn day(date: NaiveDate, today: NaiveDate) -> String {
     }
 }
 
-/// At least two decimals, and more only when the price has them.
+/// EUR for one unit in whole cents, like every other amount.
 fn price(value: i64) -> String {
-    let text = micros(value);
-    let decimals = text.split_once('.').map_or(0, |(_, d)| d.len());
-    match decimals {
-        0 => format!("€{text}.00"),
-        1 => format!("€{text}0"),
-        _ => format!("€{text}"),
-    }
+    money((i128::from(value) + 5_000) / 10_000)
 }
 
 fn units(value: i64) -> String {
@@ -110,16 +104,13 @@ fn totals(holdings: &[Holding]) -> (i128, i128) {
         .fold((0, 0), |(value, cost), h| (value + h.value, cost + h.cost))
 }
 
-/// The day of the newest price, which the card says once for all its rows.
-fn newest(holdings: &[Holding]) -> Option<NaiveDate> {
+/// When an account was updated: the day of its newest price.
+fn updated(holdings: &[Holding]) -> String {
     let priced = holdings.iter().filter(|h| h.price > 0);
-    priced.map(|h| h.priced).max()
-}
-
-/// What went into an account, and how fresh its prices are.
-fn put_in(cents: i128, how: &str, holdings: &[Holding]) -> String {
-    let day = newest(holdings).map(|on| format!("  ·  Prices from {}", day(on, today())));
-    format!("{} {how}{}", money(cents), day.unwrap_or_default())
+    priced.map(|h| h.priced).max().map_or_else(
+        || "No prices yet".into(),
+        |on| format!("Updated {}", day(on, today())),
+    )
 }
 
 /// The change in a pill, next to a large amount.
@@ -180,14 +171,15 @@ fn share_bar(parts: &[Part], t: Theme) -> Div {
         )
 }
 
-/// One holding, or the cash. Nothing is written under the name if `below` is empty.
+/// One holding, coin or the cash: what it is on the left, its value on the right.
+/// Nothing is written under the name if `below` is empty.
 fn line(
     id: ElementId,
     icon: Div,
     name: String,
-    below: String,
+    (below, change): (String, Option<Div>),
     bar: Option<Div>,
-    (amount, note): (String, Option<Div>),
+    amount: String,
     t: Theme,
 ) -> Stateful<Div> {
     row()
@@ -203,7 +195,13 @@ fn line(
                 .min_w_0()
                 .child(div().truncate().font_weight(FontWeight::MEDIUM).child(name))
                 .when(!below.is_empty(), |d| {
-                    d.child(t.caption(below).truncate().text_size(px(12.5)).mt(px(1.)))
+                    d.child(
+                        row()
+                            .mt(px(1.))
+                            .gap(px(12.))
+                            .child(t.caption(below).truncate().text_size(px(12.5)))
+                            .children(change.map(|c| c.flex_shrink_0().text_size(px(12.5)))),
+                    )
                 }),
         )
         .children(bar)
@@ -212,8 +210,8 @@ fn line(
                 .flex_shrink_0()
                 .min_w(px(128.))
                 .text_right()
-                .child(div().font_weight(FontWeight::MEDIUM).child(amount))
-                .children(note.map(|note| note.text_size(px(12.5)).mt(px(1.)))),
+                .font_weight(FontWeight::MEDIUM)
+                .child(amount),
         )
 }
 
@@ -253,13 +251,14 @@ impl Dashboard {
         .detach();
     }
 
-    fn edit_holding(&self, isin: &str, cx: &mut Context<Self>) {
+    /// `from` says what the price is now and where it comes from.
+    fn edit_holding(&self, isin: &str, from: &str, cx: &mut Context<Self>) {
         let isin = isin.to_owned();
         let name = self.finance.investment_name(&isin);
         let form = Form {
             title: name.to_owned(),
             detail: format!(
-                "{isin}. Leave the price empty to keep the current one. A newer closing price replaces it."
+                "{isin}. {from}Leave the price empty to keep the current one. A newer closing price replaces it."
             ),
             action: "Save",
             fields: vec![
@@ -509,7 +508,7 @@ impl Dashboard {
         tile: Div,
         name: &'static str,
         below: String,
-        figures: Option<(String, Option<Div>)>,
+        value: Option<String>,
         parts: &[Part],
         t: Theme,
     ) -> Div {
@@ -536,14 +535,13 @@ impl Dashboard {
                             )
                             .child(t.caption(below).text_size(px(12.5))),
                     )
-                    .when_some(figures, |d, (value, note)| {
+                    .when_some(value, |d, value| {
                         d.children(filled.then(|| share_bar(parts, t))).child(
                             div()
                                 .flex_shrink_0()
                                 .min_w(px(128.))
                                 .text_right()
-                                .child(figure(t, value, 19.))
-                                .children(note.map(|note| note.text_size(px(12.5)))),
+                                .child(figure(t, value, 19.)),
                         )
                     }),
             )
@@ -610,17 +608,17 @@ impl Dashboard {
             "inr-cash".into(),
             self.icons.marks.coin("EUR", t, 38.),
             "Euro".into(),
-            String::new(),
+            (String::new(), None),
             Some(share_bar(&parts[p.holdings.len()..], t)),
-            (money(p.cash), None),
+            money(p.cash),
             t,
         );
         let cash = self.link_part(cash, first + p.holdings.len(), t, cx);
         self.account_card(
             self.icons.marks.tile_size("OTP banka", "Bank", t, 38.),
             INR_NAME,
-            put_in(p.paid_in, "paid in", &p.holdings),
-            amounts.then(|| (money(p.value), Some(gain_note(t, p.gain(), p.paid_in)))),
+            updated(&p.holdings),
+            amounts.then(|| money(p.value)),
             parts,
             t,
         )
@@ -656,31 +654,36 @@ impl Dashboard {
         t: Theme,
         cx: &mut Context<Self>,
     ) -> Vec<Stateful<Div>> {
-        let newest = newest(holdings);
         let rows = holdings.iter().enumerate().map(|(i, h)| {
             let below = if h.price > 0 {
-                // Only a price older than the card says needs its own day.
-                let old = (newest != Some(h.priced)).then(|| day(h.priced, today()));
-                let old = old.map_or(String::new(), |on| format!("  ·  {on}"));
-                format!("{}  ·  {}{old}", units(h.units), price(h.price))
+                format!("{}  ·  {}", units(h.units), price(h.price))
             } else {
                 format!("{}  ·  Click to type the price", units(h.units))
             };
-            let change = h.value - h.cost;
-            let note = t.caption(gain(change, h.cost)).text_color(tint(t, change));
+            let change = (h.price > 0).then(|| gain_note(t, h.value - h.cost, h.cost));
             let isin = h.isin.clone();
+            let from = (h.price > 0).then(|| {
+                let source = if h.from_trade {
+                    ", your last trade"
+                } else {
+                    ""
+                };
+                let on = day(h.priced, today());
+                format!("The price now is {} from {on}{source}. ", price(h.price))
+            });
+            let from = from.unwrap_or_default();
             let name = self.finance.investment_name(&h.isin);
             let line = line(
                 (id, i).into(),
                 self.icons.marks.company(name, t, 38.),
                 name.to_owned(),
-                below,
+                (below, change),
                 Some(share_bar(&parts[i..=i], t)),
-                (money(h.value), Some(note)),
+                money(h.value),
                 t,
             )
             .map(|r| pressable(r, name, t))
-            .on_click(cx.listener(move |this, _, _, cx| this.edit_holding(&isin, cx)));
+            .on_click(cx.listener(move |this, _, _, cx| this.edit_holding(&isin, &from, cx)));
             self.link_part(line, first + i, t, cx)
         });
         rows.collect()
@@ -695,14 +698,13 @@ impl Dashboard {
         t: Theme,
         cx: &mut Context<Self>,
     ) -> Div {
-        let (value, cost) = totals(holdings);
         let unclear = self.finance.unclear_shares();
         let name = BANKS[bank()].name;
         self.account_card(
             self.icons.marks.tile_size(name, "Bank", t, 38.),
             name,
-            put_in(cost, "invested", holdings),
-            amounts.then(|| (money(value), Some(gain_note(t, value - cost, cost)))),
+            updated(holdings),
+            amounts.then(|| money(totals(holdings).0)),
             parts,
             t,
         )
@@ -849,33 +851,21 @@ impl Dashboard {
         if !shares.is_empty() {
             let (value, cost) = totals(&shares);
             let name = BANKS[bank()].name;
-            let note = gain_note(t, value - cost, cost);
-            lines.push((bank_tile(name), name, "Shares".into(), money(value), note));
+            let below = (updated(&shares), Some(gain_note(t, value - cost, cost)));
+            lines.push((bank_tile(name), name, below, money(value)));
         }
         let binance = self.finance.binance();
         if binance.connected {
             let total = binance.total();
             let value = total.map_or_else(|| "Unavailable".into(), money);
-            let tile = self.icons.marks.binance(38.);
-            lines.push((
-                tile,
-                "Binance",
-                self.binance_state(),
-                value,
-                t.caption("Crypto"),
-            ));
+            let below = (self.binance_state(), None);
+            lines.push((self.icons.marks.binance(38.), "Binance", below, value));
         }
         if data.tracking {
             let p = data.portfolio();
-            let below = "Investment account".into();
-            let note = gain_note(t, p.gain(), p.paid_in);
-            lines.push((
-                bank_tile("OTP banka"),
-                INR_NAME,
-                below,
-                money(p.value),
-                note,
-            ));
+            let change = gain_note(t, p.gain(), p.paid_in);
+            let below = (updated(&p.holdings), Some(change));
+            lines.push((bank_tile("OTP banka"), INR_NAME, below, money(p.value)));
         }
         if lines.is_empty() {
             return None;
@@ -883,17 +873,14 @@ impl Dashboard {
         let lines = lines
             .into_iter()
             .enumerate()
-            .map(|(i, (tile, name, below, value, note))| {
+            .map(|(i, (tile, name, below, value))| {
                 let id = ("open-investments", i).into();
-                pressable(
-                    line(id, tile, name.into(), below, None, (value, Some(note)), t),
-                    name,
-                    t,
+                pressable(line(id, tile, name.into(), below, None, value, t), name, t).on_click(
+                    cx.listener(|this, _, _, cx| {
+                        this.go(Page::Investments);
+                        cx.notify();
+                    }),
                 )
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.go(Page::Investments);
-                    cx.notify();
-                }))
             });
         Some(card(t).mt_4().p(px(6.)).children(lines))
     }
@@ -914,7 +901,7 @@ mod tests {
     fn amounts_are_readable() {
         assert_eq!(price(84_000_000), "€84.00");
         assert_eq!(price(84_500_000), "€84.50");
-        assert_eq!(price(84_255_000), "€84.255");
+        assert_eq!(price(84_255_000), "€84.26");
         assert_eq!(
             (units(1_000_000), units(2_500_000)),
             ("1 unit".into(), "2.5 units".into())

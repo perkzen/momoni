@@ -98,9 +98,9 @@ impl Dashboard {
                 ("coin", i).into(),
                 self.icons.marks.coin(&coin.asset, t, 38.),
                 self.icons.marks.coin_name(&coin.asset).to_owned(),
-                below,
+                (below, None),
                 Some(share_bar(&parts[i..=i], t)),
-                (money(coin.value().unwrap_or_default()), None),
+                money(coin.value().unwrap_or_default()),
                 t,
             );
             self.link_part(line, first + i, t, cx)
@@ -111,7 +111,7 @@ impl Dashboard {
             self.icons.marks.binance(38.),
             "Binance",
             self.binance_state(),
-            amounts.then(|| (value, None)),
+            amounts.then_some(value),
             parts,
             t,
         )

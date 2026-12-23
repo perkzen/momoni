@@ -39,7 +39,7 @@ Investments shows three things apart: the shares in your Trade Republic export, 
 
 [Import the transaction export](setup.md#import-trade-republic) and your shares appear, with their number, value and gain. There is nothing to type in. Import a newer export after you buy or sell.
 
-The export has no current prices. Until you add [daily prices](#prices) or click a holding to type its price, Momoni uses your last trade and says so. The cost includes purchase fees. If the export has a change that does not say how many shares you gained or lost, such as a split, Momoni asks you to check that holding in the Trade Republic app.
+The export has no current prices. Until you add [daily prices](#prices) or click a holding to type its price, Momoni uses your last trade. The cost includes purchase fees. If the export has a change that does not say how many shares you gained or lost, such as a split, Momoni asks you to check that holding in the Trade Republic app.
 
 The shares count toward net worth on Overview and never toward total cash. **Remove** in the Trade Republic **•••** menu deletes them with the payments and their saved prices.
 
@@ -77,7 +77,7 @@ Momoni refreshes Binance when it opens, about every 30 minutes while it is open 
 
 ### Prices
 
-Trade Republic and the INR use the same prices. Coins use Binance's own. For daily prices, open **Settings → Investments**, create a key at EODHD, copy it and click **Paste key**. Momoni normally asks once a day while it is open, one request for each holding, and uses the newest close in EUR. Listings in other currencies are not converted, and the Ljubljana exchange is not on EODHD's list, so type those prices in. Until a price is known, Momoni uses your last trade. Each account shows the day of its newest price, and a holding with an older one shows its own day.
+Trade Republic and the INR use the same prices. Coins use Binance's own. For daily prices, open **Settings → Investments**, create a key at EODHD, copy it and click **Paste key**. Momoni normally asks once a day while it is open, one request for each holding, and uses the newest close in EUR. Listings in other currencies are not converted, and the Ljubljana exchange is not on EODHD's list, so type those prices in. Until a price is known, Momoni uses your last trade. Each account shows the day of its newest price. Click a holding to see the day of its own price, and whether it is your last trade.
 
 ### Value and gain
 

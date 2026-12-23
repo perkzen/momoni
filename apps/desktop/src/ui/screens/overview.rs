@@ -3,7 +3,7 @@ mod chart;
 use super::investments::percent;
 use crate::ui::{
     Motion, Page, Section,
-    components::{card, feature_card, figure, heading, link, row, segment, segments},
+    components::{Glow, card, feature_card, figure, heading, link, row, segment, segments},
     insights::{Glance, Transaction, change_note, due, money, plan},
     theme::Theme,
 };
@@ -30,12 +30,17 @@ pub(crate) struct Overview {
     /// The part of net worth under the pointer, in bar order.
     asset: Option<usize>,
     bounds: Rc<Cell<Bounds<Pixels>>>,
+    /// What is still missing of the net worth bar when the page opens.
+    hidden: Motion,
     report: Option<Rc<Report>>,
 }
 
 impl Overview {
     pub(in crate::ui) fn animating(&self) -> bool {
-        self.range.running()
+        self.range.running() || self.hidden.running()
+    }
+    pub(in crate::ui) fn open(&mut self) {
+        self.hidden.arrive(0.28);
     }
     pub(in crate::ui) fn clear_hover(&mut self) {
         self.hover = None;
@@ -108,14 +113,14 @@ fn title(s: &'static str) -> Div {
         .child(s)
 }
 
-fn list_row(id: impl Into<ElementId>, t: Theme) -> Stateful<Div> {
+fn list_row(id: impl Into<ElementId>, lit: bool, t: Theme) -> Stateful<Div> {
     row()
         .id(id)
         .px(px(10.))
         .gap_3()
         .rounded(px(11.))
         .cursor_pointer()
-        .hover(|r| r.bg(rgb(t.ink).alpha(0.07)))
+        .glow_or(lit, rgb(t.ink).alpha(0.07), 11.)
         .active(|r| r.opacity(0.8))
 }
 
@@ -301,7 +306,8 @@ impl Dashboard {
         let bar = shares.as_ref().map(|shares| {
             let shown: Vec<_> = (0..assets.len()).filter(|i| shares[*i] > 0.).collect();
             let last = shown.last().copied();
-            row().mt_4().children(shown.into_iter().map(|i| {
+            let width = relative(1. - self.overview.hidden.value());
+            let parts = row().w(width).children(shown.into_iter().map(|i| {
                 let on = hovered == Some(i);
                 // The target is taller than the bar and leaves no gap to fall into.
                 row()
@@ -322,7 +328,8 @@ impl Dashboard {
                     .on_hover(
                         cx.listener(move |this, over: &bool, _, cx| this.hover_asset(i, *over, cx)),
                     )
-            }))
+            }));
+            div().mt_4().child(parts)
         });
         let legend = assets.iter().enumerate().map(|(i, asset)| {
             let share = shares.as_ref().map(|shares| percent(shares[i]));
@@ -333,7 +340,7 @@ impl Dashboard {
                 .px(px(12.))
                 .py(px(9.))
                 .rounded(px(11.))
-                .when(hovered == Some(i), |d| d.bg(rgb(t.ink).alpha(0.07)))
+                .glow_or(hovered == Some(i), rgb(t.ink).alpha(0.07), 11.)
                 .child(
                     row()
                         .gap_2()
@@ -627,10 +634,9 @@ impl Dashboard {
         )
         .children(top.iter().enumerate().map(|(i, (name, cents))| {
             let category = name.clone();
-            list_row(("top-category", i), t)
+            list_row(("top-category", i), hovered == Some(i), t)
                 .h(px(36.))
                 .px(px(12.))
-                .when(hovered == Some(i), |r| r.bg(rgb(t.ink).alpha(0.07)))
                 .child(self.icons.marks.category_label(name).flex_1())
                 .child(
                     div()
@@ -670,7 +676,7 @@ impl Dashboard {
                     items.iter().take(3).enumerate().map(|(i, item)| {
                         let (name, category) = (item.name.clone(), item.category.clone());
                         card(t).p(px(6.)).flex_1().min_w(px(214.)).child(
-                            list_row(("upcoming", i), t)
+                            list_row(("upcoming", i), false, t)
                                 .h(px(56.))
                                 .child(self.icons.marks.tile_size(
                                     &item.name,
@@ -725,7 +731,7 @@ impl Dashboard {
                 .children(data.recent.iter().enumerate().map(|(i, item)| {
                     let payment = item.clone();
                     let received = item.cents > 0 && item.category != "Transfer";
-                    list_row(("recent", i), t)
+                    list_row(("recent", i), false, t)
                         .h(px(58.))
                         .child(self.icons.marks.payment(item, t, t.rail))
                         .child(labels(

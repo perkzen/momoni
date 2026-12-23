@@ -1,5 +1,5 @@
 //! Step into part of the chart, list its purchases, and step back out.
-use super::{Dashboard, Report, Selection, Theme, money, row};
+use super::{Dashboard, Glow, PILL, Report, Selection, Theme, money, row};
 use gpui::{prelude::*, *};
 
 /// One step into the chart, with what is needed to return to the previous one.
@@ -134,7 +134,7 @@ impl Dashboard {
                     .aria_label("Back")
                     .focusable()
                     .tab_stop(true)
-                    .hover(|r| r.bg(rgb(t.ink).alpha(0.07)))
+                    .glow(rgb(t.ink).alpha(0.07), PILL)
                     .focus_visible(|r| r.bg(rgb(t.ink).alpha(0.07)))
                     .active(|r| r.opacity(0.7))
                     .child(self.icons.marks.symbol("Back", 16.))
@@ -215,7 +215,7 @@ impl Dashboard {
                     .gap_3()
                     .rounded(px(10.))
                     .cursor_pointer()
-                    .hover(|r| r.bg(rgb(t.ink).alpha(0.055)))
+                    .glow(rgb(t.ink).alpha(0.055), 10.)
                     .child(
                         self.icons
                             .marks
@@ -253,7 +253,7 @@ impl Dashboard {
                             .child(t.caption(item.account.clone()).text_size(px(12.))),
                     )
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        this.open_category(payment.clone());
+                        this.open_category(payment.clone(), !this.reduced);
                         cx.notify();
                     })),
             );
@@ -261,8 +261,7 @@ impl Dashboard {
         list.when(count > limit, |d| {
             d.child(
                 div().flex().child(
-                    t.button(false)
-                        .id("more-purchases")
+                    t.button("more-purchases", false)
                         .mt_4()
                         .child("Show more")
                         .on_click(cx.listener(|this, _, _, cx| {

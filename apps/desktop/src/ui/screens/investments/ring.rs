@@ -35,8 +35,7 @@ impl Allocation {
         self.hover = None;
     }
     pub(in crate::ui) fn open(&mut self) {
-        self.hidden.target(1., 0.);
-        self.hidden.target(0., 0.28);
+        self.hidden.arrive(0.28);
     }
 }
 

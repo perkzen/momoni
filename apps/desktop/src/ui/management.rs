@@ -1,6 +1,6 @@
 use super::{
     Page, Setup,
-    components::{checkbox, row},
+    components::{Glow, checkbox, row, veil},
     theme::Theme,
 };
 use crate::{BANKS, Dashboard};
@@ -30,31 +30,32 @@ fn choice(
         .text_size(px(14.))
         .px_3()
         .py_2()
-        .hover(|s| s.bg(rgb(t.active)))
+        .glow(rgb(t.ink).alpha(0.08), 8.)
         .child(name)
         .on_click(cx.listener(move |this, _, window, cx| {
-            this.overlay = None;
-            run(this, window, cx);
-            cx.notify();
+            // A second click while the menu fades out must not run it again.
+            if this.overlay.close(!this.reduced) {
+                run(this, window, cx);
+                cx.notify();
+            }
         }))
 }
 
 impl Dashboard {
     pub(super) fn bank_overlay(
         &self,
-        overlay: &BankOverlay,
         t: Theme,
         window: &Window,
         cx: &mut Context<Self>,
-    ) -> Div {
-        let backdrop = div()
-            .size_full()
-            .absolute()
-            .inset_0()
-            .id("dismiss-overlay")
-            .occlude()
+    ) -> Option<Div> {
+        let overlay = self.overlay.drawn()?;
+        let open = self.overlay.is_open();
+        let shown = self.overlay.progress();
+        let dialog = matches!(overlay, BankOverlay::Manage { .. });
+        let backdrop = veil("dismiss-overlay", shown, open)
+            .when(!dialog, |d| d.bg(rgba(0)))
             .on_click(cx.listener(|this, _, _, cx| {
-                this.overlay = None;
+                this.overlay.close(!this.reduced);
                 cx.notify();
             }));
         let panel = div()
@@ -63,7 +64,8 @@ impl Dashboard {
             .border_1()
             .border_color(rgb(t.rule))
             .rounded(px(14.))
-            .shadow_lg();
+            .shadow_lg()
+            .opacity(shown);
         let root = div()
             .size_full()
             .absolute()
@@ -75,10 +77,12 @@ impl Dashboard {
         // Opens upwards when there is no room below.
         let menu = |panel: Div, point: &Point<Pixels>, choices: Vec<Stateful<Div>>| {
             let height = 43. * choices.len() as f32;
+            // It comes from the button.
+            let slide = px(6. * (1. - shown));
             let top = if point.y + px(height + 24.) > viewport.height {
-                point.y - px(height + 13.)
+                point.y - px(height + 13.) + slide
             } else {
-                point.y + px(18.)
+                point.y + px(18.) - slide
             };
             let left = (point.x - px(195.)).clamp(px(8.), viewport.width - px(220.));
             panel
@@ -89,7 +93,7 @@ impl Dashboard {
                 .p(px(5.))
                 .children(choices)
         };
-        match overlay {
+        Some(match overlay {
             BankOverlay::Menu(index, point) => {
                 root.child(backdrop)
                     .child(menu(panel, point, self.bank_choices(*index, t, cx)))
@@ -125,12 +129,13 @@ impl Dashboard {
                             .px_2()
                             .rounded(px(8.))
                             .cursor_pointer()
-                            .hover(|s| s.bg(rgb(t.active)))
+                            .glow(rgb(t.ink).alpha(0.08), 8.)
                             .justify_between()
                             .child(account.label.clone())
                             .child(checkbox(t, !hidden[slot]))
                             .on_click(cx.listener(move |this, _, _, cx| {
-                                if let Some(BankOverlay::Manage { hidden, .. }) = &mut this.overlay
+                                if let Some(BankOverlay::Manage { hidden, .. }) =
+                                    this.overlay.get_mut()
                                 {
                                     hidden[slot] = !hidden[slot];
                                     cx.notify();
@@ -138,6 +143,8 @@ impl Dashboard {
                             }))
                     }));
                 let dialog = panel
+                    .relative()
+                    .top(px(10. * (1. - shown)))
                     .w(px(386.))
                     .p_6()
                     .child(
@@ -161,21 +168,22 @@ impl Dashboard {
                             .gap_2()
                             .mt_5()
                             .child(
-                                t.button(false)
-                                    .id("cancel-management")
+                                t.button("cancel-management", false)
                                     .child("Cancel")
                                     .on_click(cx.listener(|this, _, _, cx| {
-                                        this.overlay = None;
+                                        this.overlay.close(!this.reduced);
                                         cx.notify();
                                     })),
                             )
-                            .child(t.button(true).id("save-management").child("Save").on_click(
+                            .child(t.button("save-management", true).child("Save").on_click(
                                 cx.listener(move |this, _, _, cx| {
                                     if let Some(BankOverlay::Manage { hidden, error, .. }) =
-                                        &mut this.overlay
+                                        this.overlay.get_mut()
                                     {
                                         match this.finance.set_hidden(i, hidden) {
-                                            Ok(()) => this.overlay = None,
+                                            Ok(()) => {
+                                                this.overlay.close(!this.reduced);
+                                            }
                                             Err(message) => *error = Some(message),
                                         }
                                         cx.notify();
@@ -183,19 +191,20 @@ impl Dashboard {
                                 }),
                             )),
                     );
-                root.child(backdrop.bg(rgba(0x00000080))).child(dialog)
+                root.child(backdrop).child(dialog)
             }
-        }
+        })
     }
 
     fn bank_choices(&self, i: usize, t: Theme, cx: &mut Context<Self>) -> Vec<Stateful<Div>> {
         let manage = choice("Manage accounts", t, cx, move |this, _, _| {
             let accounts = &this.finance.connections()[i].accounts;
-            this.overlay = Some(BankOverlay::Manage {
+            let manage = BankOverlay::Manage {
                 bank: i,
                 hidden: accounts.iter().map(|a| a.hidden).collect(),
                 error: None,
-            });
+            };
+            this.overlay.open(manage, !this.reduced);
         });
         let live = BANKS[i].provider.is_some();
         let remove = if live { "Disconnect" } else { "Remove" };

@@ -1,5 +1,5 @@
 //! Shared popovers for the Spending and Transactions filters.
-use super::{Dashboard, Filters, NaiveDate, Page, Theme, row};
+use super::{Dashboard, Filters, Glow, NaiveDate, PILL, Page, Theme, row};
 use crate::ui::Motion;
 use gpui::{prelude::*, *};
 use std::{cell::Cell, rc::Rc};
@@ -36,7 +36,7 @@ impl Value {
     }
 
     fn apply(self, filters: &mut Filters) {
-        filters.edit = None;
+        filters.edit.close(false);
         filters.more = 0;
         filters.spending.selection = None;
         filters.spending.clear_hover();
@@ -101,6 +101,8 @@ impl Dashboard {
         if value != current {
             if self.page == Page::Spending {
                 self.filters.spending.change_filter(animate);
+            } else if animate {
+                self.fade_list();
             }
             value.apply(&mut self.filters);
         }
@@ -169,7 +171,7 @@ impl Dashboard {
             .border_1()
             .border_color(rgba(0))
             .bg(rgb(t.ink).alpha(if open || filtered { 0.13 } else { 0.065 }))
-            .hover(|s| s.bg(rgb(t.ink).alpha(0.1)))
+            .glow(rgb(t.ink).alpha(0.045), PILL)
             .active(|s| s.opacity(0.78))
             .text_size(px(13.))
             .font_weight(FontWeight::MEDIUM)
@@ -192,7 +194,7 @@ impl Dashboard {
                     this.pick(selected, highlighted, true, cx);
                     return;
                 }
-                this.filters.edit = None;
+                this.filters.edit.close(false);
                 this.filters.spending.clear_hover();
                 if open {
                     this.filters.menu.close(!this.reduced);

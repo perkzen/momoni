@@ -1,4 +1,4 @@
-use super::{ChartHint, Dashboard, Report, Selection, Theme, money, row};
+use super::{ChartHint, Dashboard, Glow, Report, Selection, Theme, money, row};
 use chrono::Datelike;
 use gpui::{prelude::*, *};
 
@@ -93,7 +93,7 @@ pub(super) fn chart(t: Theme, data: &Report, progress: f32, cx: &mut Context<Das
                 .tooltip(move |_, cx| cx.new(|_| ChartHint(label.clone(), t)).into())
                 .when(amount > 0, |r| {
                     r.cursor_pointer()
-                        .hover(|r| r.bg(rgb(t.ink).alpha(0.055)))
+                        .glow(rgb(t.ink).alpha(0.055), 6.)
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.drill(scope.clone(), None, true, cx)
                         }))

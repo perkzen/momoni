@@ -1,5 +1,5 @@
 //! Where Settings is: its list, one section, or a page inside Integrations.
-use super::Page;
+use super::{Page, motion::Origin};
 use crate::Dashboard;
 use gpui::{ClickEvent, Task};
 use std::{collections::BTreeSet, time::Instant};
@@ -141,7 +141,7 @@ impl Dashboard {
     /// Show another page of Settings. It appears at once after a key press.
     pub(super) fn show_setup(&mut self, setup: Setup, event: &ClickEvent) {
         self.setup = setup;
-        self.setup_shown(event);
+        self.setup_shown(Origin::Right, event);
     }
 
     /// The arrow above a page of Settings.
@@ -153,16 +153,17 @@ impl Dashboard {
             }
             setup => {
                 setup.step_back();
-                self.setup_shown(event);
+                self.setup_shown(Origin::Left, event);
             }
         }
     }
 
-    fn setup_shown(&mut self, event: &ClickEvent) {
+    fn setup_shown(&mut self, from: Origin, event: &ClickEvent) {
         self.investing = None;
         self.hover = Default::default();
         self.binance_hover = Default::default();
-        self.transition = (!self.reduced && !event.is_keyboard()).then(Instant::now);
+        self.arrival
+            .start(from, !self.reduced && !event.is_keyboard());
     }
 
     pub(super) fn setup_moves(&self) -> bool {
@@ -258,9 +259,11 @@ mod tests {
     fn a_section_opens_smoothly_but_not_from_the_keyboard() {
         let mut d = on(Setup::Top);
         d.show_setup(INTEGRATIONS, &ClickEvent::Mouse(Default::default()));
-        assert!(d.transition.is_some());
+        assert!(d.arrival.running() && d.arrival.from() == Origin::Right);
+        d.setup_back(&ClickEvent::Mouse(Default::default()));
+        assert!(d.arrival.running() && d.arrival.from() == Origin::Left);
         d.setup_back(&ClickEvent::Keyboard(Default::default()));
-        assert!(matches!(d.setup, Setup::Top) && d.transition.is_none());
+        assert!(matches!(d.setup, Setup::Top) && !d.arrival.running());
     }
 
     #[test]

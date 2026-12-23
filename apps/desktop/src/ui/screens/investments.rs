@@ -9,8 +9,8 @@ use crate::{
     ui::{
         Page,
         components::{
-            card, empty_card, feature_card, figure, heading, pill, row, section_card, setting,
-            switch,
+            Glow, card, empty_card, feature_card, figure, heading, pill, row, section_card,
+            setting, switch,
         },
         import::bank,
         insights::money,
@@ -144,9 +144,9 @@ fn share_bar(parts: &[Part], t: Theme) -> Div {
 }
 
 /// One holding, coin or the cash: what it is on the left, its value and gain on the right.
-/// Nothing is written under the name if `below` is empty.
+/// Nothing is written under the name if `below` is empty. `lit` is on while the ring points here.
 fn line(
-    id: ElementId,
+    (id, lit): (ElementId, bool),
     icon: Div,
     name: String,
     (below, change): (String, Option<Div>),
@@ -160,6 +160,7 @@ fn line(
         .px(px(12.))
         .gap_3()
         .rounded(px(11.))
+        .glow_or(lit, rgb(t.ink).alpha(0.07), 11.)
         .child(icon)
         .child(
             div()
@@ -189,7 +190,6 @@ fn pressable(line: Stateful<Div>, name: &str, t: Theme) -> Stateful<Div> {
         .tab_stop(true)
         .focus_visible(|r| r.bg(rgb(t.active)))
         .cursor_pointer()
-        .hover(|r| r.bg(rgb(t.ink).alpha(0.07)))
         .active(|r| r.opacity(0.8))
 }
 
@@ -317,13 +317,9 @@ impl Dashboard {
         &self,
         line: Stateful<Div>,
         index: usize,
-        t: Theme,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
-        line.when(self.allocation.hover == Some(index), |r| {
-            r.bg(rgb(t.ink).alpha(0.07))
-        })
-        .on_hover(cx.listener(move |this, over: &bool, _, cx| {
+        line.on_hover(cx.listener(move |this, over: &bool, _, cx| {
             // Leaving one row must not clear the one just entered.
             if *over {
                 this.hover_investment(Some(index), cx);
@@ -534,14 +530,8 @@ impl Dashboard {
                     .map(|error| t.caption(error).text_center().mt_2()),
             )
             .child(
-                t.button(true)
-                    .id("start-investments")
-                    .role(Role::Button)
+                t.button("start-investments", true)
                     .aria_label("Start tracking")
-                    .focusable()
-                    .tab_stop(true)
-                    .focus_visible(|r| r.underline())
-                    .active(|r| r.opacity(0.74))
                     .mt_5()
                     .child("Start tracking")
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -561,8 +551,9 @@ impl Dashboard {
         t: Theme,
         cx: &mut Context<Self>,
     ) -> Div {
+        let index = first + p.holdings.len();
         let cash = line(
-            "inr-cash".into(),
+            ("inr-cash".into(), self.allocation.hover == Some(index)),
             self.icons.marks.coin("EUR", t, 38.),
             "Euro".into(),
             (String::new(), None),
@@ -570,7 +561,7 @@ impl Dashboard {
             money(p.cash),
             t,
         );
-        let cash = self.link_part(cash, first + p.holdings.len(), t, cx);
+        let cash = self.link_part(cash, index, cx);
         self.account_card(
             self.icons.marks.tile_size("OTP banka", "Bank", t, 38.),
             INR_NAME,
@@ -631,7 +622,7 @@ impl Dashboard {
             let from = from.unwrap_or_default();
             let name = self.finance.investment_name(&h.isin);
             let line = line(
-                (id, i).into(),
+                ((id, i).into(), self.allocation.hover == Some(first + i)),
                 self.icons.marks.company(name, t, 38.),
                 name.to_owned(),
                 (below, change),
@@ -641,7 +632,7 @@ impl Dashboard {
             )
             .map(|r| pressable(r, name, t))
             .on_click(cx.listener(move |this, _, _, cx| this.edit_holding(&isin, &from, cx)));
-            self.link_part(line, first + i, t, cx)
+            self.link_part(line, first + i, cx)
         });
         rows.collect()
     }
@@ -894,7 +885,7 @@ impl Dashboard {
             .into_iter()
             .enumerate()
             .map(|(i, (tile, name, below, value))| {
-                let id = ("open-investments", i).into();
+                let id = (("open-investments", i).into(), false);
                 pressable(line(id, tile, name.into(), below, None, value, t), name, t).on_click(
                     cx.listener(|this, _, _, cx| {
                         this.go(Page::Investments);

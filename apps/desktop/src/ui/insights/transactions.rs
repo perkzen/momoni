@@ -1,5 +1,7 @@
 //! Variable-height rows keep each date heading with its payment.
-use super::{BANKS, Dashboard, Entry, Theme, bank_name, entry_name, row, spending::Selection};
+use super::{
+    BANKS, Dashboard, Entry, Glow, Theme, bank_name, entry_name, row, spending::Selection,
+};
 use crate::ui::merchants::Mark;
 use chrono::{Days, NaiveDate};
 use gpui::{prelude::*, *};
@@ -95,7 +97,7 @@ impl Dashboard {
         query: String,
         t: Theme,
         cx: &mut Context<Self>,
-    ) -> Option<List> {
+    ) -> Option<Div> {
         let f = &self.filters;
         let key = FilterKey {
             today,
@@ -121,7 +123,7 @@ impl Dashboard {
         let f = &mut self.filters;
         let feed = f.feed.as_mut()?;
         if std::mem::take(&mut f.reveal)
-            && let Some(editor) = &f.edit
+            && let Some(editor) = f.edit.get()
             && let Some(item_ix) = feed.rows.iter().position(|row| row.id == editor.payment.id)
         {
             feed.state.scroll_to(ListOffset {
@@ -132,15 +134,18 @@ impl Dashboard {
         if feed.rows.is_empty() {
             return None;
         }
+        let rows = list(
+            feed.state.clone(),
+            cx.processor(move |this, n, _, cx| this.transaction_row(n, t, cx).into_any()),
+        );
         Some(
-            list(
-                feed.state.clone(),
-                cx.processor(move |this, n, _, cx| this.transaction_row(n, t, cx).into_any()),
-            )
-            .flex_1()
-            .min_h_0()
-            .mt_2()
-            .w_full(),
+            div()
+                .flex_1()
+                .min_h_0()
+                .mt_2()
+                .w_full()
+                .opacity(1. - f.faded.value() * 0.85)
+                .child(rows.size_full()),
         )
     }
 
@@ -182,7 +187,7 @@ impl Dashboard {
                 .gap_4()
                 .rounded(px(10.))
                 .cursor_pointer()
-                .hover(|r| r.bg(rgb(t.ink).alpha(0.055)))
+                .glow(rgb(t.ink).alpha(0.055), 10.)
                 .child(self.icons.marks.payment(e, t, t.rail))
                 .child(
                     div()
@@ -218,7 +223,7 @@ impl Dashboard {
                 .on_click(cx.listener(move |this, _, w, cx| {
                     w.blur(cx);
                     this.filters.menu.close(false);
-                    this.open_category(payment.clone());
+                    this.open_category(payment.clone(), !this.reduced);
                     cx.notify()
                 })),
         );

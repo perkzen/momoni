@@ -1,4 +1,4 @@
-use super::{Section, theme::Theme};
+use super::{Motion, Section, theme::Theme};
 use crate::BANKS;
 use gpui::{prelude::*, *};
 pub(super) fn row() -> Div {
@@ -112,6 +112,67 @@ pub(super) fn heading(title: &'static str) -> Div {
         )
 }
 
+/// A background that fades in under the pointer and out behind it.
+pub(super) trait Glow: ParentElement + Styled + Sized {
+    /// Call it before adding children, which lie above it. The element needs an id.
+    fn glow(self, color: impl Into<Hsla>, radius: f32) -> Self {
+        self.glow_or(false, color, radius)
+    }
+    /// Also lit while `on`, when something else on the page points here.
+    fn glow_or(self, on: bool, color: impl Into<Hsla>, radius: f32) -> Self {
+        let color = color.into();
+        self.relative().child(
+            canvas(
+                |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
+                move |bounds, hitbox, window, cx| {
+                    let state = window.use_keyed_state("glow", cx, |_, _| Motion::default());
+                    let over = hitbox.is_hovered(window);
+                    let lit = f32::from(over || on);
+                    let still = cx.reduce_motion();
+                    let (value, running) = state.update(cx, |motion, _| {
+                        if motion.to != lit {
+                            let time = if lit == 1. { 0.1 } else { 0.18 };
+                            motion.target(lit, if still { 0. } else { time });
+                        }
+                        (motion.value(), motion.running())
+                    });
+                    if running {
+                        window.request_animation_frame();
+                    }
+                    if value > 0. {
+                        let radii = Corners::all(px(radius)).clamp_radii_for_quad_size(bounds.size);
+                        let glow = color.opacity(value);
+                        window.paint_quad(fill(bounds, glow).corner_radii(radii));
+                    }
+                    let view = window.current_view();
+                    window.on_mouse_event(move |_: &MouseMoveEvent, phase, window, cx| {
+                        if phase == DispatchPhase::Capture && hitbox.is_hovered(window) != over {
+                            cx.notify(view);
+                        }
+                    });
+                },
+            )
+            .absolute()
+            .inset_0()
+            .size_full(),
+        )
+    }
+}
+impl<E: ParentElement + Styled> Glow for E {}
+
+/// The dark window behind a dialog.
+pub(super) fn veil(id: &'static str, progress: f32, open: bool) -> Stateful<Div> {
+    div()
+        .id(id)
+        .absolute()
+        .inset_0()
+        .size_full()
+        .bg(rgba(0x00000080))
+        .opacity(progress)
+        // While it fades out, clicks already belong to the page.
+        .when(open, |d| d.occlude())
+}
+
 /// A flat surface. Only menus and dialogs have an edge and a shadow.
 pub(super) fn card(t: Theme) -> Div {
     div().rounded(px(20.)).bg(rgb(t.rail))
@@ -195,10 +256,13 @@ pub(super) fn more(
         .when(enabled, |s| s.cursor_pointer())
         .when(!enabled, |s| s.opacity(0.35))
         .aria_label(label)
-        .hover(|s| s.bg(rgb(t.active)))
+        .glow(rgb(t.ink).alpha(0.1), 9.)
         .active(|s| s.opacity(0.65))
         .children((0..3).map(|_| div().size(px(4.)).rounded_full().bg(rgb(t.muted))))
 }
+
+/// Round at both ends, whatever the height.
+pub(super) const PILL: f32 = 999.;
 
 /// The quiet button at the end of a setting.
 pub(super) fn pill(t: Theme, id: &'static str, label: &'static str) -> Stateful<Div> {
@@ -220,9 +284,9 @@ pub(super) fn pill(t: Theme, id: &'static str, label: &'static str) -> Stateful<
         .text_size(px(13.))
         .font_weight(FontWeight::SEMIBOLD)
         .cursor_pointer()
-        .hover(|r| r.bg(rgb(t.ink).alpha(0.13)))
+        .glow(rgb(t.ink).alpha(0.07), PILL)
         .focus_visible(|r| r.border_color(rgb(t.ink)))
-        .active(|r| r.opacity(0.65))
+        .active(|r| r.opacity(0.65).top(px(1.)))
 }
 
 fn mix(from: u32, to: u32, position: f32) -> Rgba {
@@ -334,14 +398,8 @@ impl crate::Dashboard {
         t: Theme,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
-        t.button(true)
-            .id("open-settings")
-            .role(Role::Button)
+        t.button("open-settings", true)
             .aria_label(label)
-            .focusable()
-            .tab_stop(true)
-            .focus_visible(|r| r.underline())
-            .active(|r| r.opacity(0.74))
             .child(label)
             .on_click(cx.listener(|this, _, _, cx| {
                 this.open_settings(Section::Integrations);

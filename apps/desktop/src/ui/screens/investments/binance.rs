@@ -101,7 +101,7 @@ impl Dashboard {
             let cost = data.paid(&coin.asset);
             let change = cost.map(|cost| gain_note(t, value - cost, cost));
             let line = line(
-                ("coin", i).into(),
+                (("coin", i).into(), self.allocation.hover == Some(first + i)),
                 self.icons.marks.coin(&coin.asset, t, 38.),
                 self.icons.marks.coin_name(&coin.asset).to_owned(),
                 (below, change),
@@ -109,7 +109,7 @@ impl Dashboard {
                 money(value),
                 t,
             );
-            self.link_part(line, first + i, t, cx)
+            self.link_part(line, first + i, cx)
         });
         let lines: Vec<_> = lines.collect();
         let empty = total.is_some() && lines.is_empty();

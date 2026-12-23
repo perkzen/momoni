@@ -3,7 +3,7 @@ mod integrations;
 
 use crate::ui::{
     Section, Setup,
-    components::{SETTING_HEIGHT, heading, row, section_card},
+    components::{Glow, PILL, SETTING_HEIGHT, heading, row, section_card},
     theme::Theme,
 };
 use crate::{BANKS, Dashboard};
@@ -91,7 +91,7 @@ impl Dashboard {
                         .border_color(rgba(0))
                         .bg(rgb(t.ink).alpha(0.065))
                         .cursor_pointer()
-                        .hover(|r| r.bg(rgb(t.ink).alpha(0.13)))
+                        .glow(rgb(t.ink).alpha(0.07), PILL)
                         .focus_visible(|r| r.border_color(rgb(t.ink)))
                         .active(|r| r.opacity(0.65))
                         .child(self.icons.marks.symbol("Back", 18.))
@@ -150,9 +150,9 @@ impl Dashboard {
             .gap_4()
             .rounded(px(14.))
             .cursor_pointer()
-            .hover(|r| r.bg(rgb(t.ink).alpha(0.045)))
+            .glow(rgb(t.ink).alpha(0.045), 14.)
             .focus_visible(|r| r.bg(rgb(t.active)))
-            .active(|r| r.bg(rgb(t.ink).alpha(0.08)))
+            .active(|r| r.bg(rgb(t.ink).alpha(0.05)))
             .child(marks.setting_icon(section.icon()))
             .child(
                 div()

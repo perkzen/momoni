@@ -6,7 +6,7 @@ mod summary;
 pub(in crate::ui) use daily::{scale_for, tick_label};
 pub(in crate::ui) use subscriptions::{due, plan};
 
-use super::{Dashboard, Entry, Page, Theme, money, row};
+use super::{Dashboard, Entry, Glow, PILL, Page, Theme, money, row};
 use crate::ui::{
     Motion,
     components::{card, feature_card, figure, segment, segments},
@@ -640,7 +640,7 @@ impl Dashboard {
                     .rounded(px(9.))
                     .text_size(px(14.))
                     .cursor_pointer()
-                    .hover(|r| r.bg(rgb(t.ink).alpha(0.055)))
+                    .glow(rgb(t.ink).alpha(0.055), 9.)
                     .active(|r| r.opacity(0.8))
                     .child(
                         if merchants {

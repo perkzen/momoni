@@ -7,8 +7,8 @@ pub(super) use spending::{Glance, change_note, due, plan, scale_for, tick_label}
 pub(super) use transactions::Transaction;
 
 use super::{
-    Page, Section,
-    components::{card, heading, row},
+    Layer, Motion, Page, Section,
+    components::{Glow, PILL, card, heading, row, veil},
     field::{self, Field},
     theme::Theme,
 };
@@ -29,7 +29,9 @@ pub(crate) struct Filters {
     month: Option<NaiveDate>,
     search: Option<Entity<Field>>,
     category: Option<String>,
-    edit: Option<editor::Editor>,
+    edit: Layer<editor::Editor>,
+    /// How faded the list still is after its filter changed.
+    faded: Motion,
     feed: Option<transactions::Feed>,
     reveal: bool,
     more: usize,
@@ -53,7 +55,11 @@ pub(super) fn entry_name(e: &Entry<'_>) -> String {
 }
 impl Filters {
     pub(super) fn animating(&self) -> bool {
-        self.menu.running() || self.spending.animating()
+        self.menu.running() || self.faded.running() || self.spending.animating()
+    }
+    /// Whether the category picker still moves.
+    pub(super) fn edit_moves(&mut self) -> bool {
+        self.edit.moves()
     }
     pub(crate) fn close_menu(&mut self) -> bool {
         let visible = self.menu.is_open() || self.menu.running();
@@ -63,7 +69,7 @@ impl Filters {
 
     pub(crate) fn dismiss(&mut self) {
         self.menu.close(false);
-        self.edit = None;
+        self.edit.close(false);
         self.feed = None;
         self.reveal = false;
         self.spending.clear_hover();
@@ -73,7 +79,7 @@ impl Filters {
     }
     /// Close whatever is on top. False when nothing was open.
     pub(super) fn close_top(&mut self) -> bool {
-        self.close_menu() || self.edit.take().is_some()
+        self.close_menu() || self.edit.close(false)
     }
     fn clear_search(&self, cx: &mut App) {
         if let Some(field) = &self.search {
@@ -121,7 +127,7 @@ impl Dashboard {
         self.filters.month = None;
         self.go(Page::Transactions);
         if let Some(payment) = edit {
-            self.open_category(payment);
+            self.open_category(payment, !self.reduced);
             self.filters.reveal = true;
         }
         cx.notify();
@@ -140,7 +146,7 @@ impl Dashboard {
 
     /// Cmd-F goes to the search from any page, unless a dialog is open.
     pub(super) fn find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.overlay.is_some() || self.guard.asking() || self.filters.edit.is_some() {
+        if self.overlay.is_open() || self.guard.asking() || self.filters.edit.is_open() {
             return;
         }
         if self.page != Page::Transactions {
@@ -151,6 +157,13 @@ impl Dashboard {
         self.search_field(window, cx)
             .update(cx, |field, cx| field.start(window, cx));
         cx.notify();
+    }
+
+    /// The list comes in again after a click on a filter. Typing never does this.
+    fn fade_list(&mut self) {
+        self.filters
+            .faded
+            .arrive(if self.reduced { 0. } else { 0.15 });
     }
 
     fn recent_entries(&self, start: NaiveDate, today: NaiveDate) -> Vec<Entry<'_>> {
@@ -229,8 +242,7 @@ impl Dashboard {
                     .when(!banks.is_empty(), |r| r.mb_4())
                     .flex_wrap()
                     .children(needs.into_iter().map(|i| {
-                        t.button(banks.is_empty())
-                            .id(("enable-history", i))
+                        t.button(("enable-history", i), banks.is_empty())
                             .child(format!("Enable {} transactions", BANKS[i].name))
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.confirm_transactions(i, window, cx)
@@ -352,7 +364,7 @@ impl Dashboard {
         if let Some(scope) = &self.filters.spending.selection {
             page = page.child(
                 row().mt_3().child(
-                    t.button(false)
+                    t.button("clear-spending-scope", false)
                         .flex()
                         .items_center()
                         .gap_2()
@@ -362,10 +374,10 @@ impl Dashboard {
                         .text_size(px(12.))
                         .child(div().min_w_0().truncate().child(scope.label()))
                         .child("×")
-                        .id("clear-spending-scope")
                         .aria_label("Clear spending filter")
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.filters.reset_scope();
+                            this.fade_list();
                             cx.notify();
                         })),
                 ),

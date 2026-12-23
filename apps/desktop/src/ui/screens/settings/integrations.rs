@@ -3,7 +3,7 @@ use super::note;
 use crate::ui::screens::overview::updated_at;
 use crate::ui::{
     Section, Setup,
-    components::{mark, more, row, section_card, status},
+    components::{Glow, mark, more, row, section_card, status},
     theme::Theme,
 };
 use crate::{BANKS, Dashboard};
@@ -108,7 +108,9 @@ impl Dashboard {
                 if this.finance.connections()[i].busy {
                     return;
                 }
-                this.overlay = Some(crate::ui::BankOverlay::Menu(i, event.position()));
+                let menu = crate::ui::BankOverlay::Menu(i, event.position());
+                this.overlay
+                    .open(menu, !this.reduced && !event.is_keyboard());
                 cx.notify();
             },
         ));
@@ -257,7 +259,7 @@ impl Dashboard {
                     .rounded(px(12.))
                     .p_4()
                     .cursor_pointer()
-                    .hover(|s| s.bg(rgb(t.active)))
+                    .glow(rgb(t.ink).alpha(0.08), 12.)
                     .child(choice.label.clone())
                     .child(checkbox)
                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -274,8 +276,7 @@ impl Dashboard {
                 n => format!("Import {n} accounts"),
             };
             page = page.child(
-                t.button(true)
-                    .id("import-accounts")
+                t.button("import-accounts", true)
                     .mt_6()
                     .px_6()
                     .py_3()
@@ -308,8 +309,7 @@ impl Dashboard {
                     .mt_2(),
                 )
                 .child(
-                    t.button(true)
-                        .id("paste")
+                    t.button("paste", true)
                         .mt_6()
                         .child("Paste return URL")
                         .on_click(cx.listener(move |this, _, _, cx| this.connect(i, cx))),
@@ -365,13 +365,11 @@ impl Dashboard {
             )
             .child(t.caption(detail).mt_2().max_w(px(330.)).text_center())
             .child(
-                t.button(true)
-                    .id("continue")
+                t.button("continue", true)
                     .mt_6()
                     .px_6()
                     .py_3()
                     .child(action)
-                    .active(|s| s.opacity(0.7))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if BANKS[i].provider.is_none() {
                             return this.choose_export(cx);

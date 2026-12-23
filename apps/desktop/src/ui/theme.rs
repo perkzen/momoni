@@ -1,3 +1,4 @@
+use super::components::{Glow, PILL};
 use gpui::{prelude::*, *};
 /// Where investments are.
 #[derive(Clone, Copy)]
@@ -108,16 +109,27 @@ impl Theme {
             .text_color(rgb(self.muted))
             .child(s.into())
     }
-    pub(super) fn button(self, primary: bool) -> Div {
+    pub(super) fn button(self, id: impl Into<ElementId>, primary: bool) -> Stateful<Div> {
+        let (fill, text) = if primary {
+            (self.ink, self.paper)
+        } else {
+            (self.active, self.ink)
+        };
         div()
+            .id(id)
+            .role(Role::Button)
+            .focusable()
+            .tab_stop(true)
+            .focus_visible(|r| r.underline())
             .px_4()
             .py_2()
             .rounded_full()
             .text_size(px(13.))
             .font_weight(FontWeight::SEMIBOLD)
-            .bg(rgb(if primary { self.ink } else { self.active }))
-            .text_color(rgb(if primary { self.paper } else { self.ink }))
+            .bg(rgb(fill))
+            .text_color(rgb(text))
             .cursor_pointer()
-            .hover(|h| h.opacity(0.86))
+            .glow(rgb(text).alpha(if primary { 0.16 } else { 0.08 }), PILL)
+            .active(|r| r.opacity(0.74).top(px(1.)))
     }
 }

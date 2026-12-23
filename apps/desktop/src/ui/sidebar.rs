@@ -1,6 +1,6 @@
 use super::{
     Page,
-    components::{mark, row},
+    components::{Glow, mark, row},
     theme::Theme,
 };
 use crate::Dashboard;
@@ -188,7 +188,7 @@ impl Dashboard {
             .tab_stop(true)
             .cursor_pointer()
             .tooltip(move |_, cx| cx.new(|_| SidebarHint(hint, t)).into())
-            .hover(|r| r.bg(rgb(t.ink).alpha(0.055)))
+            .glow(rgb(t.ink).alpha(0.055), 6.)
             .focus_visible(|r| r.bg(rgb(t.active)))
             .active(|r| r.opacity(0.65))
             .child(slot(
@@ -238,6 +238,7 @@ impl Dashboard {
                     .id(name)
                     .aria_label(name)
                     .gap_2()
+                    .when(!active, |r| r.glow(rgb(t.ink).alpha(0.05), 10.))
                     .when(page == Page::Settings, |r| {
                         r.absolute().bottom_0().left_0().right_0()
                     })
@@ -250,9 +251,7 @@ impl Dashboard {
                     .when(collapsed, |r| {
                         r.tooltip(move |_, cx| cx.new(|_| SidebarHint(name, t)).into())
                     })
-                    .when(!active, |r| {
-                        r.hover(|h| h.bg(rgba((t.ink << 8) | 13)).text_color(rgb(t.ink)))
-                    })
+                    .when(!active, |r| r.hover(|h| h.text_color(rgb(t.ink))))
                     .on_hover(cx.listener(move |this, over: &bool, _, cx| {
                         let time = match (this.reduced, *over) {
                             (true, _) => 0.,

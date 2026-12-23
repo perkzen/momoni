@@ -1,5 +1,5 @@
 //! One category picker for the transaction list and spending drill-downs.
-use super::{CATEGORIES, Dashboard, Theme, Transaction, euro, row};
+use super::{CATEGORIES, Dashboard, Glow, PILL, Theme, Transaction, euro, row, veil};
 use gpui::{prelude::*, *};
 
 const COLUMNS: usize = 3;
@@ -24,17 +24,20 @@ fn options(debit: bool) -> Vec<&'static str> {
 }
 
 impl Dashboard {
-    pub(super) fn open_category(&mut self, payment: Transaction) {
-        self.filters.edit = Some(Editor {
+    pub(super) fn open_category(&mut self, payment: Transaction, animate: bool) {
+        let editor = Editor {
             payment,
             focus: None,
             cursor: None,
             error: None,
-        });
+        };
+        self.filters.edit.open(editor, animate);
     }
 
-    fn set_category(&mut self, category: Option<&str>, cx: &mut Context<Self>) {
-        let Some(editor) = &mut self.filters.edit else {
+    /// Keys close the picker at once.
+    fn set_category(&mut self, category: Option<&str>, animate: bool, cx: &mut Context<Self>) {
+        let animate = animate && !self.reduced;
+        let Some(editor) = self.filters.edit.get_mut() else {
             return;
         };
         let e = &editor.payment;
@@ -42,7 +45,9 @@ impl Dashboard {
             .finance
             .categorize(e.id.0, e.id.1, &e.title, e.cents < 0, category)
         {
-            Ok(()) => self.filters.edit = None,
+            Ok(()) => {
+                self.filters.edit.close(animate);
+            }
             Err(error) => editor.error = Some(error),
         }
         cx.notify();
@@ -54,12 +59,16 @@ impl Dashboard {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<Div> {
-        let editor = self.filters.edit.as_mut()?;
-        let focus = editor.focus.get_or_insert_with(|| {
+        if let Some(editor) = self.filters.edit.get_mut()
+            && editor.focus.is_none()
+        {
             let focus = cx.focus_handle();
             focus.focus(window, cx);
-            focus
-        });
+            editor.focus = Some(focus);
+        }
+        let open = self.filters.edit.is_open();
+        let shown = self.filters.edit.progress();
+        let editor = self.filters.edit.drawn()?;
         let e = &editor.payment;
         let debit = e.cents < 0;
         let choices = options(debit);
@@ -71,7 +80,7 @@ impl Dashboard {
             .unwrap_or(0);
         let icon = self.icons.marks.payment(e, t, t.raised);
         let close = |this: &mut Self, _: &ClickEvent, _: &mut Window, cx: &mut Context<Self>| {
-            this.filters.edit = None;
+            this.filters.edit.close(!this.reduced);
             cx.notify();
         };
         let header = row()
@@ -105,14 +114,17 @@ impl Dashboard {
                     .bg(rgb(t.ink).alpha(0.055))
                     .text_color(rgb(t.muted))
                     .text_size(px(18.))
-                    .child("×")
                     .cursor_pointer()
-                    .hover(|r| r.bg(rgb(t.active)))
+                    .glow(rgb(t.ink).alpha(0.08), PILL)
+                    .child("×")
                     .on_click(cx.listener(close)),
             );
         let mut panel = div()
             .occlude()
-            .track_focus(focus)
+            .when_some(editor.focus.as_ref(), |d, focus| d.track_focus(focus))
+            .relative()
+            .top(px(10. * (1. - shown)))
+            .opacity(shown)
             .w(px(582.))
             .p_5()
             .bg(rgb(t.raised))
@@ -146,7 +158,9 @@ impl Dashboard {
                             .text_size(px(13.))
                             .cursor_pointer()
                             .hover(|r| r.text_color(rgb(t.ink)))
-                            .on_click(cx.listener(|this, _, _, cx| this.set_category(None, cx))),
+                            .on_click(
+                                cx.listener(|this, _, _, cx| this.set_category(None, true, cx)),
+                            ),
                     ),
             );
         for (i, group) in choices.chunks(COLUMNS).enumerate() {
@@ -172,7 +186,7 @@ impl Dashboard {
                         })
                         .when(active, |r| r.bg(rgb(t.ink).alpha(0.1)))
                         .cursor_pointer()
-                        .hover(|r| r.bg(rgb(t.active)))
+                        .glow(rgb(t.ink).alpha(0.08), 9.)
                         .active(|r| r.opacity(0.7))
                         .child(self.icons.marks.symbol(name, 17.))
                         .child(
@@ -183,9 +197,9 @@ impl Dashboard {
                                 .child(name),
                         )
                         .when(active, |r| r.child(self.icons.marks.symbol("Check", 15.)))
-                        .on_click(
-                            cx.listener(move |this, _, _, cx| this.set_category(Some(name), cx)),
-                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.set_category(Some(name), true, cx)
+                        }))
                 }),
             ));
         }
@@ -194,13 +208,13 @@ impl Dashboard {
                 panel.child(t.caption(error).text_size(px(12.)).mt_2())
             })
             .on_action(cx.listener(move |this, _: &crate::FocusNext, _, cx| {
-                if let Some(editor) = &mut this.filters.edit {
+                if let Some(editor) = this.filters.edit.get_mut() {
                     editor.cursor = Some((cursor.unwrap_or(selected) + 1) % count);
                     cx.notify();
                 }
             }))
             .on_action(cx.listener(move |this, _: &crate::FocusPrevious, _, cx| {
-                if let Some(editor) = &mut this.filters.edit {
+                if let Some(editor) = this.filters.edit.get_mut() {
                     editor.cursor = Some((cursor.unwrap_or(selected) + count - 1) % count);
                     cx.notify();
                 }
@@ -214,12 +228,12 @@ impl Dashboard {
                     "left" => index.saturating_sub(1),
                     "right" => (index + 1).min(last),
                     "enter" | "space" if cursor.is_some() => {
-                        this.set_category(Some(choices[index]), cx);
+                        this.set_category(Some(choices[index]), false, cx);
                         return;
                     }
                     _ => return,
                 };
-                if let Some(edit) = &mut this.filters.edit {
+                if let Some(edit) = this.filters.edit.get_mut() {
                     edit.cursor = Some(next);
                 }
                 cx.notify();
@@ -232,15 +246,7 @@ impl Dashboard {
                 .flex()
                 .justify_center()
                 .items_center()
-                .child(
-                    div()
-                        .absolute()
-                        .inset_0()
-                        .id("category-backdrop")
-                        .occlude()
-                        .bg(rgba(0x00000075))
-                        .on_click(cx.listener(close)),
-                )
+                .child(veil("category-backdrop", shown, open).on_click(cx.listener(close)))
                 .child(panel),
         )
     }

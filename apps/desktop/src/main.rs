@@ -14,7 +14,7 @@ struct Dashboard {
     guard: ui::Guard,
     assistants: ui::Assistants,
     appearance_error: Option<&'static str>,
-    overlay: Option<ui::BankOverlay>,
+    overlay: ui::Layer<ui::BankOverlay>,
     notice: Option<ui::Notice>,
     startup_error: Option<&'static str>,
     /// Why the last change to the investments was refused.
@@ -24,7 +24,7 @@ struct Dashboard {
     overview: ui::Overview,
     allocation: ui::Allocation,
     setup: ui::Setup,
-    transition: Option<std::time::Instant>,
+    arrival: ui::Arrival,
     highlight: ui::Motion,
     sidebar_width: ui::Motion,
     nav_hover: [ui::Motion; ui::Page::ALL.len()],
@@ -233,16 +233,18 @@ fn main() {
                     let finance = result.unwrap_or_default();
                     ui::apply_appearance(finance.appearance(), cx);
                     let restored = finance.connections().iter().any(|link| link.linked());
+                    let reduced = std::process::Command::new("/usr/bin/defaults")
+                        .args(["read", "com.apple.universalaccess", "reduceMotion"])
+                        .output()
+                        .is_ok_and(|out| out.stdout.starts_with(b"1"));
+                    cx.set_reduce_motion(reduced);
                     let mut dashboard = Dashboard {
                         assistants: ui::Assistants::new(finance.assistants()),
                         price_switch: ui::Motion::resting(finance.investments().prices),
                         finance,
                         guard,
                         startup_error,
-                        reduced: std::process::Command::new("/usr/bin/defaults")
-                            .args(["read", "com.apple.universalaccess", "reduceMotion"])
-                            .output()
-                            .is_ok_and(|out| out.stdout.starts_with(b"1")),
+                        reduced,
                         ..Default::default()
                     };
                     dashboard.start_page(restored);

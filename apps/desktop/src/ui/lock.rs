@@ -1,8 +1,8 @@
 //! The lock screen, the PIN dialogs and the Security section of Settings.
 use super::{
     Section,
-    components::{mark, pill, reveal, row, section_card, setting, switch},
-    motion::Motion,
+    components::{mark, pill, reveal, row, section_card, setting, switch, veil},
+    motion::{Motion, Origin},
     screens::settings::note,
     theme::Theme,
 };
@@ -74,6 +74,8 @@ pub(crate) struct Guard {
     entry: Entry,
     focus: Option<FocusHandle>,
     dialog: Option<Dialog>,
+    /// The dialog comes in smoothly, but closes at once: it reads every key.
+    dialog_shown: Motion,
     error: Option<&'static str>,
     pin_switch: Motion,
     touch_switch: Motion,
@@ -90,6 +92,7 @@ impl Default for Guard {
             entry: Entry::default(),
             focus: None,
             dialog: None,
+            dialog_shown: Motion::default(),
             error: None,
             pin_switch: Motion::default(),
             touch_switch: Motion::default(),
@@ -112,6 +115,7 @@ impl Guard {
     }
     pub(super) fn animating(&self) -> bool {
         self.entry.shake.running()
+            || self.dialog_shown.running()
             || self.pin_switch.running()
             || self.touch_switch.running()
             || self
@@ -225,7 +229,7 @@ impl Dashboard {
         if !self.guard.lock.lock() {
             return false;
         }
-        self.overlay = None;
+        self.overlay.close(false);
         self.filters.dismiss();
         self.overview.clear_hover();
         let guard = &mut self.guard;
@@ -247,7 +251,7 @@ impl Dashboard {
         guard.entry = Entry::default();
         guard.focus = None;
         guard.prompt = None;
-        self.transition = (!self.reduced).then(Instant::now);
+        self.arrival.start(Origin::Below, !self.reduced);
     }
 
     /// Show Touch ID by itself once for each lock, when Momoni is in front.
@@ -335,6 +339,11 @@ impl Dashboard {
     fn open_pin(&mut self, step: Step) {
         self.guard.error = None;
         self.guard.focus = None;
+        if self.guard.dialog.is_none() {
+            let time = if self.reduced { 0. } else { 0.18 };
+            self.guard.dialog_shown = Motion::default();
+            self.guard.dialog_shown.set(true, time);
+        }
         self.guard.dialog = Some(Dialog {
             step,
             first: String::new(),
@@ -559,8 +568,7 @@ impl Dashboard {
             column
                 .child(t.caption(reason).mt_2())
                 .child(
-                    t.button(true)
-                        .id("retry-lock")
+                    t.button("retry-lock", true)
                         .mt_6()
                         .child("Try again")
                         .on_click(cx.listener(|this, _, _, cx| {
@@ -583,9 +591,7 @@ impl Dashboard {
                 .child(self.notice(&self.guard.entry, wait, t))
                 .when(touch, |d| {
                     d.child(
-                        t.button(false)
-                            .id("touch-id")
-                            .role(Role::Button)
+                        t.button("touch-id", false)
                             .aria_label("Use Touch ID")
                             .flex()
                             .items_center()
@@ -663,6 +669,7 @@ impl Dashboard {
         let step = self.guard.dialog.as_ref()?.step;
         let focus = self.pin_focus(window, cx);
         let dialog = self.guard.dialog.as_ref()?;
+        let shown = self.guard.dialog_shown.value();
         let wait = match step {
             Step::Current { .. } => self.guard.lock.wait(unix()),
             _ => 0,
@@ -678,6 +685,9 @@ impl Dashboard {
         let panel = div()
             .occlude()
             .track_focus(&focus)
+            .relative()
+            .top(px(10. * (1. - shown)))
+            .opacity(shown)
             .on_key_down(cx.listener(|this, event, _, cx| this.type_pin(event, cx)))
             // Tab has nowhere to go inside this dialog.
             .on_action(|_: &crate::FocusNext, _, _| {})
@@ -720,16 +730,10 @@ impl Dashboard {
                 .items_center()
                 .justify_center()
                 .child(
-                    div()
-                        .absolute()
-                        .inset_0()
-                        .id("pin-backdrop")
-                        .occlude()
-                        .bg(rgba(0x00000080))
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.guard.close_dialog();
-                            cx.notify();
-                        })),
+                    veil("pin-backdrop", shown, true).on_click(cx.listener(|this, _, _, cx| {
+                        this.guard.close_dialog();
+                        cx.notify();
+                    })),
                 )
                 .child(panel),
         )

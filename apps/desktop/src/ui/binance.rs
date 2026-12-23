@@ -219,7 +219,9 @@ impl Dashboard {
         let menu = more(t, "binance-options", "Binance options", !data.busy).on_click(cx.listener(
             |this, event: &ClickEvent, _, cx| {
                 if !this.finance.binance().busy {
-                    this.overlay = Some(BankOverlay::Binance(event.position()));
+                    let animate = !this.reduced && !event.is_keyboard();
+                    this.overlay
+                        .open(BankOverlay::Binance(event.position()), animate);
                     cx.notify();
                 }
             },
@@ -313,16 +315,11 @@ impl Dashboard {
                         .on_click(|_, _, cx| cx.open_url(SETUP_URL)),
                 )
                 .child(
-                    t.button(true)
-                        .id("paste-binance")
-                        .role(Role::Button)
+                    t.button("paste-binance", true)
                         .aria_label("Paste key")
-                        .focusable()
-                        .tab_stop(true)
                         .px_6()
                         .py_3()
                         .child("Paste key…")
-                        .active(|s| s.opacity(0.7))
                         .on_click(cx.listener(|this, _, _, cx| this.paste_binance_key(cx))),
                 ),
         )

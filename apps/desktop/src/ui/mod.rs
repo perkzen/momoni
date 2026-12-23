@@ -45,8 +45,8 @@ mod theme;
 use crate::Dashboard;
 pub(crate) use components::ProviderIcons;
 use momoni_services::Appearance;
-pub(crate) use motion::Motion;
-use std::time::Instant;
+use motion::Origin;
+pub(crate) use motion::{Arrival, Layer, Motion};
 use theme::Theme;
 
 impl Render for Dashboard {
@@ -77,13 +77,12 @@ impl Render for Dashboard {
             self.nav_hover = Default::default();
             return screen.into_any_element();
         }
-        let p = self
-            .transition
-            .map_or(1., |start| (start.elapsed().as_secs_f32() / 0.18).min(1.));
-        let offset = (1. - p).powi(3);
         self.setup.finish_back();
+        // Both are asked every time, because they also remove what has faded out.
+        let layers = [self.overlay.moves(), self.filters.edit_moves()];
         if self.setup_moves()
-            || p < 1.
+            || layers.contains(&true)
+            || self.arrival.running()
             || self.sidebar_width.running()
             || self.highlight.running()
             || self.filters.animating()
@@ -146,12 +145,8 @@ impl Render for Dashboard {
                     }))
                     .child(
                         div().flex().justify_center().p(px(32.)).child(
-                            div()
-                                .w_full()
-                                .max_w(px(960.))
-                                .relative()
-                                .top(px(if self.reduced { 0. } else { offset * 5. }))
-                                .opacity(1. - offset * 0.55)
+                            self.arrival
+                                .apply(div().w_full().max_w(px(960.)))
                                 .child(content),
                         ),
                     ),
@@ -160,9 +155,7 @@ impl Render for Dashboard {
             .child(self.drop_hint(t))
             .children(self.category_editor(t, window, cx))
             .children(self.pin_dialog(t, window, cx))
-            .when_some(self.overlay.as_ref(), |root, overlay| {
-                root.child(self.bank_overlay(overlay, t, window, cx))
-            })
+            .children(self.bank_overlay(t, window, cx))
             .children(self.toast(t, cx))
             .into_any_element()
     }
@@ -191,7 +184,7 @@ impl Dashboard {
     pub fn escape(&mut self) {
         if self.guard.locked()
             || self.guard.close_dialog()
-            || self.overlay.take().is_some()
+            || self.overlay.close(false)
             || self.filters.close_top()
         {
             return;
@@ -207,7 +200,7 @@ impl Dashboard {
     }
     /// Skip the motion of the last page change, for changes from the keyboard.
     fn settle(&mut self) {
-        self.transition = None;
+        self.arrival = Arrival::default();
         self.highlight.target(self.page as usize as f32, 0.);
     }
 
@@ -217,7 +210,7 @@ impl Dashboard {
         } else {
             self.filters.dismiss();
         }
-        self.overlay = None;
+        self.overlay.close(false);
         self.investing = None;
         self.overview.clear_hover();
         self.allocation.clear_hover();
@@ -234,11 +227,14 @@ impl Dashboard {
         if page == Page::Investments && !self.reduced {
             self.allocation.open();
         }
+        if page == Page::Overview && !self.reduced {
+            self.overview.open();
+        }
         if page == Page::Spending && !self.reduced {
             self.filters.light_dial();
         }
         self.page = page;
-        self.transition = (!self.reduced).then(Instant::now);
+        self.arrival.start(Origin::Below, !self.reduced);
         self.highlight
             .target(page as usize as f32, if slide { 0.18 } else { 0. });
         self.hover = Default::default();

@@ -1,5 +1,5 @@
 //! What renews, when, for how much, and from which account.
-use super::{Dashboard, Selection, Theme, money, row};
+use super::{Dashboard, Glow, Selection, Theme, money, row};
 use crate::BANKS;
 use chrono::NaiveDate;
 use gpui::{prelude::*, *};
@@ -166,7 +166,7 @@ impl Dashboard {
             .gap_3()
             .rounded(px(11.))
             .cursor_pointer()
-            .hover(|r| r.bg(rgb(t.ink).alpha(0.05)))
+            .glow(rgb(t.ink).alpha(0.05), 11.)
             .active(|r| r.opacity(0.8))
             .child(
                 self.icons

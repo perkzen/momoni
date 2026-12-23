@@ -1,0 +1,40 @@
+apps/desktop/src/ui/merchants.rs
+  s_d620c5dd29921b::t_81f8086f1c4674 303,342-345,370,415
+apps/desktop/src/ui/screens/investments.rs
+  s_d620c5dd29921b::t_d9f8f6e9a86965 171,193-195,387,600-601
+apps/desktop/src/ui/appearance.rs
+  s_d620c5dd29921b::t_81f8086f1c4674 1-125
+apps/desktop/src/ui/mod.rs
+  s_d620c5dd29921b::t_ae98663887c40d 46,68-76
+  s_d620c5dd29921b::t_81f8086f1c4674 25,28,54-58
+apps/desktop/src/ui/screens/settings.rs
+  s_d620c5dd29921b::t_81f8086f1c4674 429
+docs/guide.md
+  s_d620c5dd29921b::t_81f8086f1c4674 16
+apps/desktop/src/ui/screens/investments/binance.rs
+  s_d620c5dd29921b::t_d9f8f6e9a86965 89-97,102
+apps/desktop/src/main.rs
+  s_d620c5dd29921b::t_81f8086f1c4674 17,237,241
+crates/services/src/lib.rs
+  s_d620c5dd29921b::t_81f8086f1c4674 20-21,24-32,141,298,321-327,340,397-406
+  s_d620c5dd29921b::t_bfc3eb4f706ede 408,1018-1031
+  s_d620c5dd29921b::t_27e196bc81abdb 407,409
+README.md
+  s_d620c5dd29921b::t_81f8086f1c4674 69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ebb6b5bdb3ea5813c67accaad7d3a52d3518302b",
+  "prompts": {},
+  "sessions": {
+    "s_d620c5dd29921b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "96bfce51-f7cf-4061-bd69-81e0a1235ae7",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

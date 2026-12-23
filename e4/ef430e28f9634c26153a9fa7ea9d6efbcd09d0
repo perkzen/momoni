@@ -1,0 +1,40 @@
+crates/storage/src/lib.rs
+  s_6a575b54ff53f5::t_abdcc056fb3c79 175-187
+apps/desktop/src/ui/backdrop.rs
+  s_6a575b54ff53f5::t_abdcc056fb3c79 137-144,148,186,189,210-212,227-230,234-310,319-352,356-359,361-365,369-380,385-390,392-398,401,409-417,425-456,472,556,644,647-650,683-684
+  s_90821891180b71::t_2a4389b1bc9fde 657-658,661-682,685
+Cargo.toml
+  s_6a575b54ff53f5::t_abdcc056fb3c79 15-18
+apps/desktop/src/ui/mod.rs
+  s_6a575b54ff53f5::t_abdcc056fb3c79 78-81,112-113
+crates/services/src/lib.rs
+  s_6a575b54ff53f5::t_abdcc056fb3c79 457-460,471-477
+apps/desktop/src/ui/appearance.rs
+  s_6a575b54ff53f5::t_abdcc056fb3c79 109-110,113-114,117-119,122-147,262-268,277-280,285-289
+scripts/macos-app.sh
+  s_6a575b54ff53f5::t_abdcc056fb3c79 15,32-33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e4ef430e28f9634c26153a9fa7ea9d6efbcd09d0",
+  "prompts": {},
+  "sessions": {
+    "s_6a575b54ff53f5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3559c825-3781-479c-8111-c25e1b52e84f",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    },
+    "s_90821891180b71": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29fdf-9db8-72c0-9e42-2873c001c454",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

@@ -1,0 +1,38 @@
+apps/desktop/src/ui/insights/spending.rs
+  s_d620c5dd29921b::t_ac37a627367ecf 42
+  s_d620c5dd29921b::t_dcb84feea92f6c 549-550
+  s_d620c5dd29921b::t_cf382d13221189 5,23,43-44,59,68,529-535,546
+docs/guide.md
+  s_d620c5dd29921b::t_dcb84feea92f6c 28-30
+apps/desktop/src/ui/insights/spending/scope.rs
+  s_d620c5dd29921b::t_cf382d13221189 74-76,98-101
+apps/desktop/src/ui/mod.rs
+  s_d620c5dd29921b::t_ac37a627367ecf 222
+  s_d620c5dd29921b::t_cf382d13221189 221,223
+apps/desktop/src/ui/insights.rs
+  s_d620c5dd29921b::t_cf382d13221189 269-279
+apps/desktop/src/ui/insights/spending/summary.rs
+  s_d620c5dd29921b::t_b0e52aed897cc9 314,316,318,326-327,346-361,365
+  s_d620c5dd29921b::t_29c9736109567d 203-211,247
+  s_d620c5dd29921b::t_41209aa20a473b 66,107,137-143,307-308,369,371,422-423
+  s_d620c5dd29921b::t_3b0818269673f7 387-392
+  s_d620c5dd29921b::t_cf382d13221189 1-65,67-106,108-136,144-146,148-202,212-234,236-239,276-283,285-306,309-313,315,317,319-325,328-345,362-364,366-368,370,372-375,377-386,393-421,424-442
+  s_d620c5dd29921b::t_22a26589d2854e 284
+  s_d620c5dd29921b::t_ac37a627367ecf 147,235,240-246,248-275,376
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "22d48b4d3a8147523bcb75276c5cdf5183f4d241",
+  "prompts": {},
+  "sessions": {
+    "s_d620c5dd29921b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "96bfce51-f7cf-4061-bd69-81e0a1235ae7",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": null
+    }
+  }
+}

@@ -1,6 +1,5 @@
 //! What renews, when, for how much, and from which account.
 use super::{Dashboard, Glow, Selection, Theme, money, row};
-use crate::BANKS;
 use chrono::NaiveDate;
 use gpui::{prelude::*, *};
 use momoni_core::{
@@ -115,11 +114,10 @@ impl Dashboard {
             merchants: vec![item.name.clone()],
             ..Default::default()
         };
-        let account = item.account.rsplit(" · ").next().unwrap_or_default();
         let source = format!(
-            "{}  ·  {} {account}",
+            "{}  ·  {}",
             cadence(item.every_months),
-            BANKS[item.bank].name
+            self.account_name(item.bank, &item.account)
         );
         let once = item.kind == Kind::Once;
         let column = |top: Div, below: String| {
@@ -176,7 +174,7 @@ impl Dashboard {
                     )
                     .child(
                         t.caption(if once {
-                            format!("{} {account}", BANKS[item.bank].name)
+                            self.account_name(item.bank, &item.account)
                         } else {
                             source
                         })

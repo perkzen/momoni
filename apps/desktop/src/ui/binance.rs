@@ -2,7 +2,10 @@
 use super::{
     BankOverlay, Setup,
     components::{SETTING_HEIGHT, TILE, more, pill, row, status},
-    screens::{overview::updated_at, settings::connect_page},
+    screens::{
+        overview::{fresh_at, updated_at},
+        settings::connect_page,
+    },
     theme::Theme,
 };
 use crate::{
@@ -132,7 +135,7 @@ impl Dashboard {
     /// What is going on, for Settings and the card in Investments.
     pub(super) fn binance_state(&self) -> String {
         let data = self.finance.binance();
-        let updated = data.updated_at().and_then(updated_at);
+        let updated = data.updated_at().and_then(fresh_at);
         if data.busy {
             return "Updating…".into();
         }

@@ -46,6 +46,13 @@ pub(super) fn bank_name(id: &str) -> &'static str {
     }
     BANKS.iter().find(|b| b.id == id).map_or("Bank", |b| b.name)
 }
+/// The bank, with the end of the account number only when the bank has several.
+fn account_name(bank: &str, label: &str, several: bool) -> String {
+    match label.rsplit_once(" · ") {
+        Some((_, number)) if several => format!("{bank} {}", number.replace("••••", "••")),
+        _ => bank.into(),
+    }
+}
 /// Say where the user's own money went instead of repeating their name.
 pub(super) fn entry_name(e: &Entry<'_>) -> String {
     match e.route {
@@ -119,6 +126,11 @@ impl Filters {
     }
 }
 impl Dashboard {
+    pub(super) fn account_name(&self, bank: usize, label: &str) -> String {
+        let accounts = &self.finance.connections()[bank].accounts;
+        let several = accounts.iter().filter(|a| !a.hidden).count() > 1;
+        account_name(BANKS[bank].name, label, several)
+    }
     /// Open the whole list, with the category picker open for a given payment.
     pub(super) fn open_transactions(&mut self, edit: Option<Transaction>, cx: &mut Context<Self>) {
         self.filters.reset_scope();
@@ -207,15 +219,7 @@ impl Dashboard {
             }
             for (slot, a) in l.accounts.iter().enumerate().filter(|(_, a)| !a.hidden) {
                 if l.transactions_enabled || !a.activity.is_empty() {
-                    banks.push((
-                        i,
-                        slot,
-                        format!(
-                            "{} {}",
-                            BANKS[i].name,
-                            a.label.split(" · ").last().unwrap_or("")
-                        ),
-                    ));
+                    banks.push((i, slot, self.account_name(i, &a.label)));
                     stale |= live && (a.cached || a.error.is_some() || l.message.is_some());
                 }
             }
@@ -397,7 +401,17 @@ impl Dashboard {
 
 #[cfg(test)]
 mod tests {
-    use super::{Entry, Filters};
+    use super::{Entry, Filters, account_name};
+    #[test]
+    fn accounts_have_a_number_only_when_a_bank_has_several() {
+        let label = "Current · EUR · •••• 1111";
+        assert_eq!(account_name("Revolut", label, true), "Revolut •• 1111");
+        assert_eq!(account_name("Revolut", label, false), "Revolut");
+        assert_eq!(
+            account_name("Trade Republic", "Cash", true),
+            "Trade Republic"
+        );
+    }
     #[test]
     fn filters_intersect_month_category_and_search() {
         let a = momoni_core::Activity {

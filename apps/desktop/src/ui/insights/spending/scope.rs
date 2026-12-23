@@ -246,7 +246,10 @@ impl Dashboard {
                                     .font_weight(FontWeight::MEDIUM)
                                     .child(money(-i128::from(item.cents))),
                             )
-                            .child(t.caption(item.account.clone()).text_size(px(12.))),
+                            .child(
+                                t.caption(self.account_name(item.id.0, &item.account))
+                                    .text_size(px(12.5)),
+                            ),
                     )
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.open_category(payment.clone(), this.moves());

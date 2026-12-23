@@ -82,6 +82,7 @@ impl Dashboard {
             this.filters.edit.close(this.moves());
             cx.notify();
         };
+        let account = self.account_name(e.id.0, &e.account);
         let header = row()
             .gap_3()
             .child(icon)
@@ -97,7 +98,7 @@ impl Dashboard {
                             .child(e.label.clone()),
                     )
                     .child(
-                        t.caption(format!("{}  ·  {}", e.account, e.date.format("%-d %b %Y")))
+                        t.caption(format!("{account}  ·  {}", e.date.format("%-d %b %Y")))
                             .text_size(px(13.))
                             .mt_1(),
                     ),

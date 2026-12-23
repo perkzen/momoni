@@ -8,7 +8,7 @@ use crate::ui::{
     theme::Theme,
 };
 use crate::{BANKS, Dashboard};
-use chrono::{DateTime, Days, Local, NaiveDate};
+use chrono::{DateTime, Days, Local, NaiveDate, NaiveDateTime};
 use gpui::{prelude::*, *};
 use momoni_core::{euro, insights::pretty};
 use std::{cell::Cell, rc::Rc};
@@ -97,6 +97,33 @@ pub(in crate::ui) fn updated_at(timestamp: i64) -> Option<String> {
         "%-d %b, %H:%M"
     };
     Some(time.format(format).to_string())
+}
+
+/// How fresh something is: the time today, then only the day.
+pub(in crate::ui) fn fresh_at(timestamp: i64) -> Option<String> {
+    let time = DateTime::from_timestamp(timestamp, 0)?.with_timezone(&Local);
+    Some(moment(time.naive_local(), Local::now().date_naive()))
+}
+
+fn moment(time: NaiveDateTime, today: NaiveDate) -> String {
+    let format = if time.date() == today {
+        "%H:%M"
+    } else {
+        "%-d %b"
+    };
+    time.format(format).to_string()
+}
+
+/// The account under the name of its bank.
+fn account_kind(label: &str) -> String {
+    match label {
+        // The Trade Republic export: its shares are in Investments.
+        "Cash" => "Uninvested cash".into(),
+        _ => label
+            .replace(" · EUR", "")
+            .replace(" · ", " ")
+            .replace("••••", "••"),
+    }
 }
 
 fn signed(cents: i64) -> String {
@@ -506,36 +533,30 @@ impl Dashboard {
         );
         for (i, connection) in self.finance.connections().iter().enumerate() {
             for account in connection.accounts.iter().filter(|a| !a.hidden) {
-                let time = account.updated_at.and_then(updated_at).unwrap_or_default();
+                let stale =
+                    account.cached || account.error.is_some() || connection.message.is_some();
                 let (amount, status) = match &account.balance {
                     Some(balance) => (
                         euro(balance.cents),
                         if connection.busy {
                             "Updating…".into()
-                        } else if account.cached
-                            || account.error.is_some()
-                            || connection.message.is_some()
-                        {
-                            format!("Last known  ·  {time}")
                         } else {
-                            let kind = if balance.kind.to_lowercase().contains("booked") {
-                                "Booked"
-                            } else {
-                                balance.kind.as_str()
-                            };
-                            format!("{kind}  ·  {time}")
+                            match account.updated_at.and_then(fresh_at) {
+                                Some(at) if stale => format!("Not updated since {at}"),
+                                Some(at) => format!("Updated {at}"),
+                                None => String::new(),
+                            }
                         },
                     ),
                     None => ("—".to_string(), "Balance unavailable".into()),
                 };
-                let label = account.label.replace(" · EUR", "").replace(" · ", "  ·  ");
                 out = out.child(
                     row()
                         .h(px(ACCOUNT))
                         .px(px(12.))
                         .gap_3()
                         .child(self.icons.tile_size(i, 38.))
-                        .child(labels(t, BANKS[i].name, label))
+                        .child(labels(t, BANKS[i].name, account_kind(&account.label)))
                         .child(amounts(t, amount, status)),
                 );
             }
@@ -758,7 +779,7 @@ impl Dashboard {
                             div()
                                 .when(received, |d| d.text_color(rgb(t.gain())))
                                 .child(signed(item.cents)),
-                            item.account.clone(),
+                            self.account_name(item.id.0, &item.account),
                         ))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.open_transactions(Some(payment.clone()), cx)
@@ -770,7 +791,7 @@ impl Dashboard {
 
 #[cfg(test)]
 mod tests {
-    use super::{day_name, fitting, net_worth, signed, split};
+    use super::{account_kind, day_name, fitting, moment, net_worth, signed, split};
 
     #[test]
     fn categories_fill_the_height_of_the_accounts() {
@@ -793,12 +814,23 @@ mod tests {
     }
 
     #[test]
+    fn accounts_read_without_the_currency() {
+        assert_eq!(account_kind("Cash"), "Uninvested cash");
+        let current = account_kind("Current · EUR · •••• 1111");
+        assert_eq!(current, "Current •• 1111");
+    }
+
+    #[test]
     fn dates_and_changes_read_naturally() {
         let day = |s: &str| s.parse().unwrap();
         let today = day("2026-03-02");
         assert_eq!(day_name(today, today), "Today");
         assert_eq!(day_name(day("2026-03-01"), today), "Yesterday");
         assert_eq!(day_name(day("2026-02-27"), today), "Fri, 27 Feb");
+        let at = |s: &str| moment(s.parse().unwrap(), today);
+        assert_eq!(at("2026-03-02T09:05:00"), "09:05");
+        assert_eq!(at("2026-03-01T23:59:00"), "1 Mar");
+        assert_eq!(at("2026-02-27T09:05:00"), "27 Feb");
         assert_eq!(signed(1250), "+€12.50");
         assert_eq!(signed(-1250), "−€12.50");
         assert_eq!(signed(0), "€0.00");

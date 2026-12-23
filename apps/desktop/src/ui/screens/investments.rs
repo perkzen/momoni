@@ -14,7 +14,7 @@ use crate::{
         },
         import::bank,
         insights::money,
-        screens::{overview::updated_at, settings::note},
+        screens::{overview::fresh_at, settings::note},
         theme::{Account, Theme},
     },
 };
@@ -295,7 +295,7 @@ impl Dashboard {
     fn updated(&self, holdings: &[Holding]) -> Option<String> {
         let priced = holdings.iter().filter(|h| h.price > 0);
         let newest = priced.max_by_key(|h| (h.priced, self.finance.quoted_at(h)))?;
-        let at = self.finance.quoted_at(newest).and_then(updated_at);
+        let at = self.finance.quoted_at(newest).and_then(fresh_at);
         Some(match at {
             Some(at) if newest.priced == today() => at,
             _ => day(newest.priced, today()),

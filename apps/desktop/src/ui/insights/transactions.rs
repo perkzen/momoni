@@ -16,6 +16,7 @@ pub(in crate::ui) struct Transaction {
     pub(in crate::ui) category: String,
     pub(in crate::ui) route: Option<(&'static str, &'static str)>,
     pub(in crate::ui) mark: Mark,
+    /// The label of the account. `Dashboard::account_name` shows it.
     pub(in crate::ui) account: String,
     pub(in crate::ui) date: NaiveDate,
     pub(in crate::ui) cents: i64,
@@ -37,11 +38,7 @@ impl From<&Entry<'_>> for Transaction {
             } else {
                 Mark::Payee
             },
-            account: format!(
-                "{}  {}",
-                BANKS[e.bank].name,
-                e.label.rsplit(" · ").next().unwrap_or("")
-            ),
+            account: e.label.into(),
             date: e.date,
             cents: e.row.cents,
         }
@@ -154,6 +151,7 @@ impl Dashboard {
         let e = &feed.rows[n];
         let today = feed.key.today;
         let payment = e.clone();
+        let account = self.account_name(e.id.0, &e.account);
         let mut page = div().w_full();
         if n == 0 || feed.rows[n - 1].date != e.date {
             let day = if e.date == today {
@@ -218,7 +216,7 @@ impl Dashboard {
                                 })
                                 .child(amount),
                         )
-                        .child(t.caption(e.account.clone()).text_size(px(12.)).mt(px(2.))),
+                        .child(t.caption(account).text_size(px(13.)).mt(px(2.))),
                 )
                 .on_click(cx.listener(move |this, _, w, cx| {
                     w.blur(cx);

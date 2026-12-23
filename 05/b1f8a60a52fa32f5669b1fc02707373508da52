@@ -1,0 +1,31 @@
+apps/desktop/src/ui/management.rs
+  s_6a575b54ff53f5::t_6639d1211f57e1 62,71
+  s_6a575b54ff53f5::t_50d85a23e15d69 3,5,63-70
+apps/desktop/src/ui/insights/select.rs
+  s_6a575b54ff53f5::t_6639d1211f57e1 3,242,268
+apps/desktop/src/ui/backdrop.rs
+  s_6a575b54ff53f5::t_6639d1211f57e1 352-371,373-375,383-390,397-402,411-412,447-451
+apps/desktop/src/ui/theme.rs
+  s_6a575b54ff53f5::t_50d85a23e15d69 72-77,80
+apps/desktop/src/ui/components.rs
+  s_6a575b54ff53f5::t_50d85a23e15d69 1-5,490-495
+  s_6a575b54ff53f5::t_6639d1211f57e1 181-182
+docs/guide.md
+  s_6a575b54ff53f5::t_9b5401a3553769 16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "05b1f8a60a52fa32f5669b1fc02707373508da52",
+  "prompts": {},
+  "sessions": {
+    "s_6a575b54ff53f5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3559c825-3781-479c-8111-c25e1b52e84f",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

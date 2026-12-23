@@ -382,7 +382,12 @@ impl Dashboard {
             return;
         }
         cx.notify();
-        if entry.pin.len() < DIGITS {
+        let digits = if checking {
+            self.guard.lock.digits()
+        } else {
+            DIGITS
+        };
+        if entry.pin.len() < digits {
             return;
         }
         let pin = entry.pin.clone();
@@ -592,7 +597,10 @@ impl Dashboard {
         } else {
             column
                 .child(t.caption("Enter your PIN").mt_2())
-                .child(self.dots(&self.guard.entry, t).mt_6())
+                .child(
+                    self.dots(&self.guard.entry, self.guard.lock.digits(), t)
+                        .mt_6(),
+                )
                 .child(self.notice(&self.guard.entry, wait, t))
                 .when(touch, |d| {
                     d.child(
@@ -629,7 +637,7 @@ impl Dashboard {
         focus.clone()
     }
 
-    fn dots(&self, entry: &Entry, t: Theme) -> Div {
+    fn dots(&self, entry: &Entry, digits: usize, t: Theme) -> Div {
         // Three quick swings that die out.
         let left = entry.shake.value();
         let swing = (left * std::f32::consts::PI * 6.).sin() * left * 9.;
@@ -639,7 +647,7 @@ impl Dashboard {
             .left(px(swing))
             .gap(px(15.))
             .when(busy, |d| d.opacity(0.55))
-            .children((0..DIGITS).map(|i| {
+            .children((0..digits).map(|i| {
                 let full = i < entry.pin.len();
                 div()
                     .size(px(13.))
@@ -675,17 +683,17 @@ impl Dashboard {
         let focus = self.pin_focus(window, cx);
         let dialog = self.guard.dialog.as_ref()?;
         let shown = self.guard.dialog_shown.value();
-        let wait = match step {
-            Step::Current { .. } => self.guard.lock.wait(unix()),
-            _ => 0,
+        let (digits, wait) = match step {
+            Step::Current { .. } => (self.guard.lock.digits(), self.guard.lock.wait(unix())),
+            _ => (DIGITS, 0),
         };
         let changing = self.guard.lock.enabled();
         let (title, detail) = match step {
             Step::Current { remove: true } => ("Turn off app lock", "Enter your PIN"),
             Step::Current { remove: false } => ("Change PIN", "Enter your current PIN"),
-            Step::New if changing => ("Change PIN", "Choose a new 6-digit PIN"),
-            Step::New => ("Create a PIN", "Choose 6 digits to unlock Momoni"),
-            Step::Repeat => ("Repeat the PIN", "Enter the same 6 digits again"),
+            Step::New if changing => ("Change PIN", "Choose a new 4-digit PIN"),
+            Step::New => ("Create a PIN", "Choose 4 digits to unlock Momoni"),
+            Step::Repeat => ("Repeat the PIN", "Enter the same 4 digits again"),
         };
         let panel = div()
             .occlude()
@@ -716,7 +724,7 @@ impl Dashboard {
                     .child(title),
             )
             .child(t.caption(detail).mt_1())
-            .child(self.dots(&dialog.entry, t).mt_6())
+            .child(self.dots(&dialog.entry, digits, t).mt_6())
             .child(self.notice(&dialog.entry, wait, t))
             .child(
                 text_button(t, "cancel-pin", "Cancel")

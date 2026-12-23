@@ -99,7 +99,7 @@ Disconnecting OTP keeps your INR. Deleting it through an agent keeps imported sh
 
 ## App lock
 
-Turn on **App lock** in Settings → Security and choose a 6-digit PIN. Momoni then locks when it opens, after 5 minutes without use and when you press **⌘L**. On a Mac with Touch ID you can also turn on **Touch ID**. The PIN keeps working.
+Turn on **App lock** in Settings → Security and choose a 4-digit PIN. Momoni then locks when it opens, after 5 minutes without use and when you press **⌘L**. On a Mac with Touch ID you can also turn on **Touch ID**. The PIN keeps working.
 
 After five wrong PINs in a row you wait 30 seconds before trying again, and longer after each further mistake. **Forgot PIN?** asks for Touch ID or your Mac password, then turns the lock off so you can choose a new PIN.
 

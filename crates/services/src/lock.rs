@@ -8,7 +8,10 @@ use ring::{
 use serde_json::{Value, json};
 use std::{num::NonZeroU32, sync::Arc};
 
-pub const DIGITS: usize = 6;
+/// The length of a new PIN.
+pub const DIGITS: usize = 4;
+/// PINs saved without their length are this long. They still open the app.
+const OLD_DIGITS: usize = 6;
 const ITERATIONS: u32 = 600_000;
 const ALGORITHM: pbkdf2::Algorithm = pbkdf2::PBKDF2_HMAC_SHA256;
 const DAMAGED: &str = "The saved app lock is damaged.";
@@ -40,6 +43,7 @@ impl Vault for Keychain {
 struct Record {
     salt: [u8; 16],
     hash: [u8; 32],
+    digits: usize,
     iterations: NonZeroU32,
     touch_id: bool,
     failures: u32,
@@ -69,6 +73,7 @@ impl Record {
         Ok(Self {
             salt,
             hash,
+            digits: pin.len(),
             iterations,
             touch_id,
             failures: 0,
@@ -97,6 +102,7 @@ impl Record {
             "version": 1,
             "salt": self.salt,
             "hash": self.hash,
+            "digits": self.digits,
             "iterations": self.iterations.get(),
             "touch_id": self.touch_id,
             "failures": self.failures,
@@ -122,6 +128,10 @@ impl Record {
         Some(Self {
             salt: bytes(&v["salt"])?,
             hash: bytes(&v["hash"])?,
+            digits: match &v["digits"] {
+                Value::Null => OLD_DIGITS,
+                saved => saved.as_u64()?.try_into().ok()?,
+            },
             iterations: NonZeroU32::new(v["iterations"].as_u64()?.try_into().ok()?)?,
             touch_id: v["touch_id"].as_bool()?,
             failures: v["failures"].as_u64()?.try_into().ok()?,
@@ -291,6 +301,13 @@ impl AppLock {
     }
     pub fn touch_id(&self) -> bool {
         matches!(&self.state, State::On(record) if record.touch_id)
+    }
+    /// The length of the saved PIN.
+    pub fn digits(&self) -> usize {
+        match &self.state {
+            State::On(record) => record.digits,
+            _ => DIGITS,
+        }
     }
     /// Seconds until another PIN can be tried.
     pub fn wait(&self, now: i64) -> i64 {
@@ -467,43 +484,60 @@ mod tests {
     #[test]
     fn locks_the_next_launch_and_never_saves_the_pin() {
         let vault = Arc::new(Memory::default());
-        let lock = with_pin(&vault, "482915");
+        let lock = with_pin(&vault, "4829");
         assert!(lock.enabled() && !lock.locked());
         let saved = String::from_utf8(vault.data.lock().unwrap().clone().unwrap()).unwrap();
-        assert!(!saved.contains("482915"));
+        assert!(!saved.contains("4829"));
         let mut lock = open(&vault);
         assert!(lock.locked());
-        assert_eq!(enter(&mut lock, "000000", 0), Reply::Wrong);
+        assert_eq!(enter(&mut lock, "0000", 0), Reply::Wrong);
         assert!(lock.locked());
-        assert_eq!(enter(&mut lock, "482915", 0), Reply::Correct);
+        assert_eq!(enter(&mut lock, "4829", 0), Reply::Correct);
         assert!(!lock.locked());
     }
 
     #[test]
-    fn only_six_digits_make_a_pin() {
+    fn only_four_digits_make_a_pin() {
         let mut lock = open(&Arc::default());
-        for pin in ["", "12345", "1234567", "12345a", "١٢٣"] {
+        for pin in ["", "123", "12345", "123a", "١٢"] {
             assert!(lock.create(pin.into()).is_none(), "{pin}");
         }
         assert!(!lock.lock(), "nothing to lock without a PIN");
     }
 
     #[test]
+    fn an_older_longer_pin_still_opens_until_it_is_changed() {
+        let vault = Arc::new(Memory::default());
+        let record = Record::new("482915", true, 10).unwrap();
+        let mut saved: Value = serde_json::from_slice(&record.encode()).unwrap();
+        saved.as_object_mut().unwrap().remove("digits");
+        *vault.data.lock().unwrap() = Some(saved.to_string().into_bytes());
+        let mut lock = open(&vault);
+        assert_eq!(lock.digits(), 6);
+        assert_eq!(enter(&mut lock, "482915", 0), Reply::Correct);
+        let job = lock.create_with("4829".into(), 10).unwrap();
+        lock.finish(job.run());
+        let mut lock = open(&vault);
+        assert!(lock.digits() == 4 && lock.touch_id());
+        assert_eq!(enter(&mut lock, "4829", 0), Reply::Correct);
+    }
+
+    #[test]
     fn wrong_pins_wait_longer_even_after_a_restart() {
         let vault = Arc::new(Memory::default());
-        with_pin(&vault, "482915");
+        with_pin(&vault, "4829");
         for _ in 0..5 {
             // Quitting before the result arrives still counts the attempt.
             let mut lock = open(&vault);
-            let _ = lock.check("111111".into(), 1000).unwrap().run();
+            let _ = lock.check("1111".into(), 1000).unwrap().run();
         }
         let mut lock = open(&vault);
         assert_eq!(lock.wait(1000), 30);
-        assert!(lock.check("482915".into(), 1029).is_none());
+        assert!(lock.check("4829".into(), 1029).is_none());
         assert_eq!(lock.wait(-9999), 30, "a clock set back cannot extend it");
-        assert_eq!(enter(&mut lock, "111111", 1030), Reply::Wrong);
+        assert_eq!(enter(&mut lock, "1111", 1030), Reply::Wrong);
         assert_eq!(lock.wait(1030), 60);
-        assert_eq!(enter(&mut lock, "482915", 1090), Reply::Correct);
+        assert_eq!(enter(&mut lock, "4829", 1090), Reply::Correct);
         assert_eq!(open(&vault).wait(1090), 0);
     }
 
@@ -513,7 +547,7 @@ mod tests {
         *vault.broken.lock().unwrap() = true;
         let mut lock = open(&vault);
         assert!(lock.locked() && lock.unreadable().is_some());
-        assert!(lock.check("482915".into(), 0).is_none());
+        assert!(lock.check("4829".into(), 0).is_none());
         *vault.broken.lock().unwrap() = false;
         let job = lock.reload().unwrap();
         lock.finish(job.run());
@@ -534,19 +568,19 @@ mod tests {
     #[test]
     fn a_failed_save_refuses_the_attempt() {
         let vault = Arc::new(Memory::default());
-        with_pin(&vault, "482915");
+        with_pin(&vault, "4829");
         let mut lock = open(&vault);
         *vault.broken.lock().unwrap() = true;
-        assert_eq!(enter(&mut lock, "482915", 0), Reply::Failed("broken"));
+        assert_eq!(enter(&mut lock, "4829", 0), Reply::Failed("broken"));
         assert!(lock.locked());
     }
 
     #[test]
     fn an_older_approval_cannot_open_a_newer_lock() {
         let vault = Arc::new(Memory::default());
-        let mut lock = with_pin(&vault, "482915");
+        let mut lock = with_pin(&vault, "4829");
         let before = lock.epoch();
-        let job = lock.check("482915".into(), 0).unwrap();
+        let job = lock.check("4829".into(), 0).unwrap();
         assert!(lock.lock());
         assert_eq!(lock.finish(job.run()), Reply::Stale);
         assert!(!lock.approve(before) && lock.locked());
@@ -556,25 +590,25 @@ mod tests {
     #[test]
     fn changing_the_pin_keeps_touch_id() {
         let vault = Arc::new(Memory::default());
-        let mut lock = with_pin(&vault, "482915");
+        let mut lock = with_pin(&vault, "4829");
         assert!(!lock.touch_id());
         let job = lock.set_touch_id(true).unwrap();
         lock.finish(job.run());
-        let job = lock.create_with("135790".into(), 10).unwrap();
+        let job = lock.create_with("1357".into(), 10).unwrap();
         lock.finish(job.run());
         let mut lock = open(&vault);
         assert!(lock.touch_id());
         assert!(lock.set_touch_id(false).is_none(), "not while locked");
-        assert_eq!(enter(&mut lock, "482915", 0), Reply::Wrong);
-        assert_eq!(enter(&mut lock, "135790", 0), Reply::Correct);
+        assert_eq!(enter(&mut lock, "4829", 0), Reply::Wrong);
+        assert_eq!(enter(&mut lock, "1357", 0), Reply::Correct);
     }
 
     #[test]
     #[ignore = "prints how long one PIN check takes in this build"]
     fn check_time() {
-        let record = Record::new("482915", false, ITERATIONS).unwrap();
+        let record = Record::new("4829", false, ITERATIONS).unwrap();
         let start = std::time::Instant::now();
-        assert!(record.matches("482915"));
+        assert!(record.matches("4829"));
         println!("{:?}", start.elapsed());
     }
 }

@@ -141,23 +141,8 @@ impl Dashboard {
             )
         };
         let change = item.previous.map(|before| {
-            let up = item.cents > before;
-            let color = match (up, t.light()) {
-                (true, true) => 0xa8501f,
-                (true, false) => 0xe8a071,
-                (false, true) => 0x067656,
-                (false, false) => 0x6fcfa6,
-            };
-            div()
-                .flex_shrink_0()
-                .text_color(rgb(color))
-                .text_size(px(11.5))
-                .font_weight(FontWeight::MEDIUM)
-                .child(format!(
-                    "{} from {}",
-                    if up { "Up" } else { "Down" },
-                    euro(before)
-                ))
+            let text = format!("from {}", euro(before));
+            crate::ui::components::trend(t, item.cents.cmp(&before), false, text).text_size(px(12.))
         });
         row()
             .id(("subscription", index))

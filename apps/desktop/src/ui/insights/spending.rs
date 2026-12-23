@@ -9,7 +9,7 @@ pub(in crate::ui) use subscriptions::{due, plan};
 use super::{Dashboard, Entry, Glow, PILL, Page, Theme, money, row};
 use crate::ui::{
     Motion,
-    components::{card, feature_card, figure, segment, segments},
+    components::{card, feature_card, figure, segment, segments, trend},
 };
 use chrono::{Datelike, Days, Months, NaiveDate};
 use gpui::{prelude::*, *};
@@ -342,38 +342,10 @@ fn total(t: Theme, amount: i128, comparison: (Option<i64>, String)) -> Div {
 pub(in crate::ui) fn change_note(t: Theme, change: Option<i64>, period: String) -> Div {
     row()
         .gap_2()
-        .when_some(change, |r, delta| {
-            let light = t.light();
-            let tint = match delta.cmp(&0) {
-                std::cmp::Ordering::Less => {
-                    if light {
-                        0x067656
-                    } else {
-                        0x61e0b0
-                    }
-                }
-                std::cmp::Ordering::Greater => {
-                    if light {
-                        0xb6472f
-                    } else {
-                        0xff9a86
-                    }
-                }
-                std::cmp::Ordering::Equal => t.muted,
-            };
-            let text = if delta == 0 {
-                "0%".to_string()
-            } else {
-                format!("{delta:+}%").replace('-', "−")
-            };
-            r.child(
-                div()
-                    .text_color(rgb(tint))
-                    .text_size(px(14.))
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(text),
-            )
-        })
+        .children(change.map(|delta| {
+            let text = format!("{}%", delta.abs());
+            trend(t, delta.cmp(&0), false, text).text_size(px(14.))
+        }))
         .child(t.caption(period).text_size(px(13.)))
 }
 

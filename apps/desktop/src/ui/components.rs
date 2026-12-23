@@ -5,6 +5,7 @@ use super::{
 };
 use crate::BANKS;
 use gpui::{prelude::*, *};
+use std::cmp::Ordering;
 pub(super) fn row() -> Div {
     div().flex().items_center()
 }
@@ -466,6 +467,54 @@ pub(super) fn figure(t: Theme, amount: String, size: f32) -> Div {
         .font_weight(FontWeight::SEMIBOLD)
         .child(StyledText::new(amount).with_highlights(cents))
 }
+/// Digits of one width, so amounts in a column line up.
+pub(super) fn even_digits() -> FontFeatures {
+    FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)]))
+}
+
+/// A small triangle that points up or down.
+fn arrow(up: bool, color: Rgba) -> impl IntoElement {
+    canvas(
+        |_, _, _| (),
+        move |b, _, window, _| {
+            let (tip, base) = if up {
+                (b.top(), b.bottom())
+            } else {
+                (b.bottom(), b.top())
+            };
+            let mut path = PathBuilder::fill();
+            path.move_to(point(b.center().x, tip));
+            path.line_to(point(b.right(), base));
+            path.line_to(point(b.left(), base));
+            path.close();
+            if let Ok(path) = path.build() {
+                window.paint_path(path, color);
+            }
+        },
+    )
+    .flex_shrink_0()
+    .w(px(7.))
+    .h(px(5.5))
+}
+
+/// How far something moved, with a triangle for the way it went. Every change
+/// in percent looks like this. `rise` says whether going up is good news.
+pub(super) fn trend(t: Theme, way: Ordering, rise: bool, text: impl Into<SharedString>) -> Div {
+    let color = rgb(match (way, rise) {
+        (Ordering::Equal, _) => t.muted,
+        (Ordering::Greater, true) | (Ordering::Less, false) => t.gain(),
+        _ => t.loss(),
+    });
+    row()
+        .flex_shrink_0()
+        .gap(px(4.))
+        .text_color(color)
+        .font_weight(FontWeight::MEDIUM)
+        .font_features(even_digits())
+        .children((way != Ordering::Equal).then(|| arrow(way == Ordering::Greater, color)))
+        .child(text.into())
+}
+
 /// Opens another page, which the arrow says. It leans that way under the pointer.
 pub(super) fn link(t: Theme, id: &'static str, label: &'static str) -> Stateful<Div> {
     const ARROW: f32 = 10.;

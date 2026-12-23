@@ -9,8 +9,8 @@ use crate::{
     ui::{
         Page,
         components::{
-            Glow, card, empty_card, feature_card, figure, heading, pill, row, section_card,
-            setting, switch,
+            Glow, card, empty_card, even_digits, feature_card, figure, heading, pill, row,
+            section_card, setting, switch, trend,
         },
         import::bank,
         insights::money,
@@ -23,7 +23,7 @@ use gpui::{prelude::*, *};
 use momoni_core::investments::{Holding, INR_NAME, Portfolio, micros, parse_isin, parse_micros};
 pub(crate) use ring::Allocation;
 use ring::Part;
-use std::{cmp::Ordering, sync::Arc};
+use std::cmp::Ordering;
 
 type Apply = Box<dyn Fn(&mut Dashboard, &[&str]) -> Result<(), &'static str>>;
 
@@ -85,57 +85,19 @@ fn gain(cents: i128, base: i128) -> (Option<String>, Ordering) {
     (Some(percent), way)
 }
 
-/// Digits of one width, so amounts in a column line up.
-fn even_digits() -> FontFeatures {
-    FontFeatures(Arc::new(vec![("tnum".into(), 1)]))
-}
-
-/// A small triangle that points up or down.
-fn arrow(up: bool, color: Rgba) -> impl IntoElement {
-    canvas(
-        |_, _, _| (),
-        move |b, _, window, _| {
-            let (tip, base) = if up {
-                (b.top(), b.bottom())
-            } else {
-                (b.bottom(), b.top())
-            };
-            let mut path = PathBuilder::fill();
-            path.move_to(point(b.center().x, tip));
-            path.line_to(point(b.right(), base));
-            path.line_to(point(b.left(), base));
-            path.close();
-            if let Ok(path) = path.build() {
-                window.paint_path(path, color);
-            }
-        },
-    )
-    .flex_shrink_0()
-    .w(px(7.))
-    .h(px(5.5))
-}
-
 /// The change in euros, then how much that is. Only the last one has a colour.
 fn gain_note(t: Theme, change: i128, base: i128) -> Div {
     let (percent, way) = gain(change, base);
-    let color = rgb(match way {
-        Ordering::Greater => t.gain(),
-        Ordering::Equal => t.muted,
-        Ordering::Less => t.loss(),
-    });
-    let note = row().gap(px(6.)).font_features(even_digits());
-    let amount = div().child(signed(change));
     let Some(percent) = percent else {
-        return note.child(amount.text_color(color));
+        return trend(t, Ordering::Equal, true, signed(change)).when(change != 0, |d| {
+            d.text_color(rgb(if change > 0 { t.gain() } else { t.loss() }))
+        });
     };
-    note.child(amount.text_color(rgb(t.muted))).child(
-        row()
-            .gap(px(4.))
-            .text_color(color)
-            .font_weight(FontWeight::MEDIUM)
-            .children((way != Ordering::Equal).then(|| arrow(way == Ordering::Greater, color)))
-            .child(percent),
-    )
+    row()
+        .gap(px(6.))
+        .font_features(even_digits())
+        .child(div().text_color(rgb(t.muted)).child(signed(change)))
+        .child(trend(t, way, true, percent))
 }
 
 /// A share of the whole. Something small is never shown as nothing.

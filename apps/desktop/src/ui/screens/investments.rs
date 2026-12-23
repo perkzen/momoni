@@ -110,6 +110,18 @@ fn totals(holdings: &[Holding]) -> (i128, i128) {
         .fold((0, 0), |(value, cost), h| (value + h.value, cost + h.cost))
 }
 
+/// The day of the newest price, which the card says once for all its rows.
+fn newest(holdings: &[Holding]) -> Option<NaiveDate> {
+    let priced = holdings.iter().filter(|h| h.price > 0);
+    priced.map(|h| h.priced).max()
+}
+
+/// What went into an account, and how fresh its prices are.
+fn put_in(cents: i128, how: &str, holdings: &[Holding]) -> String {
+    let day = newest(holdings).map(|on| format!("  ·  Prices from {}", day(on, today())));
+    format!("{} {how}{}", money(cents), day.unwrap_or_default())
+}
+
 /// The change in a pill, next to a large amount.
 fn chip(t: Theme, change: i128, base: i128) -> Div {
     let color = tint(t, change);
@@ -497,7 +509,7 @@ impl Dashboard {
         tile: Div,
         name: &'static str,
         below: String,
-        figures: Option<(String, Div)>,
+        figures: Option<(String, Option<Div>)>,
         parts: &[Part],
         t: Theme,
     ) -> Div {
@@ -531,7 +543,7 @@ impl Dashboard {
                                 .min_w(px(128.))
                                 .text_right()
                                 .child(figure(t, value, 19.))
-                                .child(note.text_size(px(12.5))),
+                                .children(note.map(|note| note.text_size(px(12.5)))),
                         )
                     }),
             )
@@ -607,8 +619,8 @@ impl Dashboard {
         self.account_card(
             self.icons.marks.tile_size("OTP banka", "Bank", t, 38.),
             INR_NAME,
-            format!("{} paid in", money(p.paid_in)),
-            amounts.then(|| (money(p.value), gain_note(t, p.gain(), p.paid_in))),
+            put_in(p.paid_in, "paid in", &p.holdings),
+            amounts.then(|| (money(p.value), Some(gain_note(t, p.gain(), p.paid_in)))),
             parts,
             t,
         )
@@ -644,19 +656,13 @@ impl Dashboard {
         t: Theme,
         cx: &mut Context<Self>,
     ) -> Vec<Stateful<Div>> {
+        let newest = newest(holdings);
         let rows = holdings.iter().enumerate().map(|(i, h)| {
-            let source = if h.from_trade {
-                "your last trade, "
-            } else {
-                ""
-            };
             let below = if h.price > 0 {
-                format!(
-                    "{}  ·  {}, {source}{}",
-                    units(h.units),
-                    price(h.price),
-                    day(h.priced, today())
-                )
+                // Only a price older than the card says needs its own day.
+                let old = (newest != Some(h.priced)).then(|| day(h.priced, today()));
+                let old = old.map_or(String::new(), |on| format!("  ·  {on}"));
+                format!("{}  ·  {}{old}", units(h.units), price(h.price))
             } else {
                 format!("{}  ·  Click to type the price", units(h.units))
             };
@@ -695,8 +701,8 @@ impl Dashboard {
         self.account_card(
             self.icons.marks.tile_size(name, "Bank", t, 38.),
             name,
-            format!("{} invested", money(cost)),
-            amounts.then(|| (money(value), gain_note(t, value - cost, cost))),
+            put_in(cost, "invested", holdings),
+            amounts.then(|| (money(value), Some(gain_note(t, value - cost, cost)))),
             parts,
             t,
         )

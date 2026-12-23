@@ -87,13 +87,12 @@ impl Dashboard {
         let value = total.map_or_else(|| "Unavailable".into(), money);
         let lines = data.coins().into_iter().enumerate().map(|(i, coin)| {
             // The value already says how many euros there are.
-            let euro = coin.asset == "EUR";
-            let each = coin.price.filter(|_| !euro);
-            let each = each.map(|each| format!("{} each", price(each)));
-            let below = if euro {
+            let below = if coin.asset == "EUR" {
                 String::new()
             } else {
-                format!("{} {}", amount(coin.amount), coin.asset)
+                let each = coin.price.map(|each| format!("  ·  {}", price(each)));
+                let each = each.unwrap_or_default();
+                format!("{} {}{each}", amount(coin.amount), coin.asset)
             };
             let line = line(
                 ("coin", i).into(),
@@ -101,10 +100,7 @@ impl Dashboard {
                 self.icons.marks.coin_name(&coin.asset).to_owned(),
                 below,
                 Some(share_bar(&parts[i..=i], t)),
-                (
-                    money(coin.value().unwrap_or_default()),
-                    each.map(|each| t.caption(each)),
-                ),
+                (money(coin.value().unwrap_or_default()), None),
                 t,
             );
             self.link_part(line, first + i, t, cx)
@@ -115,7 +111,7 @@ impl Dashboard {
             self.icons.marks.binance(38.),
             "Binance",
             self.binance_state(),
-            amounts.then(|| (value, t.caption("Value only"))),
+            amounts.then(|| (value, None)),
             parts,
             t,
         )

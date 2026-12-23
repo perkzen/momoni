@@ -77,7 +77,7 @@ Momoni refreshes Binance when it opens, about every 30 minutes while it is open 
 
 ### Prices
 
-Trade Republic and the INR use the same prices. Coins use Binance's own. For daily prices, open **Settings → Investments**, create a key at EODHD, copy it and click **Paste key**. Momoni normally asks once a day while it is open, one request for each holding, and uses the newest close in EUR. Listings in other currencies are not converted, and the Ljubljana exchange is not on EODHD's list, so type those prices in. Until a price is known, Momoni uses your last trade and says so.
+Trade Republic and the INR use the same prices. Coins use Binance's own. For daily prices, open **Settings → Investments**, create a key at EODHD, copy it and click **Paste key**. Momoni normally asks once a day while it is open, one request for each holding, and uses the newest close in EUR. Listings in other currencies are not converted, and the Ljubljana exchange is not on EODHD's list, so type those prices in. Until a price is known, Momoni uses your last trade. Each account shows the day of its newest price, and a holding with an older one shows its own day.
 
 ### Value and gain
 

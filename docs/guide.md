@@ -39,7 +39,7 @@ Investments shows three things apart: the shares in your Trade Republic export, 
 
 [Import the transaction export](setup.md#import-trade-republic) and your shares appear, with their number, value and gain. There is nothing to type in. Import a newer export after you buy or sell.
 
-The export has no current prices. Until you add [daily prices](#prices) or click a holding to type its price, Momoni uses your last trade. The cost includes purchase fees. If the export has a change that does not say how many shares you gained or lost, such as a split, Momoni asks you to check that holding in the Trade Republic app.
+The export has no current prices. Until you turn on [automatic prices](#prices) or click a holding to type its price, Momoni uses your last trade. The cost includes purchase fees. If the export has a change that does not say how many shares you gained or lost, such as a split, Momoni asks you to check that holding in the Trade Republic app.
 
 The shares count toward net worth on Overview and never toward total cash. **Remove** in the Trade Republic **•••** menu deletes them with the payments and their saved prices.
 
@@ -79,7 +79,15 @@ Momoni refreshes Binance when it opens, about every 30 minutes while it is open 
 
 ### Prices
 
-Trade Republic and the INR use the same prices. Coins use Binance's own. For daily prices, open **Settings → Investments**, create a key at EODHD, copy it and click **Paste key**. Momoni normally asks once a day while it is open, one request for each holding, and uses the newest close in EUR. Listings in other currencies are not converted, and the Ljubljana exchange is not on EODHD's list, so type those prices in. Until a price is known, Momoni uses your last trade. Each account shows the day of its newest price. Click a holding to see the day of its own price, and whether it is your last trade.
+Trade Republic and the INR use the same prices. Coins use Binance's own. Open **Settings → Investments** and click **Turn on** next to **Automatic prices**. They come from [Lang & Schwarz](https://www.ls-tc.de), the exchange Trade Republic trades on, in EUR. They are free and need no key.
+
+Momoni asks when it opens, every half hour while it is open and when you click **Refresh**. A price is the middle between what buyers and sellers offer, so it can differ by a little from the one in your bank's app. When the exchange is closed, the last price stays.
+
+Each account shows when its newest price is from: the time for today, the day for an older one. Click a holding to see the same for its own price, and whether it is your last trade. Until a price is known, Momoni uses your last trade. If Lang & Schwarz does not have an investment, click it to type its price.
+
+The prices are for private use. Lang & Schwarz does not document this service for other apps, so it can change or stop. Momoni then keeps the last known prices and says so in Settings.
+
+Older versions of Momoni used EODHD. If you saved a key for it, **Remove key** in Settings → Investments takes it out.
 
 ### Value and gain
 
@@ -87,7 +95,7 @@ For the INR, **Value** is holdings at their last known price plus uninvested cas
 
 INR payments count as transfers, not as spending or income, unless you chose a category for that name. The account they go to is matched by its number. If OTP uses the same number for other investment accounts, ask an assistant to remove the wrong ones. They do not come back.
 
-Disconnecting OTP keeps your INR. Deleting it through an assistant keeps imported shares, Binance and the EODHD key, which **Remove key** in Settings → Investments takes out. Assistants cannot read your Trade Republic holdings or your coins, although Trade Republic purchases and sales appear in transactions.
+Disconnecting OTP keeps your INR. Deleting it through an assistant keeps imported shares and Binance. Assistants cannot read your Trade Republic holdings or your coins, although Trade Republic purchases and sales appear in transactions.
 
 ## App lock
 

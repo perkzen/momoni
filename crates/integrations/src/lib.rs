@@ -1,6 +1,6 @@
 pub mod binance;
 mod enable_banking;
-pub mod eodhd;
+pub mod lang_schwarz;
 pub mod trade_republic;
 use momoni_core::Balance;
 use std::path::Path;

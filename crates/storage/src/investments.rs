@@ -145,21 +145,18 @@ impl Store {
     pub fn instruments(&self) -> Result<BTreeMap<String, Instrument>> {
         let mut q = self
             .0
-            .prepare("SELECT isin,name,price,priced_on,checked_on FROM instruments")?;
+            .prepare("SELECT isin,name,price,priced_on FROM instruments")?;
         q.query_map([], |r| {
-            let date = |column| -> Result<Option<chrono::NaiveDate>> {
-                match r.get_ref(column)? {
-                    rusqlite::types::ValueRef::Null => Ok(None),
-                    _ => read(r, column, |s| s.parse().ok()).map(Some),
-                }
+            let priced = match r.get_ref(3)? {
+                rusqlite::types::ValueRef::Null => None,
+                _ => Some(read(r, 3, |s| s.parse().ok())?),
             };
             let price: Option<i64> = r.get(2)?;
             Ok((
                 r.get(0)?,
                 Instrument {
                     name: r.get(1)?,
-                    price: price.zip(date(3)?),
-                    checked: date(4)?,
+                    price: price.zip(priced),
                 },
             ))
         })?
@@ -168,13 +165,12 @@ impl Store {
 
     pub fn set_instrument(&self, isin: &str, row: &Instrument) -> Result<()> {
         self.0.execute(
-            "INSERT OR REPLACE INTO instruments VALUES (?,?,?,?,?)",
+            "INSERT OR REPLACE INTO instruments (isin,name,price,priced_on) VALUES (?,?,?,?)",
             params![
                 isin,
                 row.name,
                 row.price.map(|p| p.0),
-                row.price.map(|p| p.1.to_string()),
-                row.checked.map(|d| d.to_string())
+                row.price.map(|p| p.1.to_string())
             ],
         )?;
         Ok(())
@@ -247,7 +243,6 @@ fn investments_survive_a_bank_disconnect_and_removed_deposits_stay_removed() -> 
     let known = Instrument {
         name: "World".into(),
         price: Some((90_000_000, day("2026-02-04"))),
-        checked: None,
     };
     store.set_instrument("IE00B4L5Y983", &known)?;
     assert_eq!(store.instruments()?["IE00B4L5Y983"], known);

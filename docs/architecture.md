@@ -7,7 +7,7 @@ The Cargo workspace has two executables and four libraries. Only the desktop app
 | `apps/desktop` | Window, clipboard, key picker, browser launch and background scheduling |
 | `apps/mcp` | MCP server for AI assistants. Reads, and changes only the OTP INR |
 | `crates/services` | Session state, authorization workflow, refresh, clearing and checked cash totals |
-| `crates/integrations` | Bank registry, provider interfaces, Enable Banking, EODHD and Binance HTTP requests and the Trade Republic export reader |
+| `crates/integrations` | Bank registry, provider interfaces, Enable Banking, Lang & Schwarz and Binance HTTP requests and the Trade Republic export reader |
 | `crates/storage` | SQLite schema, migrations and balance history |
 | `crates/core` | EUR amounts in integer cents, exact coin amounts, parsing, formatting, balances, merchant aliases and spending summaries |
 
@@ -37,7 +37,7 @@ Shares from an export are in `Finance::shares`, not in `Investments`, because th
 
 `detect_inr` runs after each refresh and import. It copies matching payments, because bank activity only covers 90 days. It compares the hashed counterparty with `INR_ACCOUNT`. The key of a detected payment is its bank, day, amount and count, since bank references can change. A removed payment stays in the table with a flag, so a sync cannot add it again. A payment that was already added another way, with the same day and amount, is not added either.
 
-`eodhd::quotes` makes one search request per ISIN, which returns the last close with its currency. It uses EUR listings only and stops at the first failure. `scheduled_prices` asks once per day and pauses until the next day after a failure. The key is part of the request address, so never show or log a request error.
+`lang_schwarz::quotes` uses the addresses of the Lang & Schwarz website, which are not documented. It searches the number of an ISIN once, then reads the chart of that number and takes the last point. The answer must repeat the ISIN, or the price is dropped. Times in the chart are the clock in Berlin written as UTC. A batch stops at the first failure. `scheduled_prices` runs with the half-hour check and skips an ISIN that was asked in the last 25 minutes, also after a failure. The database keeps the day of a price. Its time and the numbers are only in memory. An ignored test, `the_real_service_answers`, checks the real service.
 
 ## Binance
 

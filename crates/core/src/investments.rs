@@ -93,8 +93,6 @@ pub struct ShareTrade {
 pub struct Instrument {
     pub name: String,
     pub price: Option<(i64, NaiveDate)>,
-    /// The last day the price service was asked.
-    pub checked: Option<NaiveDate>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -306,14 +304,7 @@ mod tests {
     fn quote(price: &str, date: &str) -> BTreeMap<String, Instrument> {
         let price = Some((parse_micros(price).unwrap(), day(date)));
         let name = "World".into();
-        BTreeMap::from([(
-            FUND.into(),
-            Instrument {
-                name,
-                price,
-                checked: None,
-            },
-        )])
+        BTreeMap::from([(FUND.into(), Instrument { name, price })])
     }
 
     #[test]

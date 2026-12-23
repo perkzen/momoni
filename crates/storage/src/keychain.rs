@@ -65,19 +65,7 @@ pub fn remove_lock() -> Result<(), &'static str> {
     }
 }
 
-/// The owner's API key for the price service.
-pub fn load_price_key() -> Result<String, &'static str> {
-    get_generic_password(PRICES_SERVICE, PRICES_ACCOUNT)
-        .ok()
-        .and_then(|data| String::from_utf8(data).ok())
-        .ok_or("Could not read the price key from Keychain. Paste it again.")
-}
-
-pub fn save_price_key(key: &str) -> Result<(), &'static str> {
-    set_generic_password(PRICES_SERVICE, PRICES_ACCOUNT, key.as_bytes())
-        .map_err(|_| "Could not save the price key to Keychain.")
-}
-
+/// The key of EODHD, which older versions asked for prices.
 pub fn remove_price_key() -> Result<(), &'static str> {
     match delete_generic_password(PRICES_SERVICE, PRICES_ACCOUNT) {
         Ok(()) => Ok(()),

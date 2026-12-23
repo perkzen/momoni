@@ -14,13 +14,13 @@ use crate::{
         },
         import::bank,
         insights::money,
+        screens::overview::updated_at,
         theme::Theme,
     },
 };
 use chrono::{Datelike, Local, NaiveDate};
 use gpui::{prelude::*, *};
 use momoni_core::investments::{Holding, INR_NAME, Portfolio, micros, parse_isin, parse_micros};
-use momoni_services::PRICES_URL;
 pub(crate) use ring::Allocation;
 use ring::Part;
 
@@ -102,15 +102,6 @@ fn totals(holdings: &[Holding]) -> (i128, i128) {
     holdings
         .iter()
         .fold((0, 0), |(value, cost), h| (value + h.value, cost + h.cost))
-}
-
-/// When an account was updated: the day of its newest price.
-fn updated(holdings: &[Holding]) -> String {
-    let priced = holdings.iter().filter(|h| h.price > 0);
-    priced.map(|h| h.priced).max().map_or_else(
-        || "No prices yet".into(),
-        |on| format!("Updated {}", day(on, today())),
-    )
 }
 
 /// The change in a pill, next to a large amount.
@@ -252,7 +243,7 @@ impl Dashboard {
         let form = Form {
             title: name.to_owned(),
             detail: format!(
-                "{isin}. {from}Leave the price empty to keep the current one. A newer closing price replaces it."
+                "{isin}. {from}Leave the price empty to keep the current one. A newer automatic price replaces it."
             ),
             action: "Save",
             fields: vec![
@@ -302,7 +293,7 @@ impl Dashboard {
     }
 
     pub(crate) fn check_prices(&mut self, cx: &mut Context<Self>) {
-        let job = self.finance.scheduled_prices(today());
+        let job = self.finance.scheduled_prices();
         self.run_prices(job, cx);
     }
 
@@ -316,29 +307,45 @@ impl Dashboard {
         cx.spawn(async move |this, cx| {
             let done = work.await;
             let _ = this.update(cx, |this, cx| {
-                this.finance.finish_prices(done, today());
+                this.finance.finish_prices(done);
                 cx.notify();
             });
         })
         .detach();
     }
 
-    fn connect_prices(&self, window: &mut Window, cx: &mut Context<Self>) {
+    /// When the newest price of these holdings is from: the time today, else
+    /// the day.
+    fn updated(&self, holdings: &[Holding]) -> Option<String> {
+        let priced = holdings.iter().filter(|h| h.price > 0);
+        let newest = priced.max_by_key(|h| (h.priced, self.finance.quoted_at(h)))?;
+        let at = self.finance.quoted_at(newest).and_then(updated_at);
+        Some(match at {
+            Some(at) if newest.priced == today() => at,
+            _ => day(newest.priced, today()),
+        })
+    }
+
+    fn price_state(&self, holdings: &[Holding]) -> String {
+        self.updated(holdings)
+            .map_or_else(|| "No prices yet".into(), |at| format!("Updated {at}"))
+    }
+
+    fn switch_prices(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.investing = self.finance.switch_prices(on).err();
+        self.check_prices(cx);
+        cx.notify();
+    }
+
+    fn agree_to_prices(&self, window: &mut Window, cx: &mut Context<Self>) {
         self.confirm_investment(
             (
-                "Get daily prices from EODHD?",
-                "Copy your EODHD API key first. While Momoni is open it sends your key and the ISINs you hold to EODHD, normally once a day. It never sends units or amounts. The key is saved in Keychain.",
-                "Paste key",
+                "Get prices from Lang & Schwarz?",
+                "This is the exchange Trade Republic trades on. It is free and needs no key. While Momoni is open it asks every half hour and sends only the ISINs you hold, never units or amounts. The prices are for private use, and the service can change without notice.",
+                "Turn on",
             ),
             PromptLevel::Info,
-            |this, cx| {
-                let text = cx.read_from_clipboard().and_then(|item| item.text());
-                let job = this.finance.connect_prices(&text.unwrap_or_default());
-                if job.is_some() {
-                    cx.write_to_clipboard(ClipboardItem::new_string(String::new()));
-                }
-                this.run_prices(job, cx);
-            },
+            |this, cx| this.switch_prices(true, cx),
             window,
             cx,
         );
@@ -609,7 +616,7 @@ impl Dashboard {
         self.account_card(
             self.icons.marks.tile_size("OTP banka", "Bank", t, 38.),
             INR_NAME,
-            updated(&p.holdings),
+            self.price_state(&p.holdings),
             amounts.then(|| money(p.value)),
             parts,
             t,
@@ -695,7 +702,7 @@ impl Dashboard {
         self.account_card(
             self.icons.marks.tile_size(name, "Bank", t, 38.),
             name,
-            updated(holdings),
+            self.price_state(holdings),
             amounts.then(|| money(totals(holdings).0)),
             parts,
             t,
@@ -717,63 +724,66 @@ impl Dashboard {
     /// For Settings, once there is something to price.
     pub(super) fn investment_settings(&self, t: Theme, cx: &mut Context<Self>) -> Option<Div> {
         let data = self.finance.investments();
-        if !data.tracking && !data.prices && self.finance.shares().is_empty() {
+        if !data.tracking && !data.old_key && self.finance.shares().is_empty() {
             return None;
         }
         let tile = |name| self.icons.marks.setting_tile(name);
         let green = if t.light() { 0x16814c } else { 0x50c88a };
+        let prices = setting(
+            tile("Daily"),
+            "Automatic prices",
+            match (data.prices, data.busy) {
+                (_, true) => "Updating…",
+                (true, _) => "From Lang & Schwarz every half hour",
+                _ => "Free from Lang & Schwarz, without a key",
+            },
+            t,
+        );
         let prices = if data.prices {
+            prices
+                .child(status("On", green))
+                .child(
+                    pill(t, "stop-prices", "Turn off")
+                        .child("Turn off")
+                        .on_click(cx.listener(|this, _, _, cx| this.switch_prices(false, cx))),
+                )
+                .child(
+                    pill(t, "refresh-prices", "Refresh")
+                        .child("Refresh")
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            let job = this.finance.refresh_prices();
+                            this.run_prices(job, cx);
+                            cx.notify();
+                        })),
+                )
+        } else {
+            prices.child(status("Off", t.muted)).child(
+                pill(t, "start-prices", "Turn on")
+                    .child("Turn on")
+                    .on_click(cx.listener(|this, _, window, cx| this.agree_to_prices(window, cx))),
+            )
+        };
+        let old_key = data.old_key.then(|| {
             setting(
-                tile("Daily"),
-                "Daily prices",
-                if data.busy {
-                    "Updating…"
-                } else {
-                    "Closing prices in EUR from EODHD"
-                },
+                tile("Pin"),
+                "EODHD key",
+                "Still in Keychain. Momoni does not use it anymore",
                 t,
             )
-            .child(status("On", green))
             .child(
-                pill(t, "forget-prices", "Remove key")
+                pill(t, "forget-price-key", "Remove key")
                     .child("Remove key")
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.investing = this.finance.forget_price_key().err();
                         cx.notify();
                     })),
             )
-            .child(
-                pill(t, "refresh-prices", "Refresh")
-                    .child("Refresh")
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        let job = this.finance.refresh_prices();
-                        this.run_prices(job, cx);
-                        cx.notify();
-                    })),
-            )
-        } else {
-            setting(
-                tile("Daily"),
-                "Daily prices",
-                "Add your own EODHD key, or type prices in Investments",
-                t,
-            )
-            .child(status("Off", t.muted))
-            .child(
-                pill(t, "get-price-key", "Get a key ↗")
-                    .child("Get a key ↗")
-                    .on_click(|_, _, cx| cx.open_url(PRICES_URL)),
-            )
-            .child(
-                pill(t, "paste-price-key", "Paste key")
-                    .child("Paste key")
-                    .on_click(cx.listener(|this, _, window, cx| this.connect_prices(window, cx))),
-            )
-        };
+        });
         let list = section("Investments", t).child(
             section_card(t)
                 .child(prices)
                 .children(self.priced(data.prices, t))
+                .children(old_key)
                 .when_some(self.investing.or(data.message), |d, message| {
                     d.child(t.caption(message).text_size(px(13.)).px(px(70.)).pb_3())
                 }),
@@ -798,16 +808,15 @@ impl Dashboard {
         let text = if on {
             // The last trade fills in where the service found nothing.
             held.retain(|h| h.price > 0 && !h.from_trade);
-            match held.iter().map(|h| h.priced).max() {
-                Some(day) => format!(
-                    "Prices for {} of {count} {holdings}  ·  Updated {}",
+            match self.updated(&held) {
+                Some(at) => format!(
+                    "Prices for {} of {count} {holdings}  ·  Updated {at}",
                     held.len(),
-                    self::day(day, today())
                 ),
                 None => "No prices found yet".into(),
             }
         } else {
-            format!("{count} {holdings} can get daily prices")
+            format!("{count} {holdings} can get automatic prices")
         };
         let logos = held.iter().take(SHOWN).map(|h| {
             let name = self.finance.investment_name(&h.isin);
@@ -851,7 +860,10 @@ impl Dashboard {
         if !shares.is_empty() {
             let (value, cost) = totals(&shares);
             let name = BANKS[bank()].name;
-            let below = (updated(&shares), Some(gain_note(t, value - cost, cost)));
+            let below = (
+                self.price_state(&shares),
+                Some(gain_note(t, value - cost, cost)),
+            );
             lines.push((bank_tile(name), name, below, money(value)));
         }
         let binance = self.finance.binance();
@@ -867,7 +879,7 @@ impl Dashboard {
         if data.tracking {
             let p = data.portfolio();
             let change = gain_note(t, p.gain(), p.paid_in);
-            let below = (updated(&p.holdings), Some(change));
+            let below = (self.price_state(&p.holdings), Some(change));
             lines.push((bank_tile("OTP banka"), INR_NAME, below, money(p.value)));
         }
         if lines.is_empty() {

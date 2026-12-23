@@ -6,8 +6,8 @@ pub mod lock;
 mod session;
 use chrono::{Days, NaiveDate};
 use momoni_core::Balance;
+pub use momoni_integrations::BANKS;
 use momoni_integrations::{Authorization, Choice, Integration};
-pub use momoni_integrations::{BANKS, eodhd::SETUP_URL as PRICES_URL};
 use momoni_storage::{ReadError, Store};
 use std::{
     collections::{HashMap, HashSet},

@@ -3,20 +3,23 @@
 //! Shares from an export are kept apart from it and only use the same prices.
 //! Nothing here counts as cash. Assistants can read and change the INR
 //! from another process, so read those changes before saving anything.
-use super::{Finance, Result};
-use chrono::NaiveDate;
+use super::{Finance, Result, now};
+use chrono::{DateTime, Local, NaiveDate};
 use momoni_core::investments::{
     Cash, CashKind, Holding, INR_ACCOUNT, Instrument, MICROS, Portfolio, Trade, consistent,
     consistent_within, parse_isin, portfolio,
 };
-use momoni_integrations::eodhd::{self, Quote};
+use momoni_integrations::lang_schwarz::{self, Quote, Wanted};
 use momoni_storage::Store;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 const TRACKING: &str = "investments";
-const PRICES: &str = "investment_prices";
+const PRICES: &str = "live_prices";
+/// Meant that a key for EODHD is in Keychain.
+const OLD_PRICES: &str = "investment_prices";
+/// Less than the half hour between two checks.
+const RECENT: i64 = 25 * 60;
 const SAVE: &str = "Could not save your changes.";
-const BUSY: &str = "Prices are updating. Try again in a moment.";
 
 #[derive(Default)]
 pub struct Investments {
@@ -25,12 +28,15 @@ pub struct Investments {
     pub trades: Vec<Trade>,
     pub cash: Vec<Cash>,
     instruments: BTreeMap<String, Instrument>,
-    /// A key for the price service is saved in Keychain.
+    /// The owner lets Momoni ask for prices.
     pub prices: bool,
+    /// A key that older versions needed is still in Keychain.
+    pub old_key: bool,
     pub busy: bool,
     pub message: Option<&'static str>,
-    /// The service refused today. Only a manual refresh asks again.
-    paused: Option<NaiveDate>,
+    /// The last answer for each ISIN, and when it was last asked for.
+    quotes: HashMap<String, Quote>,
+    asked: HashMap<String, i64>,
 }
 
 impl Investments {
@@ -38,6 +44,7 @@ impl Investments {
         Ok(Self {
             tracking: store.setting(TRACKING)?,
             prices: store.setting(PRICES)?,
+            old_key: store.setting(OLD_PRICES)?,
             trades: store.trades()?,
             cash: store.investment_cash()?,
             instruments: store.instruments()?,
@@ -78,57 +85,25 @@ pub struct Shown {
 }
 
 /// A price request. Run it on a worker thread.
-pub struct PriceJob {
-    isins: Vec<String>,
-    key: Option<String>,
-    persistent: bool,
-}
+pub struct PriceJob(Vec<Wanted>);
 pub struct PriceCompletion {
     found: Vec<(String, Option<Quote>)>,
     result: Result<()>,
-    saved: bool,
 }
 impl PriceJob {
     pub fn run(self) -> PriceCompletion {
-        let failed = |error| PriceCompletion {
-            found: vec![],
-            result: Err(error),
-            saved: false,
-        };
-        let new = self.key.is_some();
-        let key = match self
-            .key
-            .map_or_else(momoni_storage::keychain::load_price_key, Ok)
-        {
-            Ok(key) => key,
-            Err(error) => return failed(error),
-        };
-        let (found, result) = eodhd::quotes(&key, &self.isins);
-        // A key that was refused is not worth keeping. Any other failure is
-        // temporary, so keep the key and try again later.
-        let save = new && result != Err(eodhd::KEY_REJECTED);
-        if save && self.persistent {
-            if let Err(error) = momoni_storage::keychain::save_price_key(&key) {
-                return failed(error);
-            }
-        }
-        PriceCompletion {
-            found,
-            result,
-            saved: save,
-        }
+        let (found, result) = lang_schwarz::quotes(&self.0);
+        PriceCompletion { found, result }
     }
 }
 
-/// Keys are letters, digits and dots. Anything else on the clipboard is not one.
-fn price_key(text: &str) -> Result<String> {
-    let key = text.trim();
-    if !(10..=80).contains(&key.len())
-        || !key.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'.')
-    {
-        return Err("Copy your EODHD API key first, then paste it here.");
-    }
-    Ok(key.to_owned())
+/// The day of a moment on the clock of this Mac.
+fn day_of(at: i64) -> Option<NaiveDate> {
+    Some(
+        DateTime::from_timestamp(at, 0)?
+            .with_timezone(&Local)
+            .date_naive(),
+    )
 }
 
 pub(super) fn is_inr(row: &momoni_core::Activity) -> bool {
@@ -270,7 +245,8 @@ impl Finance {
         self.investments = Investments {
             busy: old.busy,
             message: old.message,
-            paused: old.paused,
+            quotes: old.quotes,
+            asked: old.asked,
             ..saved
         };
         true
@@ -284,7 +260,7 @@ impl Finance {
     }
 
     /// Delete every trade, deposit and price of the INR and stop tracking it.
-    /// The price key stays, because shares from an export use it too.
+    /// Automatic prices stay on, because shares from an export use them too.
     pub fn delete_investments(&mut self) -> Result<()> {
         let error = "Could not delete your investments.";
         self.store
@@ -466,49 +442,27 @@ impl Finance {
         Ok(())
     }
 
-    /// Prices the service was not asked for today. Closing prices change once
-    /// a day and a free plan allows few requests.
-    pub fn scheduled_prices(&mut self, today: NaiveDate) -> Option<PriceJob> {
-        let i = &self.investments;
-        if !i.prices || i.busy || i.paused == Some(today) {
-            return None;
-        }
-        let isins: Vec<_> = self
-            .held()
-            .into_iter()
-            .filter(|isin| {
-                let known = self.investments.instruments.get(isin);
-                known.and_then(|i| i.checked) != Some(today)
-            })
-            .collect();
-        (!isins.is_empty()).then(|| self.price_job(isins, None))
+    /// Prices that were not asked for in the last minutes, so that saving
+    /// something does not ask for all of them again.
+    pub fn scheduled_prices(&mut self) -> Option<PriceJob> {
+        let recent = now() - RECENT;
+        let asked = &self.investments.asked;
+        let isins = self.held().into_iter();
+        let old = isins.filter(|isin| asked.get(isin).is_none_or(|at| *at <= recent));
+        self.price_job(old.collect())
     }
 
     /// Ask for every price now.
     pub fn refresh_prices(&mut self) -> Option<PriceJob> {
-        let i = &self.investments;
-        if !i.prices || i.busy {
-            return None;
-        }
-        let isins = self.held();
-        (!isins.is_empty()).then(|| self.price_job(isins, None))
+        self.price_job(self.held())
     }
 
-    /// Try a pasted key. It is saved in Keychain unless the service refuses it.
-    pub fn connect_prices(&mut self, text: &str) -> Option<PriceJob> {
-        if self.investments.busy || !(self.investments.tracking || !self.shares.is_empty()) {
-            return None;
-        }
-        match price_key(text) {
-            Ok(key) => {
-                let isins = self.held();
-                Some(self.price_job(isins, Some(key)))
-            }
-            Err(error) => {
-                self.investments.message = Some(error);
-                None
-            }
-        }
+    /// Only after the owner agrees, because the service sees the ISINs.
+    pub fn switch_prices(&mut self, on: bool) -> Result<()> {
+        self.store.set_setting(PRICES, on).map_err(|_| SAVE)?;
+        self.investments.prices = on;
+        self.investments.message = None;
+        Ok(())
     }
 
     fn held(&self) -> Vec<String> {
@@ -528,71 +482,77 @@ impl Finance {
         isins.into_iter().collect()
     }
 
-    fn price_job(&mut self, isins: Vec<String>, key: Option<String>) -> PriceJob {
-        self.investments.busy = true;
-        self.investments.message = None;
-        PriceJob {
-            isins,
-            key,
-            persistent: self.persistent,
+    fn price_job(&mut self, isins: Vec<String>) -> Option<PriceJob> {
+        let i = &mut self.investments;
+        if !i.prices || i.busy || isins.is_empty() {
+            return None;
         }
+        i.busy = true;
+        i.message = None;
+        let wanted = isins.into_iter().map(|isin| {
+            i.asked.insert(isin.clone(), now());
+            let known = i.quotes.get(&isin);
+            let known = known.map(|quote| (quote.id, quote.name.clone()));
+            (isin, known)
+        });
+        Some(PriceJob(wanted.collect()))
     }
 
-    pub fn finish_prices(&mut self, done: PriceCompletion, today: NaiveDate) {
+    pub fn finish_prices(&mut self, done: PriceCompletion) {
         self.sync_investments();
         self.investments.busy = false;
-        self.investments.paused = done.result.is_err().then_some(today);
         self.investments.message = done.result.err();
-        if done.saved {
-            match self.store.set_setting(PRICES, true) {
-                Ok(()) => self.investments.prices = true,
-                Err(_) => self.investments.message = Some(SAVE),
-            }
-        }
         // Something can be sold or removed while the service answers.
         let held = self.held();
         for (isin, quote) in done.found {
             if !held.contains(&isin) {
                 continue;
             }
-            if quote.is_none() {
+            let Some(quote) = quote else {
+                // Its number may have changed, so search again the next time.
+                self.investments.quotes.remove(&isin);
                 self.investments.message.get_or_insert(
-                    "EODHD has no EUR price for some investments. Click one to type it in.",
+                    "Lang & Schwarz has no price for some investments. Click one to type it in.",
                 );
-            }
+                continue;
+            };
+            // A price from the future would keep every later one out.
+            let Some(on) = day_of(quote.at).filter(|_| quote.at <= now() + 3600) else {
+                continue;
+            };
             let named = self.investment_name(&isin) != isin;
             let saved = self.update_instrument(&isin, |known| {
-                known.checked = Some(today);
-                let Some(quote) = quote else { return };
                 if !named {
-                    known.name = quote.name;
+                    known.name = quote.name.clone();
                 }
-                if known.price.is_none_or(|(_, date)| date <= quote.date) {
-                    known.price = Some((quote.price, quote.date));
+                if known.price.is_none_or(|(_, date)| date <= on) {
+                    known.price = Some((quote.price, on));
                 }
             });
             if let Err(error) = saved {
                 self.investments.message = Some(error);
             }
+            self.investments.quotes.insert(isin, quote);
         }
     }
 
-    /// Stop automatic prices. The last known prices stay.
+    /// When the service last had a new price for this holding. Missing for a
+    /// price that was typed in, and until the first answer since the start.
+    pub fn quoted_at(&self, holding: &Holding) -> Option<i64> {
+        let quote = self.investments.quotes.get(&holding.isin)?;
+        let same = quote.price == holding.price && day_of(quote.at) == Some(holding.priced);
+        same.then_some(quote.at)
+    }
+
+    /// Remove the key of EODHD, which older versions asked for prices.
     pub fn forget_price_key(&mut self) -> Result<()> {
-        self.remove_key_from_keychain()?;
-        self.store.set_setting(PRICES, false).map_err(|_| SAVE)?;
-        self.investments.prices = false;
-        self.investments.message = None;
-        Ok(())
-    }
-
-    fn remove_key_from_keychain(&self) -> Result<()> {
-        if self.investments.busy {
-            return Err(BUSY);
-        }
-        if self.persistent && self.investments.prices {
+        if self.persistent {
             momoni_storage::keychain::remove_price_key()?;
         }
+        self.store
+            .set_setting(OLD_PRICES, false)
+            .map_err(|_| SAVE)?;
+        self.investments.old_key = false;
         Ok(())
     }
 }
@@ -879,76 +839,103 @@ mod tests {
         assert_eq!(f.investments.cash.len(), 3);
     }
 
+    fn quote(price: i64, at: i64) -> Option<Quote> {
+        Some(Quote {
+            id: 7,
+            name: "Service".into(),
+            price: price * MICROS,
+            at,
+        })
+    }
+    fn answer(f: &mut Finance, found: Vec<(&str, Option<Quote>)>, result: Result<()>) {
+        let found = found.into_iter().map(|(isin, q)| (isin.into(), q));
+        f.finish_prices(PriceCompletion {
+            found: found.collect(),
+            result,
+        });
+    }
+
     #[test]
-    fn prices_are_asked_once_a_day_and_never_go_back_in_time() {
+    fn prices_are_asked_again_later_and_never_go_back_in_time() {
+        const DAY: i64 = 86_400;
         let mut f = Finance::default();
         f.track_investments().unwrap();
-        let now = today();
-        f.add_trade(trade(FUND, "2026-03-02", 1, 10), "", now)
+        let today = day_of(now()).unwrap();
+        f.add_trade(trade(FUND, "2026-03-02", 1, 10), "", today)
             .unwrap();
-        f.add_trade(trade(OTHER, "2026-03-02", 1, 10), "Mine", now)
+        f.add_trade(trade(OTHER, "2026-03-02", 1, 10), "Mine", today)
             .unwrap();
-        assert!(f.scheduled_prices(now).is_none(), "no key, no request");
-        assert!(f.connect_prices("two words").is_none());
+        assert!(f.scheduled_prices().is_none(), "off until agreed");
+        assert!(f.refresh_prices().is_none());
+        f.switch_prices(true).unwrap();
+        assert!(Investments::load(&f.store).unwrap().prices);
+        let job = f.scheduled_prices().unwrap();
+        assert!(job.0.len() == 2 && job.0.iter().all(|(_, known)| known.is_none()));
+        assert!(f.scheduled_prices().is_none(), "one at a time");
+
+        let at = now() - 60;
+        answer(&mut f, vec![(FUND, quote(11, at)), (OTHER, None)], Ok(()));
         assert!(f.investments.message.is_some());
-        let job = f.connect_prices(" 65f0a1b2c3d4e5.12345678\n").unwrap();
-        assert_eq!((job.isins.len(), job.persistent), (2, false));
-        assert_eq!(job.key.as_deref(), Some("65f0a1b2c3d4e5.12345678"));
-        assert!(f.forget_price_key().is_err(), "not during a request");
-
-        let quote = |price: i64, date| {
-            Some(Quote {
-                name: "Service".into(),
-                price: price * MICROS,
-                date: day(date),
-            })
-        };
-        let done = |found, result, saved| PriceCompletion {
-            found,
-            result,
-            saved,
-        };
-        f.finish_prices(done(vec![], Err(eodhd::KEY_REJECTED), false), now);
-        assert!(!f.investments.prices && !f.investments.busy);
-
-        let first = vec![(FUND.into(), quote(11, "2026-03-30")), (OTHER.into(), None)];
-        f.finish_prices(done(first, Ok(()), true), now);
-        assert!(f.investments.prices && f.investments.message.is_some());
         assert_eq!(f.investments.name(FUND), "Service");
-        assert!(f.scheduled_prices(now).is_none(), "both were asked today");
-
-        // A typed price stays until a newer close arrives.
-        f.set_instrument(OTHER, "Mine", Some((20 * MICROS, now)), now)
-            .unwrap();
-        assert!(
-            f.set_instrument(OTHER, "Mine", Some((1, day("2026-04-01"))), now)
-                .is_err()
-        );
-        let tomorrow = day("2026-04-01");
-        assert_eq!(f.scheduled_prices(tomorrow).unwrap().isins.len(), 2);
-        assert!(f.scheduled_prices(tomorrow).is_none(), "one at a time");
-        let second = vec![(OTHER.into(), quote(5, "2026-03-30"))];
-        f.finish_prices(done(second, Err("limit"), false), tomorrow);
+        assert!(f.scheduled_prices().is_none(), "asked a moment ago");
         let price = |f: &Finance, isin: &str| {
             let holdings = f.investments.portfolio().holdings;
-            holdings.iter().find(|h| h.isin == isin).unwrap().price / MICROS
+            let held = holdings.into_iter().find(|h| h.isin == isin).unwrap();
+            (held.price / MICROS, f.quoted_at(&held))
         };
-        assert_eq!((price(&f, FUND), price(&f, OTHER)), (11, 20));
+        assert_eq!(price(&f, FUND), (11, Some(at)));
+        assert_eq!(price(&f, OTHER), (10, None));
+
+        // The next check is on the same day, and knows the number already.
+        f.investments
+            .asked
+            .values_mut()
+            .for_each(|at| *at -= RECENT);
+        let job = f.scheduled_prices().unwrap();
+        let known = job.0.iter().find(|(isin, _)| isin == FUND).unwrap();
+        assert_eq!(known.1, Some((7, "Service".into())));
+        answer(&mut f, vec![(FUND, quote(12, at + 30))], Err("pause"));
+        assert_eq!(price(&f, FUND), (12, Some(at + 30)));
+        assert_eq!(f.investments.message, Some("pause"));
+        assert!(f.scheduled_prices().is_none(), "not again right away");
+
+        // A typed price stays until a newer one arrives.
+        f.set_instrument(OTHER, "Mine", Some((20 * MICROS, today)), today)
+            .unwrap();
+        let tomorrow = day_of(now() + DAY).unwrap();
+        assert!(
+            f.set_instrument(OTHER, "Mine", Some((1, tomorrow)), today)
+                .is_err()
+        );
+        assert_eq!(f.refresh_prices().unwrap().0.len(), 2);
+        let late = [quote(5, now() - 3 * DAY), quote(6, now() + 2 * DAY)];
+        for old in late {
+            answer(&mut f, vec![(OTHER, old)], Ok(()));
+            assert_eq!(price(&f, OTHER), (20, None));
+        }
         assert_eq!(f.investments.name(OTHER), "Mine");
-        assert!(f.scheduled_prices(tomorrow).is_none(), "paused today");
-        assert_eq!(f.refresh_prices().unwrap().isins.len(), 2);
-        f.finish_prices(done(vec![], Ok(()), false), tomorrow);
-        f.forget_price_key().unwrap();
+        f.switch_prices(false).unwrap();
         assert!(f.refresh_prices().is_none());
-        assert_eq!(price(&f, FUND), 11);
+        assert_eq!(price(&f, FUND).0, 12);
+    }
+
+    #[test]
+    fn a_key_of_the_old_service_can_be_removed() {
+        let mut f = Finance::default();
+        f.store.set_setting(OLD_PRICES, true).unwrap();
+        f.investments = Investments::load(&f.store).unwrap();
+        // Agreeing to one service is not agreeing to another.
+        assert!(f.investments.old_key && !f.investments.prices);
+        f.forget_price_key().unwrap();
+        assert!(!f.investments.old_key);
+        assert!(!Investments::load(&f.store).unwrap().old_key);
     }
 
     #[test]
     fn shares_from_an_export_get_prices_without_an_inr() {
-        let now = today();
         let mut f = Finance::default();
-        let key = "65f0a1b2c3d4e5.12345678";
-        assert!(f.connect_prices(key).is_none(), "nothing to price");
+        f.switch_prices(true).unwrap();
+        assert!(f.scheduled_prices().is_none(), "nothing to price");
         let share = |id: &str, isin: &str| ShareTrade {
             id: id.into(),
             name: "From the export".into(),
@@ -956,27 +943,14 @@ mod tests {
             unclear: false,
         };
         f.shares = vec![share("a", FUND), share("b", "BTC")];
-        let job = f.connect_prices(key).unwrap();
-        assert_eq!(job.isins, [FUND], "only ISINs are sent");
-        let quote = Quote {
-            name: "Service".into(),
-            price: 11 * MICROS,
-            date: day("2026-03-30"),
-        };
-        let done = PriceCompletion {
-            found: vec![(FUND.into(), Some(quote))],
-            result: Ok(()),
-            saved: true,
-        };
-        f.finish_prices(done, now);
+        let job = f.scheduled_prices().unwrap();
+        assert_eq!(job.0, [(FUND.into(), None)], "only ISINs are sent");
+        answer(&mut f, vec![(FUND, quote(11, now()))], Ok(()));
         let shares = f.shares();
         assert_eq!((shares[0].isin.as_str(), shares[0].value), (FUND, 1_100));
         assert!(!shares[0].from_trade && shares[1].from_trade);
         assert_eq!(f.investment_name(FUND), "From the export");
-        assert!(f.scheduled_prices(now).is_none(), "asked today");
-        assert!(f.refresh_prices().is_some());
-        f.investments.busy = false;
-        f.set_instrument(FUND, "Mine", None, now).unwrap();
+        f.set_instrument(FUND, "Mine", None, today()).unwrap();
         assert_eq!(f.shares()[0].name, "Mine");
         assert!(f.investments.portfolio().holdings.is_empty());
     }

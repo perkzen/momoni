@@ -179,6 +179,23 @@ mod tests {
     }
 
     #[test]
+    fn frames_are_only_drawn_while_something_moves() {
+        let mut d = on(Setup::connecting(0));
+        assert!(d.setup_moves());
+        d.go(Page::Overview);
+        assert!(!d.setup_moves(), "nothing to see on another page");
+        let long_ago = Instant::now().checked_sub(Duration::from_secs(2)).unwrap();
+        d = on(Setup::Binance { since: long_ago });
+        assert!(!d.setup_moves(), "the logos have arrived");
+        for setup in [Setup::bank(0), binance(), Setup::connecting(0)] {
+            d = on(setup);
+            assert!(d.setup_moves());
+            d.reduced = true;
+            assert!(!d.setup_moves());
+        }
+    }
+
+    #[test]
     fn an_account_is_chosen_and_left_out_again() {
         let mut setup = Setup::connecting(0);
         for (pick, left) in [(1, vec![1]), (0, vec![0, 1]), (1, vec![0])] {

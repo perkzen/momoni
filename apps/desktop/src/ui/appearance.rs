@@ -1,8 +1,8 @@
 //! The Settings section for the theme, the pattern behind pages and glass cards.
 use super::{
     backdrop,
-    components::{card, row, section_card, switch},
-    screens::settings::{SECTION_HEIGHT, group, note},
+    components::{card, plain, switch},
+    screens::settings::{group, note, opening_group},
     theme::{Cards, Theme},
 };
 use crate::Dashboard;
@@ -294,33 +294,11 @@ impl Dashboard {
 
     /// Only a pattern can show through a card, so this comes and goes with one.
     fn glass_group(&self, shown: f32, t: Theme, cx: &mut Context<Self>) -> Div {
-        // The space above it, its name and its card.
-        const HEIGHT: f32 = 24. + 29. + 12. + SECTION_HEIGHT;
-        let glass = self.finance.glass();
-        let row = row()
-            .h(px(SECTION_HEIGHT))
-            .px_3()
-            .gap_4()
-            .child(self.icons.marks.setting_icon("Glass"))
-            .child(
-                div()
-                    .flex_1()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child("Glass"),
-            )
-            .child(
-                switch(t, "glass", "Glass cards", glass, self.glass_switch.value())
-                    .on_click(cx.listener(|this, _, _, cx| this.switch_glass(cx))),
-            );
-        div()
-            .relative()
-            .pt_6()
-            .opacity(shown)
-            .child(group("Cards", t))
-            .child(section_card(t).child(row))
-            .when(shown < 1., |d| {
-                d.h(px(HEIGHT * shown))
-                    .child(div().absolute().inset_0().occlude())
-            })
+        let (on, position) = (self.finance.glass(), self.glass_switch.value());
+        let glass = plain(self.icons.marks.setting_icon("Glass"), "Glass").child(
+            switch(t, "glass", "Glass cards", on, position)
+                .on_click(cx.listener(|this, _, _, cx| this.switch_glass(cx))),
+        );
+        opening_group("Cards", shown, vec![glass], t)
     }
 }

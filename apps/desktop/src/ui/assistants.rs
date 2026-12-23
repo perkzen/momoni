@@ -1,8 +1,8 @@
-//! The Settings section that lets AI assistants read Momoni through MCP.
+//! The Settings section that lets AI agents read Momoni through MCP.
 use super::{
-    components::{pill, section_card, setting, switch},
+    components::{TILE, lined_card, pill, plain, row, section_card, setting, switch},
     motion::Motion,
-    screens::settings::note,
+    screens::settings::{group, note},
     theme::Theme,
 };
 use crate::Dashboard;
@@ -41,7 +41,15 @@ impl Assistants {
     }
 }
 
-/// Asks any assistant to add the server that ships next to the app. Each one
+/// What agents may do, as the tools in `apps/mcp` allow.
+const RIGHTS: [(&str, &str, &str); 4] = [
+    ("Wallet", "Accounts and transactions", "Read"),
+    ("Daily", "OTP INR", "Read and change"),
+    ("Shares", "Trade Republic shares and Binance", "No access"),
+    ("Transfer", "Moving money", "Never"),
+];
+
+/// Asks any agent to add the server that ships next to the app. Each one
 /// knows its own configuration, so Momoni does not have to.
 fn setup_prompt(app: &Path) -> String {
     let server = app.with_file_name("momoni-mcp");
@@ -98,11 +106,11 @@ impl Dashboard {
         let card = section_card(t).child(
             setting(
                 marks.assistants(t),
-                "Assistant access",
+                "Agent access",
                 if copied {
-                    "Paste it into your assistant"
+                    "Paste it into your agent"
                 } else {
-                    "Sends your data to its AI provider"
+                    "What agents read goes to their AI provider"
                 },
                 t,
             )
@@ -128,7 +136,7 @@ impl Dashboard {
                 )
             })
             .child(
-                switch(t, "assistants", "Assistant access", on, shown).on_click(cx.listener(
+                switch(t, "assistants", "Agent access", on, shown).on_click(cx.listener(
                     |this, _, _, cx| {
                         this.toggle_assistants();
                         cx.notify();
@@ -136,6 +144,12 @@ impl Dashboard {
                 )),
             ),
         );
+        let rights = RIGHTS.map(|(icon, name, right)| {
+            // As wide as the icon above, so the names line up.
+            let symbol = marks.symbol(icon, 22.);
+            let icon = row().w(px(TILE)).justify_center().child(symbol);
+            plain(icon, name).child(t.caption(right).text_size(px(13.)))
+        });
         div()
             .child(card)
             .children(
@@ -143,10 +157,8 @@ impl Dashboard {
                     .error
                     .map(|error| note(error, t).text_color(rgb(t.warn()))),
             )
-            .child(note(
-                "Assistants can read your data and update your OTP INR. They cannot move money.",
-                t,
-            ))
+            .child(group("What agents can do", t).mt_6())
+            .child(lined_card(t, TILE, rights))
     }
 }
 
@@ -155,7 +167,7 @@ mod tests {
     use super::{Path, setup_prompt};
 
     #[test]
-    fn prompt_names_the_bundled_server_and_no_assistant() {
+    fn prompt_names_the_bundled_server_and_no_agent() {
         let prompt = setup_prompt(Path::new(
             "/Users/a/It's here/Momoni.app/Contents/MacOS/Momoni",
         ));

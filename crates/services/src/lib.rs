@@ -306,7 +306,7 @@ impl From<ReadError> for Refused {
         Self(match error {
             ReadError::Missing => "Momoni has no saved data yet. Open Momoni and connect a bank.",
             ReadError::OtherVersion => {
-                "Momoni was updated. Open Momoni once, then restart this assistant."
+                "Momoni was updated. Open Momoni once, then restart this agent."
             }
             ReadError::Failed => "Could not read Momoni’s database. Open Momoni and try again.",
         })
@@ -321,7 +321,7 @@ impl Refused {
             return Ok(());
         }
         Err(Self(
-            "Assistant access is off. Turn it on in Momoni, under Settings.",
+            "Agent access is off. Turn it on in Momoni, under Settings → AI agents.",
         ))
     }
 }

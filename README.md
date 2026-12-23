@@ -70,7 +70,7 @@ Momoni spots regular charges in your history and shows the price, the account an
 
 ## Your investments
 
-Shares at Trade Republic come from the same export as its payments. Investments also tracks an OTP individual investment account (INR). Deposits come from your OTP payments, and your AI assistant adds the rest from a screenshot. OTP shares no INR data with other apps, so its own statements stay the reference.
+Shares at Trade Republic come from the same export as its payments. Investments also tracks an OTP individual investment account (INR). Deposits come from your OTP payments, and your AI agent adds the rest from a screenshot. OTP shares no INR data with other apps, so its own statements stay the reference.
 
 Prices come from [Lang & Schwarz](https://www.ls-tc.de), the exchange Trade Republic trades on. They are free, need no key and refresh every half hour while Momoni is open.
 
@@ -102,7 +102,7 @@ This builds Momoni, signs it for your Mac and opens it. To connect Revolut or OT
 
 - **Read-only at banks and Binance.** Momoni asks for balances and transactions. It never requests payments or trades.
 - **Local.** There is no Momoni server, account or analytics.
-- **Assistants are your choice.** Claude, Codex and other AI assistants can read your data and update your OTP INR only after you turn it on in Settings. What they read goes to their provider.
+- **AI agents are your choice.** Claude, Codex and other AI agents can read your data and update your OTP INR only after you turn it on in Settings. What they read goes to their provider.
 - **Locked if you want.** Set a PIN in Settings and unlock with Touch ID.
 - **Prices are your choice.** Momoni asks Lang & Schwarz for prices only after you turn it on. It sends the ISINs you hold, never how much. Coin prices come from Binance.
 - **Yours to remove.** Disconnecting a bank deletes its session, balances and history from this Mac.
@@ -115,7 +115,7 @@ More in the [privacy notice](privacy.md) and [terms of use](terms.md).
 | Package | What it does |
 | --- | --- |
 | [`apps/desktop`](apps/desktop) | The Mac app and its charts, drawn with GPUI |
-| [`apps/mcp`](apps/mcp) | Access for AI assistants over MCP |
+| [`apps/mcp`](apps/mcp) | Access for AI agents over MCP |
 | [`crates/services`](crates/services) | Connecting, refreshing and totals |
 | [`crates/integrations`](crates/integrations) | Bank connections and the Trade Republic import |
 | [`crates/storage`](crates/storage) | SQLite and Keychain |
@@ -136,4 +136,4 @@ Momoni is a personal project and an early prototype. See the [build plan](BUILD_
 
 Momoni's code is available under the [MIT License](LICENSE). Bank and merchant logos are not covered by it.
 
-<sub>Bank, merchant and assistant logos belong to their owners and are used only to identify them. Sources: [Revolut](https://simpleicons.org/?q=revolut), [OTP banka](https://www.otpbanka.si/), [Trade Republic](https://traderepublic.com/favicon.ico), [Lang & Schwarz](https://www.ls-x.de/), [merchants](assets/merchants/README.md), [assistants](assets/assistants/README.md).</sub>
+<sub>Bank, merchant and agent logos belong to their owners and are used only to identify them. Sources: [Revolut](https://simpleicons.org/?q=revolut), [OTP banka](https://www.otpbanka.si/), [Trade Republic](https://traderepublic.com/favicon.ico), [Lang & Schwarz](https://www.ls-x.de/), [merchants](assets/merchants/README.md), [agents](assets/assistants/README.md).</sub>

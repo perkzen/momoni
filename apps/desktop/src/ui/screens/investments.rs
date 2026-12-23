@@ -526,7 +526,7 @@ impl Dashboard {
     fn start_tracking(&self, t: Theme, cx: &mut Context<Self>) -> Div {
         let found = match self.finance.inr_payments() {
             0 => {
-                "Momoni adds deposits from your connected OTP account. Your assistant adds the rest from a screenshot.".into()
+                "Momoni adds deposits from your connected OTP account. Your AI agent adds the rest from a screenshot.".into()
             }
             1 => "Momoni found 1 payment to or from your INR and can add it for you.".into(),
             n => format!("Momoni found {n} payments to or from your INR and can add them for you."),
@@ -590,9 +590,9 @@ impl Dashboard {
         .child(cash)
         .when(p.holdings.is_empty() || p.cash < 0, |d| {
             let ask = if self.finance.assistants() {
-                "Share a screenshot of your INR in OTP with your assistant and ask it to update Momoni."
+                "Share a screenshot of your INR in OTP with your AI agent and ask it to update Momoni."
             } else {
-                "Turn on Assistant access in Settings, then share a screenshot of your INR in OTP with your assistant."
+                "Turn on Agent access in Settings, then share a screenshot of your INR in OTP with your AI agent."
             };
             let why = if p.cash < 0 {
                 "Purchases are higher than deposits. "

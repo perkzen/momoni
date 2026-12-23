@@ -1,4 +1,4 @@
-//! The OTP INR: what is in it, and the only changes an assistant can make.
+//! The OTP INR: what is in it, and the only changes an agent can make.
 use super::answers::{date, eur};
 use chrono::NaiveDate;
 use momoni_core::investments::{micros, parse_amount, parse_isin, parse_micros};
@@ -49,7 +49,7 @@ pub struct Entry {
     units: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     price: Option<String>,
-    /// Found in bank activity, rather than added by the owner or an assistant.
+    /// Found in bank activity, rather than added by the owner or an agent.
     from_bank: bool,
 }
 

@@ -1,4 +1,4 @@
-//! Lets an AI assistant on this Mac ask about Momoni's saved data over MCP.
+//! Lets an AI agent on this Mac ask about Momoni's saved data over MCP.
 //! It has no window, network connection or Keychain access, and only reads,
 //! except for the OTP INR, which the owner can have updated from a screenshot.
 mod answers;

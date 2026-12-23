@@ -317,6 +317,7 @@ impl Marks {
             &"Theme",
             &"Glass",
             &"Assistants",
+            &"Shares",
         ]) {
             let path = match name {
                 "Groceries" => "M3 9h18l-2 11H5z M7 9l3-6 M17 9l-3-6 M9 13v3 M15 13v3",
@@ -366,6 +367,7 @@ impl Marks {
                 "Assistants" => {
                     "M11 4c.9 5 3 7.100 8 8-5 .9-7.100 3-8 8-.9-5-3-7.100-8-8 5-.9 7.100-3 8-8z M19 2.500v4 M17 4.500h4"
                 }
+                "Shares" => "M3 17l6-6 4 4 8-9 M15 6h6v6",
                 "Back" => "M15 6l-6 6 6 6",
                 "Transfer" => "M3 8h17l-5-5 M21 16H4l5 5",
                 "Income" => "M19 5L5 19 M5 8v11h11",
@@ -436,7 +438,7 @@ impl Marks {
             .child(self.symbol(name, 22.))
     }
 
-    /// A few assistants and a plus for any other, like apps in a folder.
+    /// A few AI agents and a plus for any other, like apps in a folder.
     pub(super) fn assistants(&self, t: Theme) -> Div {
         let ink = rgb(t.ink);
         let app = |name, top: u32, bottom: u32, edge: Rgba| {

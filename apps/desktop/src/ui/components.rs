@@ -220,10 +220,11 @@ fn rule(t: Theme, icon: f32) -> Div {
         .bg(rgb(t.ink).alpha(0.09))
 }
 
-const RULE: f32 = 1.;
+pub(super) const RULE: f32 = 1.;
 pub(super) const SETTING_ICON: f32 = 30.;
 pub(super) const TILE: f32 = 42.;
 pub(super) const SETTING_HEIGHT: f32 = 68.;
+pub(super) const PLAIN_HEIGHT: f32 = 56.;
 
 /// One line in Settings. Add the control as a child.
 pub(super) fn setting(
@@ -247,21 +248,15 @@ pub(super) fn setting(
         )
 }
 
-/// Settings that slide open under their switch. They take no clicks until open.
-pub(super) fn reveal(t: Theme, position: f32, rows: Vec<Div>) -> Div {
-    let height = rows.len() as f32 * (RULE + SETTING_HEIGHT);
-    div()
-        .relative()
-        .h(px(height * position))
-        .overflow_hidden()
-        .opacity(position)
-        .children(
-            rows.into_iter()
-                .flat_map(|r| [rule(t, SETTING_ICON), r.h(px(SETTING_HEIGHT))]),
-        )
-        .when(position < 1., |d| {
-            d.child(div().absolute().inset_0().occlude())
-        })
+/// One line in Settings whose name says it all. Add the control as a child.
+pub(super) fn plain(icon: impl IntoElement, name: &'static str) -> Div {
+    row().h(px(PLAIN_HEIGHT)).px_3().gap_4().child(icon).child(
+        div()
+            .flex_1()
+            .min_w_0()
+            .font_weight(FontWeight::SEMIBOLD)
+            .child(name),
+    )
 }
 
 /// Only for something out of the ordinary. What works needs no label.

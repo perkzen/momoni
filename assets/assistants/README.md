@@ -1,4 +1,4 @@
-# Assistant artwork
+# AI agent artwork
 
 Marks belong to their respective owners. Momoni embeds them locally for identification. Claude and Codex were recolored.
 

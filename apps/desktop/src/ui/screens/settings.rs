@@ -3,7 +3,7 @@ mod integrations;
 
 use crate::ui::{
     Section, Setup,
-    components::{Glow, PILL, SETTING_ICON, heading, lined_card, row},
+    components::{Glow, PILL, PLAIN_HEIGHT, RULE, SETTING_ICON, heading, lined_card, plain, row},
     theme::Theme,
 };
 use crate::{BANKS, Dashboard};
@@ -11,13 +11,34 @@ use gpui::{prelude::*, *};
 pub(in crate::ui) use integrations::connect_page;
 use momoni_services::ConnectionStatus;
 
-/// A row with only a name is lower than a setting.
-pub(in crate::ui) const SECTION_HEIGHT: f32 = 56.;
-
 /// The name of a group, above its card.
 pub(in crate::ui) fn group(name: &'static str, t: Theme) -> Div {
     let name = t.caption(name).text_size(px(13.));
     name.font_weight(FontWeight::MEDIUM).px(px(18.)).mb_2()
+}
+
+/// A group of plain rows that opens under the switch it depends on. It takes
+/// no clicks until it is open.
+pub(in crate::ui) fn opening_group(
+    name: &'static str,
+    shown: f32,
+    rows: Vec<Div>,
+    t: Theme,
+) -> Div {
+    let count = rows.len() as f32;
+    // The space above it, its name, the edge of its card and the rows.
+    let height = 24. + 29. + 12. + count * PLAIN_HEIGHT + (count - 1.) * RULE;
+    div()
+        .relative()
+        .pt_6()
+        .opacity(shown)
+        .child(group(name, t))
+        .child(lined_card(t, SETTING_ICON, rows))
+        .when(shown < 1., |d| {
+            // The rows reach below the shortened group, so cover them whole.
+            let cover = div().absolute().top_0().left_0().right_0().h(px(height));
+            d.h(px(height * shown)).child(cover.occlude())
+        })
 }
 
 /// A quiet remark under a card.
@@ -46,7 +67,7 @@ impl Section {
             Self::Integrations => "Integrations",
             Self::Appearance => "Appearance",
             Self::Security => "Security",
-            Self::Assistants => "Assistants",
+            Self::Assistants => "AI agents",
         }
     }
     fn icon(self) -> &'static str {
@@ -131,28 +152,17 @@ impl Dashboard {
             Some(problem) => format!("{title}, {problem}"),
             None => title.into(),
         };
-        row()
+        plain(marks.setting_icon(section.icon()), title)
             .id(title)
             .role(Role::Button)
             .aria_label(label)
             .focusable()
             .tab_stop(true)
-            .h(px(SECTION_HEIGHT))
-            .px_3()
-            .gap_4()
             .rounded(px(14.))
             .cursor_pointer()
             .glow(rgb(t.ink).alpha(0.045), 14.)
             .focus_visible(|r| r.bg(rgb(t.active)))
             .active(|r| r.bg(rgb(t.ink).alpha(0.05)))
-            .child(marks.setting_icon(section.icon()))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(title),
-            )
             .when(problem.is_some(), |r| {
                 r.child(div().size(px(7.)).rounded_full().bg(rgb(t.warn())))
             })

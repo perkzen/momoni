@@ -1,4 +1,4 @@
-//! Runs the real server on made-up accounts, the way an assistant would.
+//! Runs the real server on made-up accounts, the way an agent would.
 use chrono::{Days, Local, NaiveDate};
 use momoni_core::{
     Activity, Balance,

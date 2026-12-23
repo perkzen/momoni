@@ -2,9 +2,9 @@
 use super::{
     Section,
     backdrop::{backdrop, surface},
-    components::{mark, pill, reveal, row, section_card, setting, switch, veil},
+    components::{mark, pill, plain, row, section_card, setting, switch, veil},
     motion::{Motion, Origin},
-    screens::settings::note,
+    screens::settings::{note, opening_group},
     theme::Theme,
 };
 use crate::{Dashboard, touch_id};
@@ -746,90 +746,78 @@ impl Dashboard {
 
     pub(super) fn security(&self, t: Theme, cx: &mut Context<Self>) -> Div {
         let guard = &self.guard;
+        let marks = &self.icons.marks;
         let on = guard.lock.enabled();
         let touch = guard.lock.touch_id();
         let open = guard.pin_switch.value();
-        let mut rows = Vec::new();
+        let mut ways = Vec::new();
         if guard.biometrics || touch {
-            rows.push(
-                setting(
-                    self.icons.marks.setting_icon("Fingerprint"),
-                    "Touch ID",
-                    if guard.biometrics {
-                        "Unlock with your fingerprint"
-                    } else {
-                        "Not available right now. Use your PIN"
-                    },
-                    t,
-                )
-                .child(
-                    switch(t, "touch-id", "Touch ID", touch, guard.touch_switch.value()).on_click(
+            let position = guard.touch_switch.value();
+            ways.push(
+                plain(marks.setting_icon("Fingerprint"), "Touch ID")
+                    .when(!guard.biometrics, |d| {
+                        d.child(t.caption("Not available right now").text_size(px(13.)))
+                    })
+                    .child(switch(t, "touch-id", "Touch ID", touch, position).on_click(
                         cx.listener(move |this, _, _, cx| {
                             this.set_touch_id(!this.guard.lock.touch_id(), cx);
                         }),
-                    ),
-                ),
+                    )),
             );
         }
-        rows.push(
-            setting(self.icons.marks.setting_icon("Pin"), "PIN", "6 digits", t).child(
-                row()
-                    .gap_2()
-                    .child(
-                        pill(t, "change-pin", "Change PIN")
-                            .child("Change")
-                            .on_click(cx.listener(|this, event: &ClickEvent, _, cx| {
-                                let step = Step::Current { remove: false };
-                                this.open_pin(step, !event.is_keyboard());
-                                cx.notify();
-                            })),
-                    )
-                    .child(
-                        pill(t, "lock-now", "Lock now")
-                            .child("Lock now")
-                            .child(div().text_color(rgb(t.muted)).child("⌘L"))
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.lock_now();
-                                cx.notify();
-                            })),
-                    ),
+        ways.push(
+            plain(marks.setting_icon("Pin"), "PIN").child(
+                pill(t, "change-pin", "Change PIN")
+                    .child("Change")
+                    .on_click(cx.listener(|this, event: &ClickEvent, _, cx| {
+                        let step = Step::Current { remove: false };
+                        this.open_pin(step, !event.is_keyboard());
+                        cx.notify();
+                    })),
             ),
         );
-        let card = section_card(t)
-            .child(
-                setting(
-                    self.icons.marks.setting_icon("Lock"),
-                    "App lock",
-                    "Locks when Momoni opens and after 5 minutes without use",
-                    t,
-                )
-                .child(switch(t, "app-lock", "App lock", on, open).on_click(
-                    cx.listener(move |this, event: &ClickEvent, _, cx| {
-                        if !this.guard.lock.busy() {
-                            let step = if this.guard.lock.enabled() {
-                                Step::Current { remove: true }
-                            } else {
-                                Step::New
-                            };
-                            this.open_pin(step, !event.is_keyboard());
-                            cx.notify();
-                        }
-                    }),
-                )),
+        let lock = setting(
+            marks.setting_icon("Lock"),
+            "App lock",
+            "When Momoni opens and after 5 minutes without use",
+            t,
+        )
+        .when(open > 0., |d| {
+            d.child(
+                pill(t, "lock-now", "Lock now")
+                    .opacity(open)
+                    .child("Lock now")
+                    .child(div().text_color(rgb(t.muted)).child("⌘L"))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.lock_now();
+                        cx.notify();
+                    })),
             )
-            .when(open > 0., |d| d.child(reveal(t, open, rows)));
+        })
+        .child(
+            switch(t, "app-lock", "App lock", on, open).on_click(cx.listener(
+                move |this, event: &ClickEvent, _, cx| {
+                    if !this.guard.lock.busy() {
+                        let step = if this.guard.lock.enabled() {
+                            Step::Current { remove: true }
+                        } else {
+                            Step::New
+                        };
+                        this.open_pin(step, !event.is_keyboard());
+                        cx.notify();
+                    }
+                },
+            )),
+        );
         div()
-            .child(card)
+            .child(section_card(t).child(lock))
             .children(
                 guard
                     .error
                     .map(|error| note(error, t).text_color(rgb(t.warn()))),
             )
-            .when(on, |d| {
-                d.child(note(
-                    "If you forget the PIN, your Mac password removes the lock.",
-                    t,
-                ))
+            .when(open > 0., |d| {
+                d.child(opening_group("Unlock with", open, ways, t))
             })
     }
 }

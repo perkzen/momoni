@@ -5,7 +5,7 @@ The Cargo workspace has two executables and four libraries. Only the desktop app
 | Package | Owns |
 | --- | --- |
 | `apps/desktop` | Window, clipboard, key picker, browser launch and background scheduling |
-| `apps/mcp` | MCP server for AI assistants. Reads, and changes only the OTP INR |
+| `apps/mcp` | MCP server for AI agents. Reads, and changes only the OTP INR |
 | `crates/services` | Session state, authorization workflow, refresh, clearing and checked cash totals |
 | `crates/integrations` | Bank registry, provider interfaces, Enable Banking, Lang & Schwarz and Binance HTTP requests and the Trade Republic export reader |
 | `crates/storage` | SQLite schema, migrations and balance history |
@@ -31,7 +31,7 @@ Clicking narrows a `Selection`. `ui/insights/spending/scope.rs` keeps the path o
 
 `investments.rs` in `crates/core` holds the arithmetic. Units and prices are whole millionths and money is whole cents. `portfolio` replays trades by date, purchases first, with an average cost that includes purchase fees. A holding uses the newer of its saved price and its last trade.
 
-The INR is not in `BANKS`, because every connection counts as cash and would hide `cash_history`. `Finance` keeps it in `Investments`, saved in its own tables. Assistants can read and change it, see [MCP server](#mcp-server).
+The INR is not in `BANKS`, because every connection counts as cash and would hide `cash_history`. `Finance` keeps it in `Investments`, saved in its own tables. AI agents can read and change it, see [MCP server](#mcp-server).
 
 Shares from an export are in `Finance::shares`, not in `Investments`, because they belong to a bank and go when it is removed. `Finance::shared` leaves them empty. They use the same `portfolio` arithmetic without cash, and the same saved prices. Only valid ISINs are sent to the price service, since crypto has a short code instead.
 
@@ -53,7 +53,7 @@ A refresh replaces all coins in one transaction or changes nothing. The exceptio
 
 `binance/history.rs` reads how the coins were bought, one `Source` after another, after each refresh of the balances. `binance_history` saves where each source continues, so later checks are short. A failure ends the check without a message, since only the gain is missing. A source that Binance refuses is skipped. `coins::paid` replays the moves by time with an average cost, and gives a coin no cost when the moves explain less than 95% of it.
 
-Like the INR, Binance is not in `BANKS`, and `Finance::shared` and `Finance::shared_investments` do not load it, so assistants never see it. A test in `apps/mcp` checks that. The request address holds the signature, so never show or log a request error.
+Like the INR, Binance is not in `BANKS`, and `Finance::shared` and `Finance::shared_investments` do not load it, so agents never see it. A test in `apps/mcp` checks that. The request address holds the signature, so never show or log a request error.
 
 `form.rs` in `apps/desktop` shows native dialogs. It adds an Edit menu while a dialog is open, because ⌘V needs one.
 
@@ -92,7 +92,7 @@ Append numbered SQL migrations to `crates/storage/migrations` and register them 
 
 ## MCP server
 
-`apps/mcp` builds `momoni-mcp`, which ships inside the app bundle. An assistant starts it and talks over standard input and output using the official Rust SDK, which handles both the current protocol and older clients with an `initialize` handshake. Nothing else may be printed to standard output.
+`apps/mcp` builds `momoni-mcp`, which ships inside the app bundle. An agent starts it and talks over standard input and output using the official Rust SDK, which handles both the current protocol and older clients with an `initialize` handshake. Nothing else may be printed to standard output.
 
 `Finance::shared` runs again for every question, so answers follow the app and the Settings switch. It uses `Store::snapshot`, which opens SQLite read-only, loads everything in one transaction and closes the file, so it never holds up a save. It refuses a missing file or another schema version, because only the app creates and migrates the database. Never use `Finance::open` there: it creates and migrates.
 

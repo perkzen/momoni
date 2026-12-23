@@ -7,13 +7,13 @@
 - [Spending](#spending)
 - [Investments](#investments)
 - [App lock](#app-lock)
-- [AI assistants](#ai-assistants)
+- [AI agents](#ai-agents)
 - [Keyboard](#keyboard)
 - [How the numbers are worked out](#how-the-numbers-are-worked-out)
 
 ## Overview
 
-Click the Momoni logo or press **⌘B** to expand or collapse the sidebar. Overview, Transactions, Spending and Investments are at the top, with Settings at the bottom. Settings is a short list of sections: **Integrations**, **Appearance**, **Security** and **Assistants**. An amber dot marks one that needs a look. Click a section to open it. The arrow or **Esc** goes back. **Appearance** follows your Mac until you choose **Light** or **Dark**. It also sets the background of every page: plain, or one of seven patterns. **Glass**, under **Cards**, lets the pattern show softly through the cards and menus. [App lock](#app-lock) adds a PIN and Touch ID, and [AI assistants](#ai-assistants) lets Claude, Codex and others read your data. The first successful balance fetch or import opens Overview. Totals include each selected EUR cash account once. Investments count toward net worth and never toward total cash.
+Click the Momoni logo or press **⌘B** to expand or collapse the sidebar. Overview, Transactions, Spending and Investments are at the top, with Settings at the bottom. Settings is a short list of sections: **Integrations**, **Appearance**, **Security** and **AI agents**. An amber dot marks one that needs a look. Click a section to open it. The arrow or **Esc** goes back. **Appearance** follows your Mac until you choose **Light** or **Dark**. It also sets the background of every page: plain, or one of seven patterns. **Glass**, under **Cards**, lets the pattern show softly through the cards and menus. [App lock](#app-lock) adds a PIN and Touch ID, and [AI agents](#ai-agents) lets Claude, Codex and others read your data. The first successful balance fetch or import opens Overview. Totals include each selected EUR cash account once. Investments count toward net worth and never toward total cash.
 
 With investments, Overview opens with your net worth: total cash, Trade Republic shares, the OTP INR and Binance added together. Point at the bar or an amount to match them up. Investments use their last known prices. Net worth is unavailable until every visible account has a balance and Binance, if connected, has sent its first values.
 
@@ -47,15 +47,15 @@ The shares count toward net worth on Overview and never toward total cash. **Rem
 
 ### OTP INR
 
-Momoni follows one INR. OTP does not share its cash or holdings with other apps, so an [AI assistant](#ai-assistants) reads them from a screenshot.
+Momoni follows one INR. OTP does not share its cash or holdings with other apps, so an [AI agent](#ai-agents) reads them from a screenshot.
 
 1. Click **Start tracking**. Momoni adds the payments between your connected accounts and the account OTP publishes for INR deposits. New ones are added after each refresh or import.
-2. Turn on [assistant access](#ai-assistants), share a screenshot of your INR in OTP and ask your assistant to update your INR in Momoni.
+2. Turn on [agent access](#ai-agents), share a screenshot of your INR in OTP and ask your agent to update your INR in Momoni.
 3. Share a new screenshot after you buy or sell, or when the cash is different. If you made a deposit, refresh OTP in Momoni first.
 
 Momoni compares the units and cash with what it has and saves only the difference, so the same screenshot twice changes nothing. Dividends, fees and small differences are saved as a correction.
 
-To take out a wrong trade, deposit or correction, or to delete the whole INR, ask the assistant too. Momoni has no buttons for changing the INR. You can still click a holding to name it or type its price. A change appears when you return to the Momoni window.
+To take out a wrong trade, deposit or correction, or to delete the whole INR, ask the agent too. Momoni has no buttons for changing the INR. You can still click a holding to name it or type its price. A change appears when you return to the Momoni window.
 
 ### Binance
 
@@ -93,9 +93,9 @@ The prices are for private use. Lang & Schwarz does not document this service fo
 
 For the INR, **Value** is holdings at their last known price plus uninvested cash. **Gain** is that value minus what you paid in. The gain of a holding compares its value with the average cost, including purchase fees. Taxes and costs of selling are not included.
 
-INR payments count as transfers, not as spending or income, unless you chose a category for that name. The account they go to is matched by its number. If OTP uses the same number for other investment accounts, ask an assistant to remove the wrong ones. They do not come back.
+INR payments count as transfers, not as spending or income, unless you chose a category for that name. The account they go to is matched by its number. If OTP uses the same number for other investment accounts, ask an agent to remove the wrong ones. They do not come back.
 
-Disconnecting OTP keeps your INR. Deleting it through an assistant keeps imported shares and Binance. Assistants cannot read your Trade Republic holdings or your coins, although Trade Republic purchases and sales appear in transactions.
+Disconnecting OTP keeps your INR. Deleting it through an agent keeps imported shares and Binance. AI agents cannot read your Trade Republic holdings or your coins, although Trade Republic purchases and sales appear in transactions.
 
 ## App lock
 
@@ -105,19 +105,19 @@ After five wrong PINs in a row you wait 30 seconds before trying again, and long
 
 The lock hides Momoni from someone using your Mac. It does not encrypt the local database. Bank refreshes continue while Momoni is locked.
 
-## AI assistants
+## AI agents
 
-Momoni includes an [MCP](https://modelcontextprotocol.io) server, so an assistant can answer questions such as “What did I spend on groceries this month?” and update your OTP INR from a screenshot.
+Momoni includes an [MCP](https://modelcontextprotocol.io) server, so an agent can answer questions such as “What did I spend on groceries this month?” and update your OTP INR from a screenshot.
 
-1. Turn on **Assistant access** in Settings → Assistants.
-2. Click **Copy prompt** and paste it into your assistant, such as Claude Code, Codex or Antigravity. It adds Momoni to its own MCP servers.
+1. Turn on **Agent access** in Settings → AI agents.
+2. Click **Copy prompt** and paste it into your agent, such as Claude Code, Codex or Antigravity. It adds Momoni to its own MCP servers.
 3. Start a new session and ask.
 
 To add it by hand, use the path in that prompt as the server command, without arguments. If you move Momoni, copy the prompt again.
 
-The assistant can read visible accounts with their balances, their transactions, spending, subscriptions, cash history and OTP INR. It sees what Momoni last saved, even while Momoni is closed. The INR is the only thing it can change. It cannot refresh a bank, trade or move money. Hidden accounts are left out, although a transfer to one can still name its bank.
+The agent can read visible accounts with their balances, their transactions, spending, subscriptions, cash history and OTP INR. It sees what Momoni last saved, even while Momoni is closed. The INR is the only thing it can change. It cannot refresh a bank, trade or move money. Hidden accounts are left out, although a transfer to one can still name its bank.
 
-**What an assistant reads leaves your Mac** and goes to its provider, such as Anthropic or OpenAI. The app lock does not stop an assistant. Let your assistant ask you before it removes or deletes something. Turn off **Assistant access** to stop new questions and changes right away. To remove Momoni from an assistant, ask it to or delete `momoni` from its MCP servers.
+**What an agent reads leaves your Mac** and goes to its provider, such as Anthropic or OpenAI. The app lock does not stop an agent. Let your agent ask you before it removes or deletes something. Turn off **Agent access** to stop new questions and changes right away. To remove Momoni from an agent, ask it to or delete `momoni` from its MCP servers.
 
 ## Keyboard
 

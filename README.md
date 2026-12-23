@@ -122,6 +122,15 @@ To connect Revolut or OTP banka you need your own Enable Banking application and
 
 ## Your data
 
+<p>
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/data-flow-light.svg">
+  <img src="docs/images/data-flow-dark.svg" alt="Revolut, OTP banka, Binance and share prices reach Momoni on their own. Trade Republic exports and INR screenshots are given by hand. Everything is saved on your Mac." width="100%">
+</picture>
+</p>
+
+Blue updates on its own while Momoni is open, after a one-time setup. Orange waits for you.
+
 - **Read-only at banks and Binance.** Momoni asks for balances and transactions. It never requests payments or trades.
 - **Local.** There is no Momoni server, account or analytics.
 - **AI agents are your choice.** Claude, Codex and other AI agents can read your data and update the INR shown in Momoni only after you turn it on in Settings. They never change your real accounts. What they read goes to their provider.

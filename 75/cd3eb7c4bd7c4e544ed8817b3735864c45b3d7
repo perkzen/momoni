@@ -1,0 +1,40 @@
+apps/desktop/src/ui/insights/spending.rs
+  s_d620c5dd29921b::t_61225a1fb453c5 485
+apps/desktop/src/ui/lock.rs
+  s_d620c5dd29921b::t_61225a1fb453c5 122-124
+apps/desktop/src/ui/field.rs
+  s_d620c5dd29921b::t_61225a1fb453c5 1-40,53-63,66,69-194,196-199,201-405,407-494,496-536,539-566,569-578,580-589,591-598,600-613,615-626,628-630,632-634,636-649,651-676,678-796,799,801,803-805
+  s_d620c5dd29921b::t_04e8a862b6dda3 195,200,567-568,579,590,599,614,627,631,635,650,677,797-798,800,802
+  s_d620c5dd29921b::t_163a1c87673381 495
+  s_d620c5dd29921b::t_12561930fd2eca 41-52,64-65,67-68,406,537-538
+apps/desktop/src/ui/insights.rs
+  s_d620c5dd29921b::t_61225a1fb453c5 12,30,78-87,118,130-155,168-173,322-326,349
+apps/desktop/src/ui/merchants.rs
+  s_d620c5dd29921b::t_61225a1fb453c5 296,361
+apps/desktop/Cargo.toml
+  s_d620c5dd29921b::t_61225a1fb453c5 14
+apps/desktop/src/ui/mod.rs
+  s_d620c5dd29921b::t_61225a1fb453c5 3-4,60,62,129,208-213
+apps/desktop/src/main.rs
+  s_d620c5dd29921b::t_61225a1fb453c5 174,189,191
+Cargo.lock
+  s_d620c5dd29921b::t_65f996c2d626b1 3190
+docs/guide.md
+  s_d620c5dd29921b::t_dc6a5cfec2b1a9 24,126
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "75cd3eb7c4bd7c4e544ed8817b3735864c45b3d7",
+  "prompts": {},
+  "sessions": {
+    "s_d620c5dd29921b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "96bfce51-f7cf-4061-bd69-81e0a1235ae7",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

@@ -16,6 +16,29 @@ pub(crate) enum BankOverlay {
     },
 }
 
+/// One line in a menu. Choosing it closes the menu first.
+fn choice(
+    name: &'static str,
+    t: Theme,
+    cx: &mut Context<Dashboard>,
+    run: impl Fn(&mut Dashboard, &mut Window, &mut Context<Dashboard>) + 'static,
+) -> Stateful<Div> {
+    div()
+        .id(name)
+        .cursor_pointer()
+        .rounded(px(8.))
+        .text_size(px(14.))
+        .px_3()
+        .py_2()
+        .hover(|s| s.bg(rgb(t.active)))
+        .child(name)
+        .on_click(cx.listener(move |this, _, window, cx| {
+            this.overlay = None;
+            run(this, window, cx);
+            cx.notify();
+        }))
+}
+
 impl Dashboard {
     pub(super) fn bank_overlay(
         &self,
@@ -50,7 +73,8 @@ impl Dashboard {
             .justify_center();
         let viewport = window.viewport_size();
         // Opens upwards when there is no room below.
-        let menu = |panel: Div, point: &Point<Pixels>, height: f32| {
+        let menu = |panel: Div, point: &Point<Pixels>, choices: Vec<Stateful<Div>>| {
+            let height = 43. * choices.len() as f32;
             let top = if point.y + px(height + 24.) > viewport.height {
                 point.y - px(height + 13.)
             } else {
@@ -63,86 +87,23 @@ impl Dashboard {
                 .left(left)
                 .w(px(212.))
                 .p(px(5.))
-        };
-        let item = |id: ElementId, name: &'static str, danger: bool| {
-            div()
-                .id(id)
-                .cursor_pointer()
-                .rounded(px(8.))
-                .text_size(px(14.))
-                .px_3()
-                .py_2()
-                .hover(|s| s.bg(rgb(t.active)))
-                .when(danger, |d| d.text_color(rgb(t.bad())))
-                .child(name)
+                .children(choices)
         };
         match overlay {
             BankOverlay::Menu(index, point) => {
-                let i = *index;
-                let live = BANKS[i].provider.is_some();
-                let height = if live { 172. } else { 129. };
-                let menu = menu(panel, point, height).children(
-                    [
-                        "Manage accounts",
-                        if live { "Refresh" } else { "Import CSV" },
-                        if self.finance.connections()[i].transactions_enabled {
-                            "Renew access"
-                        } else {
-                            "Enable transactions"
-                        },
-                        if live { "Disconnect" } else { "Remove" },
-                    ]
-                    .into_iter()
-                    .enumerate()
-                    .filter(move |(n, _)| *n != 2 || live)
-                    .map(|(index, name)| {
-                        item(("bank-action", index).into(), name, index == 3).on_click(cx.listener(
-                            move |this, _, window, cx| {
-                                this.overlay = None;
-                                match index {
-                                    0 => {
-                                        this.overlay = Some(BankOverlay::Manage {
-                                            bank: i,
-                                            hidden: this.finance.connections()[i]
-                                                .accounts
-                                                .iter()
-                                                .map(|a| a.hidden)
-                                                .collect(),
-                                            error: None,
-                                        })
-                                    }
-                                    1 if live => this.connect(i, cx),
-                                    1 => this.choose_export(cx),
-                                    2 => this.confirm_transactions(i, window, cx),
-                                    _ => this.confirm_disconnect(i, window, cx),
-                                }
-                                cx.notify();
-                            },
-                        ))
-                    }),
-                );
-                root.child(backdrop).child(menu)
+                root.child(backdrop)
+                    .child(menu(panel, point, self.bank_choices(*index, t, cx)))
             }
             BankOverlay::Binance(point) => {
-                let menu = menu(panel, point, 129.).children(
-                    ["Refresh", "Change key…", "Disconnect"]
-                        .into_iter()
-                        .enumerate()
-                        .map(|(index, name)| {
-                            item(("binance-action", index).into(), name, index == 2).on_click(
-                                cx.listener(move |this, _, window, cx| {
-                                    this.overlay = None;
-                                    match index {
-                                        0 => this.refresh_binance(cx),
-                                        1 => this.binance.open(),
-                                        _ => this.confirm_binance_disconnect(window, cx),
-                                    }
-                                    cx.notify();
-                                }),
-                            )
-                        }),
-                );
-                root.child(backdrop).child(menu)
+                let choices = vec![
+                    choice("Refresh", t, cx, |this, _, cx| this.refresh_binance(cx)),
+                    choice("Change key…", t, cx, |this, _, _| this.binance.open()),
+                    choice("Disconnect", t, cx, |this, window, cx| {
+                        this.confirm_binance_disconnect(window, cx)
+                    })
+                    .text_color(rgb(t.bad())),
+                ];
+                root.child(backdrop).child(menu(panel, point, choices))
             }
             BankOverlay::Manage {
                 bank,
@@ -223,6 +184,40 @@ impl Dashboard {
                 root.child(backdrop.bg(rgba(0x00000080))).child(dialog)
             }
         }
+    }
+
+    fn bank_choices(&self, i: usize, t: Theme, cx: &mut Context<Self>) -> Vec<Stateful<Div>> {
+        let manage = choice("Manage accounts", t, cx, move |this, _, _| {
+            let accounts = &this.finance.connections()[i].accounts;
+            this.overlay = Some(BankOverlay::Manage {
+                bank: i,
+                hidden: accounts.iter().map(|a| a.hidden).collect(),
+                error: None,
+            });
+        });
+        let live = BANKS[i].provider.is_some();
+        let remove = if live { "Disconnect" } else { "Remove" };
+        let remove = choice(remove, t, cx, move |this, window, cx| {
+            this.confirm_disconnect(i, window, cx)
+        })
+        .text_color(rgb(t.bad()));
+        if !live {
+            let import = choice("Import CSV", t, cx, |this, _, cx| this.choose_export(cx));
+            return vec![manage, import, remove];
+        }
+        let access = if self.finance.connections()[i].transactions_enabled {
+            "Renew access"
+        } else {
+            "Enable transactions"
+        };
+        vec![
+            manage,
+            choice("Refresh", t, cx, move |this, _, cx| this.connect(i, cx)),
+            choice(access, t, cx, move |this, window, cx| {
+                this.confirm_transactions(i, window, cx)
+            }),
+            remove,
+        ]
     }
 
     pub(super) fn confirm_transactions(

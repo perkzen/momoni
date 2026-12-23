@@ -454,8 +454,10 @@ impl Finance {
 
     pub fn set_appearance(&mut self, choice: Appearance) -> Result<()> {
         self.store
-            .set_setting(LIGHT, choice == Appearance::Light)
-            .and_then(|()| self.store.set_setting(DARK, choice == Appearance::Dark))
+            .set_settings(&[
+                (LIGHT, choice == Appearance::Light),
+                (DARK, choice == Appearance::Dark),
+            ])
             .map_err(|_| "Could not save your changes.")?;
         self.appearance = choice;
         Ok(())
@@ -466,13 +468,13 @@ impl Finance {
     }
 
     pub fn set_pattern(&mut self, choice: Pattern) -> Result<()> {
-        for pattern in Pattern::ALL {
-            if let Some(name) = pattern.setting() {
-                self.store
-                    .set_setting(name, pattern == choice)
-                    .map_err(|_| "Could not save your changes.")?;
-            }
-        }
+        let settings: Vec<_> = Pattern::ALL
+            .into_iter()
+            .filter_map(|pattern| Some((pattern.setting()?, pattern == choice)))
+            .collect();
+        self.store
+            .set_settings(&settings)
+            .map_err(|_| "Could not save your changes.")?;
         self.pattern = choice;
         Ok(())
     }

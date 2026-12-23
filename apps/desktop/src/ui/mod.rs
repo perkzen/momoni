@@ -75,7 +75,10 @@ impl Render for Dashboard {
             ),
         });
         let pattern = self.finance.pattern();
-        backdrop::prepare(pattern, t, window.scale_factor(), cx);
+        let scale = window.scale_factor();
+        let choosing =
+            self.page == Page::Settings && self.setup.section() == Some(Section::Appearance);
+        backdrop::prepare(pattern, t, scale, choosing, cx);
         let t = if pattern != Pattern::Plain {
             t.over_pattern(self.finance.glass())
         } else {
@@ -106,8 +109,8 @@ impl Render for Dashboard {
         {
             window.request_animation_frame();
         }
-        if self.page == Page::Settings && self.setup.section() == Some(Section::Appearance) {
-            self.patterns.prepare(t, window.scale_factor(), cx);
+        if self.page == Page::Settings {
+            self.prepare_patterns(scale, cx);
         }
         let content = if let Some(reason) = self.startup_error {
             t.caption(reason)

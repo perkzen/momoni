@@ -134,13 +134,18 @@ fn contours(d: &mut String) {
     }
 }
 
-/// `view` is the part to show. `blur` is in points.
-fn svg(pattern: Pattern, light: bool, view: Bounds<f32>, thicker: f32, blur: f32) -> String {
+/// `view` is the part to show.
+fn svg(
+    pattern: Pattern,
+    (lines, width, strength): &(String, f32, f32),
+    light: bool,
+    view: Bounds<f32>,
+    thicker: f32,
+) -> String {
     let t = Theme::new(!light);
-    let (lines, width, strength) = lines(pattern);
     let graphite = pattern == Pattern::Graphite;
     let strength = match (light, graphite) {
-        (false, _) => strength,
+        (false, _) => *strength,
         (true, false) => strength * 0.85,
         (true, true) => strength * 0.6,
     };
@@ -169,11 +174,6 @@ fn svg(pattern: Pattern, light: bool, view: Bounds<f32>, thicker: f32, blur: f32
             format!(r#"cx="{}" cy="0" r="1300""#, WIDTH - 200.),
         )
     };
-    let filter = if blur > 0. {
-        r##" filter="url(#blur)""##
-    } else {
-        ""
-    };
     format!(
         r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="{} {} {} {}"><defs>
         <{kind} id="light" gradientUnits="userSpaceOnUse" {light}>
@@ -183,13 +183,10 @@ fn svg(pattern: Pattern, light: bool, view: Bounds<f32>, thicker: f32, blur: f32
         <{kind} id="ink" gradientUnits="userSpaceOnUse" {fade}>
           <stop offset="0" stop-color="{ink}" stop-opacity="{strength}"/>
           <stop offset="1" stop-color="{ink}" stop-opacity="{}"/>
-        </{kind}>
-        <filter id="blur" filterUnits="userSpaceOnUse" x="0" y="0" width="{WIDTH}" height="{HEIGHT}">
-          <feGaussianBlur stdDeviation="{blur}"/>
-        </filter></defs>
+        </{kind}></defs>
         <rect width="{WIDTH}" height="{HEIGHT}" fill="{page}"/>
         <rect width="{WIDTH}" height="{HEIGHT}" fill="url(#light)"/>
-        <path d="{lines}" fill="none" stroke="url(#ink)" stroke-width="{}" stroke-linecap="round"{filter}/>
+        <path d="{lines}" fill="none" stroke="url(#ink)" stroke-width="{}" stroke-linecap="round"/>
         </svg>"##,
         view.origin.x,
         view.origin.y,
@@ -210,11 +207,9 @@ fn raster(svg: &str, width: f32, height: f32, renderer: &SvgRenderer) -> Arc<Ren
 
 /// Fine paper grain. Without it the soft light would show its steps. Coarse
 /// grain is there to be seen.
-fn grain(image: &RenderImage, coarse: bool) -> Arc<RenderImage> {
-    let size = image.size(0);
-    let mut bytes = image.as_bytes(0).unwrap_or_default().to_vec();
-    let mut seed = 0x7e35_43ad_u32;
-    for pixel in bytes.as_chunks_mut::<4>().0 {
+fn grain(bgra: &mut [u8], coarse: bool, strip: usize) {
+    let mut seed = 0x7e35_43ad_u32 ^ (strip as u32).wrapping_mul(0x9e37_79b1);
+    for pixel in bgra.as_chunks_mut::<4>().0 {
         seed ^= seed << 13;
         seed ^= seed >> 17;
         seed ^= seed << 5;
@@ -229,10 +224,89 @@ fn grain(image: &RenderImage, coarse: bool) -> Arc<RenderImage> {
             };
         }
     }
-    let image = RgbaImage::from_raw(size.width.0 as u32, size.height.0 as u32, bytes)
-        .expect("the same size");
+}
+
+fn picture(bgra: Vec<u8>, width: usize, height: usize) -> Arc<RenderImage> {
+    let image = RgbaImage::from_raw(width as u32, height as u32, bgra).expect("the same size");
     Arc::new(RenderImage::new([Frame::new(image)]))
 }
+
+/// Work on strips of a picture at the same time. `work` gets the number of the
+/// strip, its first row and its part of `data`, which has `row` items per row.
+fn strips<T: Send>(data: &mut [T], row: usize, work: impl Fn(usize, usize, &mut [T]) + Sync) {
+    const STRIPS: usize = 8;
+    let rows = (data.len() / row).div_ceil(STRIPS).max(1);
+    std::thread::scope(|scope| {
+        for (i, part) in data.chunks_mut(rows * row).enumerate() {
+            let work = &work;
+            scope.spawn(move || work(i, i * rows, part));
+        }
+    });
+}
+
+/// A softer picture, `step` times smaller. `sigma` is in its own pixels.
+fn soften(bgra: &[u8], width: usize, step: usize, sigma: f32) -> Vec<u8> {
+    let (columns, rows) = (width / step, bgra.len() / 4 / width / step);
+    let reach = (sigma * 3.).ceil() as usize;
+    let mut weights: Vec<f32> = (0..=2 * reach)
+        .map(|i| (-(i as f32 - reach as f32).powi(2) / (2. * sigma * sigma)).exp())
+        .collect();
+    let sum: f32 = weights.iter().sum();
+    weights.iter_mut().for_each(|w| *w /= sum);
+    // The last pixel goes on past each edge.
+    let near = |at: usize, i: usize, count: usize| (at + i).saturating_sub(reach).min(count - 1);
+
+    let mut across = vec![[0_f32; 3]; columns * rows];
+    strips(&mut across, columns, |_, first, part| {
+        let mut small = vec![[0_f32; 3]; columns];
+        for (y, out) in part.chunks_mut(columns).enumerate() {
+            for (x, small) in small.iter_mut().enumerate() {
+                let mut sum = [0_u32; 3];
+                for row in 0..step {
+                    let at = (((first + y) * step + row) * width + x * step) * 4;
+                    for pixel in bgra[at..at + step * 4].as_chunks::<4>().0 {
+                        for (sum, part) in sum.iter_mut().zip(pixel) {
+                            *sum += u32::from(*part);
+                        }
+                    }
+                }
+                *small = sum.map(|sum| sum as f32 / (step * step) as f32);
+            }
+            for (x, out) in out.iter_mut().enumerate() {
+                for (i, weight) in weights.iter().enumerate() {
+                    let pixel = small[near(x, i, columns)];
+                    for (out, part) in out.iter_mut().zip(pixel) {
+                        *out += part * weight;
+                    }
+                }
+            }
+        }
+    });
+    let mut soft = vec![255; columns * rows * 4];
+    strips(&mut soft, columns * 4, |_, first, part| {
+        let mut line = vec![[0_f32; 3]; columns];
+        for (y, out) in part.chunks_mut(columns * 4).enumerate() {
+            line.fill([0.; 3]);
+            for (i, weight) in weights.iter().enumerate() {
+                let row = near(first + y, i, rows) * columns;
+                for (sum, pixel) in line.iter_mut().zip(&across[row..row + columns]) {
+                    for (sum, part) in sum.iter_mut().zip(pixel) {
+                        *sum += part * weight;
+                    }
+                }
+            }
+            for (out, pixel) in out.as_chunks_mut::<4>().0.iter_mut().zip(&line) {
+                for (out, part) in out.iter_mut().zip(pixel) {
+                    *out = part.round() as u8;
+                }
+            }
+        }
+    });
+    soft
+}
+
+/// Sharp for the page, blurred for cards.
+type Pair = [Arc<RenderImage>; 2];
 
 #[derive(Clone, Copy, PartialEq)]
 struct Look {
@@ -242,54 +316,89 @@ struct Look {
 }
 
 impl Look {
-    fn draw(self, renderer: &SvgRenderer) -> [Arc<RenderImage>; 2] {
-        let all = Bounds::new(point(0., 0.), size(WIDTH, HEIGHT));
-        [(self.scale, 0.), (1., 2.5)].map(|(scale, blur)| {
-            let svg = svg(self.pattern, self.light, all, 1., blur);
-            let image = raster(&svg, WIDTH * scale, HEIGHT * scale, renderer);
-            // Glass smooths the paper behind it.
-            grain(&image, self.pattern == Pattern::Graphite && blur == 0.)
-        })
+    fn draw(self, renderer: &SvgRenderer) -> Pair {
+        const BLUR: f32 = 2.5;
+        let (width, height) = (
+            (WIDTH * self.scale) as usize,
+            (HEIGHT * self.scale) as usize,
+        );
+        let lines = lines(self.pattern);
+        let mut sharp = vec![0; width * height * 4];
+        strips(&mut sharp, width * 4, |_, first, part| {
+            // Lines are cut a little differently at the edge of a picture, so
+            // draw past the strip and leave that out.
+            const SPARE: usize = 4;
+            let rows = part.len() / 4 / width + 2 * SPARE;
+            let view = Bounds::new(
+                point(0., (first as f32 - SPARE as f32) / self.scale),
+                size(WIDTH, rows as f32 / self.scale),
+            );
+            let svg = svg(self.pattern, &lines, self.light, view, 1.);
+            let image = raster(&svg, width as f32, rows as f32, renderer);
+            let bytes = image.as_bytes(0).expect("one frame");
+            part.copy_from_slice(&bytes[SPARE * width * 4..][..part.len()]);
+        });
+        let step = (self.scale.round() as usize).max(1);
+        let mut soft = soften(&sharp, width, step, BLUR * self.scale / step as f32);
+        // Glass smooths the paper behind it.
+        let coarse = self.pattern == Pattern::Graphite;
+        strips(&mut sharp, width * 4, |i, _, part| grain(part, coarse, i));
+        strips(&mut soft, width / step * 4, |i, _, part| {
+            grain(part, false, i)
+        });
+        [
+            picture(sharp, width, height),
+            picture(soft, width / step, height / step),
+        ]
     }
 }
 
+/// How many looks stay while one is being chosen, so going back is instant.
+const KEPT: usize = 3;
+
+#[derive(Default)]
 struct Backdrop {
-    look: Look,
-    /// Sharp for the page, blurred for cards. None until drawn.
-    images: Option<[Arc<RenderImage>; 2]>,
+    /// None without a pattern.
+    look: Option<Look>,
+    /// The one shown last comes first.
+    drawn: Vec<(Look, Pair)>,
+    drawing: Vec<Look>,
 }
 impl Global for Backdrop {}
 
-/// The pictures are large, so old ones leave the graphics memory at once.
-fn replace(new: Backdrop, cx: &mut App) {
-    let old = cx.try_global::<Backdrop>().and_then(|b| b.images.clone());
-    if old != new.images {
-        for image in old.into_iter().flatten() {
-            cx.drop_image(image, None);
+impl Backdrop {
+    /// The last pattern stays until the new one is there, but not across themes.
+    fn images(&self) -> Option<Pair> {
+        let look = self.look?;
+        let (first, images) = self.drawn.first()?;
+        (first.light == look.light).then(|| images.clone())
+    }
+
+    /// Put the chosen look first once it is there.
+    fn show(&mut self) {
+        if let Some(i) = self.drawn.iter().position(|(l, _)| Some(*l) == self.look) {
+            self.drawn[..=i].rotate_right(1);
         }
     }
-    cx.set_global(new);
 }
 
-/// Draw the chosen pattern away from the main thread, once for each look.
-pub(super) fn prepare(pattern: Pattern, t: Theme, scale: f32, cx: &mut App) {
-    let look = Look {
-        pattern,
-        light: t.light(),
-        scale,
-    };
-    let old = cx.try_global::<Backdrop>();
-    if old.map_or(pattern == Pattern::Plain, |old| old.look == look) {
+/// The pictures are large, so old ones leave the memory at once.
+fn keep(count: usize, cx: &mut App) {
+    let drawn = &mut cx.default_global::<Backdrop>().drawn;
+    let old = drawn.split_off(count.min(drawn.len()));
+    for image in old.into_iter().flat_map(|(_, images)| images) {
+        cx.drop_image(image, None);
+    }
+}
+
+/// Draw a look away from the main thread, unless it is there already.
+fn draw(look: Look, cx: &mut App) {
+    let backdrop = cx.default_global::<Backdrop>();
+    let known = backdrop.drawn.iter().any(|(l, _)| *l == look);
+    if look.pattern == Pattern::Plain || known || backdrop.drawing.contains(&look) {
         return;
     }
-    // The last pattern stays until the new one is there, but not across themes.
-    let images = old
-        .filter(|old| pattern != Pattern::Plain && old.look.light == look.light)
-        .and_then(|old| old.images.clone());
-    replace(Backdrop { look, images }, cx);
-    if pattern == Pattern::Plain {
-        return;
-    }
+    backdrop.drawing.push(look);
     let renderer = cx.svg_renderer();
     let drawing = cx
         .background_executor()
@@ -297,14 +406,52 @@ pub(super) fn prepare(pattern: Pattern, t: Theme, scale: f32, cx: &mut App) {
     cx.spawn(async move |cx| {
         let images = drawing.await;
         cx.update(|cx| {
-            if cx.global::<Backdrop>().look == look {
-                let images = Some(images);
-                replace(Backdrop { look, images }, cx);
+            let backdrop = cx.default_global::<Backdrop>();
+            backdrop.drawing.retain(|l| *l != look);
+            // Behind the one that is shown.
+            let place = backdrop.drawn.len().min(1);
+            backdrop.drawn.insert(place, (look, images));
+            backdrop.show();
+            let chosen = backdrop.look == Some(look);
+            keep(KEPT, cx);
+            if chosen {
                 cx.refresh_windows();
             }
         });
     })
     .detach();
+}
+
+/// Show the chosen pattern. `choosing` keeps the looks chosen before.
+pub(super) fn prepare(pattern: Pattern, t: Theme, scale: f32, choosing: bool, cx: &mut App) {
+    let look = (pattern != Pattern::Plain).then_some(Look {
+        pattern,
+        light: t.light(),
+        scale,
+    });
+    let backdrop = cx.default_global::<Backdrop>();
+    if backdrop.look != look {
+        backdrop.look = look;
+        backdrop.show();
+    }
+    if let Some(look) = look {
+        draw(look, cx);
+    }
+    if !choosing {
+        keep(usize::from(look.is_some()), cx);
+    }
+}
+
+/// Have a look ready before it is chosen, because the pointer is on it.
+pub(super) fn expect(pattern: Pattern, light: bool, scale: f32, cx: &mut App) {
+    draw(
+        Look {
+            pattern,
+            light,
+            scale,
+        },
+        cx,
+    );
 }
 
 /// Where the whole pattern lies in a window.
@@ -322,7 +469,7 @@ pub(super) fn backdrop() -> impl IntoElement {
     canvas(
         |_, _, _| {},
         |bounds, _, window, cx| {
-            let images = cx.try_global::<Backdrop>().and_then(|b| b.images.clone());
+            let images = cx.try_global::<Backdrop>().and_then(Backdrop::images);
             if let Some([sharp, _]) = images {
                 let all = place(window);
                 let _ = window.paint_image(bounds, all, Corners::default(), sharp, 0, false);
@@ -406,7 +553,7 @@ fn glass(
             inset: false,
         }],
     );
-    let images = cx.try_global::<Backdrop>().and_then(|b| b.images.clone());
+    let images = cx.try_global::<Backdrop>().and_then(Backdrop::images);
     let Some([_, blurred]) = images else {
         let color = if raised { t.raised } else { t.rail };
         window.paint_quad(fill(bounds, rgb(color)).corner_radii(px(radius)));
@@ -494,19 +641,47 @@ pub(super) fn preview(
     let (width, height) = (214., 124.);
     let view = size(width * zoom, height * zoom);
     let view = Bounds::new(point(WIDTH - view.width, 0.), view);
-    let svg = svg(pattern, light, view, zoom * 0.55, 0.);
+    let svg = svg(pattern, &lines(pattern), light, view, zoom * 0.55);
     let image = raster(&svg, width * scale, height * scale, renderer);
     if pattern == Pattern::Graphite {
-        return grain(&image, true);
+        let mut bytes = image.as_bytes(0).expect("one frame").to_vec();
+        grain(&mut bytes, true, 0);
+        let size = image.size(0);
+        return picture(bytes, size.width.0 as usize, size.height.0 as usize);
     }
     image
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Pattern, preview};
-    use gpui::SvgRenderer;
+    use super::{HEIGHT, Look, Pattern, WIDTH, lines, preview, raster, svg};
+    use gpui::{Bounds, SvgRenderer, point, size};
     use std::sync::Arc;
+
+    #[test]
+    fn strips_make_one_picture_without_seams() {
+        let renderer = SvgRenderer::new(Arc::new(()));
+        for pattern in [Pattern::Graphite, Pattern::Waves, Pattern::Rings] {
+            let look = Look {
+                pattern,
+                light: false,
+                scale: 1.,
+            };
+            let [sharp, soft] = look.draw(&renderer);
+            assert_eq!(sharp.size(0), soft.size(0));
+            let all = Bounds::new(point(0., 0.), size(WIDTH, HEIGHT));
+            let whole = svg(pattern, &lines(pattern), false, all, 1.);
+            let whole = raster(&whole, WIDTH, HEIGHT, &renderer);
+            let off = |(a, b): (&u8, &u8)| a.abs_diff(*b);
+            // The whole one is itself a little off at its own top edge.
+            let edge = 2 * 4 * WIDTH as usize;
+            let pixels = sharp.as_bytes(0).unwrap().iter();
+            let pixels = pixels.zip(whole.as_bytes(0).unwrap()).skip(edge);
+            let most = pixels.map(off).max();
+            // The grain alone changes up to 15.
+            assert!(most <= Some(16), "{pattern:?} is off by {most:?}");
+        }
+    }
 
     #[test]
     fn every_pattern_draws_something_of_its_own() {

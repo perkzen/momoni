@@ -12,7 +12,7 @@ if [[ -e .git ]]; then
         exit 1
     fi
 fi
-cargo build --locked
+cargo build --release --locked
 root="$PWD/target"
 app="$root/Momoni.app"
 stage=$(mktemp -d "$root/macos.XXXXXX")
@@ -29,8 +29,8 @@ for points in 16 32 128 256 512; do
     done
 done
 iconutil -c icns "$icons" -o "$contents/Resources/Momoni.icns"
-cp "$root/debug/momoni" "$contents/MacOS/Momoni"
-cp "$root/debug/momoni-mcp" "$contents/MacOS/momoni-mcp"
+cp "$root/release/momoni" "$contents/MacOS/Momoni"
+cp "$root/release/momoni-mcp" "$contents/MacOS/momoni-mcp"
 cat > "$contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

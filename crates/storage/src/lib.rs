@@ -172,6 +172,19 @@ impl Store {
         Ok(())
     }
 
+    /// Save several at once, so the disk is written once.
+    pub fn set_settings(&mut self, settings: &[(&str, bool)]) -> Result<()> {
+        let tx = self.0.transaction()?;
+        for (name, enabled) in settings {
+            tx.execute(
+                "INSERT OR REPLACE INTO settings VALUES (?,?)",
+                params![name, enabled],
+            )?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
     pub fn select(&mut self, bank: &str, labels: &[String]) -> Result<()> {
         let tx = self.0.transaction()?;
         for (slot, label) in labels.iter().enumerate() {

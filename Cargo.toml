@@ -12,6 +12,10 @@ momoni-services = { path = "crates/services" }
 momoni-storage = { path = "crates/storage" }
 momoni-integrations = { path = "crates/integrations" }
 
+# The app is built like this. Wrong sums must still stop it.
+[profile.release]
+overflow-checks = true
+
 [profile.dev]
 debug = 0
 

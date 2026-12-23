@@ -106,27 +106,45 @@ fn preview(choice: Appearance) -> Div {
         }))
 }
 
-/// Small pictures of the patterns, drawn when Appearance opens.
+/// Small pictures of the patterns, light and dark. They are drawn away from the
+/// main thread when Settings opens, before anyone gets to Appearance.
 #[derive(Default)]
 pub(crate) struct Patterns {
-    drawn: Option<(bool, f32)>,
-    images: Vec<Arc<RenderImage>>,
+    scale: Option<f32>,
+    images: [Vec<Arc<RenderImage>>; 2],
 }
 
-impl Patterns {
-    pub(super) fn prepare(&mut self, t: Theme, scale: f32, cx: &mut App) {
-        let look = Some((t.light(), scale));
-        if self.drawn == look {
+impl Dashboard {
+    pub(super) fn prepare_patterns(&mut self, scale: f32, cx: &mut Context<Self>) {
+        if self.patterns.scale.replace(scale) == Some(scale) {
             return;
         }
-        let renderer = cx.svg_renderer();
-        let new = Pattern::ALL
-            .map(|pattern| backdrop::preview(pattern, t.light(), scale, &renderer))
-            .into();
-        for old in std::mem::replace(&mut self.images, new) {
-            cx.drop_image(old, None);
-        }
-        self.drawn = look;
+        let drawing = [false, true].map(|light| {
+            Pattern::ALL.map(|pattern| {
+                let renderer = cx.svg_renderer();
+                cx.background_executor()
+                    .spawn(async move { backdrop::preview(pattern, light, scale, &renderer) })
+            })
+        });
+        cx.spawn(async move |this, cx| {
+            let mut images = [vec![], vec![]];
+            for (images, drawing) in images.iter_mut().zip(drawing) {
+                for image in drawing {
+                    images.push(image.await);
+                }
+            }
+            let _ = this.update(cx, |this, cx| {
+                if this.patterns.scale != Some(scale) {
+                    return;
+                }
+                let old = std::mem::replace(&mut this.patterns.images, images);
+                for old in old.into_iter().flatten() {
+                    cx.drop_image(old, None);
+                }
+                cx.notify();
+            });
+        })
+        .detach();
     }
 }
 
@@ -241,6 +259,13 @@ impl Dashboard {
                 preview(choice),
             )
             .on_click(cx.listener(move |this, _, _, cx| this.choose_appearance(choice, cx)))
+            .on_hover(cx.listener(move |this, over, window, cx| {
+                let light = choice == Appearance::Light;
+                if *over && choice != Appearance::System {
+                    let pattern = this.finance.pattern();
+                    backdrop::expect(pattern, light, window.scale_factor(), cx);
+                }
+            }))
         });
         let chosen = self.finance.pattern();
         let glass = self.finance.glass();
@@ -249,11 +274,19 @@ impl Dashboard {
             let (look, image) = if choice == Pattern::Plain {
                 (plain, None)
             } else {
-                (plain.over_pattern(glass), self.patterns.images.get(i))
+                (
+                    plain.over_pattern(glass),
+                    self.patterns.images[usize::from(t.light())].get(i),
+                )
             };
             let picture = window(look, image.cloned()).h(px(PREVIEW)).rounded(px(12.));
             option(t, pattern_name(choice), choice == chosen, picture)
                 .on_click(cx.listener(move |this, _, _, cx| this.choose_pattern(choice, cx)))
+                .on_hover(cx.listener(move |_, over, window, cx| {
+                    if *over {
+                        backdrop::expect(choice, t.light(), window.scale_factor(), cx);
+                    }
+                }))
         });
         let patterns = div().grid().grid_cols(4).gap_x_3().children(patterns);
         let shown = self.glass_row.value();

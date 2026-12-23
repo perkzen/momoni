@@ -2,6 +2,7 @@ mod daily;
 mod sankey;
 mod scope;
 mod subscriptions;
+mod summary;
 pub(in crate::ui) use daily::{scale_for, tick_label};
 pub(in crate::ui) use subscriptions::{due, plan};
 
@@ -19,6 +20,7 @@ use std::{cell::Cell, collections::HashMap};
 pub(super) struct State {
     pub(super) selection: Option<Selection>,
     hover: sankey::Highlight,
+    lead: summary::Lead,
     view: Motion,
     breakdown: Motion,
     refresh: Motion,
@@ -37,6 +39,9 @@ impl super::Filters {
     pub(in crate::ui) fn spending_scroll(&self) -> &ScrollHandle {
         &self.spending.scroll
     }
+    pub(in crate::ui) fn light_dial(&mut self) {
+        self.spending.lead.open();
+    }
     /// Choosing Spending again returns to the whole month.
     pub(in crate::ui) fn spending_root(&mut self) {
         self.spending.path.clear();
@@ -51,6 +56,7 @@ impl State {
             || self.refresh.running()
             || self.zoom.running()
             || self.hover.running()
+            || self.lead.running()
     }
 
     pub(super) fn clear_report(&mut self) {
@@ -59,6 +65,7 @@ impl State {
 
     pub(super) fn clear_hover(&mut self) {
         self.hover = Default::default();
+        self.lead.clear_hover();
     }
 
     pub(super) fn change_filter(&mut self, animate: bool) {
@@ -519,6 +526,13 @@ impl Dashboard {
             }
             state.report = Some(report);
         }
+        let state = &mut self.filters.spending;
+        if let Some(report) = &state.report {
+            let whole = state.path.is_empty();
+            state
+                .lead
+                .follow(whole, &report.current, state.refresh.running());
+        }
         let state = &self.filters.spending;
         let data = state.report.as_ref().expect("prepared spending report");
         let current = &data.current;
@@ -529,8 +543,11 @@ impl Dashboard {
         if !data.booked {
             return page.child(panel.child(empty("No booked transactions this month")));
         }
+        page = page.children(self.month_summary(current, t, cx));
         if scoped {
             panel = panel.child(self.breadcrumb(t, cx));
+        } else {
+            panel = panel.child(t.caption("Spent"));
         }
         panel = panel.child(
             row()
@@ -549,51 +566,6 @@ impl Dashboard {
         if scoped {
             return page.child(self.purchases(data, t, cx));
         }
-        page = page.child(
-            card(t)
-                .mt_4()
-                .px_5()
-                .py_4()
-                .flex()
-                .flex_wrap()
-                .gap_3()
-                .children(
-                    [
-                        ("Income", Some(money(current.incoming))),
-                        (
-                            "From people",
-                            (current.from_people > 0).then(|| money(current.from_people)),
-                        ),
-                        ("Refunds", Some(money(current.refunds))),
-                        ("Net cash flow", Some(money(current.net()))),
-                        (
-                            "Savings rate",
-                            Some(
-                                current
-                                    .savings_rate()
-                                    .map(|r| format!("{r:.0}%"))
-                                    .unwrap_or("—".into()),
-                            ),
-                        ),
-                    ]
-                    .into_iter()
-                    .filter_map(|(label, value)| Some((label, value?)))
-                    .map(|(label, value)| {
-                        div()
-                            .flex_1()
-                            .min_w(px(112.))
-                            .child(t.caption(label).text_size(px(13.)))
-                            .child(
-                                div()
-                                    .mt_1()
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_size(px(17.))
-                                    .truncate()
-                                    .child(value),
-                            )
-                    }),
-                ),
-        );
         if current.spent == 0 {
             return page;
         }

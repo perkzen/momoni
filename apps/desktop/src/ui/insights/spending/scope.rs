@@ -71,6 +71,9 @@ impl Dashboard {
         self.filters.more = 0;
         let animate = animate && !self.reduced;
         let state = &mut self.filters.spending;
+        state
+            .lead
+            .leave(-f32::from(state.scroll.offset().y), animate);
         state.path.push(Level {
             scope,
             scroll: state.scroll.offset(),
@@ -92,6 +95,10 @@ impl Dashboard {
         }
         let left = state.path.drain(level..).next().expect("level in path");
         state.scroll.set_offset(left.scroll);
+        if state.path.is_empty() {
+            // Further down the card is out of view, and must not push the page.
+            state.lead.enter(animate && left.scroll.y == Pixels::ZERO);
+        }
         state.zoom(left.band.map(|(top, w)| Camera::Out(top, w)), animate);
     }
 

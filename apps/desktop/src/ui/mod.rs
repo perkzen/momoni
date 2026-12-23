@@ -218,6 +218,9 @@ impl Dashboard {
         if page == Page::Investments && !self.reduced {
             self.allocation.open();
         }
+        if page == Page::Spending && !self.reduced {
+            self.filters.light_dial();
+        }
         self.page = page;
         self.transition = (!self.reduced).then(Instant::now);
         self.highlight

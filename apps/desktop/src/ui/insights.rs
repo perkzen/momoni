@@ -266,16 +266,17 @@ impl Dashboard {
         let header = header.child(row().gap_2().child(accounts).child(months));
         let outer = div().child(header).child(page);
         if spending {
-            return self.report(
-                outer,
-                t,
-                spending::Period {
-                    month,
-                    start,
-                    today,
-                },
-                cx,
-            );
+            let period = spending::Period {
+                month,
+                start,
+                today,
+            };
+            let page = self.report(outer, t, period, cx);
+            // The report can start the dial after this frame was checked.
+            if self.filters.spending.animating() {
+                window.request_animation_frame();
+            }
+            return page;
         }
         let focus = self
             .filters

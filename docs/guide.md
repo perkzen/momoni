@@ -25,7 +25,9 @@ Use Transactions to enable OTP and Revolut separately, filter by account or mont
 
 ## Spending
 
-Spending opens on **Flow**, a Sankey chart of booked EUR spending by category and merchant. Hover over a ribbon to highlight its path. Click a category, a merchant or a group such as **+3** to zoom into it. The payments behind the current view are listed below the chart. Use the path above the total, the back button or Escape to step out. Switch to **Daily** and click a bar to open that day. Select a payment to change its category in place, or choose **Open in Transactions** for the full list.
+Spending starts with the net cash flow of the month. The upper bar is money in, the lower bar is money out and what is left, and the dial shows your savings rate. Hover over a part to match it with its amount.
+
+Below it, **Flow** is a Sankey chart of booked EUR spending by category and merchant. Hover over a ribbon to highlight its path. Click a category, a merchant or a group such as **+3** to zoom into it. The payments behind the current view are listed below the chart. Use the path above the total, the back button or Escape to step out. Switch to **Daily** and click a bar to open that day. Select a payment to change its category in place, or choose **Open in Transactions** for the full list.
 
 **People** collects payments to private persons and **Bank** collects payments and fees to a bank. Names decide this, so correct a mistake with a category. Choose Transfer for money that should not count as spending. Transfers between your own accounts show both banks, for example **Revolut → Trade Republic**.
 

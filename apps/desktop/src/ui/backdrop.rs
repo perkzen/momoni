@@ -2,7 +2,7 @@
 //!
 //! The pattern never moves, so a card needs no live blur. It shows its part of
 //! a second picture, in which the same pattern is already blurred.
-use super::theme::Theme;
+use super::theme::{Cards, Theme};
 use gpui::{prelude::*, *};
 use image::{Frame, RgbaImage};
 use momoni_services::Pattern;
@@ -17,6 +17,21 @@ fn lines(pattern: Pattern) -> (String, f32, f32) {
     let mut d = String::new();
     let (width, strength) = match pattern {
         Pattern::Plain => (0., 0.),
+        Pattern::Graphite => {
+            for i in 0..52 {
+                let p = i as f32 / 51.;
+                let _ = write!(
+                    d,
+                    "M533 {} C962 {} {} {} {} -85 ",
+                    175. + p * 160.,
+                    170. - p * 250.,
+                    1116. + p * 209.,
+                    105. + p * 140.,
+                    1215. + p * 242.,
+                );
+            }
+            (0.75, 0.14)
+        }
         Pattern::Waves => {
             for i in 0..64 {
                 let p = i as f32 / 63.;
@@ -123,12 +138,37 @@ fn contours(d: &mut String) {
 fn svg(pattern: Pattern, light: bool, view: Bounds<f32>, thicker: f32, blur: f32) -> String {
     let t = Theme::new(!light);
     let (lines, width, strength) = lines(pattern);
-    let strength = if light { strength * 0.85 } else { strength };
+    let graphite = pattern == Pattern::Graphite;
+    let strength = match (light, graphite) {
+        (false, _) => strength,
+        (true, false) => strength * 0.85,
+        (true, true) => strength * 0.6,
+    };
     // Dots cover the page. Lines run out into the dark.
     let rest = if pattern == Pattern::Dots { 0.25 } else { 0. };
-    let glow = if light { 0xdfe2e8 } else { 0x22242a };
+    let (page, glow) = match (light, graphite) {
+        (false, false) => (t.page, 0x22242a),
+        (true, false) => (t.page, 0xdfe2e8),
+        (false, true) => (0x101114, 0x22242a),
+        (true, true) => (0xf3f4f6, 0xe3e6eb),
+    };
     let hex = |color: u32| format!("#{color:06x}");
-    let (page, ink, glow) = (hex(t.page), hex(t.ink), hex(glow));
+    let (page, ink, glow) = (hex(page), hex(t.ink), hex(glow));
+    // Graphite fades straight down, and its lines come in from the left.
+    // Elsewhere the light falls from the top right.
+    let (kind, light, fade) = if graphite {
+        (
+            "linearGradient",
+            r#"x1="0" y1="0" x2="0" y2="475""#.to_string(),
+            r#"x1="1435" y1="0" x2="654" y2="0""#.to_string(),
+        )
+    } else {
+        (
+            "radialGradient",
+            format!(r#"cx="{}" cy="-150" r="1000""#, WIDTH - 300.),
+            format!(r#"cx="{}" cy="0" r="1300""#, WIDTH - 200.),
+        )
+    };
     let filter = if blur > 0. {
         r##" filter="url(#blur)""##
     } else {
@@ -136,14 +176,14 @@ fn svg(pattern: Pattern, light: bool, view: Bounds<f32>, thicker: f32, blur: f32
     };
     format!(
         r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="{} {} {} {}"><defs>
-        <radialGradient id="light" gradientUnits="userSpaceOnUse" cx="{}" cy="-150" r="1000">
+        <{kind} id="light" gradientUnits="userSpaceOnUse" {light}>
           <stop offset="0" stop-color="{glow}"/>
           <stop offset="1" stop-color="{glow}" stop-opacity="0"/>
-        </radialGradient>
-        <radialGradient id="ink" gradientUnits="userSpaceOnUse" cx="{}" cy="0" r="1300">
+        </{kind}>
+        <{kind} id="ink" gradientUnits="userSpaceOnUse" {fade}>
           <stop offset="0" stop-color="{ink}" stop-opacity="{strength}"/>
           <stop offset="1" stop-color="{ink}" stop-opacity="{}"/>
-        </radialGradient>
+        </{kind}>
         <filter id="blur" filterUnits="userSpaceOnUse" x="0" y="0" width="{WIDTH}" height="{HEIGHT}">
           <feGaussianBlur stdDeviation="{blur}"/>
         </filter></defs>
@@ -155,8 +195,6 @@ fn svg(pattern: Pattern, light: bool, view: Bounds<f32>, thicker: f32, blur: f32
         view.origin.y,
         view.size.width,
         view.size.height,
-        WIDTH - 300.,
-        WIDTH - 200.,
         strength * rest,
         width * thicker,
     )
@@ -170,8 +208,9 @@ fn raster(svg: &str, width: f32, height: f32, renderer: &SvgRenderer) -> Arc<Ren
         .expect("render pattern")
 }
 
-/// Fine paper grain. Without it the soft light would show its steps.
-fn grain(image: &RenderImage) -> Arc<RenderImage> {
+/// Fine paper grain. Without it the soft light would show its steps. Coarse
+/// grain is there to be seen.
+fn grain(image: &RenderImage, coarse: bool) -> Arc<RenderImage> {
     let size = image.size(0);
     let mut bytes = image.as_bytes(0).unwrap_or_default().to_vec();
     let mut seed = 0x7e35_43ad_u32;
@@ -180,8 +219,14 @@ fn grain(image: &RenderImage) -> Arc<RenderImage> {
         seed ^= seed >> 17;
         seed ^= seed << 5;
         let speck = (seed >> 30) as i8 - 1;
+        // Black or white, and mostly clear.
+        let (tone, cover) = (if seed & 1 == 0 { 0 } else { 255 }, seed >> 28);
         for part in &mut pixel[..3] {
-            *part = part.saturating_add_signed(speck);
+            *part = if coarse {
+                ((u32::from(*part) * (255 - cover) + tone * cover) / 255) as u8
+            } else {
+                part.saturating_add_signed(speck)
+            };
         }
     }
     let image = RgbaImage::from_raw(size.width.0 as u32, size.height.0 as u32, bytes)
@@ -201,7 +246,9 @@ impl Look {
         let all = Bounds::new(point(0., 0.), size(WIDTH, HEIGHT));
         [(self.scale, 0.), (1., 2.5)].map(|(scale, blur)| {
             let svg = svg(self.pattern, self.light, all, 1., blur);
-            grain(&raster(&svg, WIDTH * scale, HEIGHT * scale, renderer))
+            let image = raster(&svg, WIDTH * scale, HEIGHT * scale, renderer);
+            // Glass smooths the paper behind it.
+            grain(&image, self.pattern == Pattern::Graphite && blur == 0.)
         })
     }
 }
@@ -290,8 +337,17 @@ pub(super) fn backdrop() -> impl IntoElement {
 /// What a card is made of: glass over a pattern, otherwise a flat colour.
 pub(super) fn surface(d: Div, t: Theme, radius: f32) -> Div {
     let d = d.rounded(px(radius));
-    if !t.glass {
-        return d.bg(rgb(t.rail));
+    if t.cards != Cards::Glass {
+        return d.bg(rgb(t.rail)).when(t.cards == Cards::Edged, |d| {
+            // A shadow takes no room, so nothing moves.
+            d.shadow(vec![BoxShadow {
+                color: Hsla::from(rgb(t.ink)).alpha(0.07),
+                offset: Point::default(),
+                blur_radius: px(0.),
+                spread_radius: px(1.),
+                inset: false,
+            }])
+        });
     }
     d.relative().child(
         canvas(
@@ -410,7 +466,11 @@ pub(super) fn preview(
     let view = size(width * zoom, height * zoom);
     let view = Bounds::new(point(WIDTH - view.width, 0.), view);
     let svg = svg(pattern, light, view, zoom * 0.55, 0.);
-    raster(&svg, width * scale, height * scale, renderer)
+    let image = raster(&svg, width * scale, height * scale, renderer);
+    if pattern == Pattern::Graphite {
+        return grain(&image, true);
+    }
+    image
 }
 
 #[cfg(test)]

@@ -76,8 +76,8 @@ impl Render for Dashboard {
         });
         let pattern = self.finance.pattern();
         backdrop::prepare(pattern, t, window.scale_factor(), cx);
-        let t = if pattern != Pattern::Plain && self.finance.glass() {
-            t.over_pattern()
+        let t = if pattern != Pattern::Plain {
+            t.over_pattern(self.finance.glass())
         } else {
             t
         };

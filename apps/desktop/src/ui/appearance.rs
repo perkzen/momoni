@@ -3,7 +3,7 @@ use super::{
     backdrop,
     components::{card, reveal, setting, switch},
     screens::settings::note,
-    theme::Theme,
+    theme::{Cards, Theme},
 };
 use crate::Dashboard;
 use gpui::{prelude::*, *};
@@ -35,7 +35,7 @@ fn window(t: Theme, pattern: Option<Arc<RenderImage>>) -> Div {
             .rounded_full()
             .bg(rgb(t.ink).alpha(alpha))
     };
-    let tile_color = if t.glass {
+    let tile_color = if t.cards == Cards::Glass {
         rgb(0xffffff).alpha(if t.light() { 0.6 } else { 0.1 })
     } else {
         rgb(t.rail)
@@ -133,6 +133,7 @@ impl Patterns {
 fn pattern_name(pattern: Pattern) -> &'static str {
     match pattern {
         Pattern::Plain => "Plain",
+        Pattern::Graphite => "Graphite",
         Pattern::Waves => "Waves",
         Pattern::Silk => "Silk",
         Pattern::Contours => "Contours",
@@ -243,23 +244,18 @@ impl Dashboard {
         });
         let chosen = self.finance.pattern();
         let glass = self.finance.glass();
-        let patterns = Pattern::ALL.chunks(3).enumerate().map(|(row, choices)| {
-            div()
-                .flex()
-                .gap_3()
-                .children(choices.iter().enumerate().map(|(i, &choice)| {
-                    let plain = choice == Pattern::Plain;
-                    let look = Theme {
-                        glass: glass && !plain,
-                        ..Theme::new(!t.light())
-                    };
-                    let image = self.patterns.images.get(row * 3 + i).filter(|_| !plain);
-                    let picture = window(look, image.cloned()).h(px(PREVIEW)).rounded(px(12.));
-                    option(t, pattern_name(choice), choice == chosen, picture).on_click(
-                        cx.listener(move |this, _, _, cx| this.choose_pattern(choice, cx)),
-                    )
-                }))
+        let patterns = Pattern::ALL.into_iter().enumerate().map(|(i, choice)| {
+            let plain = Theme::new(!t.light());
+            let (look, image) = if choice == Pattern::Plain {
+                (plain, None)
+            } else {
+                (plain.over_pattern(glass), self.patterns.images.get(i))
+            };
+            let picture = window(look, image.cloned()).h(px(PREVIEW)).rounded(px(12.));
+            option(t, pattern_name(choice), choice == chosen, picture)
+                .on_click(cx.listener(move |this, _, _, cx| this.choose_pattern(choice, cx)))
         });
+        let patterns = div().grid().grid_cols(4).gap_x_3().children(patterns);
         let shown = self.glass_row.value();
         let row = setting(
             self.icons.marks.setting_icon("Glass"),
@@ -280,7 +276,7 @@ impl Dashboard {
             .child(
                 card(t)
                     .mt_6()
-                    .child(options("pattern", "Background").children(patterns))
+                    .child(options("pattern", "Background").child(patterns))
                     .when(shown > 0., |d| {
                         d.child(
                             div()

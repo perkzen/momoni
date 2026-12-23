@@ -37,6 +37,7 @@ pub enum Appearance {
 pub enum Pattern {
     #[default]
     Plain,
+    Graphite,
     Waves,
     Silk,
     Contours,
@@ -45,8 +46,9 @@ pub enum Pattern {
 }
 
 impl Pattern {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Plain,
+        Self::Graphite,
         Self::Waves,
         Self::Silk,
         Self::Contours,
@@ -57,6 +59,7 @@ impl Pattern {
     fn setting(self) -> Option<&'static str> {
         match self {
             Self::Plain => None,
+            Self::Graphite => Some("pattern-graphite"),
             Self::Waves => Some("pattern-waves"),
             Self::Silk => Some("pattern-silk"),
             Self::Contours => Some("pattern-contours"),

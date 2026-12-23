@@ -7,6 +7,15 @@ pub(super) enum Account {
     Coins,
     Inr,
 }
+/// What cards are made of.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Cards {
+    Flat,
+    /// Flat over a pattern, with a thin edge where both are equally dark.
+    Edged,
+    /// Glass over a pattern.
+    Glass,
+}
 #[derive(Clone, Copy)]
 pub(super) struct Theme {
     /// The window behind everything.
@@ -21,8 +30,7 @@ pub(super) struct Theme {
     pub(super) muted: u32,
     pub(super) rule: u32,
     pub(super) active: u32,
-    /// Cards are glass over a pattern.
-    pub(super) glass: bool,
+    pub(super) cards: Cards,
 }
 impl Theme {
     pub(super) fn new(dark: bool) -> Self {
@@ -36,7 +44,7 @@ impl Theme {
                 muted: 0x9da0a9,
                 rule: 0x2f3137,
                 active: 0x2d2f35,
-                glass: false,
+                cards: Cards::Flat,
             }
         } else {
             Self {
@@ -48,16 +56,22 @@ impl Theme {
                 muted: 0x60636d,
                 rule: 0xe2e4e9,
                 active: 0xe9eaee,
-                glass: false,
+                cards: Cards::Flat,
             }
         }
     }
-    /// `rail` becomes what glass looks like on average, for the few things that
-    /// have to match the card they lie on.
-    pub(super) fn over_pattern(self) -> Self {
+    /// `rail` stays what a card looks like, glass on average, for the few things
+    /// that have to match the card they lie on.
+    pub(super) fn over_pattern(self, glass: bool) -> Self {
+        let (cards, rail) = match (glass, self.light()) {
+            (true, true) => (Cards::Glass, 0xf6f7f9),
+            (true, false) => (Cards::Glass, 0x222327),
+            (false, true) => (Cards::Edged, self.rail),
+            (false, false) => (Cards::Edged, 0x1b1c20),
+        };
         Self {
-            rail: if self.light() { 0xf6f7f9 } else { 0x222327 },
-            glass: true,
+            rail,
+            cards,
             ..self
         }
     }

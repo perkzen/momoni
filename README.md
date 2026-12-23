@@ -141,7 +141,7 @@ The [architecture guide](docs/architecture.md) explains how it fits together and
 
 ## Status
 
-Momoni is a personal project and an early prototype. See the [build plan](BUILD_PLAN.md).
+Momoni is a personal project and an early prototype.
 
 ## License
 

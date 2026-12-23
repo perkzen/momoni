@@ -102,7 +102,7 @@ impl Dashboard {
         let listener = TcpListener::bind(HOST)?;
         let config = tls(&dir)?;
         listener.set_nonblocking(true)?;
-        self.receiver = Some(cx.spawn(async move |this, cx| {
+        let receiver = cx.spawn(async move |this, cx| {
             let start = Instant::now();
             while start.elapsed() < Duration::from_secs(300) {
                 let socket = match listener.accept() {
@@ -143,10 +143,11 @@ impl Dashboard {
                 }
             }
             let _ = this.update(cx, |this, cx| {
-                this.receiver = None;
+                this.setup.set_receiver(None);
                 cx.notify();
             });
-        }));
+        });
+        self.setup.set_receiver(Some(receiver));
         Ok(())
     }
 }

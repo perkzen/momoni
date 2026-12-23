@@ -1,6 +1,6 @@
 //! The Binance row in Settings, and the steps for a key that can only read.
 use super::{
-    BankOverlay, Motion,
+    BankOverlay, Motion, Setup,
     components::{SETTING_HEIGHT, more, pill, row, status},
     screens::{overview::updated_at, settings::connect_page},
     theme::Theme,
@@ -32,27 +32,14 @@ const STEPS: [(&str, &str); 4] = [
     ),
 ];
 
-#[derive(Default)]
-pub(crate) struct BinanceSetup {
-    /// When the setup page opened.
-    since: Option<Instant>,
-    hover: Motion,
-}
-impl BinanceSetup {
-    pub(super) fn open(&mut self) {
-        self.since = Some(Instant::now());
-        self.hover = Motion::default();
-    }
-    pub(super) fn close(&mut self) {
-        self.since = None;
-    }
-    pub(super) fn animating(&self, busy: bool) -> bool {
-        let page = |start: Instant| busy || start.elapsed().as_secs_f32() < 1.;
-        self.since.is_some_and(page) || self.hover.running()
-    }
-}
-
 impl Dashboard {
+    pub(super) fn open_binance(&mut self) {
+        self.setup = Setup::Binance {
+            since: Instant::now(),
+        };
+        self.binance_hover = Motion::default();
+    }
+
     /// Also runs with the other automatic checks. Does nothing without a key
     /// and while Binance wants a pause.
     pub(crate) fn refresh_binance(&mut self, cx: &mut Context<Self>) {
@@ -69,7 +56,7 @@ impl Dashboard {
             let _ = this.update(cx, |this, cx| {
                 let new = done.new_key();
                 if this.finance.finish_binance(done) && new {
-                    this.binance.close();
+                    this.setup.close_binance();
                 }
                 this.read_coin_history(cx);
                 cx.notify();
@@ -170,7 +157,7 @@ impl Dashboard {
 
     pub(super) fn binance_row(&self, t: Theme, cx: &mut Context<Self>) -> Stateful<Div> {
         let data = self.finance.binance();
-        let p = self.binance.hover.value();
+        let p = self.binance_hover.value();
         let base = row()
             .id("binance")
             .px_3()
@@ -181,7 +168,7 @@ impl Dashboard {
             .bg(rgba((t.ink << 8) | (p * 11.) as u32))
             .on_hover(cx.listener(|this, inside: &bool, _, cx| {
                 let duration = if this.reduced { 0. } else { 0.12 };
-                this.binance.hover.set(*inside, duration);
+                this.binance_hover.set(*inside, duration);
                 cx.notify()
             }))
             .child(self.icons.marks.binance(42.));
@@ -220,7 +207,7 @@ impl Dashboard {
                         ),
                 )
                 .on_click(cx.listener(|this, _, _, cx| {
-                    this.binance.open();
+                    this.open_binance();
                     cx.notify();
                 }));
         }
@@ -250,9 +237,8 @@ impl Dashboard {
         )
     }
 
-    /// Steps for the key, while the page is open.
-    pub(super) fn binance_setup(&self, t: Theme, cx: &mut Context<Self>) -> Option<Div> {
-        let start = self.binance.since?;
+    /// Steps for the key.
+    pub(super) fn binance_setup(&self, start: Instant, t: Theme, cx: &mut Context<Self>) -> Div {
         let data = self.finance.binance();
         let steps = STEPS.iter().enumerate().map(|(i, (title, detail))| {
             div()
@@ -320,48 +306,46 @@ impl Dashboard {
                     .child(message)
             }));
         if data.busy {
-            return Some(page.child(t.caption("Checking what this key may do…").mt_6()));
+            return page.child(t.caption("Checking what this key may do…").mt_6());
         }
-        Some(
-            page.child(
-                row()
-                    .mt_6()
-                    .gap_3()
-                    .child(
-                        pill(t, "open-binance", "Open Binance ↗")
-                            .h(px(44.))
-                            .px_6()
-                            .text_size(px(15.))
-                            .child("Open Binance ↗")
-                            .on_click(|_, _, cx| cx.open_url(SETUP_URL)),
-                    )
-                    .child(
-                        t.button(true)
-                            .id("paste-binance")
-                            .role(Role::Button)
-                            .aria_label("Paste key")
-                            .focusable()
-                            .tab_stop(true)
-                            .px_6()
-                            .py_3()
-                            .child("Paste key…")
-                            .active(|s| s.opacity(0.7))
-                            .on_click(cx.listener(|this, _, _, cx| this.paste_binance_key(cx))),
-                    ),
-            )
-            .child(
-                t.caption("Back")
-                    .id("binance-back")
-                    .cursor_pointer()
-                    .px_4()
-                    .py_2()
-                    .mt_1()
-                    .hover(|s| s.text_color(rgb(t.ink)))
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.binance.close();
-                        cx.notify();
-                    })),
-            ),
+        page.child(
+            row()
+                .mt_6()
+                .gap_3()
+                .child(
+                    pill(t, "open-binance", "Open Binance ↗")
+                        .h(px(44.))
+                        .px_6()
+                        .text_size(px(15.))
+                        .child("Open Binance ↗")
+                        .on_click(|_, _, cx| cx.open_url(SETUP_URL)),
+                )
+                .child(
+                    t.button(true)
+                        .id("paste-binance")
+                        .role(Role::Button)
+                        .aria_label("Paste key")
+                        .focusable()
+                        .tab_stop(true)
+                        .px_6()
+                        .py_3()
+                        .child("Paste key…")
+                        .active(|s| s.opacity(0.7))
+                        .on_click(cx.listener(|this, _, _, cx| this.paste_binance_key(cx))),
+                ),
+        )
+        .child(
+            t.caption("Back")
+                .id("binance-back")
+                .cursor_pointer()
+                .px_4()
+                .py_2()
+                .mt_1()
+                .hover(|s| s.text_color(rgb(t.ink)))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.setup.leave();
+                    cx.notify();
+                })),
         )
     }
 }

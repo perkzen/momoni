@@ -1,5 +1,5 @@
 use super::{
-    Page,
+    Page, Setup,
     components::{checkbox, row},
     theme::Theme,
 };
@@ -97,7 +97,7 @@ impl Dashboard {
             BankOverlay::Binance(point) => {
                 let choices = vec![
                     choice("Refresh", t, cx, |this, _, cx| this.refresh_binance(cx)),
-                    choice("Change key…", t, cx, |this, _, _| this.binance.open()),
+                    choice("Change key…", t, cx, |this, _, _| this.open_binance()),
                     choice("Disconnect", t, cx, |this, window, cx| {
                         this.confirm_binance_disconnect(window, cx)
                     })
@@ -226,7 +226,7 @@ impl Dashboard {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.connecting.is_some() {
+        if matches!(self.setup, Setup::Connecting { .. }) {
             self.go(Page::Settings);
             cx.notify();
             return;

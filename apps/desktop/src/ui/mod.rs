@@ -27,7 +27,6 @@ mod assistants;
 mod binance;
 pub(crate) use appearance::{AppearanceSetting, apply as apply_appearance};
 pub(crate) use assistants::Assistants;
-pub(crate) use binance::BinanceSetup;
 mod import;
 pub(crate) use import::Notice;
 mod lock;
@@ -38,6 +37,8 @@ pub(crate) use management::BankOverlay;
 mod motion;
 mod screens;
 pub(crate) use screens::{investments::Allocation, overview::Overview};
+mod setup;
+pub(crate) use setup::Setup;
 mod sidebar;
 mod theme;
 
@@ -83,23 +84,8 @@ impl Render for Dashboard {
             .transition
             .map_or(1., |start| (start.elapsed().as_secs_f32() / 0.18).min(1.));
         let offset = (1. - p).powi(3);
-        if self
-            .returning
-            .is_some_and(|start| start.elapsed().as_secs_f32() >= 0.220)
-        {
-            self.selection = None;
-            self.returning = None;
-        }
-        if (!self.reduced
-            && self.page == Page::Settings
-            && self
-                .connecting
-                .is_some_and(|(i, _)| self.finance.connections()[i].choices().is_empty()))
-            || self.returning.is_some()
-            || (!self.reduced
-                && self
-                    .selection
-                    .is_some_and(|(_, start)| start.elapsed().as_secs_f32() < 1.))
+        self.setup.finish_back();
+        if self.setup_moves()
             || p < 1.
             || self.sidebar_width.running()
             || self.highlight.running()
@@ -108,9 +94,7 @@ impl Render for Dashboard {
             || self.allocation.animating()
             || self.hover.iter().any(Motion::running)
             || self.nav_hover.iter().any(Motion::running)
-            || (!self.reduced
-                && self.page == Page::Settings
-                && self.binance.animating(self.finance.binance().busy))
+            || self.binance_hover.running()
         {
             window.request_animation_frame();
         }
@@ -207,11 +191,7 @@ impl Dashboard {
         }
         match self.page {
             Page::Spending => self.spending_back(false),
-            Page::Settings => {
-                self.binance.close();
-                self.selection = None;
-                self.returning = None;
-            }
+            Page::Settings => self.setup.leave(),
             _ => {}
         }
     }
@@ -225,9 +205,7 @@ impl Dashboard {
         self.investing = None;
         self.overview.clear_hover();
         self.allocation.clear_hover();
-        self.binance.close();
-        self.selection = None;
-        self.returning = None;
+        self.setup.leave();
         if self.page == page {
             self.filters.spending_root();
             return;
@@ -250,7 +228,7 @@ impl Dashboard {
 
 #[cfg(test)]
 mod tests {
-    use super::{Dashboard, Instant, Page};
+    use super::{Dashboard, Page};
 
     #[test]
     fn sidebar_starts_on_the_visible_page() {
@@ -261,16 +239,5 @@ mod tests {
             assert_eq!(dashboard.highlight.value(), page as usize as f32);
             assert!(!dashboard.highlight.running());
         }
-    }
-
-    #[test]
-    fn escape_leaves_bank_setup_without_leaving_settings() {
-        let mut dashboard = Dashboard {
-            selection: Some((0, Instant::now())),
-            ..Default::default()
-        };
-        dashboard.escape();
-        assert!(dashboard.selection.is_none());
-        assert!(dashboard.page == Page::Settings);
     }
 }

@@ -20,21 +20,17 @@ struct Dashboard {
     startup_error: Option<&'static str>,
     /// Why the last change to the investments was refused.
     investing: Option<&'static str>,
-    receiver: Option<Task<()>>,
     page: ui::Page,
     filters: ui::Filters,
     overview: ui::Overview,
     allocation: ui::Allocation,
-    binance: ui::BinanceSetup,
-    selected_accounts: std::collections::BTreeSet<usize>,
-    connecting: Option<(usize, std::time::Instant)>,
-    selection: Option<(usize, std::time::Instant)>,
-    returning: Option<std::time::Instant>,
+    setup: ui::Setup,
     transition: Option<std::time::Instant>,
     highlight: ui::Motion,
     sidebar_width: ui::Motion,
     nav_hover: [ui::Motion; ui::Page::ALL.len()],
     hover: [ui::Motion; BANKS.len()],
+    binance_hover: ui::Motion,
     reduced: bool,
 }
 impl Dashboard {
@@ -106,9 +102,7 @@ impl Dashboard {
     }
 
     fn run_job(&mut self, index: usize, job: momoni_services::Job, cx: &mut Context<Self>) {
-        self.receiver = None;
-        self.selected_accounts.clear();
-        self.connecting = Some((index, std::time::Instant::now()));
+        self.setup = ui::Setup::connecting(index);
         let existing = job.needs_key().then(configured_key).flatten();
         let picker = (job.needs_key() && existing.is_none()).then(|| {
             cx.prompt_for_paths(PathPromptOptions {
@@ -150,7 +144,7 @@ impl Dashboard {
                 }
                 let link = &this.finance.connections()[index];
                 if !link.pending() && link.choices().is_empty() {
-                    this.connecting = None;
+                    this.setup = ui::Setup::List;
                 }
                 cx.notify()
             })

@@ -1,11 +1,12 @@
 use crate::ui::{
+    Setup,
     components::{heading, mark, more, row, rule, section, section_card, status},
     theme::Theme,
 };
 use crate::{BANKS, Dashboard};
 use gpui::{prelude::*, *};
 use momoni_services::{Connection, ConnectionStatus};
-use std::time::Instant;
+use std::{collections::BTreeSet, time::Instant};
 /// Sits on the window itself, without a card.
 pub(in crate::ui) fn connect_page() -> Div {
     div().flex().flex_col().items_center().py(px(56.)).px_5()
@@ -54,7 +55,7 @@ impl Dashboard {
                                 ),
                         )
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            this.selection = Some((i, Instant::now()));
+                            this.setup = Setup::bank(i);
                             this.hover = Default::default();
                             cx.notify();
                         })),
@@ -147,17 +148,19 @@ impl Dashboard {
     }
 
     fn integrations(&self, t: Theme, cx: &mut Context<Self>) -> Div {
-        if let Some((i, start)) = self.connecting {
-            return self.progress(i, start, t, cx);
-        }
-        if let Some(page) = self.binance_setup(t, cx) {
-            return page;
-        }
-        let Some((i, start)) = self.selection else {
-            return self.bank_list(t, cx);
+        let (i, start, back) = match &self.setup {
+            Setup::List => return self.bank_list(t, cx),
+            Setup::Binance { since } => return self.binance_setup(*since, t, cx),
+            Setup::Connecting {
+                bank,
+                since,
+                chosen,
+                receiver,
+            } => return self.progress(*bank, *since, chosen, receiver.is_some(), t, cx),
+            Setup::Bank { bank, since, back } => (*bank, *since, *back),
         };
         let confirmation = self.confirmation(i, start, t, cx);
-        let Some(back) = self.returning else {
+        let Some(back) = back else {
             return confirmation;
         };
         // Keep both views centered independently while their heights differ.
@@ -232,7 +235,15 @@ impl Dashboard {
             )
     }
 
-    fn progress(&self, i: usize, start: Instant, t: Theme, cx: &mut Context<Self>) -> Div {
+    fn progress(
+        &self,
+        i: usize,
+        start: Instant,
+        chosen: &BTreeSet<usize>,
+        listening: bool,
+        t: Theme,
+        cx: &mut Context<Self>,
+    ) -> Div {
         let link = &self.finance.connections()[i];
         let choosing = !link.choices().is_empty();
         let title = if choosing {
@@ -254,7 +265,7 @@ impl Dashboard {
                     .child(title),
             );
         for (n, choice) in link.choices().iter().enumerate() {
-            let checked = self.selected_accounts.contains(&n);
+            let checked = chosen.contains(&n);
             let checkbox = crate::ui::components::checkbox(t, checked);
             page = page.child(
                 row()
@@ -270,15 +281,13 @@ impl Dashboard {
                     .child(choice.label.clone())
                     .child(checkbox)
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        if !this.selected_accounts.insert(n) {
-                            this.selected_accounts.remove(&n);
-                        }
+                        this.setup.choose(n);
                         cx.notify();
                     })),
             );
         }
         if choosing {
-            let count = self.selected_accounts.len();
+            let count = chosen.len();
             let text = match count {
                 0 => "Import accounts".to_owned(),
                 1 => "Import 1 account".to_owned(),
@@ -294,14 +303,16 @@ impl Dashboard {
                     .when(count == 0, |button| button.opacity(0.35).cursor_default())
                     .when(count > 0, |button| {
                         button.on_click(cx.listener(move |this, _, _, cx| {
-                            if let Some(job) = this.finance.choose(i, &this.selected_accounts) {
+                            if let Setup::Connecting { chosen, .. } = &this.setup
+                                && let Some(job) = this.finance.choose(i, chosen)
+                            {
                                 this.run_job(i, job, cx);
                             }
                         }))
                     }),
             );
         }
-        if link.pending() && self.receiver.is_some() {
+        if link.pending() && listening {
             page = page.child(
                 t.caption("Approve in your browser. Momoni will reopen automatically.")
                     .mt_2()
@@ -338,9 +349,7 @@ impl Dashboard {
                     .hover(|s| s.text_color(rgb(t.ink)))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.finance.cancel_authorization(i);
-                        this.selected_accounts.clear();
-                        this.receiver = None;
-                        this.connecting = None;
+                        this.setup = Setup::List;
                         cx.notify();
                     })),
             );
@@ -387,7 +396,7 @@ impl Dashboard {
                         if BANKS[i].provider.is_none() {
                             return this.choose_export(cx);
                         }
-                        this.selection = None;
+                        this.setup = Setup::List;
                         this.connect(i, cx);
                     })),
             )
@@ -400,10 +409,11 @@ impl Dashboard {
                     .mt_1()
                     .hover(|s| s.text_color(rgb(t.ink)))
                     .on_click(cx.listener(|this, _, _, cx| {
-                        if this.reduced {
-                            this.selection = None;
-                        } else {
-                            this.returning = Some(Instant::now());
+                        match &mut this.setup {
+                            Setup::Bank { back, .. } if !this.reduced => {
+                                *back = Some(Instant::now())
+                            }
+                            setup => setup.leave(),
                         }
                         cx.notify();
                     })),

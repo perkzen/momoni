@@ -3,6 +3,7 @@ mod select;
 mod spending;
 mod transactions;
 use select::Value;
+pub(super) use spending::percent as whole_percent;
 pub(super) use spending::{Glance, change_note, due, plan, scale_for, tick_label};
 pub(super) use transactions::Transaction;
 

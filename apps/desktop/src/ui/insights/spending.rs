@@ -709,7 +709,8 @@ impl Dashboard {
     }
 }
 
-fn percent(share: f32) -> String {
+/// A share in whole percent.
+pub(in crate::ui) fn percent(share: f32) -> String {
     if share > 0. && share < 0.01 {
         "<1%".into()
     } else {

@@ -4,7 +4,7 @@ use super::investments::percent;
 use crate::ui::{
     Motion, Page, Section,
     components::{Glow, card, feature_card, figure, heading, link, row, segment, segments},
-    insights::{Glance, Transaction, change_note, due, money, plan},
+    insights::{Glance, Transaction, change_note, due, money, plan, whole_percent},
     theme::Theme,
 };
 use crate::{BANKS, Dashboard};
@@ -14,7 +14,9 @@ use momoni_core::{euro, insights::pretty};
 use std::{cell::Cell, rc::Rc};
 
 const RECENT: usize = 6;
-const TOP: usize = 3;
+/// One account, and the least one category needs beside it.
+const ACCOUNT: f32 = 60.;
+const CATEGORY: f32 = 34.;
 const SHORT: usize = 30;
 const LONG: usize = 90;
 /// A line needs a couple of weeks before it says anything.
@@ -69,6 +71,13 @@ fn split(values: &[Option<i128>]) -> Option<Vec<f32>> {
         .iter()
         .map(|value| value.filter(|v| *v >= 0).map(|v| v as f32 / total as f32))
         .collect()
+}
+
+/// How many categories fill the card next to this many accounts. The amount and
+/// the bar above them take a little more than one account.
+fn fitting(accounts: usize) -> usize {
+    let room = accounts as f32 * ACCOUNT - 67.;
+    ((room / CATEGORY) as usize).clamp(3, 7)
 }
 
 /// Everything derived from activity, so a hover never classifies it again.
@@ -522,7 +531,7 @@ impl Dashboard {
                 let label = account.label.replace(" · EUR", "").replace(" · ", "  ·  ");
                 out = out.child(
                     row()
-                        .h(px(60.))
+                        .h(px(ACCOUNT))
                         .px(px(12.))
                         .gap_3()
                         .child(self.icons.tile_size(i, 38.))
@@ -544,7 +553,9 @@ impl Dashboard {
     }
 
     fn this_month(&self, data: &Glance, t: Theme, cx: &mut Context<Self>) -> Div {
-        let top = &data.categories[..data.categories.len().min(TOP)];
+        let accounts = self.finance.connections().iter().flat_map(|c| &c.accounts);
+        let count = fitting(accounts.filter(|a| !a.hidden).count());
+        let top = &data.categories[..data.categories.len().min(count)];
         let rest = data.spent - top.iter().map(|(_, cents)| cents).sum::<i128>();
         let share = |cents: i128| cents as f32 / data.spent.max(1) as f32;
         let mut parts = top
@@ -562,8 +573,8 @@ impl Dashboard {
                     Some(name) => pretty(name).into_owned(),
                     None => "Everything else".into(),
                 };
-                let percent = (share(*cents) * 100.).round();
-                row().child(t.caption(format!("{name}  ·  {percent}% of the month")))
+                let percent = whole_percent(share(*cents));
+                row().child(t.caption(format!("{name}  ·  {percent} of the month")))
             }
             None => change_note(t, data.change, data.period.clone()),
         };
@@ -591,7 +602,7 @@ impl Dashboard {
                     ))
                     .child(note),
             );
-        let out = card(t).p(px(6.)).pb(px(8.)).child(head);
+        let out = card(t).flex().flex_col().p(px(6.)).pb(px(8.)).child(head);
         if data.spent == 0 {
             return out.child(t.caption("No spending yet").px(px(12.)).py_4());
         }
@@ -632,27 +643,37 @@ impl Dashboard {
                         }),
                 ),
         )
-        .children(top.iter().enumerate().map(|(i, (name, cents))| {
-            let category = name.clone();
-            list_row(("top-category", i), hovered == Some(i), t)
-                .h(px(36.))
-                .px(px(12.))
-                .child(self.icons.marks.category_label(name).flex_1())
-                .child(
-                    div()
-                        .text_size(px(14.))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(money(*cents)),
-                )
-                .on_hover(
-                    cx.listener(move |this, over: &bool, _, cx| this.hover_part(i, *over, cx)),
-                )
-                .on_click(
-                    cx.listener(move |this, _, _, cx| {
-                        this.open_spending(Some(category.clone()), cx)
-                    }),
-                )
-        }))
+        // The rows share the height of the accounts beside them.
+        .child(
+            div()
+                .flex_1()
+                .flex()
+                .flex_col()
+                .children(top.iter().enumerate().map(|(i, (name, cents))| {
+                    let category = name.clone();
+                    list_row(("top-category", i), hovered == Some(i), t)
+                        .flex_1()
+                        .min_h(px(CATEGORY))
+                        .max_h(px(46.))
+                        .px(px(12.))
+                        .child(self.icons.marks.category_label(name).flex_1())
+                        .child(t.caption(whole_percent(share(*cents))).text_size(px(13.)))
+                        .child(
+                            div()
+                                .min_w(px(78.))
+                                .text_right()
+                                .text_size(px(14.))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(money(*cents)),
+                        )
+                        .on_hover(cx.listener(move |this, over: &bool, _, cx| {
+                            this.hover_part(i, *over, cx)
+                        }))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.open_spending(Some(category.clone()), cx)
+                        }))
+                })),
+        )
     }
 
     fn upcoming(&self, data: &Report, t: Theme, cx: &mut Context<Self>) -> Option<Div> {
@@ -756,7 +777,12 @@ impl Dashboard {
 
 #[cfg(test)]
 mod tests {
-    use super::{day_name, net_worth, signed, split};
+    use super::{day_name, fitting, net_worth, signed, split};
+
+    #[test]
+    fn categories_fill_the_height_of_the_accounts() {
+        assert_eq!([1, 2, 3, 4, 5, 20].map(fitting), [3, 3, 3, 5, 6, 7]);
+    }
 
     #[test]
     fn net_worth_adds_cash_and_investments() {

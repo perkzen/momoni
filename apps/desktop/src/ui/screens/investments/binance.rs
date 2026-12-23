@@ -2,7 +2,10 @@
 use super::{Part, gain_note, line, share_bar};
 use crate::{
     Dashboard,
-    ui::{insights::money, theme::Theme},
+    ui::{
+        insights::money,
+        theme::{Account, Theme},
+    },
 };
 use gpui::{prelude::*, *};
 use momoni_core::coins::{Amount, Coin};
@@ -48,14 +51,14 @@ fn missing(left_out: &str) -> Option<String> {
 
 impl Dashboard {
     /// One part for every coin, in the order of the rows.
-    pub(super) fn coin_parts(&self) -> Vec<Part> {
+    pub(super) fn coin_parts(&self, t: Theme) -> Vec<Part> {
         let coins = self.finance.binance().coins().into_iter();
         coins
             .map(|coin| Part {
-                isin: Some(coin.asset.clone()),
+                cash: false,
                 name: self.icons.marks.coin_name(&coin.asset).to_owned(),
                 value: coin.value().unwrap_or_default(),
-                color: 0,
+                color: t.account(Account::Coins),
                 share: 0.,
             })
             .collect()

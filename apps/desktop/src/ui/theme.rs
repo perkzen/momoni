@@ -1,4 +1,11 @@
 use gpui::{prelude::*, *};
+/// Where investments are.
+#[derive(Clone, Copy)]
+pub(super) enum Account {
+    Shares,
+    Coins,
+    Inr,
+}
 #[derive(Clone, Copy)]
 pub(super) struct Theme {
     /// The window behind everything.
@@ -62,6 +69,16 @@ impl Theme {
             "Bank" => (0x77a6fe, 0x4376d8),
             // Everything else stays neutral.
             _ => (0x808693, 0x747a87),
+        };
+        if self.light() { light } else { dark }
+    }
+    /// One hue per investment account, away from the ones of categories. Cash
+    /// has the accent.
+    pub(super) fn account(self, account: Account) -> u32 {
+        let (dark, light) = match account {
+            Account::Shares => (0x5bbcf5, 0x1f86c9),
+            Account::Coins => (0xc3a4f7, 0x8a5fd0),
+            Account::Inr => (0x4fd0b5, 0x12917a),
         };
         if self.light() { light } else { dark }
     }

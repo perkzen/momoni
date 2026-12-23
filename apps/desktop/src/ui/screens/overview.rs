@@ -288,10 +288,10 @@ impl Dashboard {
                 color: rgb(t.accent()),
             });
         }
-        assets.extend(investments.into_iter().map(|(name, value, hue)| Asset {
+        assets.extend(investments.into_iter().map(|(name, value, account)| Asset {
             name,
             value,
-            color: rgb(t.category(hue)),
+            color: rgb(t.account(account)),
         }));
         let values: Vec<_> = assets.iter().map(|a| a.value).collect();
         let total = net_worth(&values);

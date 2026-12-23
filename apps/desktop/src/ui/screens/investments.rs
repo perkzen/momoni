@@ -15,7 +15,7 @@ use crate::{
         import::bank,
         insights::money,
         screens::{overview::updated_at, settings::note},
-        theme::Theme,
+        theme::{Account, Theme},
     },
 };
 use chrono::{Datelike, Local, NaiveDate};
@@ -339,31 +339,31 @@ impl Dashboard {
         let exported = !shares.is_empty() || !self.finance.unclear_shares().is_empty();
         let portfolio = data.tracking.then(|| data.portfolio());
         let crypto = self.finance.binance().connected;
-        let mut coins = self.coin_parts();
+        let mut coins = self.coin_parts(t);
         let count = coins.len();
         let held = portfolio.as_ref().map_or(&[][..], |p| &p.holdings);
         // One part for every row below, in the same order.
-        let part = |h: &Holding| Part {
-            isin: Some(h.isin.clone()),
+        let part = |h: &Holding, account| Part {
+            cash: false,
             name: self.finance.investment_name(&h.isin).to_owned(),
             value: h.value,
-            color: 0,
+            color: t.account(account),
             share: 0.,
         };
         let mut parts: Vec<_> = shares
             .iter()
-            .map(part)
+            .map(|h| part(h, Account::Shares))
             .chain(coins.drain(..))
-            .chain(held.iter().map(part))
+            .chain(held.iter().map(|h| part(h, Account::Inr)))
             .chain(portfolio.iter().map(|p| Part {
-                isin: None,
+                cash: true,
                 name: "Euro".into(),
                 value: p.cash,
-                color: 0,
+                color: if t.light() { 0xc3c6cf } else { 0x565963 },
                 share: 0.,
             }))
             .collect();
-        ring::finish(&mut parts, t);
+        ring::finish(&mut parts);
         let (own, rest) = parts.split_at(shares.len());
         let (coins, inr) = rest.split_at(count);
         let message = self.investing.or(data.message);
@@ -834,20 +834,24 @@ impl Dashboard {
         )
     }
 
-    /// Each investment account with its value and hue, for net worth.
-    pub(super) fn investment_values(&self) -> Vec<(&'static str, Option<i128>, &'static str)> {
+    /// Each investment account with its value, for net worth.
+    pub(super) fn investment_values(&self) -> Vec<(&'static str, Option<i128>, Account)> {
         let shares = self.finance.shares();
         let data = self.finance.investments();
         let mut values = vec![];
         if !shares.is_empty() {
-            values.push(("Trade Republic shares", Some(totals(&shares).0), "Taxes"));
+            values.push((
+                "Trade Republic shares",
+                Some(totals(&shares).0),
+                Account::Shares,
+            ));
         }
         if data.tracking {
-            values.push((INR_NAME, Some(data.portfolio().value), "Groceries"));
+            values.push((INR_NAME, Some(data.portfolio().value), Account::Inr));
         }
         let binance = self.finance.binance();
         if binance.connected {
-            values.push(("Binance", binance.total(), "Dining"));
+            values.push(("Binance", binance.total(), Account::Coins));
         }
         values
     }

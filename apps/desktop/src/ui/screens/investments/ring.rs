@@ -7,7 +7,6 @@ use crate::{
 use gpui::{prelude::*, *};
 use std::{
     cell::Cell,
-    collections::{BTreeMap, BTreeSet},
     f32::consts::{FRAC_PI_2, TAU},
     rc::Rc,
 };
@@ -19,16 +18,6 @@ const LIFT: f32 = 5.;
 /// The space between two arcs, along the middle of the band.
 const GAP: f32 = 4.;
 const CORNER: f32 = 5.;
-/// Hues that stay apart from each other. Smaller holdings share a neutral one.
-const HUES: [&str; 7] = [
-    "Transport",
-    "Taxes",
-    "Groceries",
-    "People",
-    "Shopping",
-    "Dining",
-    "Travel",
-];
 
 #[derive(Default)]
 pub(crate) struct Allocation {
@@ -53,40 +42,20 @@ impl Allocation {
 
 /// One holding, or the uninvested cash.
 pub(super) struct Part {
-    pub(super) isin: Option<String>,
+    /// Uninvested cash is part of the total, but not a holding.
+    pub(super) cash: bool,
     pub(super) name: String,
     pub(super) value: i128,
+    /// The hue of its account.
     pub(super) color: u32,
     pub(super) share: f32,
 }
 
-/// Fill in shares and hues. An investment keeps its hue in every account and
-/// when prices move, as long as it stays among the largest.
-pub(super) fn finish(parts: &mut [Part], t: Theme) {
+/// Fill in how much of everything each part is.
+pub(super) fn finish(parts: &mut [Part]) {
     let total: i128 = parts.iter().map(|p| p.value.max(0)).sum();
-    let mut sizes: BTreeMap<&str, i128> = BTreeMap::new();
-    for part in parts.iter() {
-        if let Some(isin) = &part.isin {
-            *sizes.entry(isin).or_default() += part.value;
-        }
-    }
-    let mut largest: Vec<_> = sizes.into_iter().collect();
-    largest.sort_by_key(|(_, value)| std::cmp::Reverse(*value));
-    let hues: BTreeSet<String> = largest
-        .iter()
-        .take(HUES.len())
-        .map(|(isin, _)| (*isin).to_owned())
-        .collect();
     for part in parts {
         part.share = part.value.max(0) as f32 / total.max(1) as f32;
-        part.color = match &part.isin {
-            Some(isin) => match hues.iter().position(|known| known == isin) {
-                Some(i) => t.category(HUES[i]),
-                None => t.category("Other"),
-            },
-            None if t.light() => 0xc3c6cf,
-            None => 0x565963,
-        };
     }
 }
 
@@ -230,7 +199,7 @@ impl Dashboard {
         let (above, amount, below) = match hovered.map(|i| &parts[i]) {
             Some(part) => (part.name.clone(), money(part.value), percent(part.share)),
             None => {
-                let count = parts.iter().filter(|p| p.isin.is_some()).count();
+                let count = parts.iter().filter(|p| !p.cash).count();
                 let noun = if count == 1 { "holding" } else { "holdings" };
                 (String::new(), count.to_string(), noun.to_owned())
             }
@@ -273,7 +242,7 @@ impl Dashboard {
 
 #[cfg(test)]
 mod tests {
-    use super::{EDGE, Part, Theme, arcs, finish, hit};
+    use super::{EDGE, arcs, hit};
 
     #[test]
     fn arcs_fill_the_ring_and_small_parts_stay_visible() {
@@ -302,31 +271,5 @@ mod tests {
         assert_eq!(hit(&arcs, -r * 0.7, -r * 0.7), Some(2));
         assert_eq!(hit(&arcs, 0., 0.), None);
         assert_eq!(hit(&arcs, EDGE, 0.), None);
-    }
-
-    #[test]
-    fn hues_do_not_change_when_prices_move() {
-        let make = |values: [i128; 3]| {
-            let mut parts: Vec<_> = ["B", "A", "B"]
-                .into_iter()
-                .zip(values)
-                .map(|(isin, value)| Part {
-                    isin: Some(isin.into()),
-                    name: isin.into(),
-                    value,
-                    color: 0,
-                    share: 0.,
-                })
-                .collect();
-            finish(&mut parts, Theme::new(true));
-            parts
-        };
-        let (first, later) = (make([100, 50, 50]), make([10, 500, 5]));
-        assert_eq!(first[0].share, 0.5);
-        assert_eq!(first[0].color, first[2].color);
-        assert_ne!(first[0].color, first[1].color);
-        for (a, b) in first.iter().zip(&later) {
-            assert_eq!(a.color, b.color);
-        }
     }
 }

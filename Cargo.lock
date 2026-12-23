@@ -3172,7 +3172,7 @@ dependencies = [
 
 [[package]]
 name = "momoni"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "block2 0.6.2",
  "chrono",
@@ -3192,14 +3192,14 @@ dependencies = [
 
 [[package]]
 name = "momoni-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "chrono",
 ]
 
 [[package]]
 name = "momoni-integrations"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "chrono",
  "csv",
@@ -3216,7 +3216,7 @@ dependencies = [
 
 [[package]]
 name = "momoni-mcp"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "chrono",
  "momoni-core",
@@ -3231,7 +3231,7 @@ dependencies = [
 
 [[package]]
 name = "momoni-services"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "chrono",
  "momoni-core",
@@ -3243,7 +3243,7 @@ dependencies = [
 
 [[package]]
 name = "momoni-storage"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "chrono",
  "momoni-core",

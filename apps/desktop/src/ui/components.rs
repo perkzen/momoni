@@ -247,17 +247,17 @@ pub(super) fn setting(
         )
 }
 
-/// Settings of one height that slide open under their switch. They take no clicks until open.
-pub(super) fn reveal(t: Theme, position: f32, height: f32, rows: Vec<Div>) -> Div {
-    let all = rows.len() as f32 * (RULE + height);
+/// Settings that slide open under their switch. They take no clicks until open.
+pub(super) fn reveal(t: Theme, position: f32, rows: Vec<Div>) -> Div {
+    let height = rows.len() as f32 * (RULE + SETTING_HEIGHT);
     div()
         .relative()
-        .h(px(all * position))
+        .h(px(height * position))
         .overflow_hidden()
         .opacity(position)
         .children(
             rows.into_iter()
-                .flat_map(|r| [rule(t, SETTING_ICON), r.h(px(height))]),
+                .flat_map(|r| [rule(t, SETTING_ICON), r.h(px(SETTING_HEIGHT))]),
         )
         .when(position < 1., |d| {
             d.child(div().absolute().inset_0().occlude())

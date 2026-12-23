@@ -2,7 +2,7 @@
 use super::{
     Section,
     backdrop::{backdrop, surface},
-    components::{SETTING_HEIGHT, mark, pill, reveal, row, section_card, setting, switch, veil},
+    components::{mark, pill, reveal, row, section_card, setting, switch, veil},
     motion::{Motion, Origin},
     screens::settings::note,
     theme::Theme,
@@ -817,9 +817,7 @@ impl Dashboard {
                     }),
                 )),
             )
-            .when(open > 0., |d| {
-                d.child(reveal(t, open, SETTING_HEIGHT, rows))
-            });
+            .when(open > 0., |d| d.child(reveal(t, open, rows)));
         div()
             .child(card)
             .children(

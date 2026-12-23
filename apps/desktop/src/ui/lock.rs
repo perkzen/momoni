@@ -520,7 +520,7 @@ impl Dashboard {
             .flex_col()
             .items_center()
             .justify_center()
-            .bg(rgb(t.paper))
+            .bg(rgb(t.page))
             .text_color(rgb(t.ink))
             .text_size(px(15.))
             .child(self.backdrop.render(t, cx));
@@ -543,9 +543,6 @@ impl Dashboard {
                     .justify_center()
                     .rounded(px(20.))
                     .bg(rgb(t.rail))
-                    .border_1()
-                    .border_color(rgb(t.ink).alpha(0.09))
-                    .shadow_md()
                     .child(mark()),
             )
             .child(
@@ -689,7 +686,7 @@ impl Dashboard {
             .flex()
             .flex_col()
             .items_center()
-            .bg(rgb(t.rail))
+            .bg(rgb(t.raised))
             .border_1()
             .border_color(rgb(t.rule))
             .rounded(px(20.))
@@ -744,7 +741,7 @@ impl Dashboard {
         if guard.biometrics || touch {
             rows.push(
                 setting(
-                    self.icons.marks.setting_tile("Fingerprint"),
+                    self.icons.marks.setting_icon("Fingerprint"),
                     "Touch ID",
                     if guard.biometrics {
                         "Unlock with your fingerprint"
@@ -763,7 +760,7 @@ impl Dashboard {
             );
         }
         rows.push(
-            setting(self.icons.marks.setting_tile("Pin"), "PIN", "6 digits", t).child(
+            setting(self.icons.marks.setting_icon("Pin"), "PIN", "6 digits", t).child(
                 row()
                     .gap_2()
                     .child(
@@ -789,7 +786,7 @@ impl Dashboard {
             section_card(t)
                 .child(
                     setting(
-                        self.icons.marks.setting_tile("Lock"),
+                        self.icons.marks.setting_icon("Lock"),
                         "App lock",
                         "Locks when Momoni opens and after 5 minutes without use",
                         t,
@@ -809,7 +806,7 @@ impl Dashboard {
                         )),
                     ),
                 )
-                .when(open > 0., |d| d.child(reveal(t, open, rows)))
+                .when(open > 0., |d| d.child(reveal(open, rows)))
                 .when_some(guard.error, |d, error| {
                     d.child(t.caption(error).px_3().pb_3())
                 }),

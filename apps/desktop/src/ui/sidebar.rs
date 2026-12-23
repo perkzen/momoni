@@ -227,14 +227,8 @@ impl Dashboard {
                         d.top(px(42. * self.highlight.value()))
                     })
                     .h(px(38.))
-                    .rounded_md()
-                    .bg(linear_gradient(
-                        155.,
-                        linear_color_stop(rgb(t.ink).alpha(0.16), 0.),
-                        linear_color_stop(rgb(t.ink).alpha(0.08), 1.),
-                    ))
-                    .border_1()
-                    .border_color(rgb(t.ink).alpha(0.09)),
+                    .rounded(px(10.))
+                    .bg(rgb(t.ink).alpha(0.085)),
             )
             .children(Page::ALL.map(|(page, name)| {
                 let active = self.page == page;
@@ -249,7 +243,7 @@ impl Dashboard {
                     })
                     .when(page != Page::Settings, |r| r.mb(px(4.)))
                     .h(px(38.))
-                    .rounded_md()
+                    .rounded(px(10.))
                     .text_color(rgb(color))
                     .text_size(px(14.))
                     .font_weight(FontWeight::MEDIUM)
@@ -289,9 +283,6 @@ impl Dashboard {
             .w(self.sidebar_size())
             .flex_shrink_0()
             .h_full()
-            .bg(rgb(if t.light() { 0xfafbfc } else { 0x151619 }).alpha(0.88))
-            .border_r_1()
-            .border_color(rgb(t.ink).alpha(0.08))
             .px(px(10.))
             .py_3()
             .child(

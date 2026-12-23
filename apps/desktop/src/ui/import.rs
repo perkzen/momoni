@@ -131,7 +131,7 @@ impl Dashboard {
             .absolute()
             .inset_0()
             .p(px(14.))
-            .bg(rgb(t.paper))
+            .bg(rgb(t.page))
             .child(
                 div()
                     .size_full()
@@ -179,7 +179,7 @@ impl Dashboard {
                     .px(px(16.))
                     .py(px(11.))
                     .rounded(px(14.))
-                    .bg(rgb(t.rail))
+                    .bg(rgb(t.raised))
                     .border_1()
                     .border_color(rgb(t.rule))
                     .shadow_lg()

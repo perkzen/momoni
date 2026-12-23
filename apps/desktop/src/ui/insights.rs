@@ -299,8 +299,8 @@ impl Dashboard {
             .gap_2()
             .child(self.icons.marks.symbol("Search", 16.))
             .border_1()
-            .border_color(rgb(if focused { t.muted } else { t.rule }))
-            .bg(rgb(t.ink).alpha(0.035))
+            .border_color(if focused { rgb(t.muted) } else { rgba(0) })
+            .bg(rgb(t.ink).alpha(0.055))
             .child(
                 div()
                     .min_w_0()

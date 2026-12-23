@@ -424,12 +424,8 @@ impl Dashboard {
                 .child(
                     // Moving savings elsewhere is not a loss, so this stays neutral.
                     div()
-                        .px_2()
-                        .py(px(3.))
-                        .rounded_full()
-                        .bg(rgb(t.ink).alpha(0.07))
-                        .text_size(px(12.))
-                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_size(px(14.))
+                        .font_weight(FontWeight::MEDIUM)
                         .child(signed(now.saturating_sub(*before))),
                 )
                 .child(t.caption(format!("since {}", first.format("%-d %b")))),

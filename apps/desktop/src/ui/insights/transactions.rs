@@ -159,18 +159,13 @@ impl Dashboard {
                 e.date.format("%A, %-d %B").to_string()
             };
             page = page.child(
-                row()
-                    .when(n == 0, |r| r.mt_3())
-                    .when(n > 0, |r| r.mt_5())
+                t.caption(day)
+                    .when(n == 0, |d| d.mt_3())
+                    .when(n > 0, |d| d.mt_6())
                     .px_2()
                     .mb_1()
-                    .gap_3()
-                    .child(
-                        t.caption(day)
-                            .text_size(px(13.))
-                            .font_weight(FontWeight::MEDIUM),
-                    )
-                    .child(div().flex_1().h(px(1.)).bg(rgb(t.rule))),
+                    .text_size(px(13.))
+                    .font_weight(FontWeight::MEDIUM),
             );
         }
         let credit = e.cents > 0;

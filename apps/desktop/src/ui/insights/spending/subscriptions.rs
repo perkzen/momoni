@@ -149,11 +149,7 @@ impl Dashboard {
                 (false, false) => 0x6fcfa6,
             };
             div()
-                .px(px(7.))
-                .py(px(1.))
-                .rounded_full()
                 .flex_shrink_0()
-                .bg(rgb(color).alpha(0.13))
                 .text_color(rgb(color))
                 .text_size(px(11.5))
                 .font_weight(FontWeight::MEDIUM)

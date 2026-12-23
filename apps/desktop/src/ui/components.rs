@@ -91,10 +91,7 @@ impl ProviderIcons {
                     .size(px(56.))
                     .justify_center()
                     .rounded(px(16.))
-                    .bg(rgb(t.rail))
-                    .border_1()
-                    .border_color(rgb(t.rule))
-                    .shadow_sm()
+                    .bg(rgb(t.page))
                     .child(mark()),
             )
     }
@@ -115,13 +112,9 @@ pub(super) fn heading(title: &'static str) -> Div {
         )
 }
 
+/// A flat surface. Only menus and dialogs have an edge and a shadow.
 pub(super) fn card(t: Theme) -> Div {
-    div()
-        .rounded(px(18.))
-        .bg(rgb(t.rail).alpha(0.96))
-        .border_1()
-        .border_color(rgb(t.ink).alpha(if t.light() { 0.09 } else { 0.085 }))
-        .shadow_sm()
+    div().rounded(px(20.)).bg(rgb(t.rail))
 }
 
 /// A titled group in Settings. Rows inside the card bring their own padding.
@@ -137,23 +130,14 @@ pub(super) fn section(name: &'static str, t: Theme) -> Div {
     )
 }
 pub(super) fn section_card(t: Theme) -> Div {
-    feature_card(t).p(px(6.))
-}
-
-/// The line between two settings, aligned with their names.
-pub(super) fn rule(t: Theme) -> Div {
-    div()
-        .ml(px(70.))
-        .mr_3()
-        .h(px(1.))
-        .bg(rgb(t.ink).alpha(0.075))
+    card(t).p(px(6.))
 }
 
 pub(super) const SETTING_HEIGHT: f32 = 68.;
 
 /// One line in Settings. Add the control as a child.
 pub(super) fn setting(
-    tile: impl IntoElement,
+    icon: impl IntoElement,
     name: &'static str,
     detail: impl Into<SharedString>,
     t: Theme,
@@ -163,7 +147,7 @@ pub(super) fn setting(
         .px_3()
         .py_2()
         .gap_4()
-        .child(tile)
+        .child(icon)
         .child(
             div()
                 .flex_1()
@@ -174,39 +158,31 @@ pub(super) fn setting(
 }
 
 /// Settings that slide open under their switch. They take no clicks until open.
-pub(super) fn reveal(t: Theme, position: f32, rows: Vec<Div>) -> Div {
-    let height = rows.len() as f32 * (SETTING_HEIGHT + 1.);
+pub(super) fn reveal(position: f32, rows: Vec<Div>) -> Div {
+    let height = rows.len() as f32 * SETTING_HEIGHT;
     div()
         .relative()
         .h(px(height * position))
         .overflow_hidden()
         .opacity(position)
-        .children(
-            rows.into_iter()
-                .map(|r| div().child(rule(t)).child(r.h(px(SETTING_HEIGHT)))),
-        )
+        .children(rows.into_iter().map(|r| r.h(px(SETTING_HEIGHT))))
         .when(position < 1., |d| {
             d.child(div().absolute().inset_0().occlude())
         })
 }
 
-/// How a connection is doing, with a dot in the same color.
+/// Only for something out of the ordinary. What works needs no label.
 pub(super) fn status(name: &'static str, color: u32) -> Div {
-    row()
+    div()
         .flex_shrink_0()
-        .gap(px(6.))
         .rounded_full()
         .px(px(10.))
         .py_1()
-        .bg(rgb(color).alpha(0.10))
-        .child(div().size(px(6.)).rounded_full().bg(rgb(color)))
-        .child(
-            div()
-                .text_size(px(12.))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(rgb(color))
-                .child(name),
-        )
+        .bg(rgb(color).alpha(0.12))
+        .text_size(px(12.))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(rgb(color))
+        .child(name)
 }
 
 /// The three dots that open a menu.
@@ -251,7 +227,7 @@ pub(super) fn pill(t: Theme, id: &'static str, label: &'static str) -> Stateful<
         .rounded_full()
         .border_1()
         .border_color(rgba(0))
-        .bg(rgb(t.ink).alpha(0.085))
+        .bg(rgb(t.ink).alpha(0.07))
         .text_size(px(13.))
         .font_weight(FontWeight::SEMIBOLD)
         .cursor_pointer()
@@ -260,7 +236,18 @@ pub(super) fn pill(t: Theme, id: &'static str, label: &'static str) -> Stateful<
         .active(|r| r.opacity(0.65))
 }
 
-/// `position` runs from zero (off) to one (on).
+fn mix(from: u32, to: u32, position: f32) -> Rgba {
+    let (from, to) = (rgb(from), rgb(to));
+    let part = |a: f32, b: f32| a + (b - a) * position;
+    Rgba {
+        r: part(from.r, to.r),
+        g: part(from.g, to.g),
+        b: part(from.b, to.b),
+        a: 1.,
+    }
+}
+
+/// `position` runs from zero (off) to one (on). The knob stretches on its way.
 pub(super) fn switch(
     t: Theme,
     id: &'static str,
@@ -268,7 +255,9 @@ pub(super) fn switch(
     on: bool,
     position: f32,
 ) -> Stateful<Div> {
-    let green = if t.light() { 0x16814c } else { 0x35a56d };
+    const KNOB: f32 = 22.;
+    let off = if t.light() { 0xd5d7dd } else { 0x3a3c43 };
+    let stretch = 6. * (std::f32::consts::PI * position).sin();
     div()
         .id(id)
         .role(Role::Switch)
@@ -278,45 +267,35 @@ pub(super) fn switch(
         .tab_stop(true)
         .relative()
         .flex_shrink_0()
-        .w(px(44.))
-        .h(px(26.))
+        .p(px(2.))
         .rounded_full()
         .border_1()
         .border_color(rgba(0))
         .focus_visible(|r| r.border_color(rgb(t.ink)))
         .cursor_pointer()
-        .bg(rgb(t.ink).alpha(0.17 * (1. - position)))
         .child(
             div()
-                .absolute()
-                .inset_0()
+                .relative()
+                .w(px(46.))
+                .h(px(28.))
                 .rounded_full()
-                .bg(rgb(green).alpha(position)),
-        )
-        .child(
-            div()
-                .absolute()
-                .top(px(2.))
-                .left(px(2. + 18. * position))
-                .size(px(20.))
-                .rounded_full()
-                .bg(rgb(0xffffff))
-                .shadow_sm(),
+                .bg(mix(off, t.ink, position))
+                .child(
+                    div()
+                        .absolute()
+                        .top(px(3.))
+                        .left(px(3. + (40. - KNOB - stretch) * position))
+                        .w(px(KNOB + stretch))
+                        .h(px(KNOB))
+                        .rounded_full()
+                        .bg(mix(0xffffff, t.paper, position)),
+                ),
         )
         .active(|r| r.opacity(0.8))
 }
 
 pub(super) fn feature_card(t: Theme) -> Div {
-    let top = if t.light() { 0xffffff } else { 0x26282e };
-    card(t)
-        .bg(linear_gradient(
-            155.,
-            linear_color_stop(rgb(top).alpha(0.94), 0.),
-            linear_color_stop(rgb(t.rail).alpha(0.98), 0.78),
-        ))
-        .px(px(24.))
-        .pt(px(20.))
-        .pb(px(18.))
+    card(t).px(px(24.)).pt(px(20.)).pb(px(18.))
 }
 
 pub(super) fn empty_card(t: Theme) -> Div {
@@ -427,8 +406,7 @@ pub(super) fn segments(t: Theme, width: f32, position: f32) -> Div {
                 .w(px(width))
                 .h(px(30.))
                 .rounded_full()
-                .bg(rgb(if t.light() { t.paper } else { 0x424246 }))
-                .shadow_sm(),
+                .bg(rgb(if t.light() { t.paper } else { 0x34363c })),
         )
 }
 pub(super) fn segment(
@@ -445,13 +423,15 @@ pub(super) fn segment(
         .aria_label(label)
         .focusable()
         .tab_stop(true)
-        .focus_visible(|r| r.border_1().border_color(rgb(t.muted)))
+        .border_1()
+        .border_color(rgba(0))
+        .focus_visible(|r| r.border_color(rgb(t.ink)))
         .justify_center()
         .w(px(width))
         .h(px(30.))
         .gap(px(5.))
         .text_size(px(13.))
-        .font_weight(FontWeight::MEDIUM)
+        .font_weight(FontWeight::SEMIBOLD)
         .rounded_full()
         .cursor_pointer()
         .when(!active, |r| {

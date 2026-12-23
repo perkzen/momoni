@@ -100,21 +100,6 @@ fn totals(holdings: &[Holding]) -> (i128, i128) {
         .fold((0, 0), |(value, cost), h| (value + h.value, cost + h.cost))
 }
 
-/// The change in a pill, next to a large amount.
-fn chip(t: Theme, change: i128, base: i128) -> Div {
-    let color = tint(t, change);
-    div()
-        .flex_shrink_0()
-        .px(px(10.))
-        .py(px(4.))
-        .rounded_full()
-        .bg(color.alpha(if change > 0 { 0.13 } else { 0.10 }))
-        .text_size(px(12.5))
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(color)
-        .child(gain(change, base))
-}
-
 /// A small figure under the total.
 fn stat(t: Theme, name: &'static str, cents: i128) -> Div {
     div().child(t.caption(name).text_size(px(12.5))).child(
@@ -448,9 +433,15 @@ impl Dashboard {
                         .child(figure(t, money(value), 50.).mt_1())
                         .when(known, |d| {
                             d.child(
-                                row().mt_2().gap_2().child(chip(t, change, base)).children(
-                                    without.map(|note| t.caption(note).text_size(px(12.5))),
-                                ),
+                                row()
+                                    .mt_2()
+                                    .gap_2()
+                                    .child(
+                                        gain_note(t, change, base).font_weight(FontWeight::MEDIUM),
+                                    )
+                                    .children(
+                                        without.map(|note| t.caption(note).text_size(px(12.5))),
+                                    ),
                             )
                         })
                         .children(
@@ -486,44 +477,35 @@ impl Dashboard {
     ) -> Div {
         // Binance has no parts until its first values arrive.
         let filled = !parts.is_empty();
-        card(t)
-            .p(px(6.))
-            .child(
-                row()
-                    .px(px(12.))
-                    .pt(px(12.))
-                    .pb(px(12.))
-                    .gap_3()
-                    .child(tile)
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .child(
-                                div()
-                                    .text_size(px(17.))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .child(name),
-                            )
-                            .child(t.caption(below).text_size(px(12.5))),
-                    )
-                    .when_some(value, |d, value| {
-                        d.children(filled.then(|| share_bar(parts, t))).child(
+        card(t).p(px(6.)).child(
+            row()
+                .px(px(12.))
+                .pt(px(12.))
+                .pb(px(12.))
+                .gap_3()
+                .child(tile)
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(
                             div()
-                                .flex_shrink_0()
-                                .min_w(px(128.))
-                                .text_right()
-                                .child(figure(t, value, 19.)),
+                                .text_size(px(17.))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(name),
                         )
-                    }),
-            )
-            .children(filled.then(|| {
-                div()
-                    .mx(px(12.))
-                    .mb(px(6.))
-                    .h(px(1.))
-                    .bg(rgb(t.ink).alpha(0.075))
-            }))
+                        .child(t.caption(below).text_size(px(12.5))),
+                )
+                .when_some(value, |d, value| {
+                    d.children(filled.then(|| share_bar(parts, t))).child(
+                        div()
+                            .flex_shrink_0()
+                            .min_w(px(128.))
+                            .text_right()
+                            .child(figure(t, value, 19.)),
+                    )
+                }),
+        )
     }
 
     fn start_tracking(&self, t: Theme, cx: &mut Context<Self>) -> Div {
@@ -700,9 +682,9 @@ impl Dashboard {
         if !data.tracking && !data.old_key && self.finance.shares().is_empty() {
             return None;
         }
-        let tile = |name| self.icons.marks.setting_tile(name);
+        let icon = |name| self.icons.marks.setting_icon(name);
         let prices = setting(
-            tile("Daily"),
+            icon("Prices"),
             "Automatic prices",
             match (data.prices, data.busy) {
                 (_, true) => "Updating…",
@@ -737,7 +719,7 @@ impl Dashboard {
         };
         let old_key = data.old_key.then(|| {
             setting(
-                tile("Pin"),
+                icon("Pin"),
                 "EODHD key",
                 "Still in Keychain. Momoni does not use it anymore",
                 t,

@@ -732,7 +732,7 @@ impl Render for ChartHint {
             .shadow_md()
             .px_3()
             .py_2()
-            .bg(rgb(self.1.rail))
+            .bg(rgb(self.1.raised))
             .text_color(rgb(self.1.ink))
             .text_size(px(13.))
             .child(self.0.clone())

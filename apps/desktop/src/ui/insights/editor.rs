@@ -69,7 +69,7 @@ impl Dashboard {
             .iter()
             .position(|&name| name == e.category)
             .unwrap_or(0);
-        let icon = self.icons.marks.payment(e, t, t.rail);
+        let icon = self.icons.marks.payment(e, t, t.raised);
         let close = |this: &mut Self, _: &ClickEvent, _: &mut Window, cx: &mut Context<Self>| {
             this.filters.edit = None;
             cx.notify();
@@ -115,7 +115,7 @@ impl Dashboard {
             .track_focus(focus)
             .w(px(582.))
             .p_5()
-            .bg(rgb(t.rail))
+            .bg(rgb(t.raised))
             .border_1()
             .border_color(rgb(t.rule))
             .rounded(px(20.))

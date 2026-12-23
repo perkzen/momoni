@@ -301,6 +301,8 @@ impl Marks {
             &"Pin",
             &"Copy",
             &"Theme",
+            &"Prices",
+            &"Assistants",
         ]) {
             let path = match name {
                 "Groceries" => "M3 9h18l-2 11H5z M7 9l3-6 M17 9l-3-6 M9 13v3 M15 13v3",
@@ -343,6 +345,10 @@ impl Marks {
                 "Theme" => {
                     "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18v18 M12.9 7.5h4.4 M12.9 10.5h6.6 M12.9 13.5h6.6 M12.9 16.5h4.4"
                 }
+                "Prices" => "M3 17l6-6 4 4 8-8 M15 7h6v6",
+                "Assistants" => {
+                    "M11 4c.9 5 3 7.100 8 8-5 .9-7.100 3-8 8-.9-5-3-7.100-8-8 5-.9 7.100-3 8-8z M19 2.500v4 M17 4.500h4"
+                }
                 "Back" => "M15 6l-6 6 6 6",
                 "Transfer" => "M3 8h17l-5-5 M21 16H4l5 5",
                 "Income" => "M19 5L5 19 M5 8v11h11",
@@ -366,13 +372,10 @@ impl Marks {
                 r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="{path}" fill="none" stroke="#929298" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/></svg>"##
             );
             self.symbols.insert(name, render(svg.as_bytes(), 22.));
-            let color = match name {
-                "Lock" | "Fingerprint" | "Pin" | "Daily" | "Theme" => "#fff",
-                "Check" => "#34a870",
-                _ => continue,
-            };
-            self.glyphs
-                .insert(name, render(svg.replace("#929298", color).as_bytes(), 23.));
+            if name == "Check" {
+                let green = svg.replace("#929298", "#34a870");
+                self.glyphs.insert(name, render(green.as_bytes(), 23.));
+            }
         }
         for (name, bytes) in [
             (
@@ -406,19 +409,13 @@ impl Marks {
             .flex_shrink_0()
     }
 
-    /// A colored tile for one setting, lit from the top.
-    pub(super) fn setting_tile(&self, name: &str) -> Div {
-        let (top, bottom) = match name {
-            "Lock" => (0x7c93f8, 0x4f67dd),
-            "Fingerprint" => (0xf58097, 0xdb4c68),
-            "Daily" => (0x4fc3e8, 0x1f8fc0),
-            "Theme" => (0x6b6f7b, 0x3a3d46),
-            _ => (0x4cc79d, 0x23966f),
-        };
-        tile_shape()
-            .bg(vertical(rgb(top), rgb(bottom)))
-            .border_color(rgba(0x00000014))
-            .child(self.glyph(name, 23.))
+    /// The icon in front of a setting, without a tile.
+    pub(super) fn setting_icon(&self, name: &str) -> Div {
+        row()
+            .size(px(30.))
+            .flex_shrink_0()
+            .justify_center()
+            .child(self.symbol(name, 22.))
     }
 
     /// A few assistants and a plus for any other, like apps in a folder.

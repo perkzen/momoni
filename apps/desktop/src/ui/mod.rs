@@ -115,7 +115,7 @@ impl Render for Dashboard {
             .size_full()
             .relative()
             .flex()
-            .bg(rgb(t.paper))
+            .bg(rgb(t.page))
             .text_color(rgb(t.ink))
             .text_size(px(15.))
             .on_action(cx.listener(|this, _: &crate::FocusNext, window, cx| {

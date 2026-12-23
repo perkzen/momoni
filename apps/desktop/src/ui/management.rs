@@ -59,7 +59,7 @@ impl Dashboard {
             }));
         let panel = div()
             .occlude()
-            .bg(rgb(t.rail))
+            .bg(rgb(t.raised))
             .border_1()
             .border_color(rgb(t.rule))
             .rounded(px(14.))

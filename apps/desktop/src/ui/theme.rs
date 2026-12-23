@@ -1,8 +1,14 @@
 use gpui::{prelude::*, *};
 #[derive(Clone, Copy)]
 pub(super) struct Theme {
+    /// The window behind everything.
+    pub(super) page: u32,
+    /// Text on ink. The light theme is recognized by it.
     pub(super) paper: u32,
+    /// Cards.
     pub(super) rail: u32,
+    /// Menus and dialogs, which lie above cards.
+    pub(super) raised: u32,
     pub(super) ink: u32,
     pub(super) muted: u32,
     pub(super) rule: u32,
@@ -12,21 +18,25 @@ impl Theme {
     pub(super) fn new(dark: bool) -> Self {
         if dark {
             Self {
+                page: 0x0b0c0e,
                 paper: 0x101114,
-                rail: 0x1d1e22,
+                rail: 0x17181b,
+                raised: 0x202125,
                 ink: 0xf7f8fa,
-                muted: 0xa8aab3,
-                rule: 0x34363c,
-                active: 0x383a41,
+                muted: 0x9da0a9,
+                rule: 0x2f3137,
+                active: 0x2d2f35,
             }
         } else {
             Self {
+                page: 0xf4f5f7,
                 paper: 0xffffff,
                 rail: 0xffffff,
+                raised: 0xffffff,
                 ink: 0x151517,
                 muted: 0x60636d,
-                rule: 0xdfe1e6,
-                active: 0xe4e4e6,
+                rule: 0xe2e4e9,
+                active: 0xe9eaee,
             }
         }
     }

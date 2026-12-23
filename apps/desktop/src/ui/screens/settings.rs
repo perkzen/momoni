@@ -1,6 +1,6 @@
 use crate::ui::{
     Setup,
-    components::{heading, mark, more, row, rule, section, section_card, status},
+    components::{heading, mark, more, row, section, section_card, status},
     theme::Theme,
 };
 use crate::{BANKS, Dashboard};
@@ -228,9 +228,7 @@ impl Dashboard {
                     .size(px(56.))
                     .justify_center()
                     .rounded(px(17.))
-                    .bg(rgb(0x202023))
-                    .border_1()
-                    .border_color(rgb(0x39393c))
+                    .bg(rgb(0x202125))
                     .child(mark()),
             )
     }
@@ -421,12 +419,9 @@ impl Dashboard {
     }
 
     fn bank_list(&self, t: Theme, cx: &mut Context<Self>) -> Div {
-        let banks = section_card(t).children((0..BANKS.len()).map(|i| {
-            div()
-                .when(i > 0, |d| d.child(rule(t)))
-                .child(self.integration(i, t, cx))
-        }));
-        let banks = banks.child(rule(t)).child(self.binance_row(t, cx));
+        let banks = section_card(t)
+            .children((0..BANKS.len()).map(|i| self.integration(i, t, cx)))
+            .child(self.binance_row(t, cx));
         div()
             .flex()
             .flex_col()

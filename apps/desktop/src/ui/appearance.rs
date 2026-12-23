@@ -100,7 +100,7 @@ impl Dashboard {
         section("Appearance", t).child(
             section_card(t)
                 .child(
-                    setting(self.icons.marks.setting_tile("Theme"), "Theme", detail, t).child(
+                    setting(self.icons.marks.setting_icon("Theme"), "Theme", detail, t).child(
                         row()
                             .id("theme")
                             .role(Role::RadioGroup)

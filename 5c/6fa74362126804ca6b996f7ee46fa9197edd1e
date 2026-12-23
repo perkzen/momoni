@@ -1,0 +1,52 @@
+crates/storage/migrations/017_binance_history.sql
+  s_d620c5dd29921b::t_e773bddef04433 1-23
+crates/integrations/src/binance/history.rs
+  s_d620c5dd29921b::t_e773bddef04433 1-19,22-106,108-432,436-477
+  s_d620c5dd29921b::t_8c3bd873127181 20-21,107,433-435
+  s_d620c5dd29921b::t_7f68d0e80b12f9 478-683
+crates/services/src/binance.rs
+  s_d620c5dd29921b::t_2872e644e5f907 4,6,8,20-25,30,33,35-48,51,55,62-69,160-186,188-236,282-286,301,326-329
+  s_d620c5dd29921b::t_b6b7408a88f0ba 49-50,52-54,56-61,512
+  s_d620c5dd29921b::t_7f68d0e80b12f9 468-511,513-559
+apps/desktop/src/ui/screens/investments.rs
+  s_d620c5dd29921b::t_55581777f4967e 446-448
+  s_d620c5dd29921b::t_4cfd6d52d421ef 449-458,471-473,485,861-864
+crates/storage/src/binance.rs
+  s_d620c5dd29921b::t_e773bddef04433 3,88-170,173-174,228-256,258
+  s_d620c5dd29921b::t_44cfae615a3c5d 257
+crates/core/src/coins.rs
+  s_d620c5dd29921b::t_e773bddef04433 3,44-48,110-204,283-343
+apps/desktop/src/ui/screens/investments/binance.rs
+  s_d620c5dd29921b::t_55581777f4967e 1-2,97-99,104,106
+docs/guide.md
+  s_d620c5dd29921b::t_c9fd9f6b77cbc6 73-74
+  s_d620c5dd29921b::t_d925736bc4b5eb 72,78
+crates/storage/src/lib.rs
+  s_d620c5dd29921b::t_e773bddef04433 28
+apps/desktop/src/ui/binance.rs
+  s_d620c5dd29921b::t_2872e644e5f907 74,81-94
+  s_d620c5dd29921b::t_6039f829106834 95-98
+crates/integrations/src/binance.rs
+  s_d620c5dd29921b::t_7f68d0e80b12f9 581
+  s_d620c5dd29921b::t_e773bddef04433 4-5,16-17,35-44,56-63,69,81-82,104,266-269
+docs/architecture.md
+  s_d620c5dd29921b::t_3783ccda1934e7 54-55
+privacy.md
+  s_d620c5dd29921b::t_c8c003742682e5 15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5c6fa74362126804ca6b996f7ee46fa9197edd1e",
+  "prompts": {},
+  "sessions": {
+    "s_d620c5dd29921b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "96bfce51-f7cf-4061-bd69-81e0a1235ae7",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

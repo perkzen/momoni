@@ -755,11 +755,12 @@ impl Finance {
         if link.busy {
             return;
         }
-        if self.persistent && link.linked() {
-            if let Err(message) = momoni_storage::keychain::remove(self.banks[index].id) {
-                link.message = Some(message);
-                return;
-            }
+        if self.persistent
+            && link.linked()
+            && let Err(message) = momoni_storage::keychain::remove(self.banks[index].id)
+        {
+            link.message = Some(message);
+            return;
         }
         match self.store.clear(self.banks[index].id) {
             Ok(()) => {
@@ -775,10 +776,10 @@ impl Finance {
     }
 
     pub fn stop_pending(&mut self, index: usize, reason: &'static str) {
-        if let Some(link) = self.links.get_mut(index) {
-            if link.pending.take().is_some() {
-                link.message = Some(reason);
-            }
+        if let Some(link) = self.links.get_mut(index)
+            && link.pending.take().is_some()
+        {
+            link.message = Some(reason);
         }
     }
 
@@ -885,11 +886,12 @@ impl Finance {
                     link.message = Some("The approved accounts changed. Previous history kept.");
                     return Effect::None;
                 }
-                if renewal && self.persistent {
-                    if let Err(e) = session::save(self.banks[index].id, &handles) {
-                        link.message = Some(e);
-                        return Effect::None;
-                    }
+                if renewal
+                    && self.persistent
+                    && let Err(e) = session::save(self.banks[index].id, &handles)
+                {
+                    link.message = Some(e);
+                    return Effect::None;
                 }
                 if link.accounts.is_empty() {
                     if self.persistent {

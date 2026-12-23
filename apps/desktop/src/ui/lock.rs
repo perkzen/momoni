@@ -1,5 +1,6 @@
 //! The lock screen, the PIN dialogs and the Security section of Settings.
 use super::{
+    Page,
     components::{mark, pill, reveal, row, section, section_card, setting, switch},
     motion::Motion,
     theme::Theme,
@@ -290,7 +291,7 @@ impl Dashboard {
         self.ask(ask, cx, move |this, yes, cx| {
             if yes && !this.guard.lock.busy() && this.guard.lock.approve(epoch) {
                 this.unlocked();
-                this.navigate(false);
+                this.go(Page::Settings);
                 this.remove_lock(cx);
             }
         });

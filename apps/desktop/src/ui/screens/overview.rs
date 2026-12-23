@@ -487,7 +487,7 @@ impl Dashboard {
                 .child(title("Accounts"))
                 .child(
                     link(t, "manage", "Manage").on_click(cx.listener(|this, _, _, cx| {
-                        this.navigate(false);
+                        this.go(Page::Settings);
                         cx.notify()
                     })),
                 ),

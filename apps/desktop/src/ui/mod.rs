@@ -196,13 +196,6 @@ impl Dashboard {
         self.highlight.target(self.page as usize as f32, 0.);
     }
 
-    pub fn navigate(&mut self, overview: bool) {
-        self.go(if overview {
-            Page::Overview
-        } else {
-            Page::Settings
-        });
-    }
     /// Escape closes the topmost thing, then steps out of a chart selection.
     pub fn escape(&mut self) {
         if self.guard.locked()
@@ -222,7 +215,7 @@ impl Dashboard {
             _ => {}
         }
     }
-    fn go(&mut self, page: Page) {
+    pub(crate) fn go(&mut self, page: Page) {
         if self.page == Page::Transactions && self.page != page {
             self.filters.reset_scope();
         } else {

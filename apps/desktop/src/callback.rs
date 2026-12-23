@@ -1,5 +1,5 @@
 //! Single-use HTTPS receiver for the registered loopback redirect.
-use crate::Dashboard;
+use crate::{Dashboard, ui};
 use gpui::{AppContext, Context};
 use rustls::{
     ServerConfig, ServerConnection, StreamOwned,
@@ -131,7 +131,7 @@ impl Dashboard {
                             return false;
                         };
                         cx.activate(true);
-                        this.navigate(false);
+                        this.go(ui::Page::Settings);
                         this.run_job(index, job, cx);
                         true
                     })

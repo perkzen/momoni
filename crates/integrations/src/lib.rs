@@ -47,12 +47,15 @@ pub trait CashAccount: Send {
     }
 }
 
+/// Returns the pending authorization and the page where the bank asks for it.
+pub type Start = fn(&Path, &Integration) -> Result<(Box<dyn Authorization>, String)>;
+
 /// Browser-based, read-only providers that sign requests with a local key.
 pub struct Provider {
     pub name: &'static str,
     pub setup_url: &'static str,
     pub restore: fn(&[u8]) -> Result<Box<dyn CashAccount>>,
-    pub start: fn(&Path, &Integration) -> Result<(Box<dyn Authorization>, String)>,
+    pub start: Start,
 }
 
 const ENABLE_BANKING: Provider = Provider {

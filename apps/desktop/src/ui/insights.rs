@@ -211,7 +211,7 @@ impl Dashboard {
                             .cursor_pointer()
                             .id("integrations-link")
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.navigate(false);
+                                this.go(Page::Settings);
                                 cx.notify()
                             })),
                     ),

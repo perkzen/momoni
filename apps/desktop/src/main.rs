@@ -145,7 +145,7 @@ impl Dashboard {
                             Err(_) => this.finance.stop_pending(index,"Could not start the secure local return. Check port 28787 and the local certificate."),
                         }
                     }
-                    Effect::BalanceUpdated => this.navigate(true),
+                    Effect::BalanceUpdated => this.go(ui::Page::Overview),
                     Effect::None => (),
                 }
                 let link = &this.finance.connections()[index];

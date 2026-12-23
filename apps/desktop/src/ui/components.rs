@@ -1,4 +1,4 @@
-use super::theme::Theme;
+use super::{Page, theme::Theme};
 use crate::BANKS;
 use gpui::{prelude::*, *};
 pub(super) fn row() -> Div {
@@ -353,7 +353,7 @@ impl crate::Dashboard {
             .active(|r| r.opacity(0.74))
             .child(label)
             .on_click(cx.listener(|this, _, _, cx| {
-                this.navigate(false);
+                this.go(Page::Settings);
                 cx.notify()
             }))
     }

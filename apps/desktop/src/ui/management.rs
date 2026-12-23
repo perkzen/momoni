@@ -1,4 +1,5 @@
 use super::{
+    Page,
     components::{checkbox, row},
     theme::Theme,
 };
@@ -233,7 +234,7 @@ impl Dashboard {
         cx: &mut Context<Self>,
     ) {
         if self.connecting.is_some() {
-            self.navigate(false);
+            self.go(Page::Settings);
             cx.notify();
             return;
         }
@@ -248,7 +249,7 @@ impl Dashboard {
                         return;
                     }
                     if let Some(job) = this.finance.upgrade_transactions(i) {
-                        this.navigate(false);
+                        this.go(Page::Settings);
                         this.run_job(i, job, cx)
                     }
                 });

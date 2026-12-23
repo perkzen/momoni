@@ -1,5 +1,5 @@
 //! Import a transaction export, from the file picker or dropped on the window.
-use super::{Motion, components::row, theme::Theme};
+use super::{Motion, Page, components::row, theme::Theme};
 use crate::{BANKS, Dashboard};
 use gpui::{prelude::*, *};
 use momoni_services::import::{Imported, read};
@@ -75,7 +75,7 @@ impl Dashboard {
                     this.check_prices(cx);
                 }
                 if imported.as_ref().is_ok_and(|done| done.first) {
-                    this.navigate(true);
+                    this.go(Page::Overview);
                 }
                 this.notify_import(imported.map(|done| result(&done)), cx);
             });

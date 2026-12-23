@@ -482,7 +482,7 @@ impl Dashboard {
         cx: &mut Context<Self>,
     ) {
         self.filters.reset_scope();
-        self.filters.query.clear();
+        self.filters.clear_search(cx);
         self.filters.category = None;
         self.filters.month = month;
         self.filters.spending.selection = Some(scope);

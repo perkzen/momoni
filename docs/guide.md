@@ -21,7 +21,7 @@ Overview charts total cash over the last 30 or 90 days. There is no line for net
 
 ## Transactions
 
-Use Transactions to enable OTP and Revolut separately, filter by account or month, and search by title, amount or category. Scroll to browse all matching saved transactions. Only nearby rows are rendered, and scrolling does not contact the bank. Select a row to change the category for matching names and payment direction on that account. Use the arrow keys and Enter or click a category. **Reset to automatic** removes the correction. Escape closes the picker without saving. Rules survive refreshes and are deleted when disconnecting that bank.
+Use Transactions to enable OTP and Revolut separately, filter by account or month, and search by title, amount or category. **⌘F** opens the search from any page, and **Esc** clears it. Scroll to browse all matching saved transactions. Only nearby rows are rendered, and scrolling does not contact the bank. Select a row to change the category for matching names and payment direction on that account. Use the arrow keys and Enter or click a category. **Reset to automatic** removes the correction. Escape closes the picker without saving. Rules survive refreshes and are deleted when disconnecting that bank.
 
 ## Spending
 
@@ -123,7 +123,7 @@ The assistant can read visible accounts with their balances, their transactions,
 
 ## Keyboard
 
-**⌘B** shows or hides the sidebar, **⌘L** locks Momoni when a PIN is set and **⌘Q** quits.
+**⌘B** shows or hides the sidebar, **⌘F** searches transactions, **⌘L** locks Momoni when a PIN is set and **⌘Q** quits.
 
 On Spending and Transactions, Tab moves between filters. Enter or Space opens the focused menu, the arrow keys move through the options, and Home and End jump to the first and last choices. Enter selects and Escape closes the menu. Keyboard selection is immediate. The charts and menus respect the macOS Reduce Motion setting at launch.
 

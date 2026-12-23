@@ -171,6 +171,7 @@ actions!(
         Quit,
         ToggleSidebar,
         LockNow,
+        Find,
         DismissOverlay,
         FocusNext,
         FocusPrevious
@@ -185,7 +186,9 @@ fn main() {
             KeyBinding::new("cmd-q", Quit, None),
             KeyBinding::new("cmd-b", ToggleSidebar, None),
             KeyBinding::new("cmd-l", LockNow, None),
+            KeyBinding::new("cmd-f", Find, None),
         ]);
+        ui::bind_field_keys(cx);
         cx.on_action(|_: &Quit, cx| cx.quit());
         cx.on_window_closed(|cx, _| cx.quit()).detach();
         let bounds = Bounds::centered(None, size(px(1100.), px(680.)), cx);

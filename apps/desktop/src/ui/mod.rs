@@ -1,5 +1,7 @@
 use gpui::{prelude::*, *};
 mod components;
+mod field;
+pub(crate) use field::bind_keys as bind_field_keys;
 mod insights;
 pub(crate) use insights::Filters;
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
@@ -55,8 +57,9 @@ impl Render for Dashboard {
         }
         // Keep Tab dispatch on the dashboard even before the first click and
         // after the focused page or search field goes away.
+        let left_search = self.page != Page::Transactions && self.filters.searching(window, cx);
         let root_focus = self.root_focus.get_or_insert_with(|| cx.focus_handle());
-        if window.focused(cx).is_none() {
+        if left_search || window.focused(cx).is_none() {
             root_focus.focus(window, cx);
         }
         let root_focus = root_focus.clone();
@@ -123,6 +126,7 @@ impl Render for Dashboard {
                 window.focus_prev(cx);
                 cx.notify();
             }))
+            .on_action(cx.listener(|this, _: &crate::Find, window, cx| this.find(window, cx)))
             .child(self.activity_watch())
             .child(self.sidebar(t, cx))
             .child(
@@ -201,6 +205,12 @@ impl Dashboard {
             _ => {}
         }
     }
+    /// Skip the motion of the last page change, for changes from the keyboard.
+    fn settle(&mut self) {
+        self.transition = None;
+        self.highlight.target(self.page as usize as f32, 0.);
+    }
+
     pub(crate) fn go(&mut self, page: Page) {
         if self.page == Page::Transactions && self.page != page {
             self.filters.reset_scope();

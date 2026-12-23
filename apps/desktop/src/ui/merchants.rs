@@ -293,6 +293,7 @@ impl Marks {
             &"Daily",
             &"Tags",
             &"Check",
+            &"Close",
             &"ATM",
             &"Back",
             &"Forward",
@@ -357,6 +358,7 @@ impl Marks {
                 "Chevron" => "M6 9l6 6 6-6",
                 "ChevronUp" => "M6 15l6-6 6 6",
                 "Check" => "M4 12l5 5L20 6",
+                "Close" => "M5 5l14 14 M19 5L5 19",
                 "Flow" => "M3 7v10 M21 2v7 M21 15v7 M3 10c9 0 9-5 18-5 M3 14c9 0 9 5 18 5",
                 "Daily" => "M3 20h18 M5 16v-6 M12 16V4 M19 16V8",
                 "Wallet" => {

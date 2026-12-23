@@ -119,6 +119,9 @@ impl Guard {
                 .as_ref()
                 .is_some_and(|d| d.entry.shake.running())
     }
+    pub(super) fn asking(&self) -> bool {
+        self.dialog.is_some()
+    }
     /// Escape closes a PIN dialog before anything behind it.
     pub(super) fn close_dialog(&mut self) -> bool {
         self.dialog.take().is_some()

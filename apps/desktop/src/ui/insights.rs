@@ -9,6 +9,7 @@ pub(super) use transactions::Transaction;
 use super::{
     Page, Section,
     components::{card, heading, row},
+    field::{self, Field},
     theme::Theme,
 };
 use crate::{BANKS, Dashboard};
@@ -26,9 +27,8 @@ pub(crate) struct Filters {
     menu: select::Menu,
     account: Option<(usize, usize)>,
     month: Option<NaiveDate>,
-    query: String,
+    search: Option<Entity<Field>>,
     category: Option<String>,
-    focus: Option<FocusHandle>,
     edit: Option<editor::Editor>,
     feed: Option<transactions::Feed>,
     reveal: bool,
@@ -75,6 +75,16 @@ impl Filters {
     pub(super) fn close_top(&mut self) -> bool {
         self.close_menu() || self.edit.take().is_some()
     }
+    fn clear_search(&self, cx: &mut App) {
+        if let Some(field) = &self.search {
+            field.update(cx, Field::clear);
+        }
+    }
+    pub(super) fn searching(&self, window: &Window, cx: &App) -> bool {
+        self.search
+            .as_ref()
+            .is_some_and(|field| field.read(cx).focused(window))
+    }
     pub(super) fn reset_scope(&mut self) {
         self.dismiss();
         self.more = 0;
@@ -105,7 +115,7 @@ impl Dashboard {
     /// Open the whole list, with the category picker open for a given payment.
     pub(super) fn open_transactions(&mut self, edit: Option<Transaction>, cx: &mut Context<Self>) {
         self.filters.reset_scope();
-        self.filters.query.clear();
+        self.filters.clear_search(cx);
         self.filters.account = None;
         self.filters.category = None;
         self.filters.month = None;
@@ -114,6 +124,32 @@ impl Dashboard {
             self.open_category(payment);
             self.filters.reveal = true;
         }
+        cx.notify();
+    }
+
+    fn search_field(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Entity<Field> {
+        self.filters
+            .search
+            .get_or_insert_with(|| {
+                let field = cx.new(|cx| Field::new(window, cx));
+                cx.observe(&field, |_, _, cx| cx.notify()).detach();
+                field
+            })
+            .clone()
+    }
+
+    /// Cmd-F goes to the search from any page, unless a dialog is open.
+    pub(super) fn find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.overlay.is_some() || self.guard.asking() || self.filters.edit.is_some() {
+            return;
+        }
+        if self.page != Page::Transactions {
+            self.go(Page::Transactions);
+            self.settle();
+        }
+        self.filters.menu.close(false);
+        self.search_field(window, cx)
+            .update(cx, |field, cx| field.start(window, cx));
         cx.notify();
     }
 
@@ -129,7 +165,12 @@ impl Dashboard {
             .collect()
     }
 
-    pub(super) fn insights(&mut self, t: Theme, window: &Window, cx: &mut Context<Self>) -> Div {
+    pub(super) fn insights(
+        &mut self,
+        t: Theme,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Div {
         let spending = self.page == Page::Spending;
         let today = Local::now().date_naive();
         let start = today - Days::new(89);
@@ -278,72 +319,11 @@ impl Dashboard {
             }
             return page;
         }
-        let focus = self
-            .filters
-            .focus
-            .get_or_insert_with(|| cx.focus_handle().tab_stop(true))
-            .clone();
-        let focused = focus.is_focused(window);
-        let query = self.filters.query.to_lowercase();
-        let search = row()
-            .id("search")
-            .track_focus(&focus)
-            .role(Role::SearchInput)
-            .aria_label("Search transactions")
-            .flex_1()
-            .min_w_0()
-            .cursor_text()
-            .rounded_full()
-            .px_3()
-            .h(px(38.))
-            .gap_2()
-            .child(self.icons.marks.symbol("Search", 16.))
-            .border_1()
-            .border_color(if focused { rgb(t.muted) } else { rgba(0) })
-            .bg(rgb(t.ink).alpha(0.055))
-            .child(
-                div()
-                    .min_w_0()
-                    .truncate()
-                    .text_size(px(14.))
-                    .text_color(rgb(if query.is_empty() { t.muted } else { t.ink }))
-                    .child(if query.is_empty() && !focused {
-                        "Search transactions".into()
-                    } else {
-                        self.filters.query.clone()
-                    }),
-            )
-            .when(focused, |r| {
-                r.child(div().w(px(1.)).h(px(16.)).ml_1().bg(rgb(t.ink)))
-            })
-            .on_click(cx.listener(move |this, _, w, cx| {
-                this.filters.menu.close(false);
-                focus.focus(w, cx);
-                cx.notify()
-            }))
-            .on_key_down(cx.listener(|this, e: &KeyDownEvent, w, cx| {
-                let k = &e.keystroke;
-                let q = &mut this.filters.query;
-                match k.key.as_str() {
-                    "backspace" => {
-                        q.pop();
-                    }
-                    "enter" | "escape" => w.blur(cx),
-                    "v" if k.modifiers.platform => {
-                        if let Some(s) = cx.read_from_clipboard().and_then(|item| item.text()) {
-                            q.extend(s.chars().filter(|c| !c.is_control()).take(100))
-                        }
-                    }
-                    _ if !k.modifiers.platform && !k.modifiers.control && q.len() < 128 => {
-                        if let Some(s) = &k.key_char {
-                            q.push_str(s)
-                        }
-                    }
-                    _ => return,
-                }
-                this.filters.edit = None;
-                cx.notify()
-            }));
+        let field = self.search_field(window, cx);
+        let query = field.read(cx).text().to_lowercase();
+        let marks = &self.icons.marks;
+        let icons = [marks.symbol("Search", 16.), marks.symbol("Close", 12.)];
+        let search = field::search(&field, "Search transactions", icons, t, window, cx);
         let categories = self.filter_select(
             t,
             Value::Category(
@@ -361,31 +341,12 @@ impl Dashboard {
                 .collect(),
             cx,
         );
-        let search_bar =
-            row()
-                .flex_1()
-                .min_w(px(206.))
-                .gap_2()
-                .child(search)
-                .when(!query.is_empty(), |r| {
-                    r.child(
-                        t.caption("×")
-                            .text_size(px(20.))
-                            .id("clear-query")
-                            .px_1()
-                            .cursor_pointer()
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.filters.query.clear();
-                                cx.notify()
-                            })),
-                    )
-                });
         let mut page = card(t).p_3().child(
             row()
                 .p_1()
                 .gap_2()
                 .flex_wrap()
-                .child(search_bar)
+                .child(search.flex_1().min_w(px(206.)))
                 .child(categories),
         );
         if let Some(scope) = &self.filters.spending.selection {

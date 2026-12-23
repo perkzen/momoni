@@ -99,7 +99,16 @@ Revolut and OTP banka connect through [Enable Banking](https://enablebanking.com
 
 ## Quick start
 
-You need a Mac with Xcode, its command-line tools and [Rust](https://rustup.rs).
+Install Momoni with [Homebrew](https://brew.sh) on macOS 26 or later.
+
+```sh
+brew install perkzen/tap/momoni
+momoni
+```
+
+Homebrew builds the app from source on your Mac, which takes a few minutes. The second command opens it.
+
+To build it yourself, you need Apple's command-line tools and [Rust](https://rustup.rs).
 
 ```sh
 git clone https://github.com/perkzen/momoni.git
@@ -107,7 +116,9 @@ cd momoni
 ./scripts/macos-app.sh
 ```
 
-This builds Momoni, signs it for your Mac and opens it. To connect Revolut or OTP banka you need your own Enable Banking application and key. Trade Republic needs neither. The [setup guide](docs/setup.md) walks through it.
+The script builds Momoni, signs it for your Mac and opens it.
+
+To connect Revolut or OTP banka you need your own Enable Banking application and key. Trade Republic needs neither. The [setup guide](docs/setup.md) walks through it.
 
 ## Your data
 

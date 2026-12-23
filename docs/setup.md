@@ -11,7 +11,20 @@
 
 ## Build and run
 
-Install Xcode with its command-line tools and Rust via rustup. The project pins the compiler and dependencies. GPUI compiles Metal shaders at runtime.
+### With Homebrew
+
+```sh
+brew install perkzen/tap/momoni
+momoni
+```
+
+Homebrew builds the app from source and keeps it in its own folder, not in Applications. Run `momoni` to open it. To update, quit Momoni and run `brew upgrade momoni`. Every version has a new signature, so macOS may ask for Keychain access again after an update. Momoni keeps its bank sessions and the PIN there, so choose **Always Allow**.
+
+`brew uninstall momoni` removes the app. Your data stays in `~/Library/Application Support/Momoni`.
+
+### From a checkout
+
+Install Apple's command-line tools with `xcode-select --install`, and Rust via rustup. The project pins the compiler and dependencies. GPUI compiles Metal shaders at runtime.
 
 ```sh
 ./scripts/macos-app.sh
@@ -25,7 +38,7 @@ Run the checks with `cargo test --workspace --locked` and `cargo fmt --all --che
 
 ## Automatic return on macOS
 
-Run `./scripts/setup-callback.sh` once before connecting. It generates a non-CA TLS certificate valid for 365 days for 127.0.0.1 and asks macOS to trust it for SSL in the login keychain. The local key stays in `~/.config/momoni/loopback`, separate from the bank signing key. The listener binds only to 127.0.0.1:28787 while approval is pending, for up to five minutes. Run `cargo test -p momoni trusted_loopback -- --ignored` with that port free to check the local setup.
+Run `./scripts/setup-callback.sh` once before connecting, or `momoni-setup-callback` if you installed with Homebrew. It generates a non-CA TLS certificate valid for 365 days for 127.0.0.1 and asks macOS to trust it for SSL in the login keychain. The local key stays in `~/.config/momoni/loopback`, separate from the bank signing key. The listener binds only to 127.0.0.1:28787 while approval is pending, for up to five minutes. Run `cargo test -p momoni trusted_loopback -- --ignored` with that port free to check the local setup.
 
 To remove trust, run `security remove-trusted-cert "$HOME/.config/momoni/loopback/server.der"` before removing the loopback directory. To renew, remove trust and move the old directory aside, then run setup again. Without setup or after timeout, **Paste return URL** remains available. Only paste the current redirect in Momoni. Clipboard history may retain copies.
 

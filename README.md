@@ -33,7 +33,7 @@ The overview shows your net worth with investments included, your total cash ove
 <p>
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/overview-light.webp">
-  <img src="docs/images/overview-dark.webp" alt="Overview with total cash, three accounts and spending this month" width="100%">
+  <img src="docs/images/overview-dark.webp" alt="Overview with net worth split into cash, shares, INR and coins, and total cash over 90 days" width="100%">
 </picture>
 </p>
 
@@ -59,16 +59,23 @@ Momoni spots regular charges in your history and shows the price, the account an
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/subscriptions-light.webp">
-  <img src="docs/images/subscriptions-dark.webp" alt="Subscriptions with their next charge and monthly price" width="100%">
+  <img src="docs/images/subscriptions-dark.webp" alt="Subscriptions with their next charge, account and monthly price" width="100%">
 </picture>
 
 </td>
 </tr>
 </table>
 
-<sub>All screenshots use made-up accounts and payments. Dark and light mode follow your Mac, or choose one in Settings.</sub>
+<sub>All screenshots use made-up accounts, payments and holdings. Dark and light mode follow your Mac, or choose one in Settings.</sub>
 
 ## Your investments
+
+<p>
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/investments-light.webp">
+  <img src="docs/images/investments-dark.webp" alt="Investments with the total, its gain and each holding at Trade Republic and Binance" width="100%">
+</picture>
+</p>
 
 Shares at Trade Republic come from the same export as its payments. Investments also tracks an OTP individual investment account (INR). Deposits come from your OTP payments, and your AI agent adds the rest from a screenshot. OTP shares no INR data with other apps, so its own statements stay the reference.
 

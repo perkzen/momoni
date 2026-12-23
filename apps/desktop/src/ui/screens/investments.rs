@@ -80,11 +80,7 @@ fn gain_note(t: Theme, change: i128, base: i128) -> Div {
 }
 
 fn tint(t: Theme, cents: i128) -> Rgba {
-    match (cents > 0, t.light()) {
-        (true, true) => rgb(0x19744e),
-        (true, false) => rgb(0x79c6a1),
-        _ => rgb(t.muted),
-    }
+    rgb(if cents > 0 { t.gain() } else { t.muted })
 }
 
 /// A share of the whole. Something small is never shown as nothing.
@@ -728,7 +724,6 @@ impl Dashboard {
             return None;
         }
         let tile = |name| self.icons.marks.setting_tile(name);
-        let green = if t.light() { 0x16814c } else { 0x50c88a };
         let prices = setting(
             tile("Daily"),
             "Automatic prices",
@@ -741,7 +736,7 @@ impl Dashboard {
         );
         let prices = if data.prices {
             prices
-                .child(status("On", green))
+                .child(status("On", t.good()))
                 .child(
                     pill(t, "stop-prices", "Turn off")
                         .child("Turn off")

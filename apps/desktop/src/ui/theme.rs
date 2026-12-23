@@ -55,6 +55,22 @@ impl Theme {
         };
         if self.light() { light } else { dark }
     }
+    /// Connected, on.
+    pub(super) fn good(self) -> u32 {
+        if self.light() { 0x16814c } else { 0x50c88a }
+    }
+    /// Needs a look, but nothing is lost.
+    pub(super) fn warn(self) -> u32 {
+        if self.light() { 0xb85806 } else { 0xffb454 }
+    }
+    /// Errors, and actions that remove something.
+    pub(super) fn bad(self) -> u32 {
+        if self.light() { 0xbd3535 } else { 0xff8585 }
+    }
+    /// Money that came in. Quieter than `good`, because it repeats in lists.
+    pub(super) fn gain(self) -> u32 {
+        if self.light() { 0x19744e } else { 0x79c6a1 }
+    }
     /// Charts that are not about one category.
     pub(super) fn accent(self) -> u32 {
         if self.light() { 0x4a62c9 } else { 0x99aefb }

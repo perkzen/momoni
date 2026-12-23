@@ -231,15 +231,14 @@ impl Dashboard {
                     cx.notify();
                 }));
         }
-        let light = t.light();
         let (state, color) = if data.busy {
             ("Checking…", t.muted)
         } else if data.paused().is_some() {
             ("Paused", t.muted)
         } else if data.failed() {
-            ("Not updated", if light { 0xb85806 } else { 0xffb454 })
+            ("Not updated", t.warn())
         } else {
-            ("Connected", if light { 0x16814c } else { 0x50c88a })
+            ("Connected", t.good())
         };
         let detail = match data.coins().len() {
             _ if data.busy || data.failed() || data.paused().is_some() => self.binance_state(),

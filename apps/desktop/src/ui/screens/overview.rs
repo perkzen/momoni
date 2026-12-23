@@ -729,7 +729,6 @@ impl Dashboard {
                 .children(data.recent.iter().enumerate().map(|(i, item)| {
                     let payment = item.clone();
                     let received = item.cents > 0 && item.category != "Transfer";
-                    let green = if t.light() { 0x19744e } else { 0x79c6a1 };
                     list_row(("recent", i), t)
                         .h(px(58.))
                         .child(self.icons.marks.payment(item, t, t.rail))
@@ -741,7 +740,7 @@ impl Dashboard {
                         .child(amounts(
                             t,
                             div()
-                                .when(received, |d| d.text_color(rgb(green)))
+                                .when(received, |d| d.text_color(rgb(t.gain())))
                                 .child(signed(item.cents)),
                             item.account.clone(),
                         ))

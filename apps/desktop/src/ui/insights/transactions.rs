@@ -214,7 +214,7 @@ impl Dashboard {
                             div()
                                 .font_weight(FontWeight::MEDIUM)
                                 .when(credit && e.category != "Transfer", |r| {
-                                    r.text_color(rgb(if t.light() { 0x19744e } else { 0x79c6a1 }))
+                                    r.text_color(rgb(t.gain()))
                                 })
                                 .child(amount),
                         )

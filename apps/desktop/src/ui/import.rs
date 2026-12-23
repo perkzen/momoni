@@ -161,7 +161,6 @@ impl Dashboard {
     pub(super) fn toast(&self, t: Theme, cx: &mut Context<Self>) -> Option<Div> {
         let notice = self.notice.as_ref()?;
         let position = notice.position.value();
-        let red = if t.light() { 0xbd3535 } else { 0xff8585 };
         let toast = row()
             .absolute()
             .bottom(px(24. - 10. * (1. - position)))
@@ -192,7 +191,7 @@ impl Dashboard {
                             .flex_shrink_0()
                             .size(px(7.))
                             .rounded_full()
-                            .bg(rgb(red))
+                            .bg(rgb(t.bad()))
                             .into_any_element()
                     } else {
                         self.icons.marks.glyph("Check", 18.).into_any_element()

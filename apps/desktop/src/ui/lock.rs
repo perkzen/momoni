@@ -650,7 +650,7 @@ impl Dashboard {
             .h(px(20.))
             .my_4()
             .text_size(px(13.))
-            .text_color(rgb(if t.light() { 0xbd3535 } else { 0xff8585 }))
+            .text_color(rgb(t.bad()))
             .children(text)
     }
 

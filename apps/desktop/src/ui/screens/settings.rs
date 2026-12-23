@@ -73,7 +73,6 @@ impl Dashboard {
                 });
         }
         let count = link.accounts.len();
-        let light = t.light();
         let (name, color) = match link.status() {
             ConnectionStatus::Checking => ("Checking…", t.muted),
             ConnectionStatus::Connected => (
@@ -82,13 +81,11 @@ impl Dashboard {
                 } else {
                     "Imported"
                 },
-                if light { 0x16814c } else { 0x50c88a },
+                t.good(),
             ),
-            ConnectionStatus::Reconnect => ("Reconnect", if light { 0xb85806 } else { 0xffb454 }),
+            ConnectionStatus::Reconnect => ("Reconnect", t.warn()),
             ConnectionStatus::Limited => ("Paused", t.muted),
-            ConnectionStatus::Error => {
-                ("Connection error", if light { 0xbd3535 } else { 0xff8585 })
-            }
+            ConnectionStatus::Error => ("Connection error", t.bad()),
         };
         let unit = if count == 1 { "account" } else { "accounts" };
         let access = if link.transactions_enabled {

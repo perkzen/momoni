@@ -73,9 +73,7 @@ impl Dashboard {
                 .px_3()
                 .py_2()
                 .hover(|s| s.bg(rgb(t.active)))
-                .when(danger, |d| {
-                    d.text_color(rgb(if t.light() { 0xbd3535 } else { 0xff8585 }))
-                })
+                .when(danger, |d| d.text_color(rgb(t.bad())))
                 .child(name)
         };
         match overlay {

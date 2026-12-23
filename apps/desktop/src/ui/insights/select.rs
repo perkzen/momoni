@@ -96,8 +96,8 @@ impl Menu {
 }
 
 impl Dashboard {
-    fn pick(&mut self, current: Value, value: Value, keyboard: bool, cx: &mut Context<Self>) {
-        let animate = !keyboard && !self.reduced;
+    fn pick(&mut self, current: Value, value: Value, cx: &mut Context<Self>) {
+        let animate = self.moves();
         if value != current {
             if self.page == Page::Spending {
                 self.filters.spending.change_filter(animate);
@@ -191,17 +191,15 @@ impl Dashboard {
             .on_click(cx.listener(move |this, click: &ClickEvent, _, cx| {
                 let keyboard = matches!(click, ClickEvent::Keyboard(_));
                 if open && keyboard {
-                    this.pick(selected, highlighted, true, cx);
+                    this.pick(selected, highlighted, cx);
                     return;
                 }
                 this.filters.edit.close(false);
                 this.filters.spending.clear_hover();
                 if open {
-                    this.filters.menu.close(!this.reduced);
+                    this.filters.menu.close(this.moves());
                 } else {
-                    this.filters
-                        .menu
-                        .open(kind, current, !this.reduced && !keyboard);
+                    this.filters.menu.open(kind, current, this.moves());
                 }
                 cx.notify()
             }))
@@ -263,7 +261,7 @@ impl Dashboard {
                     }))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if open {
-                            this.pick(selected, value, false, cx)
+                            this.pick(selected, value, cx)
                         }
                     }))
             });
@@ -289,6 +287,7 @@ impl Dashboard {
                     .children(items),
             )
             .on_mouse_down_out(cx.listener(move |this, ev: &MouseDownEvent, _, cx| {
+                let moves = this.moves();
                 let menu = &mut this.filters.menu;
                 if !open || menu.triggers[id].get().contains(&ev.position) {
                     return;
@@ -298,7 +297,7 @@ impl Dashboard {
                     .iter()
                     .take(if spending { 2 } else { 3 })
                     .any(|frame| frame.get().contains(&ev.position));
-                menu.close(!this.reduced && !another);
+                menu.close(moves && !another);
                 if !another {
                     cx.stop_propagation();
                 }

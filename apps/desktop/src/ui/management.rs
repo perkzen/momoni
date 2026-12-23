@@ -34,7 +34,7 @@ fn choice(
         .child(name)
         .on_click(cx.listener(move |this, _, window, cx| {
             // A second click while the menu fades out must not run it again.
-            if this.overlay.close(!this.reduced) {
+            if this.overlay.close(this.moves()) {
                 run(this, window, cx);
                 cx.notify();
             }
@@ -55,7 +55,7 @@ impl Dashboard {
         let backdrop = veil("dismiss-overlay", shown, open)
             .when(!dialog, |d| d.bg(rgba(0)))
             .on_click(cx.listener(|this, _, _, cx| {
-                this.overlay.close(!this.reduced);
+                this.overlay.close(this.moves());
                 cx.notify();
             }));
         let panel = div()
@@ -171,7 +171,7 @@ impl Dashboard {
                                 t.button("cancel-management", false)
                                     .child("Cancel")
                                     .on_click(cx.listener(|this, _, _, cx| {
-                                        this.overlay.close(!this.reduced);
+                                        this.overlay.close(this.moves());
                                         cx.notify();
                                     })),
                             )
@@ -182,7 +182,7 @@ impl Dashboard {
                                     {
                                         match this.finance.set_hidden(i, hidden) {
                                             Ok(()) => {
-                                                this.overlay.close(!this.reduced);
+                                                this.overlay.close(this.moves());
                                             }
                                             Err(message) => *error = Some(message),
                                         }
@@ -204,7 +204,7 @@ impl Dashboard {
                 hidden: accounts.iter().map(|a| a.hidden).collect(),
                 error: None,
             };
-            this.overlay.open(manage, !this.reduced);
+            this.overlay.open(manage, this.moves());
         });
         let live = BANKS[i].provider.is_some();
         let remove = if live { "Disconnect" } else { "Remove" };

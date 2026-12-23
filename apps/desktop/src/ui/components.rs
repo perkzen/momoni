@@ -114,7 +114,7 @@ pub(super) fn heading(title: &'static str) -> Div {
 
 /// A background that fades in under the pointer and out behind it.
 pub(super) trait Glow: ParentElement + Styled + Sized {
-    /// Call it before adding children, which lie above it. The element needs an id.
+    /// Call it before adding children, which lie above it.
     fn glow(self, color: impl Into<Hsla>, radius: f32) -> Self {
         self.glow_or(false, color, radius)
     }
@@ -158,7 +158,8 @@ pub(super) trait Glow: ParentElement + Styled + Sized {
         )
     }
 }
-impl<E: ParentElement + Styled> Glow for E {}
+// Only elements with an id, so that each one keeps its own light.
+impl Glow for Stateful<Div> {}
 
 /// The dark window behind a dialog.
 pub(super) fn veil(id: &'static str, progress: f32, open: bool) -> Stateful<Div> {

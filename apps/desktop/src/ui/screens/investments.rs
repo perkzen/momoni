@@ -291,7 +291,7 @@ impl Dashboard {
 
     fn switch_prices(&mut self, on: bool, cx: &mut Context<Self>) {
         self.investing = self.finance.switch_prices(on).err();
-        let time = if self.reduced { 0. } else { 0.16 };
+        let time = if self.moves() { 0.16 } else { 0. };
         self.price_switch
             .set(self.finance.investments().prices, time);
         self.check_prices(cx);

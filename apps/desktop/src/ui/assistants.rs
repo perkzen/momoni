@@ -62,7 +62,7 @@ impl Dashboard {
         let on = !self.finance.assistants();
         self.assistants.error = self.finance.set_assistants(on).err();
         self.assistants.copied = None;
-        let time = if self.reduced { 0. } else { 0.16 };
+        let time = if self.moves() { 0.16 } else { 0. };
         self.assistants.switch.set(self.finance.assistants(), time);
     }
 
@@ -78,7 +78,7 @@ impl Dashboard {
         cx.write_to_clipboard(ClipboardItem::new_string(setup_prompt(&app)));
         self.assistants.copied = Some(Instant::now());
         self.assistants.confirm.set(false, 0.);
-        let time = if self.reduced { 0. } else { 0.16 };
+        let time = if self.moves() { 0.16 } else { 0. };
         self.assistants.confirm.set(true, time);
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(COPIED).await;

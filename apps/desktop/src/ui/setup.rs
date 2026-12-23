@@ -2,7 +2,10 @@
 use super::{Page, motion::Origin};
 use crate::Dashboard;
 use gpui::{ClickEvent, Task};
-use std::{collections::BTreeSet, time::Instant};
+use std::{
+    collections::BTreeSet,
+    time::{Duration, Instant},
+};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Section {
@@ -86,6 +89,15 @@ impl Setup {
         }
     }
 
+    /// The logos stand in place from the start.
+    fn skip_intro(&mut self) {
+        if let Self::Bank { since, .. } | Self::Binance { since } = self
+            && let Some(earlier) = since.checked_sub(Duration::from_secs(1))
+        {
+            *since = earlier;
+        }
+    }
+
     /// One step back, at once.
     pub(super) fn step_back(&mut self) {
         match self {
@@ -139,7 +151,10 @@ impl Dashboard {
     }
 
     /// Show another page of Settings. It appears at once after a key press.
-    pub(super) fn show_setup(&mut self, setup: Setup, event: &ClickEvent) {
+    pub(super) fn show_setup(&mut self, mut setup: Setup, event: &ClickEvent) {
+        if event.is_keyboard() {
+            setup.skip_intro();
+        }
         self.setup = setup;
         self.setup_shown(Origin::Right, event);
     }
@@ -185,7 +200,6 @@ impl Dashboard {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::Duration;
 
     fn on(setup: Setup) -> Dashboard {
         Dashboard {
@@ -264,6 +278,8 @@ mod tests {
         assert!(d.arrival.running() && d.arrival.from() == Origin::Left);
         d.setup_back(&ClickEvent::Keyboard(Default::default()));
         assert!(matches!(d.setup, Setup::Top) && !d.arrival.running());
+        d.show_setup(Setup::bank(0), &ClickEvent::Keyboard(Default::default()));
+        assert!(!d.arrival.running() && !d.setup_moves());
     }
 
     #[test]

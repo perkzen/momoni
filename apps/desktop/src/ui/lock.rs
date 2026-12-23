@@ -189,7 +189,7 @@ impl Dashboard {
             let _ = this.update(cx, |this, cx| {
                 let reply = this.guard.lock.finish(result);
                 done(this, reply, cx);
-                let animate = !this.reduced && !this.guard.locked();
+                let animate = this.moves() && !this.guard.locked();
                 this.guard.sync_switches(animate);
                 cx.notify();
             });
@@ -251,7 +251,7 @@ impl Dashboard {
         guard.entry = Entry::default();
         guard.focus = None;
         guard.prompt = None;
-        self.arrival.start(Origin::Below, !self.reduced);
+        self.arrival.start(Origin::Below, self.moves());
     }
 
     /// Show Touch ID by itself once for each lock, when Momoni is in front.
@@ -352,6 +352,8 @@ impl Dashboard {
     }
 
     fn type_pin(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
+        // The lock screen stands outside the page that notes this.
+        self.keys = true;
         let checking = self.guard.locked()
             || matches!(
                 self.guard.dialog,

@@ -32,6 +32,8 @@ struct Dashboard {
     binance_hover: ui::Motion,
     price_switch: ui::Motion,
     reduced: bool,
+    /// The last press was a key, not the mouse.
+    keys: bool,
 }
 impl Dashboard {
     fn check_connections(&mut self, cx: &mut Context<Self>) {

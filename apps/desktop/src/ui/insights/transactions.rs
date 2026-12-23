@@ -223,7 +223,7 @@ impl Dashboard {
                 .on_click(cx.listener(move |this, _, w, cx| {
                     w.blur(cx);
                     this.filters.menu.close(false);
-                    this.open_category(payment.clone(), !this.reduced);
+                    this.open_category(payment.clone(), this.moves());
                     cx.notify()
                 })),
         );

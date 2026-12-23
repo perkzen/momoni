@@ -127,7 +127,7 @@ impl Dashboard {
         self.filters.month = None;
         self.go(Page::Transactions);
         if let Some(payment) = edit {
-            self.open_category(payment, !self.reduced);
+            self.open_category(payment, self.moves());
             self.filters.reveal = true;
         }
         cx.notify();
@@ -150,8 +150,8 @@ impl Dashboard {
             return;
         }
         if self.page != Page::Transactions {
+            self.keys = true;
             self.go(Page::Transactions);
-            self.settle();
         }
         self.filters.menu.close(false);
         self.search_field(window, cx)
@@ -163,7 +163,7 @@ impl Dashboard {
     fn fade_list(&mut self) {
         self.filters
             .faded
-            .arrive(if self.reduced { 0. } else { 0.15 });
+            .arrive(if self.moves() { 0.15 } else { 0. });
     }
 
     fn recent_entries(&self, start: NaiveDate, today: NaiveDate) -> Vec<Entry<'_>> {

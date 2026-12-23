@@ -34,9 +34,8 @@ impl Dashboard {
         self.filters.edit.open(editor, animate);
     }
 
-    /// Keys close the picker at once.
-    fn set_category(&mut self, category: Option<&str>, animate: bool, cx: &mut Context<Self>) {
-        let animate = animate && !self.reduced;
+    fn set_category(&mut self, category: Option<&str>, cx: &mut Context<Self>) {
+        let animate = self.moves();
         let Some(editor) = self.filters.edit.get_mut() else {
             return;
         };
@@ -80,7 +79,7 @@ impl Dashboard {
             .unwrap_or(0);
         let icon = self.icons.marks.payment(e, t, t.raised);
         let close = |this: &mut Self, _: &ClickEvent, _: &mut Window, cx: &mut Context<Self>| {
-            this.filters.edit.close(!this.reduced);
+            this.filters.edit.close(this.moves());
             cx.notify();
         };
         let header = row()
@@ -158,9 +157,7 @@ impl Dashboard {
                             .text_size(px(13.))
                             .cursor_pointer()
                             .hover(|r| r.text_color(rgb(t.ink)))
-                            .on_click(
-                                cx.listener(|this, _, _, cx| this.set_category(None, true, cx)),
-                            ),
+                            .on_click(cx.listener(|this, _, _, cx| this.set_category(None, cx))),
                     ),
             );
         for (i, group) in choices.chunks(COLUMNS).enumerate() {
@@ -197,9 +194,9 @@ impl Dashboard {
                                 .child(name),
                         )
                         .when(active, |r| r.child(self.icons.marks.symbol("Check", 15.)))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.set_category(Some(name), true, cx)
-                        }))
+                        .on_click(
+                            cx.listener(move |this, _, _, cx| this.set_category(Some(name), cx)),
+                        )
                 }),
             ));
         }
@@ -228,7 +225,7 @@ impl Dashboard {
                     "left" => index.saturating_sub(1),
                     "right" => (index + 1).min(last),
                     "enter" | "space" if cursor.is_some() => {
-                        this.set_category(Some(choices[index]), false, cx);
+                        this.set_category(Some(choices[index]), cx);
                         return;
                     }
                     _ => return,

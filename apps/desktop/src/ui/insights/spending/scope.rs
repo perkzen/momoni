@@ -69,7 +69,7 @@ impl Dashboard {
         }
         self.filters.dismiss();
         self.filters.more = 0;
-        let animate = animate && !self.reduced;
+        let animate = animate && self.moves();
         let state = &mut self.filters.spending;
         state
             .lead
@@ -88,7 +88,7 @@ impl Dashboard {
     pub(super) fn spending_level(&mut self, level: usize, animate: bool) {
         self.filters.dismiss();
         self.filters.more = 0;
-        let animate = animate && !self.reduced;
+        let animate = animate && self.moves();
         let state = &mut self.filters.spending;
         if level >= state.path.len() {
             return;
@@ -253,7 +253,7 @@ impl Dashboard {
                             .child(t.caption(item.account.clone()).text_size(px(12.))),
                     )
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        this.open_category(payment.clone(), !this.reduced);
+                        this.open_category(payment.clone(), this.moves());
                         cx.notify();
                     })),
             );

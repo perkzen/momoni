@@ -109,6 +109,8 @@ impl Render for Dashboard {
             .id("dashboard")
             .track_focus(&root_focus)
             .tab_stop(false)
+            .capture_key_down(cx.listener(|this, _, _, _| this.keys = true))
+            .capture_any_mouse_down(cx.listener(|this, _, _, _| this.keys = false))
             .size_full()
             .relative()
             .flex()
@@ -198,10 +200,9 @@ impl Dashboard {
             _ => {}
         }
     }
-    /// Skip the motion of the last page change, for changes from the keyboard.
-    fn settle(&mut self) {
-        self.arrival = Arrival::default();
-        self.highlight.target(self.page as usize as f32, 0.);
+    /// Whether a click may start a motion. What a key does shows at once.
+    fn moves(&self) -> bool {
+        !self.reduced && !self.keys
     }
 
     pub(crate) fn go(&mut self, page: Page) {
@@ -222,19 +223,20 @@ impl Dashboard {
         if self.page == Page::Spending {
             self.filters.clear_report();
         }
+        let moves = self.moves();
         // The highlight only slides between adjacent rows in the top group.
-        let slide = !self.reduced && self.page != Page::Settings && page != Page::Settings;
-        if page == Page::Investments && !self.reduced {
+        let slide = moves && self.page != Page::Settings && page != Page::Settings;
+        if page == Page::Investments && moves {
             self.allocation.open();
         }
-        if page == Page::Overview && !self.reduced {
+        if page == Page::Overview && moves {
             self.overview.open();
         }
-        if page == Page::Spending && !self.reduced {
+        if page == Page::Spending && moves {
             self.filters.light_dial();
         }
         self.page = page;
-        self.arrival.start(Origin::Below, !self.reduced);
+        self.arrival.start(Origin::Below, moves);
         self.highlight
             .target(page as usize as f32, if slide { 0.18 } else { 0. });
         self.hover = Default::default();
@@ -253,6 +255,30 @@ mod tests {
             assert!(dashboard.page == page);
             assert_eq!(dashboard.highlight.value(), page as usize as f32);
             assert!(!dashboard.highlight.running());
+        }
+    }
+
+    #[test]
+    fn a_page_moves_in_after_a_click_but_not_after_a_key() {
+        for page in Page::ALL.map(|(page, _)| page) {
+            for (keys, reduced) in [(false, false), (true, false), (false, true)] {
+                let mut d = Dashboard {
+                    keys,
+                    reduced,
+                    page: match page {
+                        Page::Overview => Page::Transactions,
+                        _ => Page::Overview,
+                    },
+                    ..Default::default()
+                };
+                d.go(page);
+                let moving = d.arrival.running()
+                    || d.highlight.running()
+                    || d.overview.animating()
+                    || d.allocation.animating()
+                    || d.filters.animating();
+                assert_eq!(moving, !keys && !reduced);
+            }
         }
     }
 }

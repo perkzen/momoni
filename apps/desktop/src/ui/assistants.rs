@@ -1,7 +1,8 @@
 //! The Settings section that lets AI assistants read Momoni through MCP.
 use super::{
-    components::{pill, section, section_card, setting, switch},
+    components::{pill, section_card, setting, switch},
     motion::Motion,
+    screens::settings::note,
     theme::Theme,
 };
 use crate::Dashboard;
@@ -86,58 +87,67 @@ impl Dashboard {
         .detach();
     }
 
+    pub(super) fn assistants_state(&self) -> Result<String, String> {
+        match self.assistants.error {
+            Some(error) => Err(error.into()),
+            None if self.finance.assistants() => Ok("On".into()),
+            None => Ok("Off".into()),
+        }
+    }
+
     pub(super) fn assistant_access(&self, t: Theme, cx: &mut Context<Self>) -> Div {
         let on = self.finance.assistants();
         let shown = self.assistants.switch.value();
         let copied = self.assistants.copied.is_some_and(|c| c.elapsed() < COPIED);
         let marks = &self.icons.marks;
-        section("Assistants", t).child(
-            section_card(t)
-                .child(
-                    setting(
-                        marks.assistants(t),
-                        "Assistant access",
-                        if copied {
-                            "Paste it into your assistant"
+        let card = section_card(t).child(
+            setting(
+                marks.assistants(t),
+                "Assistant access",
+                if copied {
+                    "Paste it into your assistant"
+                } else {
+                    "Sends your data to its AI provider"
+                },
+                t,
+            )
+            .when(shown > 0., |d| {
+                d.child(
+                    pill(t, "copy-setup", "Copy prompt")
+                        // The label swap must not move the button.
+                        .w(px(132.))
+                        .px_0()
+                        .opacity(shown)
+                        .child(if copied {
+                            div()
+                                .opacity(self.assistants.confirm.value())
+                                .child(marks.glyph("Check", 15.))
                         } else {
-                            "Sends your data to its AI provider"
-                        },
-                        t,
-                    )
-                    .when(shown > 0., |d| {
-                        d.child(
-                            pill(t, "copy-setup", "Copy prompt")
-                                // The label swap must not move the button.
-                                .w(px(132.))
-                                .px_0()
-                                .opacity(shown)
-                                .child(if copied {
-                                    div()
-                                        .opacity(self.assistants.confirm.value())
-                                        .child(marks.glyph("Check", 15.))
-                                } else {
-                                    div().child(marks.symbol("Copy", 15.))
-                                })
-                                .child(if copied { "Copied" } else { "Copy prompt" })
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.copy_setup(cx);
-                                    cx.notify();
-                                })),
-                        )
-                    })
-                    .child(
-                        switch(t, "assistants", "Assistant access", on, shown).on_click(
-                            cx.listener(|this, _, _, cx| {
-                                this.toggle_assistants();
-                                cx.notify();
-                            }),
-                        ),
-                    ),
+                            div().child(marks.symbol("Copy", 15.))
+                        })
+                        .child(if copied { "Copied" } else { "Copy prompt" })
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.copy_setup(cx);
+                            cx.notify();
+                        })),
                 )
-                .when_some(self.assistants.error, |d, error| {
-                    d.child(t.caption(error).px_3().pb_3())
-                }),
-        )
+            })
+            .child(
+                switch(t, "assistants", "Assistant access", on, shown).on_click(cx.listener(
+                    |this, _, _, cx| {
+                        this.toggle_assistants();
+                        cx.notify();
+                    },
+                )),
+            ),
+        );
+        div()
+            .child(card)
+            .children(self.assistants.error.map(|error| note(error, t).text_color(rgb(t.warn()))))
+            .child(note(
+                "An assistant can read your accounts and payments. It cannot move money. The only thing it can change is your OTP INR.",
+                t,
+            ))
     }
 }
 

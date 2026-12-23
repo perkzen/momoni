@@ -1,22 +1,35 @@
-//! What Settings shows in place of its list. Only one of these at a time.
+//! Where Settings is: its list, one section, or a page inside Integrations.
 use super::Page;
 use crate::Dashboard;
-use gpui::Task;
+use gpui::{ClickEvent, Task};
 use std::{collections::BTreeSet, time::Instant};
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Section {
+    Integrations,
+    Prices,
+    Appearance,
+    Security,
+    Assistants,
+}
 
 #[derive(Default)]
 pub(crate) enum Setup {
+    /// The list of sections.
     #[default]
-    List,
+    Top,
+    Open(Section),
     /// Explains a bank before it is connected.
     Bank {
         bank: usize,
         since: Instant,
-        /// When Back was pressed. The page then fades into the list.
+        /// When Back was pressed. The page then fades into Integrations.
         back: Option<Instant>,
     },
     /// The steps for a Binance key.
-    Binance { since: Instant },
+    Binance {
+        since: Instant,
+    },
     /// A bank is being connected. This also goes on while another page is open.
     Connecting {
         bank: usize,
@@ -34,6 +47,12 @@ impl Setup {
             bank,
             since: Instant::now(),
             back: None,
+        }
+    }
+
+    pub(super) fn binance() -> Self {
+        Self::Binance {
+            since: Instant::now(),
         }
     }
 
@@ -60,33 +79,96 @@ impl Setup {
         }
     }
 
-    /// Back to the list at once. Only Cancel ends a running connection.
+    /// Back to the list of sections. Only Cancel ends a running connection.
     pub(super) fn leave(&mut self) {
         if !matches!(self, Self::Connecting { .. }) {
-            *self = Self::List;
+            *self = Self::Top;
+        }
+    }
+
+    /// One step back, at once.
+    pub(super) fn step_back(&mut self) {
+        match self {
+            Self::Bank { .. } | Self::Binance { .. } => *self = Self::Open(Section::Integrations),
+            _ => self.leave(),
+        }
+    }
+
+    /// The section on screen.
+    pub(super) fn section(&self) -> Option<Section> {
+        match self {
+            Self::Top => None,
+            Self::Open(section) => Some(*section),
+            _ => Some(Section::Integrations),
+        }
+    }
+
+    /// Pages with the same number share their scroll position.
+    pub(super) fn place(&self) -> usize {
+        match self {
+            Self::Top => 0,
+            Self::Binance { .. } => 1,
+            Self::Connecting { .. } => 2,
+            // A bank page fades into the list that it was opened from.
+            Self::Bank { .. } => 3,
+            Self::Open(section) => 3 + *section as usize,
         }
     }
 
     pub(super) fn close_binance(&mut self) {
         if matches!(self, Self::Binance { .. }) {
-            *self = Self::List;
+            *self = Self::Open(Section::Integrations);
         }
     }
 
-    /// Show the list once a bank page has faded out.
+    /// Show Integrations once a bank page has faded out.
     pub(super) fn finish_back(&mut self) {
         if matches!(self, Self::Bank { back: Some(start), .. } if start.elapsed().as_secs_f32() >= 0.220)
         {
-            *self = Self::List;
+            *self = Self::Open(Section::Integrations);
         }
     }
 }
 
 impl Dashboard {
+    pub(super) fn open_settings(&mut self, section: Section) {
+        self.go(Page::Settings);
+        if matches!(self.setup, Setup::Top) {
+            self.setup = Setup::Open(section);
+        }
+    }
+
+    /// Show another page of Settings. It appears at once after a key press.
+    pub(super) fn show_setup(&mut self, setup: Setup, event: &ClickEvent) {
+        self.setup = setup;
+        self.setup_shown(event);
+    }
+
+    /// The arrow above a page of Settings.
+    pub(super) fn setup_back(&mut self, event: &ClickEvent) {
+        match &mut self.setup {
+            Setup::Bank { back: Some(_), .. } => {}
+            Setup::Bank { back, .. } if !self.reduced && !event.is_keyboard() => {
+                *back = Some(Instant::now());
+            }
+            setup => {
+                setup.step_back();
+                self.setup_shown(event);
+            }
+        }
+    }
+
+    fn setup_shown(&mut self, event: &ClickEvent) {
+        self.investing = None;
+        self.hover = Default::default();
+        self.binance_hover = Default::default();
+        self.transition = (!self.reduced && !event.is_keyboard()).then(Instant::now);
+    }
+
     pub(super) fn setup_moves(&self) -> bool {
         let opening = |since: &Instant| since.elapsed().as_secs_f32() < 1.;
         match &self.setup {
-            Setup::List => false,
+            Setup::Top | Setup::Open(_) => false,
             Setup::Bank { back: Some(_), .. } => true,
             _ if self.reduced => false,
             Setup::Bank { since, .. } => opening(since),
@@ -110,25 +192,40 @@ mod tests {
             ..Default::default()
         }
     }
-    fn binance() -> Setup {
-        Setup::Binance {
-            since: Instant::now(),
+
+    const INTEGRATIONS: Setup = Setup::Open(Section::Integrations);
+
+    #[test]
+    fn escape_goes_one_step_back_and_leaving_goes_to_the_top() {
+        for setup in [Setup::bank(0), Setup::binance()] {
+            let mut d = on(setup);
+            d.escape();
+            assert_eq!(d.setup.section(), Some(Section::Integrations));
+            assert!(matches!(d.setup, Setup::Open(_)));
+            d.escape();
+            assert!(matches!(d.setup, Setup::Top));
+            d.escape();
+            assert!(d.page == Page::Settings, "escape stays on the page");
+        }
+        for page in [Page::Overview, Page::Settings] {
+            for setup in [Setup::bank(0), Setup::binance(), INTEGRATIONS] {
+                let mut d = on(setup);
+                d.go(page);
+                assert!(matches!(d.setup, Setup::Top));
+            }
         }
     }
 
     #[test]
-    fn leaving_settings_or_escape_closes_a_page_but_not_a_running_connection() {
-        let leave: [fn(&mut Dashboard); 3] = [
+    fn a_running_connection_only_ends_with_cancel() {
+        let leave: [fn(&mut Dashboard); 5] = [
             |d| d.escape(),
             |d| d.go(Page::Overview),
             |d| d.go(Page::Settings),
+            |d| d.open_settings(Section::Security),
+            |d| d.setup_back(&ClickEvent::Mouse(Default::default())),
         ];
         for leave in leave {
-            for setup in [Setup::bank(0), binance()] {
-                let mut d = on(setup);
-                leave(&mut d);
-                assert!(matches!(d.setup, Setup::List));
-            }
             let mut d = on(Setup::connecting(1));
             d.setup.set_receiver(Some(Task::ready(())));
             d.setup.choose(2);
@@ -144,16 +241,33 @@ mod tests {
             };
             assert!(chosen.into_iter().eq([2]));
         }
-        let mut d = on(Setup::bank(0));
-        d.escape();
-        assert!(d.page == Page::Settings, "escape stays on the page");
+    }
+
+    #[test]
+    fn a_link_into_settings_opens_its_section() {
+        for page in [Page::Overview, Page::Settings] {
+            let mut d = on(Setup::Open(Section::Prices));
+            d.page = page;
+            d.open_settings(Section::Security);
+            assert!(d.page == Page::Settings);
+            assert_eq!(d.setup.section(), Some(Section::Security));
+        }
+    }
+
+    #[test]
+    fn a_section_opens_smoothly_but_not_from_the_keyboard() {
+        let mut d = on(Setup::Top);
+        d.show_setup(INTEGRATIONS, &ClickEvent::Mouse(Default::default()));
+        assert!(d.transition.is_some());
+        d.setup_back(&ClickEvent::Keyboard(Default::default()));
+        assert!(matches!(d.setup, Setup::Top) && d.transition.is_none());
     }
 
     #[test]
     fn a_finished_binance_key_only_closes_its_own_page() {
-        let mut setup = binance();
+        let mut setup = Setup::binance();
         setup.close_binance();
-        assert!(matches!(setup, Setup::List));
+        assert!(matches!(setup, Setup::Open(Section::Integrations)));
         setup = Setup::connecting(0);
         setup.close_binance();
         assert!(matches!(setup, Setup::Connecting { .. }));
@@ -175,7 +289,7 @@ mod tests {
         assert!(matches!(d.setup, Setup::Bank { .. }) && d.setup_moves());
         d = on(going_back(230));
         d.setup.finish_back();
-        assert!(matches!(d.setup, Setup::List) && !d.setup_moves());
+        assert!(matches!(d.setup, Setup::Open(Section::Integrations)) && !d.setup_moves());
     }
 
     #[test]
@@ -187,7 +301,7 @@ mod tests {
         let long_ago = Instant::now().checked_sub(Duration::from_secs(2)).unwrap();
         d = on(Setup::Binance { since: long_ago });
         assert!(!d.setup_moves(), "the logos have arrived");
-        for setup in [Setup::bank(0), binance(), Setup::connecting(0)] {
+        for setup in [Setup::bank(0), Setup::binance(), Setup::connecting(0)] {
             d = on(setup);
             assert!(d.setup_moves());
             d.reduced = true;

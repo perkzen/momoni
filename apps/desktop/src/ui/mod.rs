@@ -23,7 +23,7 @@ impl Page {
 mod appearance;
 mod assistants;
 mod binance;
-pub(crate) use appearance::{AppearanceSetting, apply as apply_appearance};
+pub(crate) use appearance::apply as apply_appearance;
 pub(crate) use assistants::Assistants;
 mod import;
 pub(crate) use import::Notice;
@@ -36,7 +36,7 @@ mod motion;
 mod screens;
 pub(crate) use screens::{investments::Allocation, overview::Overview};
 mod setup;
-pub(crate) use setup::Setup;
+pub(crate) use setup::{Section, Setup};
 mod sidebar;
 mod theme;
 
@@ -50,11 +50,7 @@ use theme::Theme;
 impl Render for Dashboard {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.icons.prepare(window.scale_factor(), cx);
-        if self.guard.animating()
-            || self.assistants.animating()
-            || self.appearance.animating()
-            || self.notice_moves()
-        {
+        if self.guard.animating() || self.assistants.animating() || self.notice_moves() {
             window.request_animation_frame();
         }
         // Keep Tab dispatch on the dashboard even before the first click and
@@ -93,6 +89,7 @@ impl Render for Dashboard {
             || self.hover.iter().any(Motion::running)
             || self.nav_hover.iter().any(Motion::running)
             || self.binance_hover.running()
+            || self.price_switch.running()
         {
             window.request_animation_frame();
         }
@@ -133,7 +130,7 @@ impl Render for Dashboard {
                     .flex_1()
                     .min_w_0()
                     .h_full()
-                    .id(("page", self.page as usize))
+                    .id(("page", self.place()))
                     .overflow_y_scroll()
                     .when(self.page == Page::Spending, |d| {
                         d.track_scroll(self.filters.spending_scroll())
@@ -168,10 +165,19 @@ impl Render for Dashboard {
 }
 
 impl Dashboard {
+    /// A number for each page and each page inside Settings, which start at the top.
+    fn place(&self) -> usize {
+        match self.page {
+            Page::Settings => Page::ALL.len() + self.setup.place(),
+            page => page as usize,
+        }
+    }
+
     pub(crate) fn start_page(&mut self, restored: bool) {
         self.page = if restored {
             Page::Overview
         } else {
+            self.setup = Setup::Open(Section::Integrations);
             Page::Settings
         };
         self.highlight.target(self.page as usize as f32, 0.);
@@ -188,7 +194,10 @@ impl Dashboard {
         }
         match self.page {
             Page::Spending => self.spending_back(false),
-            Page::Settings => self.setup.leave(),
+            Page::Settings => {
+                self.investing = None;
+                self.setup.step_back()
+            }
             _ => {}
         }
     }

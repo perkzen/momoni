@@ -9,12 +9,12 @@ use crate::{
     ui::{
         Page,
         components::{
-            card, empty_card, feature_card, figure, heading, pill, row, section, section_card,
-            setting, status,
+            card, empty_card, feature_card, figure, heading, pill, row, section_card, setting,
+            switch,
         },
         import::bank,
         insights::money,
-        screens::overview::updated_at,
+        screens::{overview::updated_at, settings::note},
         theme::Theme,
     },
 };
@@ -291,6 +291,9 @@ impl Dashboard {
 
     fn switch_prices(&mut self, on: bool, cx: &mut Context<Self>) {
         self.investing = self.finance.switch_prices(on).err();
+        let time = if self.reduced { 0. } else { 0.16 };
+        self.price_switch
+            .set(self.finance.investments().prices, time);
         self.check_prices(cx);
         cx.notify();
     }
@@ -676,92 +679,113 @@ impl Dashboard {
             })
     }
 
-    /// For Settings, once there is something to price.
-    pub(super) fn investment_settings(&self, t: Theme, cx: &mut Context<Self>) -> Option<Div> {
+    /// Whether there is anything that needs a price.
+    pub(super) fn can_price(&self) -> bool {
         let data = self.finance.investments();
-        if !data.tracking && !data.old_key && self.finance.shares().is_empty() {
-            return None;
+        data.tracking || data.old_key || !self.finance.shares().is_empty()
+    }
+
+    pub(super) fn prices_state(&self) -> Result<String, String> {
+        let data = self.finance.investments();
+        if let Some(problem) = data.message {
+            return Err(problem.into());
         }
+        Ok(match self.priced_holdings(true) {
+            _ if !data.prices => "Off".into(),
+            _ if data.busy => "Updating…".into(),
+            held => match self.updated(&held) {
+                Some(at) => format!("Updated {at}"),
+                None => "On".into(),
+            },
+        })
+    }
+
+    pub(super) fn investment_settings(&self, t: Theme, cx: &mut Context<Self>) -> Div {
+        let data = self.finance.investments();
         let icon = |name| self.icons.marks.setting_icon(name);
         let prices = setting(
             icon("Prices"),
             "Automatic prices",
-            match (data.prices, data.busy) {
-                (_, true) => "Updating…",
-                (true, _) => "From Lang & Schwarz every half hour",
-                _ => "Free from Lang & Schwarz, without a key",
+            if data.busy {
+                "Updating…"
+            } else {
+                "From Lang & Schwarz, every half hour"
             },
             t,
+        )
+        .child(
+            switch(
+                t,
+                "prices",
+                "Automatic prices",
+                data.prices,
+                self.price_switch.value(),
+            )
+            .on_click(cx.listener(|this, _, window, cx| {
+                if this.finance.investments().prices {
+                    this.switch_prices(false, cx);
+                } else {
+                    this.agree_to_prices(window, cx);
+                }
+            })),
         );
-        let prices = if data.prices {
-            prices
-                .child(status("On", t.good()))
-                .child(
-                    pill(t, "stop-prices", "Turn off")
-                        .child("Turn off")
-                        .on_click(cx.listener(|this, _, _, cx| this.switch_prices(false, cx))),
+        let old_key = data.old_key.then(|| {
+            section_card(t).mt_4().child(
+                setting(
+                    icon("Pin"),
+                    "EODHD key",
+                    "Still in Keychain. Momoni does not use it anymore",
+                    t,
                 )
                 .child(
-                    pill(t, "refresh-prices", "Refresh")
-                        .child("Refresh")
+                    pill(t, "forget-price-key", "Remove key")
+                        .child("Remove key")
                         .on_click(cx.listener(|this, _, _, cx| {
-                            let job = this.finance.refresh_prices();
-                            this.run_prices(job, cx);
+                            this.investing = this.finance.forget_price_key().err();
                             cx.notify();
                         })),
-                )
-        } else {
-            prices.child(status("Off", t.muted)).child(
-                pill(t, "start-prices", "Turn on")
-                    .child("Turn on")
-                    .on_click(cx.listener(|this, _, window, cx| this.agree_to_prices(window, cx))),
-            )
-        };
-        let old_key = data.old_key.then(|| {
-            setting(
-                icon("Pin"),
-                "EODHD key",
-                "Still in Keychain. Momoni does not use it anymore",
-                t,
-            )
-            .child(
-                pill(t, "forget-price-key", "Remove key")
-                    .child("Remove key")
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.investing = this.finance.forget_price_key().err();
-                        cx.notify();
-                    })),
+                ),
             )
         });
-        let list = section("Investments", t).child(
-            section_card(t)
-                .child(prices)
-                .children(self.priced(data.prices, t))
-                .children(old_key)
-                .when_some(self.investing.or(data.message), |d, message| {
-                    d.child(t.caption(message).text_size(px(13.)).px(px(70.)).pb_3())
-                }),
-        );
-        Some(list)
+        let error = self.investing.or(data.message);
+        div()
+            .child(
+                section_card(t)
+                    .child(prices)
+                    .children(self.priced(data.prices, t, cx)),
+            )
+            .children(old_key)
+            .children(error.map(|error| note(error, t).text_color(rgb(t.warn()))))
+            .child(note(
+                "Momoni sends only the ISINs you hold, never units or amounts. Prices for crypto come from Binance.",
+                t,
+            ))
     }
 
-    /// The holdings with a price, or the ones that could get it while it is off.
-    fn priced(&self, on: bool, t: Theme) -> Option<Div> {
-        const SHOWN: usize = 7;
+    /// What has an ISIN, each once. With `found` only what the service priced.
+    fn priced_holdings(&self, found: bool) -> Vec<Holding> {
         let mut held = self.finance.shares();
         held.extend(self.finance.investments().portfolio().holdings);
         // Crypto has a short code that the service does not know.
         held.retain(|h| parse_isin(&h.isin).is_some());
         held.sort_by(|a, b| a.isin.cmp(&b.isin));
         held.dedup_by(|a, b| a.isin == b.isin);
+        // The last trade fills in where the service found nothing.
+        held.retain(|h| !found || h.price > 0 && !h.from_trade);
+        held
+    }
+
+    /// The holdings with a price, or the ones that could get it while it is off.
+    fn priced(&self, on: bool, t: Theme, cx: &mut Context<Self>) -> Option<Div> {
+        const SHOWN: usize = 7;
+        let mut held = self.priced_holdings(false);
         let count = held.len();
         if count == 0 {
             return None;
         }
         let holdings = if count == 1 { "holding" } else { "holdings" };
         let text = if on {
-            // The last trade fills in where the service found nothing.
-            held.retain(|h| h.price > 0 && !h.from_trade);
+            held = self.priced_holdings(true);
             match self.updated(&held) {
                 Some(at) => format!(
                     "Prices for {} of {count} {holdings}  ·  Updated {at}",
@@ -776,14 +800,37 @@ impl Dashboard {
             let name = self.finance.investment_name(&h.isin);
             self.icons.marks.company(name, t, 24.)
         });
+        let shown = self.price_switch.value();
         Some(
             row()
-                .ml(px(70.))
-                .mr_3()
-                .pb(px(14.))
+                .min_h(px(46.))
+                .pl(px(58.))
+                .pr_3()
+                .pb(px(8.))
                 .gap_3()
-                .child(row().gap(px(5.)).flex_shrink_0().children(logos))
-                .child(t.caption(text).text_size(px(12.5)).min_w_0().truncate()),
+                .when(!held.is_empty(), |d| {
+                    d.child(row().gap(px(5.)).flex_shrink_0().children(logos))
+                })
+                .child(
+                    t.caption(text)
+                        .text_size(px(13.))
+                        .flex_1()
+                        .min_w_0()
+                        .truncate(),
+                )
+                .when(shown > 0., |d| {
+                    d.child(
+                        pill(t, "refresh-prices", "Refresh")
+                            .opacity(shown)
+                            .child("Refresh")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                // Nothing to do while the button fades out.
+                                let job = this.finance.refresh_prices();
+                                this.run_prices(job, cx);
+                                cx.notify();
+                            })),
+                    )
+                }),
         )
     }
 

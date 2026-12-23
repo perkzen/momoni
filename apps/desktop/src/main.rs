@@ -13,7 +13,7 @@ struct Dashboard {
     finance: Finance,
     guard: ui::Guard,
     assistants: ui::Assistants,
-    appearance: ui::AppearanceSetting,
+    appearance_error: Option<&'static str>,
     overlay: Option<ui::BankOverlay>,
     notice: Option<ui::Notice>,
     startup_error: Option<&'static str>,
@@ -30,6 +30,7 @@ struct Dashboard {
     nav_hover: [ui::Motion; ui::Page::ALL.len()],
     hover: [ui::Motion; BANKS.len()],
     binance_hover: ui::Motion,
+    price_switch: ui::Motion,
     reduced: bool,
 }
 impl Dashboard {
@@ -143,7 +144,7 @@ impl Dashboard {
                 }
                 let link = &this.finance.connections()[index];
                 if !link.pending() && link.choices().is_empty() {
-                    this.setup = ui::Setup::List;
+                    this.setup = ui::Setup::Open(ui::Section::Integrations);
                 }
                 cx.notify()
             })
@@ -231,7 +232,7 @@ fn main() {
                     let restored = finance.connections().iter().any(|link| link.linked());
                     let mut dashboard = Dashboard {
                         assistants: ui::Assistants::new(finance.assistants()),
-                        appearance: ui::AppearanceSetting::new(finance.appearance()),
+                        price_switch: ui::Motion::resting(finance.investments().prices),
                         finance,
                         guard,
                         startup_error,

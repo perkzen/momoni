@@ -1,8 +1,9 @@
 //! The lock screen, the PIN dialogs and the Security section of Settings.
 use super::{
-    Page,
-    components::{mark, pill, reveal, row, section, section_card, setting, switch},
+    Section,
+    components::{mark, pill, reveal, row, section_card, setting, switch},
     motion::Motion,
+    screens::settings::note,
     theme::Theme,
 };
 use crate::{Dashboard, touch_id};
@@ -291,7 +292,7 @@ impl Dashboard {
         self.ask(ask, cx, move |this, yes, cx| {
             if yes && !this.guard.lock.busy() && this.guard.lock.approve(epoch) {
                 this.unlocked();
-                this.go(Page::Settings);
+                this.open_settings(Section::Security);
                 this.remove_lock(cx);
             }
         });
@@ -731,6 +732,16 @@ impl Dashboard {
         )
     }
 
+    pub(super) fn security_state(&self) -> Result<String, String> {
+        let guard = &self.guard;
+        match guard.error {
+            Some(error) => Err(error.into()),
+            None if !guard.lock.enabled() => Ok("App lock is off".into()),
+            None if guard.lock.touch_id() => Ok("App lock is on, with Touch ID".into()),
+            None => Ok("App lock is on".into()),
+        }
+    }
+
     pub(super) fn security(&self, t: Theme, cx: &mut Context<Self>) -> Div {
         let guard = &self.guard;
         let on = guard.lock.enabled();
@@ -781,35 +792,39 @@ impl Dashboard {
                     ),
             ),
         );
-        section("Security", t).child(
-            section_card(t)
-                .child(
-                    setting(
-                        self.icons.marks.setting_icon("Lock"),
-                        "App lock",
-                        "Locks when Momoni opens and after 5 minutes without use",
-                        t,
-                    )
-                    .child(
-                        switch(t, "app-lock", "App lock", on, open).on_click(cx.listener(
-                            move |this, _, _, cx| {
-                                if !this.guard.lock.busy() {
-                                    this.open_pin(if this.guard.lock.enabled() {
-                                        Step::Current { remove: true }
-                                    } else {
-                                        Step::New
-                                    });
-                                    cx.notify();
-                                }
-                            },
-                        )),
-                    ),
+        let card = section_card(t)
+            .child(
+                setting(
+                    self.icons.marks.setting_icon("Lock"),
+                    "App lock",
+                    "Locks when Momoni opens and after 5 minutes without use",
+                    t,
                 )
-                .when(open > 0., |d| d.child(reveal(open, rows)))
-                .when_some(guard.error, |d, error| {
-                    d.child(t.caption(error).px_3().pb_3())
-                }),
-        )
+                .child(switch(t, "app-lock", "App lock", on, open).on_click(
+                    cx.listener(move |this, _, _, cx| {
+                        if !this.guard.lock.busy() {
+                            this.open_pin(if this.guard.lock.enabled() {
+                                Step::Current { remove: true }
+                            } else {
+                                Step::New
+                            });
+                            cx.notify();
+                        }
+                    }),
+                )),
+            )
+            .when(open > 0., |d| d.child(reveal(open, rows)));
+        div()
+            .child(card)
+            .children(
+                guard
+                    .error
+                    .map(|error| note(error, t).text_color(rgb(t.warn()))),
+            )
+            .child(note(
+                "If you forget the PIN, your Mac password removes the lock.",
+                t,
+            ))
     }
 }
 

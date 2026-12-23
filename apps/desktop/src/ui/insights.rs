@@ -7,7 +7,7 @@ pub(super) use spending::{Glance, change_note, due, plan, scale_for, tick_label}
 pub(super) use transactions::Transaction;
 
 use super::{
-    Page,
+    Page, Section,
     components::{card, heading, row},
     theme::Theme,
 };
@@ -211,7 +211,7 @@ impl Dashboard {
                             .cursor_pointer()
                             .id("integrations-link")
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.go(Page::Settings);
+                                this.open_settings(Section::Integrations);
                                 cx.notify()
                             })),
                     ),

@@ -2,7 +2,7 @@ mod chart;
 
 use super::investments::percent;
 use crate::ui::{
-    Motion, Page,
+    Motion, Page, Section,
     components::{card, feature_card, figure, heading, link, row, segment, segments},
     insights::{Glance, Transaction, change_note, due, money, plan},
     theme::Theme,
@@ -483,7 +483,7 @@ impl Dashboard {
                 .child(title("Accounts"))
                 .child(
                     link(t, "manage", "Manage").on_click(cx.listener(|this, _, _, cx| {
-                        this.go(Page::Settings);
+                        this.open_settings(Section::Integrations);
                         cx.notify()
                     })),
                 ),

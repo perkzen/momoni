@@ -9,6 +9,13 @@ pub(crate) struct Motion {
     duration: f32,
 }
 impl Motion {
+    /// Already at its end, for something that starts on or off.
+    pub(crate) fn resting(on: bool) -> Self {
+        Self {
+            to: f32::from(on),
+            ..Self::default()
+        }
+    }
     pub(super) fn value(&self) -> f32 {
         let Some(start) = self.started else {
             return self.to;

@@ -1,6 +1,6 @@
 //! The Binance row in Settings, and the steps for a key that can only read.
 use super::{
-    BankOverlay, Motion, Setup,
+    BankOverlay, Setup,
     components::{SETTING_HEIGHT, more, pill, row, status},
     screens::{overview::updated_at, settings::connect_page},
     theme::Theme,
@@ -33,13 +33,6 @@ const STEPS: [(&str, &str); 4] = [
 ];
 
 impl Dashboard {
-    pub(super) fn open_binance(&mut self) {
-        self.setup = Setup::Binance {
-            since: Instant::now(),
-        };
-        self.binance_hover = Motion::default();
-    }
-
     /// Also runs with the other automatic checks. Does nothing without a key
     /// and while Binance wants a pause.
     pub(crate) fn refresh_binance(&mut self, cx: &mut Context<Self>) {
@@ -206,35 +199,34 @@ impl Dashboard {
                                 .child(self.icons.marks.symbol("Forward", 15.)),
                         ),
                 )
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.open_binance();
+                .on_click(cx.listener(|this, event, _, cx| {
+                    this.show_setup(Setup::binance(), event);
                     cx.notify();
                 }));
         }
-        let (state, color) = if data.busy {
-            ("Checking…", t.muted)
+        let problem = if data.busy {
+            None
         } else if data.paused().is_some() {
-            ("Paused", t.muted)
-        } else if data.failed() {
-            ("Not updated", t.warn())
+            Some(("Paused", t.muted))
         } else {
-            ("Connected", t.good())
+            data.failed().then_some(("Not updated", t.warn()))
         };
         let detail = match data.coins().len() {
             _ if data.busy || data.failed() || data.paused().is_some() => self.binance_state(),
             1 => format!("1 coin  ·  {}", self.binance_state()),
             n => format!("{n} coins  ·  {}", self.binance_state()),
         };
-        base.child(name(detail)).child(status(state, color)).child(
-            more(t, "binance-options", "Binance options", !data.busy).on_click(cx.listener(
-                |this, event: &ClickEvent, _, cx| {
-                    if !this.finance.binance().busy {
-                        this.overlay = Some(BankOverlay::Binance(event.position()));
-                        cx.notify();
-                    }
-                },
-            )),
-        )
+        let menu = more(t, "binance-options", "Binance options", !data.busy).on_click(cx.listener(
+            |this, event: &ClickEvent, _, cx| {
+                if !this.finance.binance().busy {
+                    this.overlay = Some(BankOverlay::Binance(event.position()));
+                    cx.notify();
+                }
+            },
+        ));
+        base.child(name(detail))
+            .children(problem.map(|(state, color)| status(state, color)))
+            .child(menu)
     }
 
     /// Steps for the key.
@@ -333,19 +325,6 @@ impl Dashboard {
                         .active(|s| s.opacity(0.7))
                         .on_click(cx.listener(|this, _, _, cx| this.paste_binance_key(cx))),
                 ),
-        )
-        .child(
-            t.caption("Back")
-                .id("binance-back")
-                .cursor_pointer()
-                .px_4()
-                .py_2()
-                .mt_1()
-                .hover(|s| s.text_color(rgb(t.ink)))
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.setup.leave();
-                    cx.notify();
-                })),
         )
     }
 }

@@ -1,4 +1,4 @@
-use super::{Page, theme::Theme};
+use super::{Section, theme::Theme};
 use crate::BANKS;
 use gpui::{prelude::*, *};
 pub(super) fn row() -> Div {
@@ -117,18 +117,7 @@ pub(super) fn card(t: Theme) -> Div {
     div().rounded(px(20.)).bg(rgb(t.rail))
 }
 
-/// A titled group in Settings. Rows inside the card bring their own padding.
-pub(super) fn section(name: &'static str, t: Theme) -> Div {
-    div().child(
-        div()
-            .px(px(18.))
-            .mb(px(10.))
-            .text_size(px(14.))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(rgb(t.muted))
-            .child(name),
-    )
-}
+/// A group of rows, which bring their own padding.
 pub(super) fn section_card(t: Theme) -> Div {
     card(t).p(px(6.))
 }
@@ -355,7 +344,7 @@ impl crate::Dashboard {
             .active(|r| r.opacity(0.74))
             .child(label)
             .on_click(cx.listener(|this, _, _, cx| {
-                this.go(Page::Settings);
+                this.open_settings(Section::Integrations);
                 cx.notify()
             }))
     }

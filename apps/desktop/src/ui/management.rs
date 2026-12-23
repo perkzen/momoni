@@ -97,7 +97,9 @@ impl Dashboard {
             BankOverlay::Binance(point) => {
                 let choices = vec![
                     choice("Refresh", t, cx, |this, _, cx| this.refresh_binance(cx)),
-                    choice("Change key…", t, cx, |this, _, _| this.open_binance()),
+                    choice("Change key…", t, cx, |this, _, _| {
+                        this.setup = Setup::binance();
+                    }),
                     choice("Disconnect", t, cx, |this, window, cx| {
                         this.confirm_binance_disconnect(window, cx)
                     })

@@ -261,9 +261,7 @@ impl Dashboard {
                         r.child(t.caption("Showing saved activity. Check bank permissions."))
                     })
                     .child(
-                        t.caption("Manage integrations →")
-                            .cursor_pointer()
-                            .id("integrations-link")
+                        crate::ui::components::link(t, "integrations-link", "Manage integrations")
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.open_settings(Section::Integrations);
                                 cx.notify()

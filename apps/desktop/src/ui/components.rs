@@ -116,6 +116,33 @@ pub(super) fn heading(title: &'static str) -> Div {
         )
 }
 
+/// From zero to one while the pointer is on something, and back behind it.
+/// Also one while `on`.
+fn under_pointer(hitbox: &Hitbox, on: bool, window: &mut Window, cx: &mut App) -> f32 {
+    let state = window.use_keyed_state("glow", cx, |_, _| Motion::default());
+    let over = hitbox.is_hovered(window);
+    let lit = f32::from(over || on);
+    let still = cx.reduce_motion();
+    let (value, running) = state.update(cx, |motion, _| {
+        if motion.to != lit {
+            let time = if lit == 1. { 0.1 } else { 0.18 };
+            motion.target(lit, if still { 0. } else { time });
+        }
+        (motion.value(), motion.running())
+    });
+    if running {
+        window.request_animation_frame();
+    }
+    let view = window.current_view();
+    let hitbox = hitbox.clone();
+    window.on_mouse_event(move |_: &MouseMoveEvent, phase, window, cx| {
+        if phase == DispatchPhase::Capture && hitbox.is_hovered(window) != over {
+            cx.notify(view);
+        }
+    });
+    value
+}
+
 /// A background that fades in under the pointer and out behind it.
 pub(super) trait Glow: ParentElement + Styled + Sized {
     /// Call it before adding children, which lie above it.
@@ -129,31 +156,12 @@ pub(super) trait Glow: ParentElement + Styled + Sized {
             canvas(
                 |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
                 move |bounds, hitbox, window, cx| {
-                    let state = window.use_keyed_state("glow", cx, |_, _| Motion::default());
-                    let over = hitbox.is_hovered(window);
-                    let lit = f32::from(over || on);
-                    let still = cx.reduce_motion();
-                    let (value, running) = state.update(cx, |motion, _| {
-                        if motion.to != lit {
-                            let time = if lit == 1. { 0.1 } else { 0.18 };
-                            motion.target(lit, if still { 0. } else { time });
-                        }
-                        (motion.value(), motion.running())
-                    });
-                    if running {
-                        window.request_animation_frame();
-                    }
+                    let value = under_pointer(&hitbox, on, window, cx);
                     if value > 0. {
                         let radii = Corners::all(px(radius)).clamp_radii_for_quad_size(bounds.size);
                         let glow = color.opacity(value);
                         window.paint_quad(fill(bounds, glow).corner_radii(radii));
                     }
-                    let view = window.current_view();
-                    window.on_mouse_event(move |_: &MouseMoveEvent, phase, window, cx| {
-                        if phase == DispatchPhase::Capture && hitbox.is_hovered(window) != over {
-                            cx.notify(view);
-                        }
-                    });
                 },
             )
             .absolute()
@@ -458,9 +466,35 @@ pub(super) fn figure(t: Theme, amount: String, size: f32) -> Div {
         .font_weight(FontWeight::SEMIBOLD)
         .child(StyledText::new(amount).with_highlights(cents))
 }
-/// Opens another page, which the arrow says.
+/// Opens another page, which the arrow says. It leans that way under the pointer.
 pub(super) fn link(t: Theme, id: &'static str, label: &'static str) -> Stateful<Div> {
-    t.caption(format!("{label} →"))
+    const ARROW: f32 = 10.;
+    let arrow = canvas(
+        |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
+        |bounds, hitbox, window, cx| {
+            let way = under_pointer(&hitbox, false, window, cx);
+            let way = if cx.reduce_motion() { 0. } else { 3. * way };
+            let tip = point(bounds.right() + px(way - 0.5), bounds.center().y + px(0.5));
+            let mut path = PathBuilder::stroke(px(1.2));
+            path.move_to(point(tip.x - px(ARROW), tip.y));
+            path.line_to(tip);
+            path.move_to(tip + point(px(-3.6), px(-3.6)));
+            path.line_to(tip);
+            path.line_to(tip + point(px(-3.6), px(3.6)));
+            if let Ok(path) = path.build() {
+                // The colour of the label, which changes under the pointer.
+                window.paint_path(path, window.text_style().color);
+            }
+        },
+    )
+    .absolute()
+    .inset_0()
+    .size_full();
+    t.caption(label)
+        .relative()
+        .flex_shrink_0()
+        .pr(px(ARROW + 5.))
+        .child(arrow)
         .text_size(px(13.))
         .id(id)
         .role(Role::Button)

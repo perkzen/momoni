@@ -195,11 +195,7 @@ impl Dashboard {
                         .child(t.caption(count.to_string())),
                 )
                 .child(
-                    t.caption("Open in Transactions →")
-                        .text_size(px(13.))
-                        .id("open-transactions")
-                        .cursor_pointer()
-                        .hover(|r| r.text_color(rgb(t.ink)))
+                    crate::ui::components::link(t, "open-transactions", "Open in Transactions")
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.show_spending(Some(month), scope.clone(), cx)
                         })),

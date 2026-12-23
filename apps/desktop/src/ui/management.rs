@@ -1,7 +1,8 @@
 use super::{
     Page, Setup,
+    backdrop::menu as menu_surface,
     components::{Glow, checkbox, row, veil},
-    theme::Theme,
+    theme::{Cards, Theme},
 };
 use crate::{BANKS, Dashboard};
 use gpui::{prelude::*, *};
@@ -58,14 +59,16 @@ impl Dashboard {
                 this.overlay.close(this.moves());
                 cx.notify();
             }));
-        let panel = div()
-            .occlude()
-            .bg(rgb(t.raised))
-            .border_1()
-            .border_color(rgb(t.rule))
-            .rounded(px(14.))
-            .shadow_lg()
-            .opacity(shown);
+        // Dialogs hold more text and stay solid.
+        let look = if dialog {
+            Theme {
+                cards: Cards::Flat,
+                ..t
+            }
+        } else {
+            t
+        };
+        let panel = menu_surface(look, 14.).occlude().opacity(shown);
         let root = div()
             .size_full()
             .absolute()

@@ -349,15 +349,30 @@ pub(super) fn surface(d: Div, t: Theme, radius: f32) -> Div {
             }])
         });
     }
-    d.relative().child(
-        canvas(
-            |_, _, _| {},
-            move |bounds, _, window, cx| glass(bounds, t, radius, window, cx),
-        )
-        .absolute()
-        .inset_0()
-        .size_full(),
+    d.child(pane(t, radius, false)).relative()
+}
+
+/// What a menu is made of. Its glass is brighter than the cards it lies on, and
+/// hides their text like every glass here, since only the pattern shows through.
+pub(super) fn menu(t: Theme, radius: f32) -> Div {
+    let d = div().rounded(px(radius));
+    if t.cards == Cards::Glass {
+        return d.child(pane(t, radius, true)).relative();
+    }
+    d.bg(rgb(t.raised))
+        .border_1()
+        .border_color(rgb(t.rule))
+        .shadow_lg()
+}
+
+fn pane(t: Theme, radius: f32, raised: bool) -> impl IntoElement {
+    canvas(
+        |_, _, _| {},
+        move |bounds, _, window, cx| glass(bounds, t, radius, raised, window, cx),
     )
+    .absolute()
+    .inset_0()
+    .size_full()
 }
 
 /// How far the edge of the glass bends what is behind it, and how wide it is.
@@ -365,14 +380,26 @@ const BEND: f32 = 16.;
 const EDGE: f32 = 9.;
 const RINGS: usize = 6;
 
-fn glass(bounds: Bounds<Pixels>, t: Theme, radius: f32, window: &mut Window, cx: &mut App) {
+fn glass(
+    bounds: Bounds<Pixels>,
+    t: Theme,
+    radius: f32,
+    raised: bool,
+    window: &mut Window,
+    cx: &mut App,
+) {
     let white = |alpha: f32| Hsla::from(rgb(0xffffff)).alpha(alpha);
     let light = t.light();
     window.paint_drop_shadows(
         bounds,
         Corners::all(px(radius)),
         &[BoxShadow {
-            color: Hsla::from(rgb(0)).alpha(if light { 0.06 } else { 0.28 }),
+            color: Hsla::from(rgb(0)).alpha(match (light, raised) {
+                (true, false) => 0.06,
+                (true, true) => 0.16,
+                (false, false) => 0.28,
+                (false, true) => 0.5,
+            }),
             offset: point(px(0.), px(8.)),
             blur_radius: px(30.),
             spread_radius: px(0.),
@@ -381,7 +408,8 @@ fn glass(bounds: Bounds<Pixels>, t: Theme, radius: f32, window: &mut Window, cx:
     );
     let images = cx.try_global::<Backdrop>().and_then(|b| b.images.clone());
     let Some([_, blurred]) = images else {
-        window.paint_quad(fill(bounds, rgb(t.rail)).corner_radii(px(radius)));
+        let color = if raised { t.raised } else { t.rail };
+        window.paint_quad(fill(bounds, rgb(color)).corner_radii(px(radius)));
         return;
     };
     let all = place(window);
@@ -416,10 +444,11 @@ fn glass(bounds: Bounds<Pixels>, t: Theme, radius: f32, window: &mut Window, cx:
         };
         let _ = window.paint_image(part, image, corners, blurred.clone(), 0, false);
     }
-    let (top, bottom, edge, shine) = if light {
-        (0.62, 0.5, 0.7, 1.)
-    } else {
-        (0.085, 0.05, 0.07, 0.26)
+    let (top, bottom, edge, shine) = match (light, raised) {
+        (true, false) => (0.62, 0.5, 0.7, 1.),
+        (true, true) => (0.78, 0.68, 0.9, 1.),
+        (false, false) => (0.085, 0.05, 0.07, 0.26),
+        (false, true) => (0.15, 0.115, 0.13, 0.36),
     };
     let tint = linear_gradient(
         180.,

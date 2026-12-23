@@ -69,8 +69,15 @@ impl Theme {
             (false, true) => (Cards::Edged, self.rail),
             (false, false) => (Cards::Edged, 0x1b1c20),
         };
+        // Has to stand out from glass as much as it does from a flat card.
+        let active = match (glass, self.light()) {
+            (true, true) => 0xdfe1e6,
+            (true, false) => 0x43454c,
+            (false, _) => self.active,
+        };
         Self {
             rail,
+            active,
             cards,
             ..self
         }

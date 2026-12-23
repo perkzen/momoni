@@ -1,6 +1,6 @@
 //! Shared popovers for the Spending and Transactions filters.
 use super::{Dashboard, Filters, Glow, NaiveDate, PILL, Page, Theme, row};
-use crate::ui::Motion;
+use crate::ui::{Motion, backdrop::menu as menu_surface};
 use gpui::{prelude::*, *};
 use std::{cell::Cell, rc::Rc};
 
@@ -239,7 +239,7 @@ impl Dashboard {
                     .aria_label(label.clone())
                     .aria_selected(checked)
                     .when(cursor == index, |r| {
-                        r.aria_active_descendant().bg(rgb(t.active))
+                        r.aria_active_descendant().bg(rgb(t.ink).alpha(0.09))
                     })
                     .h(px(35.))
                     .w_full()
@@ -265,17 +265,12 @@ impl Dashboard {
                         }
                     }))
             });
-        let panel = div()
+        let panel = menu_surface(t, 13.)
             .id(("popover", id))
             .role(Role::ListBox)
             .occlude()
             .on_scroll(|_, _, cx| cx.stop_propagation())
             .w(px(width))
-            .bg(rgb(t.raised))
-            .border_1()
-            .border_color(rgb(t.rule))
-            .rounded(px(13.))
-            .shadow_lg()
             .p(px(5.))
             .opacity(progress)
             .child(

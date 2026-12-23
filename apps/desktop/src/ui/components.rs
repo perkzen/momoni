@@ -1,4 +1,8 @@
-use super::{Motion, Section, backdrop::surface, theme::Theme};
+use super::{
+    Motion, Section,
+    backdrop::surface,
+    theme::{Cards, Theme},
+};
 use crate::BANKS;
 use gpui::{prelude::*, *};
 pub(super) fn row() -> Div {
@@ -174,8 +178,8 @@ pub(super) fn veil(id: &'static str, progress: f32, open: bool) -> Stateful<Div>
         .when(open, |d| d.occlude())
 }
 
-/// A flat surface, or glass over a pattern. Menus and dialogs are never glass,
-/// because they lie above other text.
+/// A flat surface, or glass over a pattern. Menus have a brighter
+/// glass of their own, and dialogs are solid.
 pub(super) fn card(t: Theme) -> Div {
     surface(div(), t, 20.)
 }
@@ -483,7 +487,12 @@ pub(super) fn segments(t: Theme, width: f32, position: f32) -> Div {
                 .w(px(width))
                 .h(px(30.))
                 .rounded_full()
-                .bg(rgb(if t.light() { t.paper } else { 0x34363c })),
+                .bg(match (t.light(), t.cards) {
+                    (true, _) => rgb(t.paper),
+                    // Glass is about as bright as the grey for flat cards.
+                    (false, Cards::Glass) => rgb(t.ink).alpha(0.17),
+                    (false, _) => rgb(0x34363c),
+                }),
         )
 }
 pub(super) fn segment(

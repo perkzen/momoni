@@ -1,0 +1,64 @@
+apps/desktop/src/ui/screens/overview.rs
+  s_6a575b54ff53f5::t_2f69cc16fec7b9 293,300,310,636,766-770,772-778
+  s_6a575b54ff53f5::t_ea3520c5785e3c 7,304-309,311
+  s_6a575b54ff53f5::t_5a97601183b26b 294
+  s_6a575b54ff53f5::t_f5653ffbc7101d 12,635,637
+apps/desktop/src/ui/empty.rs
+  s_6a575b54ff53f5::t_5a97601183b26b 383-384,386
+  s_6a575b54ff53f5::t_b3cc1ee020ac0a 230-231,247-248,250,252,254,285,356,417-426,472-473,541
+  s_6a575b54ff53f5::t_f5653ffbc7101d 10,12,26-27,42,118,282,455-471,474,476-487,491-499,507-518
+  s_6a575b54ff53f5::t_ea3520c5785e3c 59,112,172-174,197,263-268,276-281,283-284,286-289,537-540,542
+  s_6a575b54ff53f5::t_4c45229ad046b9 1-9,11,13-25,28-41,43-58,60-111,113-117,119-171,175-196,198-229,232-246,249,251,253,255-262,269-275,290-355,357-382,385,387-416,427-454,475,488-490,500-506,519-536,543-544
+apps/desktop/src/ui/screens/investments/ring.rs
+  s_6a575b54ff53f5::t_2f69cc16fec7b9 99-105,172-180
+apps/desktop/src/ui/insights.rs
+  s_6a575b54ff53f5::t_5a97601183b26b 231-232
+  s_6a575b54ff53f5::t_2f69cc16fec7b9 13,224-230,234-236,239-243,246
+  s_6a575b54ff53f5::t_b3cc1ee020ac0a 233
+apps/desktop/src/ui/lock.rs
+  s_6a575b54ff53f5::t_2f69cc16fec7b9 563
+apps/desktop/src/ui/mod.rs
+  s_6a575b54ff53f5::t_2f69cc16fec7b9 3,104,258-259
+  s_6a575b54ff53f5::t_5a97601183b26b 302
+  s_6a575b54ff53f5::t_6f4ac8bdb9d236 260
+apps/desktop/src/ui/screens/mod.rs
+  s_6a575b54ff53f5::t_2f69cc16fec7b9 2
+apps/desktop/src/ui/insights/spending.rs
+  s_6a575b54ff53f5::t_2f69cc16fec7b9 513
+  s_6a575b54ff53f5::t_ea3520c5785e3c 13
+  s_6a575b54ff53f5::t_f5653ffbc7101d 509,512,514,531-532
+apps/desktop/src/ui/sidebar.rs
+  s_6a575b54ff53f5::t_2f69cc16fec7b9 198
+apps/desktop/src/ui/insights/transactions.rs
+  s_6a575b54ff53f5::t_2f69cc16fec7b9 297-298,303-304,313-364
+  s_6a575b54ff53f5::t_ea3520c5785e3c 5-8
+  s_6a575b54ff53f5::t_8815065f4e534c 365-366
+apps/desktop/src/main.rs
+  s_6a575b54ff53f5::t_2f69cc16fec7b9 28-29
+apps/desktop/src/ui/components.rs
+  s_6a575b54ff53f5::t_2f69cc16fec7b9 19-24
+  s_6a575b54ff53f5::t_ea3520c5785e3c 25
+apps/desktop/src/ui/screens/investments.rs
+  s_6a575b54ff53f5::t_2f69cc16fec7b9 409-410,526-527,529-578,580-618,620-623,625-627
+  s_6a575b54ff53f5::t_ea3520c5785e3c 10,12-13,15,27
+apps/desktop/src/ui/screens/settings/integrations.rs
+  s_6a575b54ff53f5::t_2f69cc16fec7b9 217
+docs/guide.md
+  s_6a575b54ff53f5::t_0f1b5a3280e8f5 52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b799671d00270466189b342a0812a878ab21fe94",
+  "prompts": {},
+  "sessions": {
+    "s_6a575b54ff53f5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3559c825-3781-479c-8111-c25e1b52e84f",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

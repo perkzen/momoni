@@ -9,7 +9,7 @@ use super::{
 use crate::Dashboard;
 use gpui::{prelude::*, *};
 use std::{
-    path::Path,
+    path::{Path, PathBuf},
     sync::Arc,
     time::{Duration, Instant},
 };
@@ -95,6 +95,23 @@ When it is added, tell me whether I need to restart you and suggest a first ques
     )
 }
 
+/// Homebrew keeps every version in its own folder and deletes the old one on an
+/// upgrade. Its `opt` link always leads to the current one.
+fn lasting(app: PathBuf) -> PathBuf {
+    let parts: Vec<_> = app.components().collect();
+    let Some(cellar) = parts.iter().position(|p| p.as_os_str() == "Cellar") else {
+        return app;
+    };
+    let (Some(name), Some(rest)) = (parts.get(cellar + 1), parts.get(cellar + 3..)) else {
+        return app;
+    };
+    let mut path: PathBuf = parts[..cellar].iter().collect();
+    path.push("opt");
+    path.push(name);
+    path.extend(rest);
+    path
+}
+
 impl Dashboard {
     fn toggle_assistants(&mut self) {
         let on = !self.finance.assistants();
@@ -113,7 +130,7 @@ impl Dashboard {
             self.assistants.error = Some("Could not find the Momoni app.");
             return;
         };
-        cx.write_to_clipboard(ClipboardItem::new_string(setup_prompt(&app)));
+        cx.write_to_clipboard(ClipboardItem::new_string(setup_prompt(&lasting(app))));
         self.assistants.copied = Some(Instant::now());
         self.assistants.confirm.set(false, 0.);
         let time = if self.moves() { 0.16 } else { 0. };
@@ -204,7 +221,7 @@ impl Dashboard {
 
 #[cfg(test)]
 mod tests {
-    use super::{Path, setup_prompt};
+    use super::{Path, lasting, setup_prompt};
 
     #[test]
     fn prompt_names_the_bundled_server_and_no_agent() {
@@ -216,6 +233,23 @@ mod tests {
         );
         for name in ["claude", "codex", "antigravity"] {
             assert!(!prompt.to_lowercase().contains(name));
+        }
+    }
+
+    #[test]
+    fn a_homebrew_path_survives_an_upgrade() {
+        for (app, lasts) in [
+            (
+                "/opt/homebrew/Cellar/momoni/0.1.0/libexec/Momoni.app/Contents/MacOS/Momoni",
+                "/opt/homebrew/opt/momoni/libexec/Momoni.app/Contents/MacOS/Momoni",
+            ),
+            (
+                "/Applications/Momoni.app/Contents/MacOS/Momoni",
+                "/Applications/Momoni.app/Contents/MacOS/Momoni",
+            ),
+            ("/Users/a/Cellar/Momoni", "/Users/a/Cellar/Momoni"),
+        ] {
+            assert_eq!(lasting(app.into()), Path::new(lasts));
         }
     }
 }

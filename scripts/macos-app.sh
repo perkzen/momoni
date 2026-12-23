@@ -12,6 +12,7 @@ if [[ -e .git ]]; then
         exit 1
     fi
 fi
+version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)
 cargo build --release --locked
 root="$PWD/target"
 app="$root/Momoni.app"
@@ -31,7 +32,7 @@ done
 iconutil -c icns "$icons" -o "$contents/Resources/Momoni.icns"
 cp "$root/release/momoni" "$contents/MacOS/Momoni"
 cp "$root/release/momoni-mcp" "$contents/MacOS/momoni-mcp"
-cat > "$contents/Info.plist" <<'PLIST'
+cat > "$contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
@@ -40,7 +41,7 @@ cat > "$contents/Info.plist" <<'PLIST'
   <key>CFBundleIdentifier</key><string>com.domen.momoni</string>
   <key>CFBundleIconFile</key><string>Momoni.icns</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.1.0</string>
+  <key>CFBundleShortVersionString</key><string>$version</string>
   <key>CFBundleVersion</key><string>1</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>LSMultipleInstancesProhibited</key><true/>

@@ -1,0 +1,51 @@
+apps/desktop/src/ui/insights/select.rs
+  s_d620c5dd29921b::t_514ac18f4ec685 163,170-172,274,276
+apps/desktop/src/ui/theme.rs
+  s_d620c5dd29921b::t_514ac18f4ec685 4-6,8,10-11,21,23-24,26-28,32,35,38-39
+apps/desktop/src/ui/screens/settings.rs
+  s_d620c5dd29921b::t_514ac18f4ec685 3,231,422-424
+apps/desktop/src/ui/import.rs
+  s_d620c5dd29921b::t_514ac18f4ec685 134,182
+apps/desktop/src/ui/appearance.rs
+  s_d620c5dd29921b::t_514ac18f4ec685 103
+apps/desktop/src/ui/insights/spending.rs
+  s_d620c5dd29921b::t_514ac18f4ec685 735
+apps/desktop/src/ui/merchants.rs
+  s_d620c5dd29921b::t_514ac18f4ec685 304-305,348-351,375-378,412-418
+apps/desktop/src/ui/lock.rs
+  s_d620c5dd29921b::t_514ac18f4ec685 523,689,744,763,789,809
+apps/desktop/src/ui/insights/transactions.rs
+  s_d620c5dd29921b::t_514ac18f4ec685 162-164,167-168
+apps/desktop/src/ui/components.rs
+  s_d620c5dd29921b::t_514ac18f4ec685 94,115,117,133,140,150,161-162,168,174,176,181-185,230,239-250,258-260,270,278-280,282-292,298,409,426-428,434
+apps/desktop/src/ui/screens/investments.rs
+  s_d620c5dd29921b::t_514ac18f4ec685 436-444,480-491,493-495,497-508,685,687,722
+apps/desktop/src/ui/insights.rs
+  s_d620c5dd29921b::t_514ac18f4ec685 302-303
+apps/desktop/src/ui/management.rs
+  s_d620c5dd29921b::t_514ac18f4ec685 62
+apps/desktop/src/ui/screens/overview.rs
+  s_d620c5dd29921b::t_514ac18f4ec685 427-428
+apps/desktop/src/ui/insights/editor.rs
+  s_d620c5dd29921b::t_514ac18f4ec685 72,118
+apps/desktop/src/ui/sidebar.rs
+  s_d620c5dd29921b::t_514ac18f4ec685 230-231,246
+apps/desktop/src/ui/mod.rs
+  s_d620c5dd29921b::t_514ac18f4ec685 118
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6aef775da1634eb935bb8e7c3191d5200b1d9f70",
+  "prompts": {},
+  "sessions": {
+    "s_d620c5dd29921b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "96bfce51-f7cf-4061-bd69-81e0a1235ae7",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

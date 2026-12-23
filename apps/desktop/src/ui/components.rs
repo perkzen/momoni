@@ -458,8 +458,9 @@ pub(super) fn figure(t: Theme, amount: String, size: f32) -> Div {
         .font_weight(FontWeight::SEMIBOLD)
         .child(StyledText::new(amount).with_highlights(cents))
 }
+/// Opens another page, which the arrow says.
 pub(super) fn link(t: Theme, id: &'static str, label: &'static str) -> Stateful<Div> {
-    t.caption(label)
+    t.caption(format!("{label} →"))
         .text_size(px(13.))
         .id(id)
         .role(Role::Button)

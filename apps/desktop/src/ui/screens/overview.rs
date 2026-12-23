@@ -586,7 +586,7 @@ impl Dashboard {
                     .justify_between()
                     .child(title("Spent this month"))
                     .child(
-                        link(t, "open-spending", "Spending →")
+                        link(t, "open-spending", "Spending")
                             .on_click(cx.listener(|this, _, _, cx| this.open_spending(None, cx))),
                     ),
             )
@@ -735,7 +735,7 @@ impl Dashboard {
                         }),
                 )
                 .child(
-                    link(t, "all-transactions", "See all →")
+                    link(t, "all-transactions", "See all")
                         .on_click(cx.listener(|this, _, _, cx| this.open_transactions(None, cx))),
                 ),
         );

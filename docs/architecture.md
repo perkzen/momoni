@@ -51,6 +51,8 @@ Shares from an export are in `Finance::shares`, not in `Investments`, because th
 
 A refresh replaces all coins in one transaction or changes nothing. The exception is an Earn product that Binance refuses for the account: the rest is saved and `left_out` names it. After a request limit, `retry_at` is saved and no job starts before it.
 
+`binance/history.rs` reads how the coins were bought, one `Source` after another, after each refresh of the balances. `binance_history` saves where each source continues, so later checks are short. A failure ends the check without a message, since only the gain is missing. A source that Binance refuses is skipped. `coins::paid` replays the moves by time with an average cost, and gives a coin no cost when the moves explain less than 95% of it.
+
 Like the INR, Binance is not in `BANKS`, and `Finance::shared` and `Finance::shared_investments` do not load it, so assistants never see it. A test in `apps/mcp` checks that. The request address holds the signature, so never show or log a request error.
 
 `form.rs` in `apps/desktop` shows native dialogs. It adds an Edit menu while a dialog is open, because ⌘V needs one.

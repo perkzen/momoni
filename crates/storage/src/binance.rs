@@ -1,6 +1,6 @@
 //! The last coins and prices from Binance. The key is only in Keychain.
 use super::{Store, read};
-use momoni_core::coins::{Amount, Coin};
+use momoni_core::coins::{Amount, Coin, Move};
 use rusqlite::{OptionalExtension, Result, params};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -85,8 +85,93 @@ impl Store {
         tx.commit()
     }
 
+    /// Where the list continues. Zero before the first check.
+    pub fn coin_history(&self, source: &str) -> Result<i64> {
+        let next = self
+            .0
+            .query_row(
+                "SELECT next FROM binance_history WHERE source=?",
+                [source],
+                |r| r.get(0),
+            )
+            .optional()?;
+        Ok(next.unwrap_or(0))
+    }
+
+    pub fn coin_moves(&self) -> Result<Vec<Move>> {
+        let mut q = self.0.prepare(
+            "SELECT id, at, got, got_amount, gave, gave_amount, fee, fee_amount, eur
+             FROM binance_moves ORDER BY at, id",
+        )?;
+        let rows = q.query_map([], |r| {
+            let part = |i: usize| -> Result<Option<(String, Amount)>> {
+                let Some(asset) = r.get(i)? else {
+                    return Ok(None);
+                };
+                Ok(Some((asset, read(r, i + 1, Amount::parse)?)))
+            };
+            let unknown = r.get_ref(8)? == rusqlite::types::ValueRef::Null;
+            Ok(Move {
+                id: r.get(0)?,
+                at: r.get(1)?,
+                got: part(2)?,
+                gave: part(4)?,
+                fee: part(6)?,
+                eur: match unknown {
+                    true => None,
+                    false => Some(read(r, 8, Amount::parse)?),
+                },
+            })
+        })?;
+        rows.collect()
+    }
+
+    /// Add what one list brought. A move that is already there is replaced.
+    pub fn save_coin_history(
+        &mut self,
+        source: &str,
+        moves: &[Move],
+        next: i64,
+        refused: bool,
+    ) -> Result<()> {
+        let tx = self.0.transaction()?;
+        for m in moves {
+            let name = |part: &Option<(String, Amount)>| part.as_ref().map(|p| p.0.clone());
+            let units = |part: &Option<(String, Amount)>| part.as_ref().map(|p| p.1.to_string());
+            tx.execute(
+                "INSERT OR REPLACE INTO binance_moves VALUES (?,?,?,?,?,?,?,?,?)",
+                params![
+                    m.id,
+                    m.at,
+                    name(&m.got),
+                    units(&m.got),
+                    name(&m.gave),
+                    units(&m.gave),
+                    name(&m.fee),
+                    units(&m.fee),
+                    m.eur.map(|eur| eur.to_string())
+                ],
+            )?;
+        }
+        tx.execute(
+            "INSERT OR REPLACE INTO binance_history VALUES (?,?,?)",
+            params![source, next, refused],
+        )?;
+        tx.commit()
+    }
+
+    /// Another key can belong to another account.
+    pub fn clear_coin_history(&mut self) -> Result<()> {
+        let tx = self.0.transaction()?;
+        tx.execute("DELETE FROM binance_moves", [])?;
+        tx.execute("DELETE FROM binance_history", [])?;
+        tx.commit()
+    }
+
     pub fn clear_binance(&mut self) -> Result<()> {
         let tx = self.0.transaction()?;
+        tx.execute("DELETE FROM binance_moves", [])?;
+        tx.execute("DELETE FROM binance_history", [])?;
         tx.execute("DELETE FROM binance_coins", [])?;
         tx.execute("DELETE FROM binance_account", [])?;
         tx.commit()
@@ -138,6 +223,37 @@ mod tests {
         assert_eq!(store.binance()?, None);
         store.connect_binance()?;
         assert!(store.binance()?.unwrap().coins.is_empty());
+        Ok(())
+    }
+
+    #[test]
+    fn history_is_kept_once_and_leaves_when_disconnected() -> Result<()> {
+        let mut store = Store::session()?;
+        store.connect_binance()?;
+        let part = |asset: &str, text| Some((asset.to_owned(), Amount::parse(text).unwrap()));
+        let buy = Move {
+            id: "trade 1".into(),
+            at: 5,
+            got: part("BTC", "0.00000001"),
+            gave: part("EUR", "0.01"),
+            fee: part("BNB", "0.000000000000000001"),
+            eur: Amount::parse("0.01"),
+        };
+        let deposit = Move {
+            id: "deposit 1".into(),
+            at: 6,
+            got: part("SOL", "2"),
+            ..Move::default()
+        };
+        let moves = [buy, deposit];
+        store.save_coin_history("trades", &moves, 7, false)?;
+        store.save_coin_history("trades", &moves[..1], 8, false)?;
+        assert_eq!(store.coin_moves()?, moves);
+        assert_eq!(store.coin_history("trades")?, 8);
+        assert_eq!(store.coin_history("converts")?, 0);
+        store.clear_binance()?;
+        assert!(store.coin_moves()?.is_empty());
+        assert_eq!(store.coin_history("trades")?, 0);
         Ok(())
     }
 }

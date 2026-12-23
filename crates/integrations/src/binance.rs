@@ -1,6 +1,8 @@
 //! Coins and their prices from Binance, with a key that can only read.
 //! `Read` lists every address Momoni asks. All of them are GET requests that
 //! return data, and nothing else in this file can send one.
+mod history;
+
 use hmac::{Hmac, Mac};
 use momoni_core::coins::{Amount, Coin};
 use reqwest::blocking::Client;
@@ -10,6 +12,8 @@ use std::{
     time::{Duration, Instant},
 };
 use zeroize::Zeroizing;
+
+pub use history::{Found, Source, sources};
 
 pub const SETUP_URL: &str = "https://www.binance.com/en/my/settings/api-management";
 pub const LIMITED: &str = "Binance asked for a pause.";
@@ -28,6 +32,16 @@ enum Read {
     LockedEarn,
     OnChainEarn,
     Prices,
+    // How the coins were bought, for `history`.
+    Trades,
+    Converts,
+    Payments,
+    Deposits,
+    Withdrawals,
+    Rewards,
+    Dust,
+    /// The price at one moment in the past.
+    Candle,
 }
 impl Read {
     fn path(self) -> &'static str {
@@ -39,17 +53,24 @@ impl Read {
             Self::LockedEarn => "/sapi/v1/simple-earn/locked/position",
             Self::OnChainEarn => "/sapi/v1/onchain-yields/locked/position",
             Self::Prices => "/api/v3/ticker/price",
+            Self::Trades => "/api/v3/myTrades",
+            Self::Converts => "/sapi/v1/convert/tradeFlow",
+            Self::Payments => "/sapi/v1/fiat/payments",
+            Self::Deposits => "/sapi/v1/capital/deposit/hisrec",
+            Self::Withdrawals => "/sapi/v1/capital/withdraw/history",
+            Self::Rewards => "/sapi/v1/asset/assetDividend",
+            Self::Dust => "/sapi/v1/asset/dribblet",
+            Self::Candle => "/api/v3/klines",
         }
     }
 
     /// Public data is asked for without the key.
     fn signed(self) -> bool {
-        !matches!(self, Self::Time | Self::Prices)
+        !matches!(self, Self::Time | Self::Prices | Self::Candle)
     }
 
     fn query(self, page: usize) -> String {
         match self {
-            Self::Time | Self::Permissions => String::new(),
             Self::Spot => "omitZeroBalances=true".into(),
             Self::FlexibleEarn | Self::LockedEarn | Self::OnChainEarn => {
                 format!("current={page}&size={PAGE}")
@@ -57,6 +78,8 @@ impl Read {
             // Pairs that stopped trading keep their last price forever. One
             // request for all pairs also keeps the owner's coins private.
             Self::Prices => "symbolStatus=TRADING".into(),
+            // `history` writes the queries of its own reads.
+            _ => String::new(),
         }
     }
 
@@ -78,6 +101,7 @@ impl Read {
             Self::LockedEarn => "Could not read your Locked Earn balances from Binance.",
             Self::OnChainEarn => "Could not read your On-chain Earn balances from Binance.",
             Self::Prices => "Could not read the prices from Binance.",
+            _ => "Could not read your purchases from Binance.",
         }
     }
 }
@@ -239,7 +263,10 @@ impl<'a> Http<'a> {
     }
 
     fn ask(&mut self, read: Read, page: usize) -> Reply {
-        let mut query = read.query(page);
+        self.send(read, read.query(page))
+    }
+
+    fn send(&mut self, read: Read, mut query: String) -> Reply {
         if read.signed() {
             // The clock of this Mac can be wrong by more than Binance allows.
             let (time, since) = self.clock.ok_or(Refusal::Clock)?;
@@ -551,6 +578,7 @@ mod tests {
                 ("LDOUSDT", "2.5"),
                 ("WBETHUSDT", "5000"),
             ]),
+            _ => unreachable!("only history asks for this"),
         }
     }
     fn shown(coins: &[Coin]) -> Vec<(&str, String, Option<i128>)> {

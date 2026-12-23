@@ -69,11 +69,13 @@ Momoni asks Binance what the key may do before it reads anything, and again at e
 
 **Prices** are Binance's own last prices. A coin without a EUR pair is converted through another pair, such as USDT. Coins worth less than a cent, or that Binance has no current price for, are not shown or counted. Amounts keep all their decimals.
 
-Binance shows values only. Momoni does not know what you paid, so the gain and the amount put in at the top of Investments leave Binance out and say so.
+**Gain** compares the value of a coin with what you paid for it, like the gain of your shares. Momoni reads your purchases, trades, conversions, rewards, deposits and withdrawals at Binance to work that out. The first time takes a few minutes, and the gain appears when all of it is read. The cost is an average that includes fees. Rewards and interest cost nothing. A payment in another currency or coin counts at its EUR price in that minute, with US dollars counted as USDT.
+
+A coin shows a gain only when what you got at Binance explains at least 95% of what you hold. Coins you sent from another wallet have no known cost, so Momoni leaves the gain out instead of guessing. The total at the top of Investments then says **without some coins**, or **without Binance** when no coin has a known cost.
 
 Momoni refreshes Binance when it opens, about every 30 minutes while it is open and when you choose **Refresh** in the **•••** menu. If that fails, the last values stay and Momoni shows when they are from. When Binance asks for a pause, the row says **Paused** and until when. Momoni does not ask again before that.
 
-**Disconnect** in the **•••** menu removes the key and the saved coins and prices from this Mac after you confirm. The key itself stays at Binance until you delete it there in API Management.
+**Disconnect** in the **•••** menu removes the key and the saved coins, prices and purchases from this Mac after you confirm. The key itself stays at Binance until you delete it there in API Management.
 
 ### Prices
 

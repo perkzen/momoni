@@ -1,6 +1,6 @@
 //! Crypto in exact decimals. Millionths of a coin are too coarse: a satoshi is
 //! a hundredth of one, and some coins cost less than a millionth of a euro.
-use std::fmt;
+use std::{collections::HashMap, fmt};
 
 const DECIMALS: usize = 18;
 const ONE: u128 = 10u128.pow(DECIMALS as u32);
@@ -39,6 +39,11 @@ impl Amount {
 
     pub fn plus(self, other: Self) -> Option<Self> {
         Self::checked(self.0.checked_add(other.0)?)
+    }
+
+    /// Never below zero.
+    pub fn minus(self, other: Self) -> Self {
+        Self(self.0.saturating_sub(other.0))
     }
 
     /// `self * by / over`, rounded once at the last decimal.
@@ -100,6 +105,101 @@ impl Coin {
         let cents = mul_div(self.amount.0, self.price?.0, ONE * (ONE / 100))?;
         i128::try_from(cents).ok()
     }
+}
+
+/// One time that coins came, left or were swapped.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Move {
+    pub id: String,
+    /// Milliseconds since 1970.
+    pub at: i64,
+    pub got: Option<(String, Amount)>,
+    pub gave: Option<(String, Amount)>,
+    pub fee: Option<(String, Amount)>,
+    /// What `got` cost in EUR. Zero for a reward, missing when nobody knows,
+    /// as for coins that came from another wallet.
+    pub eur: Option<Amount>,
+}
+
+#[derive(Clone, Copy, Default)]
+struct Pile {
+    units: Amount,
+    cost: Amount,
+    /// The part of `units` that has no known cost.
+    unknown: Amount,
+}
+impl Pile {
+    /// Take units out at the average cost, and return that cost.
+    fn take(&mut self, units: Amount) -> Option<Amount> {
+        if units >= self.units {
+            return Some(std::mem::take(self).cost);
+        }
+        let cost = self.cost.scale(units, self.units)?;
+        self.unknown = self.unknown.minus(self.unknown.scale(units, self.units)?);
+        self.cost = self.cost.minus(cost);
+        self.units = self.units.minus(units);
+        Some(cost)
+    }
+}
+
+/// What the coins still held cost, in cents, by average cost like shares.
+/// Missing when the moves explain less than 95% of them. The small rest is
+/// interest, which was free.
+pub fn paid(moves: &[Move], coins: &[Coin]) -> HashMap<String, i128> {
+    let mut moves: Vec<_> = moves.iter().collect();
+    moves.sort_by_key(|m| m.at);
+    let mut piles: HashMap<&str, Pile> = HashMap::new();
+    for m in moves {
+        if follow(m, &mut piles).is_none() {
+            return HashMap::new();
+        }
+    }
+    let cost = |coin: &Coin| {
+        let mut pile = *piles.get(&*coin.asset)?;
+        // Coins that left some other way take their share of the cost along.
+        pile.take(pile.units.minus(coin.amount))?;
+        let known = pile.units.minus(pile.unknown);
+        let least = coin.amount.scale(Amount(95), Amount(100))?;
+        if known.is_zero() || known < least {
+            return None;
+        }
+        let cents = i128::try_from(pile.cost.0 / (ONE / 100)).ok()?;
+        Some((coin.asset.clone(), cents))
+    };
+    coins.iter().filter_map(cost).collect()
+}
+
+fn follow<'a>(m: &'a Move, piles: &mut HashMap<&'a str, Pile>) -> Option<()> {
+    if let Some((asset, units)) = &m.gave {
+        piles.entry(asset).or_default().take(*units)?;
+    }
+    let got = m.got.as_ref().map(|(asset, _)| &**asset);
+    // A fee in another coin is a part of what `got` cost.
+    let mut cost = m.eur;
+    if let Some((asset, units)) = &m.fee
+        && got != Some(asset)
+    {
+        let fee = piles.entry(asset).or_default().take(*units)?;
+        cost = match cost {
+            Some(cost) => Some(cost.plus(fee)?),
+            None => None,
+        };
+    }
+    if let Some((asset, units)) = &m.got {
+        let mut units = *units;
+        if let Some((fee, taken)) = &m.fee
+            && fee == asset
+        {
+            units = units.minus(*taken);
+        }
+        let pile = piles.entry(asset).or_default();
+        pile.units = pile.units.plus(units)?;
+        match cost {
+            Some(cost) => pile.cost = pile.cost.plus(cost)?,
+            None => pile.unknown = pile.unknown.plus(units)?,
+        }
+    }
+    Some(())
 }
 
 /// The value of the coins that have a price.
@@ -179,5 +279,66 @@ mod tests {
         };
         let sum = total(&[coin("2", "10"), unknown, coin("1", "0.5")]);
         assert_eq!(sum, 2050);
+    }
+
+    fn got(at: i64, asset: &str, units: &str, eur: Option<&str>) -> Move {
+        Move {
+            at,
+            got: Some((asset.into(), amount(units))),
+            eur: eur.map(amount),
+            ..Move::default()
+        }
+    }
+    fn held(asset: &str, units: &str) -> Vec<Coin> {
+        vec![Coin {
+            asset: asset.into(),
+            ..coin(units, "1")
+        }]
+    }
+
+    #[test]
+    fn sold_coins_leave_at_the_average_cost() {
+        let sale = Move {
+            at: 3,
+            gave: Some(("BTC".into(), amount("1"))),
+            ..Move::default()
+        };
+        // Not in order, as when several lists are put together.
+        let moves = [
+            sale,
+            got(2, "BTC", "1", Some("300")),
+            got(1, "BTC", "1", Some("100")),
+        ];
+        assert_eq!(paid(&moves, &held("BTC", "1"))["BTC"], 20_000);
+        // Half of it left in a way that is not in the list.
+        assert_eq!(paid(&moves, &held("BTC", "0.5"))["BTC"], 10_000);
+    }
+
+    #[test]
+    fn fees_are_a_part_of_the_cost() {
+        let mut buy = got(1, "BTC", "1", Some("100"));
+        buy.fee = Some(("BTC".into(), amount("0.01")));
+        assert_eq!(paid(&[buy], &held("BTC", "0.99"))["BTC"], 10_000);
+
+        let mut buy = got(2, "BTC", "1", Some("100"));
+        buy.fee = Some(("BNB".into(), amount("1")));
+        let moves = [got(1, "BNB", "10", Some("50")), buy];
+        assert_eq!(paid(&moves, &held("BTC", "1"))["BTC"], 10_500);
+        assert_eq!(paid(&moves, &held("BNB", "9"))["BNB"], 4_500);
+    }
+
+    #[test]
+    fn rewards_are_free_and_unexplained_coins_have_no_cost() {
+        let moves = [
+            got(1, "SOL", "10", Some("500")),
+            got(2, "SOL", "2", Some("0")),
+        ];
+        assert_eq!(paid(&moves, &held("SOL", "12"))["SOL"], 50_000);
+        // A little interest is not in the list. More than that is a gap.
+        assert_eq!(paid(&moves, &held("SOL", "12.5"))["SOL"], 50_000);
+        assert!(paid(&moves, &held("SOL", "13")).is_empty());
+        assert!(paid(&moves, &held("ETH", "1")).is_empty());
+        let moves = [got(1, "SOL", "10", Some("500")), got(2, "SOL", "2", None)];
+        assert!(paid(&moves, &held("SOL", "12")).is_empty());
     }
 }

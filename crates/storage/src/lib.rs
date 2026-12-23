@@ -25,6 +25,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/014_imports.sql"),
     include_str!("../migrations/015_imported_trades.sql"),
     include_str!("../migrations/016_binance.sql"),
+    include_str!("../migrations/017_binance_history.sql"),
 ];
 
 pub struct Store(Connection);

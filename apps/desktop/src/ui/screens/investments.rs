@@ -443,12 +443,19 @@ impl Dashboard {
             value += p.value;
             base += p.paid_in;
         }
-        // Momoni does not know what the coins cost, so they are in the total
-        // and never in the gain.
-        let change = value - base;
-        let known = !shares.is_empty() || portfolio.is_some();
-        let crypto = self.finance.binance().connected;
-        value += self.finance.binance().total().unwrap_or_default();
+        // Coins with an unknown cost are in the total and never in the gain.
+        let binance = self.finance.binance();
+        let coins = binance.known();
+        let (coins_value, coins_cost) = coins.unwrap_or_default();
+        base += coins_cost;
+        let change = value + coins_value - base;
+        let known = !shares.is_empty() || portfolio.is_some() || coins.is_some();
+        value += binance.total().unwrap_or_default();
+        let without = match coins {
+            _ if !binance.connected || binance.all_known() => None,
+            Some(_) => Some("without some coins"),
+            None => Some("without Binance"),
+        };
         feature_card(t).py(px(24.)).child(
             row()
                 .justify_between()
@@ -461,13 +468,9 @@ impl Dashboard {
                         .child(figure(t, money(value), 50.).mt_1())
                         .when(known, |d| {
                             d.child(
-                                row()
-                                    .mt_2()
-                                    .gap_2()
-                                    .child(chip(t, change, base))
-                                    .when(crypto, |r| {
-                                        r.child(t.caption("without Binance").text_size(px(12.5)))
-                                    }),
+                                row().mt_2().gap_2().child(chip(t, change, base)).children(
+                                    without.map(|note| t.caption(note).text_size(px(12.5))),
+                                ),
                             )
                         })
                         .children(
@@ -475,16 +478,11 @@ impl Dashboard {
                                 .map(|note| t.caption(note).text_size(px(12.5)).mt_2()),
                         )
                         .when(known, |d| {
-                            let put_in = if crypto {
-                                "Put in, without Binance"
-                            } else {
-                                "Put in"
-                            };
                             d.child(
                                 row()
                                     .mt(px(28.))
                                     .gap(px(36.))
-                                    .child(stat(t, put_in, base))
+                                    .child(stat(t, "Put in", base))
                                     .children(
                                         portfolio.map(|p| stat(t, "Uninvested cash", p.cash)),
                                     ),
@@ -860,7 +858,10 @@ impl Dashboard {
         if binance.connected {
             let total = binance.total();
             let value = total.map_or_else(|| "Unavailable".into(), money);
-            let below = (self.binance_state(), None);
+            // Like above, but only when every coin has a known cost.
+            let known = binance.known().filter(|_| binance.all_known());
+            let change = known.map(|(value, cost)| gain_note(t, value - cost, cost));
+            let below = (self.binance_state(), change);
             lines.push((self.icons.marks.binance(38.), "Binance", below, value));
         }
         if data.tracking {

@@ -1,10 +1,11 @@
 //! Crypto at Binance. It is not a bank: nothing here counts as cash, there are
 //! no payments, and assistants never see it.
 use super::{Finance, Result, now};
-use momoni_core::coins::{Coin, total};
+use momoni_core::coins::{Coin, Move, paid, total};
 pub use momoni_integrations::binance::SETUP_URL;
-use momoni_integrations::binance::{self, Key, LIMITED, Outcome};
+use momoni_integrations::binance::{self, Found, Key, LIMITED, Outcome, Source};
 use momoni_storage::{Store, keychain};
+use std::collections::HashMap;
 
 const SAVE: &str = "Could not save the Binance data.";
 const BUSY: &str = "Binance is updating. Try again in a moment.";
@@ -16,15 +17,56 @@ pub struct Binance {
     pub busy: bool,
     pub message: Option<&'static str>,
     saved: momoni_storage::Binance,
+    moves: Vec<Move>,
+    /// Cents that each coin cost, where the purchases explain all of it.
+    paid: HashMap<String, i128>,
+    /// Changes with the key, so history read with an older one is dropped.
+    turn: u64,
+    reading: bool,
 }
 impl Binance {
     pub(super) fn load(store: &Store) -> std::result::Result<Self, momoni_storage::Error> {
         let saved = store.binance()?;
-        Ok(Self {
+        let mut data = Self {
             connected: saved.is_some(),
             saved: saved.unwrap_or_default(),
+            moves: store.coin_moves()?,
             ..Self::default()
-        })
+        };
+        data.count();
+        Ok(data)
+    }
+
+    fn count(&mut self) {
+        self.paid = paid(&self.moves, &self.saved.coins);
+    }
+
+    /// Cents paid for what is held of a coin. Missing when that is not known.
+    pub fn paid(&self, coin: &str) -> Option<i128> {
+        self.paid.get(coin).copied()
+    }
+
+    /// What the coins with a known cost are worth, and what they cost. Euros
+    /// cost what they are worth.
+    pub fn known(&self) -> Option<(i128, i128)> {
+        if self.paid.is_empty() {
+            return None;
+        }
+        let known = self.coins().into_iter().filter_map(|coin| {
+            let value = coin.value()?;
+            let cost = match &*coin.asset {
+                "EUR" => value,
+                asset => self.paid(asset)?,
+            };
+            Some((value, cost))
+        });
+        known.reduce(|a, b| (a.0 + b.0, a.1 + b.1))
+    }
+
+    /// Every coin on the list has a known cost. Euros need none.
+    pub fn all_known(&self) -> bool {
+        let mut coins = self.coins().into_iter();
+        coins.all(|coin| coin.asset == "EUR" || self.paid(&coin.asset).is_some())
     }
 
     /// The most valuable first. One that is worth nothing, or that Binance
@@ -115,7 +157,83 @@ impl CoinJob {
     }
 }
 
+/// Reads how the coins were bought, one list after another. It is apart from
+/// the balances: when it fails, only the gain is missing.
+pub struct HistoryJob {
+    source: Source,
+    rest: Vec<Source>,
+    from: i64,
+    turn: u64,
+}
+pub struct HistoryCompletion {
+    job: HistoryJob,
+    found: Found,
+}
+impl HistoryJob {
+    pub fn run(self) -> HistoryCompletion {
+        let key = keychain::load_binance().ok().and_then(Key::import);
+        let found = match key {
+            Some(key) => self.source.fetch(&key, self.from),
+            None => Found {
+                next: self.from,
+                stopped: true,
+                ..Found::default()
+            },
+        };
+        HistoryCompletion { job: self, found }
+    }
+}
+
 impl Finance {
+    /// Start after the balances were read, which also checked the key.
+    pub fn read_coin_history(&mut self) -> Option<HistoryJob> {
+        let data = &self.binance;
+        if !data.connected || data.reading || data.message.is_some() || data.paused().is_some() {
+            return None;
+        }
+        let mut sources = binance::sources(&data.saved.coins);
+        sources.reverse();
+        self.next_history(sources)
+    }
+
+    fn next_history(&mut self, mut rest: Vec<Source>) -> Option<HistoryJob> {
+        let source = rest.pop();
+        self.binance.reading = source.is_some();
+        let source = source?;
+        let from = self.store.coin_history(&source.name()).unwrap_or(0);
+        Some(HistoryJob {
+            source,
+            rest,
+            from,
+            turn: self.binance.turn,
+        })
+    }
+
+    /// Save one list and continue with the next.
+    pub fn finish_coin_history(&mut self, done: HistoryCompletion) -> Option<HistoryJob> {
+        let HistoryCompletion { job, found } = done;
+        if job.turn != self.binance.turn {
+            return None;
+        }
+        let saved = self.store.save_coin_history(
+            &job.source.name(),
+            &found.moves,
+            found.next,
+            found.refused,
+        );
+        if saved.is_err() || found.stopped {
+            self.binance.reading = false;
+            return None;
+        }
+        let next = self.next_history(job.rest);
+        // Half of the lists could show a wrong gain, so count at the end.
+        if next.is_none() {
+            self.binance.moves = self.store.coin_moves().unwrap_or_default();
+            self.binance.count();
+        }
+        next
+    }
+
     pub fn binance(&self) -> &Binance {
         &self.binance
     }
@@ -161,6 +279,11 @@ impl Finance {
     fn save_coins(&mut self, outcome: &Outcome, new: bool) -> Result<()> {
         if new && outcome.accepted {
             self.store.connect_binance().map_err(|_| SAVE)?;
+            // The new key can belong to another account.
+            self.store.clear_coin_history().map_err(|_| SAVE)?;
+            self.binance.moves.clear();
+            self.binance.turn += 1;
+            self.binance.reading = false;
             self.binance.connected = true;
         }
         match &outcome.result {
@@ -175,6 +298,7 @@ impl Finance {
                     updated_at: Some(at),
                     retry_at: None,
                 };
+                self.binance.count();
                 Ok(())
             }
             Err(failure) => {
@@ -199,7 +323,10 @@ impl Finance {
         self.store
             .clear_binance()
             .map_err(|_| "Could not delete the Binance data.")?;
-        self.binance = Binance::default();
+        self.binance = Binance {
+            turn: self.binance.turn + 1,
+            ..Binance::default()
+        };
         Ok(())
     }
 }
@@ -337,5 +464,97 @@ mod tests {
         f.track_investments().unwrap();
         f.delete_investments().unwrap();
         assert!(f.binance().connected && f.store.binance().unwrap().is_some());
+    }
+
+    /// Answer every list of one check, with a purchase in the first one.
+    fn read_history(f: &mut Finance, buy: Option<(&str, &str)>, stop: bool) -> usize {
+        let mut job = f.read_coin_history();
+        let mut count = 0;
+        while let Some(now) = job {
+            assert!(f.read_coin_history().is_none());
+            let moves = match (now.source.name().as_str(), buy) {
+                ("bought", Some((units, eur))) => vec![Move {
+                    id: "bought 1".into(),
+                    at: 1,
+                    got: Some(("BTC".into(), Amount::parse(units).unwrap())),
+                    eur: Amount::parse(eur),
+                    ..Move::default()
+                }],
+                _ => vec![],
+            };
+            count += 1;
+            job = f.finish_coin_history(HistoryCompletion {
+                job: now,
+                found: Found {
+                    moves,
+                    next: 5,
+                    refused: false,
+                    stopped: stop,
+                },
+            });
+        }
+        count
+    }
+
+    #[test]
+    fn coins_show_a_cost_once_their_purchases_are_known() {
+        let mut f = Finance::default();
+        let coins = vec![
+            coin("BTC", "1", Some("80000")),
+            coin("ETH", "1", Some("2000")),
+            coin("EUR", "5", Some("1")),
+        ];
+        connect(&mut f, found(coins));
+        assert_eq!(f.binance().known(), None);
+        assert!(read_history(&mut f, Some(("1", "50000")), false) > 7);
+        assert_eq!(f.binance().paid("BTC"), Some(5_000_000));
+        assert_eq!(f.binance().paid("ETH"), None);
+        assert_eq!(f.binance().known(), Some((8_000_500, 5_000_500)));
+        assert!(!f.binance().all_known());
+        // The next check continues, and the app knows it after a restart.
+        assert_eq!(f.store.coin_history("bought").unwrap(), 5);
+        let again = Binance::load(&f.store).unwrap();
+        assert_eq!(again.paid("BTC"), Some(5_000_000));
+        // Coins that were bought nowhere Momoni can see make it unknown.
+        refresh(&mut f, found(vec![coin("BTC", "2", Some("80000"))]));
+        assert_eq!(f.binance().paid("BTC"), None);
+    }
+
+    #[test]
+    fn a_stopped_history_keeps_balances_and_tries_again_later() {
+        let mut f = Finance::default();
+        assert!(f.read_coin_history().is_none());
+        connect(&mut f, found(vec![coin("BTC", "1", Some("80000"))]));
+        assert_eq!(read_history(&mut f, None, true), 1);
+        assert!(f.binance().message.is_none() && f.binance().paused().is_none());
+        assert!(f.read_coin_history().is_some());
+    }
+
+    #[test]
+    fn another_key_or_disconnecting_forgets_the_purchases() {
+        let mut f = Finance::default();
+        let coins = || found(vec![coin("BTC", "1", Some("80000"))]);
+        connect(&mut f, coins());
+        read_history(&mut f, Some(("1", "50000")), false);
+        let old = f.read_coin_history().unwrap();
+        connect(&mut f, coins());
+        assert_eq!(f.binance().paid("BTC"), None);
+        // An answer to the older key comes too late.
+        let late = HistoryCompletion {
+            found: Found {
+                moves: vec![Move {
+                    id: "late".into(),
+                    ..Move::default()
+                }],
+                ..Found::default()
+            },
+            job: old,
+        };
+        assert!(f.finish_coin_history(late).is_none());
+        assert!(f.store.coin_moves().unwrap().is_empty());
+        read_history(&mut f, Some(("1", "50000")), false);
+        f.disconnect_binance().unwrap();
+        assert!(f.store.coin_moves().unwrap().is_empty());
+        assert_eq!(f.binance().known(), None);
     }
 }

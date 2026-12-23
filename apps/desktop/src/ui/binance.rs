@@ -71,8 +71,27 @@ impl Dashboard {
                 if this.finance.finish_binance(done) && new {
                     this.binance.close();
                 }
+                this.read_coin_history(cx);
                 cx.notify();
             });
+        })
+        .detach();
+    }
+
+    /// The first time takes a few minutes, so every list is saved on its own.
+    fn read_coin_history(&mut self, cx: &mut Context<Self>) {
+        let mut next = self.finance.read_coin_history();
+        cx.spawn(async move |this, cx| {
+            while let Some(job) = next {
+                let done = cx.background_spawn(async move { job.run() }).await;
+                let Ok(following) = this.update(cx, |this, cx| {
+                    cx.notify();
+                    this.finance.finish_coin_history(done)
+                }) else {
+                    break;
+                };
+                next = following;
+            }
         })
         .detach();
     }

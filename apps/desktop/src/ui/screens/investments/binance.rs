@@ -1,5 +1,5 @@
-//! Coins at Binance. Values only: Momoni does not know what they cost.
-use super::{Part, line, share_bar};
+//! Coins at Binance, with their gain where the purchases are known.
+use super::{Part, gain_note, line, share_bar};
 use crate::{
     Dashboard,
     ui::{insights::money, theme::Theme},
@@ -94,13 +94,16 @@ impl Dashboard {
                 let each = each.unwrap_or_default();
                 format!("{} {}{each}", amount(coin.amount), coin.asset)
             };
+            let value = coin.value().unwrap_or_default();
+            let cost = data.paid(&coin.asset);
+            let change = cost.map(|cost| gain_note(t, value - cost, cost));
             let line = line(
                 ("coin", i).into(),
                 self.icons.marks.coin(&coin.asset, t, 38.),
                 self.icons.marks.coin_name(&coin.asset).to_owned(),
-                (below, None),
+                (below, change),
                 Some(share_bar(&parts[i..=i], t)),
-                money(coin.value().unwrap_or_default()),
+                money(value),
                 t,
             );
             self.link_part(line, first + i, t, cx)

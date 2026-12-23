@@ -28,9 +28,7 @@ use std::{cmp::Ordering, sync::Arc};
 type Apply = Box<dyn Fn(&mut Dashboard, &[&str]) -> Result<(), &'static str>>;
 
 /// Room for a value and a change of tens of thousands, so the bars beside them line up.
-const WORTH: f32 = 150.;
-/// Room for an arrow and three digits before the point.
-const PERCENT: f32 = 60.;
+const WORTH: f32 = 144.;
 
 const DATE: &str = "Write the date as YYYY-MM-DD.";
 
@@ -118,24 +116,21 @@ fn arrow(up: bool, color: Rgba) -> impl IntoElement {
 }
 
 /// The change in euros, then how much that is. Only the last one has a colour.
-/// In a list the percentage gets a `column`, so the euros line up as well.
-fn gain_note(t: Theme, change: i128, base: i128, column: f32) -> Div {
+fn gain_note(t: Theme, change: i128, base: i128) -> Div {
     let (percent, way) = gain(change, base);
     let color = rgb(match way {
         Ordering::Greater => t.gain(),
         Ordering::Equal => t.muted,
         Ordering::Less => t.loss(),
     });
-    let note = row().gap(px(8.)).font_features(even_digits());
+    let note = row().gap(px(6.)).font_features(even_digits());
     let amount = div().child(signed(change));
     let Some(percent) = percent else {
         return note.child(amount.text_color(color));
     };
     note.child(amount.text_color(rgb(t.muted))).child(
         row()
-            .justify_end()
             .gap(px(4.))
-            .min_w(px(column))
             .text_color(color)
             .font_weight(FontWeight::MEDIUM)
             .children((way != Ordering::Equal).then(|| arrow(way == Ordering::Greater, color)))
@@ -496,7 +491,7 @@ impl Dashboard {
                                 row()
                                     .mt_2()
                                     .gap_2()
-                                    .child(gain_note(t, change, base, 0.).text_size(px(14.)))
+                                    .child(gain_note(t, change, base).text_size(px(14.)))
                                     .children(
                                         without.map(|note| t.caption(note).text_size(px(12.5))),
                                     ),
@@ -667,7 +662,7 @@ impl Dashboard {
             } else {
                 format!("{}  ·  Click to type the price", units(h.units))
             };
-            let change = (h.price > 0).then(|| gain_note(t, h.value - h.cost, h.cost, PERCENT));
+            let change = (h.price > 0).then(|| gain_note(t, h.value - h.cost, h.cost));
             let isin = h.isin.clone();
             let from = (h.price > 0).then(|| {
                 let source = if h.from_trade {
@@ -917,7 +912,7 @@ impl Dashboard {
             let name = BANKS[bank()].name;
             let below = (
                 self.price_state(&shares),
-                Some(gain_note(t, value - cost, cost, PERCENT)),
+                Some(gain_note(t, value - cost, cost)),
             );
             lines.push((bank_tile(name), name, below, money(value)));
         }
@@ -927,13 +922,13 @@ impl Dashboard {
             let value = total.map_or_else(|| "Unavailable".into(), money);
             // Like above, but only when every coin has a known cost.
             let known = binance.known().filter(|_| binance.all_known());
-            let change = known.map(|(value, cost)| gain_note(t, value - cost, cost, PERCENT));
+            let change = known.map(|(value, cost)| gain_note(t, value - cost, cost));
             let below = (self.binance_state(), change);
             lines.push((self.icons.marks.binance(38.), "Binance", below, value));
         }
         if data.tracking {
             let p = data.portfolio();
-            let change = gain_note(t, p.gain(), p.paid_in, PERCENT);
+            let change = gain_note(t, p.gain(), p.paid_in);
             let below = (self.price_state(&p.holdings), Some(change));
             lines.push((bank_tile("OTP banka"), INR_NAME, below, money(p.value)));
         }

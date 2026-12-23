@@ -1,7 +1,7 @@
 //! The Binance row in Settings, and the steps for a key that can only read.
 use super::{
     BankOverlay, Setup,
-    components::{SETTING_HEIGHT, more, pill, row, status},
+    components::{SETTING_HEIGHT, TILE, more, pill, row, status},
     screens::{overview::updated_at, settings::connect_page},
     theme::Theme,
 };
@@ -164,7 +164,7 @@ impl Dashboard {
                 this.binance_hover.set(*inside, duration);
                 cx.notify()
             }))
-            .child(self.icons.marks.binance(42.));
+            .child(self.icons.marks.binance(TILE));
         let name = |detail: String| {
             div()
                 .flex_1()

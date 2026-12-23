@@ -824,7 +824,7 @@ impl Dashboard {
                     }),
                 )),
             )
-            .when(open > 0., |d| d.child(reveal(open, rows)));
+            .when(open > 0., |d| d.child(reveal(t, open, rows)));
         div()
             .child(card)
             .children(

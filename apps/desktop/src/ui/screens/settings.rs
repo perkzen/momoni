@@ -3,7 +3,7 @@ mod integrations;
 
 use crate::ui::{
     Section, Setup,
-    components::{Glow, PILL, SETTING_HEIGHT, heading, row, section_card},
+    components::{Glow, PILL, SETTING_HEIGHT, SETTING_ICON, heading, lined_card, row},
     theme::Theme,
 };
 use crate::{BANKS, Dashboard};
@@ -120,8 +120,8 @@ impl Dashboard {
             .flex()
             .flex_col()
             .gap_4()
-            .child(section_card(t).children(money.into_iter().flatten()))
-            .child(section_card(t).children(app))
+            .child(lined_card(t, SETTING_ICON, money.into_iter().flatten()))
+            .child(lined_card(t, SETTING_ICON, app))
     }
 
     /// `state` is what is going on, or an error that needs a look.

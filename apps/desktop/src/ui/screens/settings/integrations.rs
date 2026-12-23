@@ -3,7 +3,7 @@ use super::note;
 use crate::ui::screens::overview::updated_at;
 use crate::ui::{
     Section, Setup,
-    components::{Glow, mark, more, row, section_card, status},
+    components::{Glow, TILE, lined_card, mark, more, row, status},
     theme::Theme,
 };
 use crate::{BANKS, Dashboard};
@@ -381,9 +381,9 @@ impl Dashboard {
     }
 
     fn bank_list(&self, t: Theme, cx: &mut Context<Self>) -> Div {
-        let banks = section_card(t)
-            .children((0..BANKS.len()).map(|i| self.integration(i, t, cx)))
-            .child(self.binance_row(t, cx));
+        let binance = self.binance_row(t, cx).into_any_element();
+        let banks = (0..BANKS.len()).map(|i| self.integration(i, t, cx).into_any_element());
+        let banks = lined_card(t, TILE, banks.chain([binance]));
         div()
             .child(banks)
             .children(

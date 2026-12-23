@@ -63,7 +63,7 @@ impl ProviderIcons {
     }
 
     pub(super) fn tile(&self, index: usize) -> Div {
-        self.tile_size(index, 42.)
+        self.tile_size(index, TILE)
     }
     pub(super) fn tile_size(&self, index: usize, edge: f32) -> Div {
         row()
@@ -184,6 +184,31 @@ pub(super) fn section_card(t: Theme) -> Div {
     card(t).p(px(6.))
 }
 
+/// The same card with a line between its rows. `icon` is how wide their icons
+/// are, because the lines start where the names do.
+pub(super) fn lined_card<R: IntoElement>(
+    t: Theme,
+    icon: f32,
+    rows: impl IntoIterator<Item = R>,
+) -> Div {
+    let rows = rows.into_iter().enumerate();
+    section_card(t).children(rows.flat_map(|(i, row)| {
+        let line = (i > 0).then(|| rule(t, icon).into_any_element());
+        line.into_iter().chain([row.into_any_element()])
+    }))
+}
+
+fn rule(t: Theme, icon: f32) -> Div {
+    div()
+        .ml(px(28. + icon))
+        .mr_3()
+        .h(px(RULE))
+        .bg(rgb(t.ink).alpha(0.09))
+}
+
+const RULE: f32 = 1.;
+pub(super) const SETTING_ICON: f32 = 30.;
+pub(super) const TILE: f32 = 42.;
 pub(super) const SETTING_HEIGHT: f32 = 68.;
 
 /// One line in Settings. Add the control as a child.
@@ -209,14 +234,17 @@ pub(super) fn setting(
 }
 
 /// Settings that slide open under their switch. They take no clicks until open.
-pub(super) fn reveal(position: f32, rows: Vec<Div>) -> Div {
-    let height = rows.len() as f32 * SETTING_HEIGHT;
+pub(super) fn reveal(t: Theme, position: f32, rows: Vec<Div>) -> Div {
+    let height = rows.len() as f32 * (RULE + SETTING_HEIGHT);
     div()
         .relative()
         .h(px(height * position))
         .overflow_hidden()
         .opacity(position)
-        .children(rows.into_iter().map(|r| r.h(px(SETTING_HEIGHT))))
+        .children(
+            rows.into_iter()
+                .flat_map(|r| [rule(t, SETTING_ICON), r.h(px(SETTING_HEIGHT))]),
+        )
         .when(position < 1., |d| {
             d.child(div().absolute().inset_0().occlude())
         })

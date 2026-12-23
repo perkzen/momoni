@@ -1,4 +1,8 @@
-use super::{components::row, insights::Transaction, theme::Theme};
+use super::{
+    components::{SETTING_ICON, row},
+    insights::Transaction,
+    theme::Theme,
+};
 use gpui::{prelude::*, *};
 use momoni_core::{insights::CATEGORIES, merchant};
 use std::{collections::HashMap, sync::Arc};
@@ -414,7 +418,7 @@ impl Marks {
     /// The icon in front of a setting, without a tile.
     pub(super) fn setting_icon(&self, name: &str) -> Div {
         row()
-            .size(px(30.))
+            .size(px(SETTING_ICON))
             .flex_shrink_0()
             .justify_center()
             .child(self.symbol(name, 22.))

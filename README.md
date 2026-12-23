@@ -18,6 +18,10 @@
 
 Momoni is a native Mac app that shows your bank balances, where your money goes and which subscriptions are coming up. It reads your accounts and keeps the data on your Mac. It never makes payments.
 
+https://github.com/user-attachments/assets/fa1d9411-7357-4e3a-93ac-5682f5defbba
+
+<p align="center"><sub>Momoni in 56 seconds. Turn the sound on in the player. All data is made up.</sub></p>
+
 ## See where your money goes
 
 Every euro you spend runs from your monthly total to a category and then to a shop. Hover over a ribbon to follow it, or click to open it and see the payments behind it.

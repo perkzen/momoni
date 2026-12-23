@@ -1,12 +1,12 @@
 //! The month in one card: what came in, what went out and what is left.
-use super::{Dashboard, Theme, feature_card, figure, money, row};
+use super::{Dashboard, Glow, Theme, feature_card, figure, money, row};
 use crate::ui::Motion;
 use gpui::{prelude::*, *};
 use momoni_core::insights::Summary;
 use std::{cell::Cell, f32::consts::PI, rc::Rc};
 
 const EDGE: f32 = 172.;
-const TICKS: usize = 55;
+const INTERVALS: usize = 50;
 /// The dial leaves a quarter of the circle open at the bottom.
 const SWEEP: f32 = 1.5 * PI;
 const START: f32 = 0.75 * PI;
@@ -143,6 +143,86 @@ fn rate(month: &Summary) -> String {
     }
 }
 
+/// The striped part is what remains after spending, distinct from income.
+fn band(part: Part, t: Theme) -> Div {
+    let color = rgb(part.color(t));
+    let band = div().w_full().h(px(9.)).rounded(px(3.));
+    if part == Part::Kept {
+        band.bg(color.alpha(0.20))
+            .child(
+                div()
+                    .size_full()
+                    .rounded(px(3.))
+                    .bg(pattern_slash(color.alpha(0.90), 5., 4.)),
+            )
+    } else {
+        band.bg(linear_gradient(
+            90.,
+            linear_color_stop(color.alpha(0.78), 0.),
+            linear_color_stop(color, 1.),
+        ))
+    }
+}
+
+/// Each long mark is ten percent. The marker follows the exact rate between them.
+fn paint_dial(center: Point<Pixels>, value: f32, t: Theme, window: &mut Window) {
+    let color = rgb(t.good());
+    let track = rgb(t.ink).alpha(0.12);
+    let at = |radius: f32, fraction: f32| {
+        let angle = START + SWEEP * fraction;
+        center + point(px(radius * angle.cos()), px(radius * angle.sin()))
+    };
+    let outer = EDGE / 2. - 2.;
+    let radius = outer - 16.;
+    let mut dim = PathBuilder::stroke(px(1.6));
+    let mut lit = PathBuilder::stroke(px(1.6));
+    for i in 0..=INTERVALS {
+        let fraction = i as f32 / INTERVALS as f32;
+        let ticks = if value > 0. && fraction <= value {
+            &mut lit
+        } else {
+            &mut dim
+        };
+        let length = if i % 5 == 0 { 10. } else { 5. };
+        ticks.move_to(at(outer - length, fraction));
+        ticks.line_to(at(outer, fraction));
+    }
+    for (ticks, ink) in [(dim, rgb(t.ink).alpha(0.24)), (lit, color.alpha(0.85))] {
+        if let Ok(path) = ticks.build() {
+            window.paint_path(path, ink);
+        }
+    }
+
+    for (end, ink) in [(1., track), (value, color)] {
+        if end <= 0. {
+            continue;
+        }
+        let mut arc = PathBuilder::default().with_style(PathStyle::Stroke(StrokeOptions {
+            line_width: 5.,
+            line_cap: LineCap::Round,
+            ..Default::default()
+        }));
+        arc.move_to(at(radius, 0.));
+        arc.arc_to(
+            point(px(radius), px(radius)),
+            px(0.),
+            end * SWEEP > PI,
+            true,
+            at(radius, end),
+        );
+        if let Ok(path) = arc.build() {
+            window.paint_path(path, ink);
+        }
+    }
+    if value > 0. {
+        let tip = at(radius, value);
+        for (r, fill_color) in [(6., color), (3., rgb(0xffffff))] {
+            let bounds = Bounds::centered_at(tip, size(px(2. * r), px(2. * r)));
+            window.paint_quad(fill(bounds, fill_color).corner_radii(px(r)));
+        }
+    }
+}
+
 impl Dashboard {
     fn hover_month(&mut self, part: Part, over: bool, cx: &mut Context<Self>) {
         let hover = &mut self.filters.spending.lead.hover;
@@ -199,19 +279,17 @@ impl Dashboard {
             let last = parts.len().saturating_sub(1);
             row()
                 .w_full()
-                .h(px(20.))
+                .h(px(18.))
                 .when(parts.is_empty(), |d| {
                     d.child(
                         div()
                             .w_full()
-                            .h(px(12.))
-                            .rounded(px(4.))
+                            .h(px(9.))
+                            .rounded(px(3.))
                             .bg(rgb(t.ink).alpha(0.065)),
                     )
                 })
                 .children(parts.into_iter().enumerate().map(|(i, (part, share))| {
-                    let color = rgb(part.color(t));
-                    let on = hovered == Some(part);
                     row()
                         .id(("month-bar", part as usize))
                         .h_full()
@@ -220,16 +298,8 @@ impl Dashboard {
                         .flex_shrink(1.)
                         .when(i != last, |d| d.pr(px(3.)))
                         .child(
-                            div()
-                                .w_full()
-                                .h(px(if on { 16. } else { 12. }))
-                                .rounded(px(4.))
-                                .bg(linear_gradient(
-                                    90.,
-                                    linear_color_stop(color.alpha(0.62), 0.),
-                                    linear_color_stop(color, 1.),
-                                ))
-                                .when(hovered.is_some_and(|h| h != part), |d| d.opacity(0.35)),
+                            band(part, t)
+                                .when(hovered.is_some_and(|h| h != part), |d| d.opacity(0.38)),
                         )
                         .on_hover(cx.listener(move |this, over: &bool, _, cx| {
                             this.hover_month(part, *over, cx)
@@ -248,7 +318,7 @@ impl Dashboard {
                     .px(px(12.))
                     .py(px(8.))
                     .rounded(px(11.))
-                    .when(hovered == Some(part), |d| d.bg(rgb(t.ink).alpha(0.07)))
+                    .glow_or(hovered == Some(part), rgb(t.ink).alpha(0.065), 11.)
                     .child(
                         row()
                             .gap_2()
@@ -282,13 +352,20 @@ impl Dashboard {
                     div()
                         .flex_1()
                         .min_w(px(280.))
-                        .child(t.caption(Part::Kept.name()))
+                        .child(
+                            row()
+                                .gap_2()
+                                .when(month.net() > 0, |d| {
+                                    d.child(div().w(px(20.)).child(band(Part::Kept, t)))
+                                })
+                                .child(t.caption(Part::Kept.name())),
+                        )
                         .child(figure(t, money(month.net()), 46.))
                         .child(div().mt_2().children(bars))
                         .child(
                             // The text lines up with the total, the highlight goes past it.
                             div()
-                                .mt_1()
+                                .mt_2()
                                 .mx(px(-12.))
                                 .flex()
                                 .flex_wrap()
@@ -306,43 +383,22 @@ impl Dashboard {
         let color = rgb(Part::Kept.color(t));
         let rate = rate(month);
         let size = if rate.chars().count() > 4 { 25. } else { 32. };
-        let track = rgb(t.ink).alpha(0.13);
-        let ticks = canvas(
+        let dial = canvas(
             |_, _, _| {},
-            move |bounds, _, window, _| {
-                let center = bounds.center();
-                let lit = (value * TICKS as f32).ceil() as usize;
-                for i in 0..TICKS {
-                    let angle = START + SWEEP * i as f32 / (TICKS - 1) as f32;
-                    // The last lit tick stands out like a needle.
-                    let tip = if i + 1 == lit { 7. } else { 0. };
-                    let end = |radius: f32| {
-                        center + point(px(radius * angle.cos()), px(radius * angle.sin()))
-                    };
-                    let mut path = PathBuilder::stroke(px(2.6));
-                    path.move_to(end(EDGE / 2. - 19. - tip));
-                    path.line_to(end(EDGE / 2. - 5.));
-                    if let Ok(path) = path.build() {
-                        let paint = if i < lit {
-                            color.alpha(0.25 + 0.75 * (i as f32 + 1.) / lit as f32)
-                        } else {
-                            track
-                        };
-                        window.paint_path(path, paint);
-                    }
-                }
-            },
+            move |bounds, _, window, _| paint_dial(bounds.center(), value, t, window),
         )
         .absolute()
         .inset_0()
         .size_full();
         row()
             .id("savings-dial")
+            // Compensate for the open bottom of the arc.
             .relative()
+            .top(px(9.))
             .flex_shrink_0()
             .size(px(EDGE))
             .justify_center()
-            .when(faded, |d| d.opacity(0.45))
+            .when(faded, |d| d.opacity(0.7))
             // A soft light behind the number, stronger the more is left.
             .child(
                 div()
@@ -359,18 +415,19 @@ impl Dashboard {
                         inset: false,
                     }]),
             )
-            .child(ticks)
+            .child(dial)
             .child(
                 div()
                     .relative()
                     .text_center()
                     .child(
                         div()
+                            .line_height(px(38.))
                             .text_size(px(size))
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(rate),
                     )
-                    .child(t.caption("Savings rate").text_size(px(12.5))),
+                    .child(t.caption("Savings rate").mt(px(2.)).text_size(px(12.5))),
             )
             .on_hover(
                 cx.listener(|this, over: &bool, _, cx| this.hover_month(Part::Kept, *over, cx)),

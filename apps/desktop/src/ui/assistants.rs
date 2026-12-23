@@ -1,6 +1,6 @@
 //! The Settings section that lets AI agents read Momoni through MCP.
 use super::{
-    components::{TILE, lined_card, pill, plain, row, section_card, setting, switch},
+    components::{lined_card, pill, plain, row, section_card, setting, switch},
     motion::Motion,
     screens::settings::{group, note},
     theme::Theme,
@@ -14,6 +14,8 @@ use std::{
 
 /// Long enough to read where to paste.
 const COPIED: Duration = Duration::from_secs(4);
+
+const MARK: f32 = 24.;
 
 #[derive(Default)]
 pub(crate) struct Assistants {
@@ -42,11 +44,15 @@ impl Assistants {
 }
 
 /// What agents may do, as the tools in `apps/mcp` allow.
-const RIGHTS: [(&str, &str, &str); 4] = [
-    ("Wallet", "Accounts and transactions", "Read"),
-    ("Daily", "OTP INR", "Read and change"),
-    ("Shares", "Trade Republic shares and Binance", "No access"),
-    ("Transfer", "Moving money", "Never"),
+const CAN: [&str; 3] = [
+    "See accounts and transactions",
+    "See spending and subscriptions",
+    "See and change your OTP INR",
+];
+const CANNOT: [&str; 3] = [
+    "Move money or trade",
+    "Change accounts or transactions",
+    "See your other holdings",
 ];
 
 /// Asks any agent to add the server that ships next to the app. Each one
@@ -144,12 +150,6 @@ impl Dashboard {
                 )),
             ),
         );
-        let rights = RIGHTS.map(|(icon, name, right)| {
-            // As wide as the icon above, so the names line up.
-            let symbol = marks.symbol(icon, 22.);
-            let icon = row().w(px(TILE)).justify_center().child(symbol);
-            plain(icon, name).child(t.caption(right).text_size(px(13.)))
-        });
         div()
             .child(card)
             .children(
@@ -157,8 +157,42 @@ impl Dashboard {
                     .error
                     .map(|error| note(error, t).text_color(rgb(t.warn()))),
             )
-            .child(group("What agents can do", t).mt_6())
-            .child(lined_card(t, TILE, rights))
+            .child(
+                div()
+                    .mt_6()
+                    .grid()
+                    .grid_cols(2)
+                    .gap_3()
+                    .child(self.rights("Agents can", CAN, Some(shown), t))
+                    .child(self.rights("Agents cannot", CANNOT, None, t)),
+            )
+    }
+
+    /// Checks turn green with the access they depend on. Without one, crosses.
+    fn rights(
+        &self,
+        name: &'static str,
+        rights: [&'static str; 3],
+        access: Option<f32>,
+        t: Theme,
+    ) -> Div {
+        let marks = &self.icons.marks;
+        let layer = || row().absolute().inset_0().justify_center().rounded_full();
+        let rows = rights.map(|right| {
+            let quiet = if access.is_some() { "Check" } else { "Close" };
+            let shown = access.unwrap_or(0.);
+            let quiet = layer()
+                .bg(rgb(t.ink).alpha(0.07))
+                .opacity(1. - shown)
+                .child(marks.symbol(quiet, 13.));
+            let green = layer()
+                .bg(rgb(t.good()).alpha(0.16))
+                .opacity(shown)
+                .child(marks.glyph("Check", 13.));
+            let mark = div().relative().size(px(MARK)).flex_shrink_0();
+            plain(mark.child(quiet).child(green), right)
+        });
+        div().child(group(name, t)).child(lined_card(t, MARK, rows))
     }
 }
 

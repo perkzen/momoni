@@ -1,0 +1,24 @@
+apps/desktop/src/ui/insights/spending.rs
+  s_6a575b54ff53f5::t_043b07c7bcdb2c 712-713
+apps/desktop/src/ui/screens/overview.rs
+  s_6a575b54ff53f5::t_043b07c7bcdb2c 7,17-19,76-82,534,556-558,576-577,605,646-676
+  s_6a575b54ff53f5::t_752c5ab4cf457d 780-785
+apps/desktop/src/ui/insights.rs
+  s_6a575b54ff53f5::t_043b07c7bcdb2c 6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b3531cd458b7a47560fea48dfc8973ab2b6daa98",
+  "prompts": {},
+  "sessions": {
+    "s_6a575b54ff53f5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3559c825-3781-479c-8111-c25e1b52e84f",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

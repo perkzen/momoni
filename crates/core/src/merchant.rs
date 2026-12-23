@@ -182,8 +182,62 @@ pub fn identify(title: &str) -> Option<Merchant> {
     None
 }
 
+/// Words a bank writes about a card payment before it knows the shop.
+const CARD_WORDS: &[&str] = &[
+    "pos",
+    "terminal",
+    "nakup",
+    "placilo",
+    "plačilo",
+    "kartica",
+    "kartice",
+    "kartico",
+    "karta",
+    "card",
+    "debit",
+    "purchase",
+    "payment",
+    "visa",
+    "mastercard",
+    "maestro",
+    "rezervacija",
+    "avtorizacija",
+    "pending",
+    "eur",
+    "ref",
+];
+
+/// Statement text that names no shop, such as "POS terminal".
+pub fn is_nameless(title: &str) -> bool {
+    identify(title).is_none()
+        && !title
+            .to_lowercase()
+            .split(|c: char| !c.is_alphabetic())
+            .any(|w| w.chars().count() > 2 && !CARD_WORDS.contains(&w))
+}
+
+/// What OTP calls every card payment that it has not booked.
+pub fn is_card_payment(title: &str) -> bool {
+    title.trim().eq_ignore_ascii_case("POS terminal")
+}
+
 pub fn display(title: &str) -> &str {
+    if is_card_payment(title) {
+        return "Card payment";
+    }
+
     identify(title).map_or(title, |m| m.name)
+}
+
+#[test]
+fn a_card_terminal_is_not_a_shop() {
+    assert_eq!(display("POS terminal"), "Card payment");
+    for raw in ["POS terminal", "NAKUP 23.12.2026", "Visa 1234 EUR", ""] {
+        assert!(is_nameless(raw), "{raw}");
+    }
+    for raw in ["POS HOFER", "NAKUP 23.12. PEKARNA", "H&M"] {
+        assert!(!is_nameless(raw), "{raw}");
+    }
 }
 
 #[test]

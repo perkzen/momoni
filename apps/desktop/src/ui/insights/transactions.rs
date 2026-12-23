@@ -8,7 +8,7 @@ use crate::ui::{
 };
 use chrono::{Days, NaiveDate};
 use gpui::{prelude::*, *};
-use momoni_core::euro;
+use momoni_core::{euro, merchant};
 use std::collections::HashMap;
 
 #[derive(Clone)]
@@ -31,10 +31,11 @@ pub(in crate::ui) struct Transaction {
 impl Transaction {
     /// The line below the name.
     pub(in crate::ui) fn kind(&self) -> String {
-        if self.pending {
-            format!("{}  ·  Pending", self.category)
-        } else {
-            self.category.clone()
+        match (self.pending, self.category.as_str()) {
+            (false, category) => category.into(),
+            // The bank does not say yet what it was for.
+            (true, "Other") => "Pending".into(),
+            (true, category) => format!("{category}  ·  Pending"),
         }
     }
 }
@@ -52,6 +53,8 @@ impl From<&Entry<'_>> for Transaction {
                 Mark::Shares
             } else if matches!(e.row.kind.as_str(), "Interest" | "Reward") {
                 Mark::Bank(BANKS[e.bank].name)
+            } else if merchant::is_card_payment(&e.row.title) {
+                Mark::Card
             } else {
                 Mark::Payee
             },
@@ -446,6 +449,7 @@ impl Dashboard {
                                 .when(credit && e.category != "Transfer", |r| {
                                     r.text_color(rgb(t.gain()))
                                 })
+                                .when(e.pending, |r| r.text_color(rgb(t.muted)))
                                 .child(amount),
                         )
                         .child(t.caption(account).text_size(px(13.)).mt(px(2.))),

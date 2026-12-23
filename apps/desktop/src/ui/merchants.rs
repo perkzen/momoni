@@ -48,10 +48,22 @@ fn vertical(top: Rgba, bottom: Rgba) -> Background {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Mark {
     Payee,
+    /// A card payment without the name of the shop.
+    Card,
     /// The company or fund in the title.
     Shares,
     /// The bank itself pays interest and rewards.
     Bank(&'static str),
+}
+
+/// The front of two icons, over the lower right corner of the one behind.
+fn front(surface: u32) -> Div {
+    div()
+        .absolute()
+        .bottom(px(-2.))
+        .right(px(-2.))
+        .p(px(2.))
+        .bg(rgb(surface))
 }
 
 #[derive(Default)]
@@ -318,6 +330,7 @@ impl Marks {
             &"Glass",
             &"Assistants",
             &"Info",
+            &"Clock",
         ]) {
             let path = match name {
                 "Groceries" => "M3 9h18l-2 11H5z M7 9l3-6 M17 9l-3-6 M9 13v3 M15 13v3",
@@ -368,6 +381,7 @@ impl Marks {
                     "M11 4c.9 5 3 7.100 8 8-5 .9-7.100 3-8 8-.9-5-3-7.100-8-8 5-.9 7.100-3 8-8z M19 2.500v4 M17 4.500h4"
                 }
                 "Info" => "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 11v5.500 M12 7.800h.01",
+                "Clock" => "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 7v5l3.500 2",
                 "Back" => "M15 6l-6 6 6 6",
                 "Transfer" => "M3 8h17l-5-5 M21 16H4l5 5",
                 "Income" => "M19 5L5 19 M5 8v11h11",
@@ -544,33 +558,45 @@ impl Marks {
             })
         };
         let frame = div().relative().size(px(40.)).flex_shrink_0();
-        let front = div()
-            .absolute()
-            .bottom(px(-2.))
-            .right(px(-2.))
-            .p(px(2.))
-            .bg(rgb(surface));
         if from == to {
-            return frame.child(mark(to, 40.)).child(
-                front.rounded_full().child(
-                    row()
-                        .size(px(17.))
-                        .justify_center()
-                        .rounded_full()
-                        .bg(rgb(t.active))
-                        .child(self.symbol("Transfer", 11.)),
-                ),
-            );
+            let corner = self.corner("Transfer", t, surface);
+            return frame.child(mark(to, 40.)).child(corner);
         }
         frame
             .child(mark(from, 26.))
-            .child(front.rounded(px(10.)).child(mark(to, 26.)))
+            .child(front(surface).rounded(px(10.)).child(mark(to, 26.)))
+    }
+
+    /// A small symbol in the corner of an icon, cut out of it.
+    fn corner(&self, name: &str, t: Theme, surface: u32) -> Div {
+        front(surface).rounded_full().child(
+            row()
+                .size(px(17.))
+                .justify_center()
+                .rounded_full()
+                .bg(rgb(t.active))
+                .child(self.symbol(name, 11.)),
+        )
     }
 
     /// The icon of a payment. `surface` is the colour behind it.
     pub(super) fn payment(&self, e: &Transaction, t: Theme, surface: u32) -> Div {
+        let icon = self.payee(e, t, surface);
+        if !e.pending {
+            return icon;
+        }
+        div()
+            .relative()
+            .size(px(40.))
+            .flex_shrink_0()
+            .child(icon)
+            .child(self.corner("Clock", t, surface))
+    }
+
+    fn payee(&self, e: &Transaction, t: Theme, surface: u32) -> Div {
         match (e.route, e.mark) {
             (Some((from, to)), _) => self.route(from, to, t, surface),
+            (None, Mark::Card) => self.badge("Other", t, 40.),
             (None, Mark::Shares) => self.company(&e.label, t, 40.),
             (None, Mark::Bank(name)) => self.tile_size(name, "Bank", t, 40.),
             (None, Mark::Payee) => self.tile_size(&e.name, &e.category, t, 40.),

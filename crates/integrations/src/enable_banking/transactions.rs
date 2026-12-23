@@ -1,6 +1,6 @@
 use super::Result;
 use chrono::{Days, NaiveDate};
-use momoni_core::{Activity, parse_eur};
+use momoni_core::{Activity, merchant, parse_eur};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use uuid::Uuid;
@@ -65,13 +65,18 @@ fn parse(row: &Value, status: &str, from: NaiveDate, to: NaiveDate) -> Result<Op
         Some("CRDT") => ("Credit", value, "debtor"),
         _ => return Err(INVALID),
     };
+    let notes = || {
+        row["remittance_information"]
+            .as_array()
+            .into_iter()
+            .flatten()
+    };
+    // OTP names the terminal of a pending card payment. A note can name the shop.
     let title = text(&row[party]["name"])
-        .or_else(|| {
-            row["remittance_information"]
-                .as_array()?
-                .iter()
-                .find_map(text)
-        })
+        .filter(|name| !merchant::is_card_payment(name))
+        .or_else(|| notes().filter_map(text).find(|s| !merchant::is_nameless(s)))
+        .or_else(|| text(&row[party]["name"]))
+        .or_else(|| notes().find_map(text))
         .or_else(|| text(&row["bank_transaction_code"]["description"]))
         .unwrap_or(kind)
         .chars()
@@ -257,6 +262,21 @@ mod tests {
                 .unwrap()
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn a_note_names_the_shop_behind_a_terminal() {
+        for (name, note, title) in [
+            ("POS terminal", "NAKUP HOFER 12", "NAKUP HOFER 12"),
+            ("POS terminal", "NAKUP 23.12.2026", "POS terminal"),
+            ("Cafe", "NAKUP HOFER 12", "Cafe"),
+        ] {
+            let mut row = debit();
+            row["creditor"] = json!({ "name": name });
+            row["remittance_information"] = json!([note]);
+            let parsed = parse(&row, BOOKED, date() - Days::new(9), date()).unwrap();
+            assert_eq!(parsed.unwrap().title, title);
+        }
     }
 
     #[test]

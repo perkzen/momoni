@@ -1,4 +1,5 @@
 //! One category picker for the transaction list and spending drill-downs.
+use super::super::merchants::Mark;
 use super::{CATEGORIES, Dashboard, Glow, PILL, Theme, Transaction, euro, row, veil};
 use gpui::{prelude::*, *};
 
@@ -70,7 +71,9 @@ impl Dashboard {
         let editor = self.filters.edit.drawn()?;
         let e = &editor.payment;
         let debit = e.cents < 0;
-        let choices = options(debit);
+        // A category belongs to a name, and this one is shared by every shop.
+        let named = e.mark != Mark::Card;
+        let choices = if named { options(debit) } else { vec![] };
         let cursor = editor.cursor;
         let count = choices.len();
         let selected = choices
@@ -133,7 +136,7 @@ impl Dashboard {
             .rounded(px(20.))
             .shadow_lg()
             .child(header)
-            .when(!e.title.eq_ignore_ascii_case(&e.label), |panel| {
+            .when(named && !e.title.eq_ignore_ascii_case(&e.label), |panel| {
                 panel.child(
                     t.caption(e.title.clone())
                         .truncate()
@@ -141,7 +144,28 @@ impl Dashboard {
                         .mt_2(),
                 )
             })
-            .child(
+            .when(e.pending, |panel| {
+                let note = if named {
+                    "Pending. Your bank has not finished this payment yet, so it is not in your \
+                     balance or spending."
+                } else {
+                    "Pending. Your bank has not finished this payment or shared the name of the \
+                     shop yet. It is not in your balance or spending until then."
+                };
+                panel.child(
+                    row()
+                        .mt_4()
+                        .px_3()
+                        .py(px(11.))
+                        .gap(px(11.))
+                        .rounded(px(12.))
+                        .bg(rgb(t.ink).alpha(0.05))
+                        .child(self.icons.marks.symbol("Clock", 18.))
+                        .child(t.caption(note).flex_1().min_w_0().text_size(px(13.))),
+                )
+            });
+        if named {
+            panel = panel.child(
                 row()
                     .mt_5()
                     .mb_2()
@@ -161,6 +185,7 @@ impl Dashboard {
                             .on_click(cx.listener(|this, _, _, cx| this.set_category(None, cx))),
                     ),
             );
+        }
         for (i, group) in choices.chunks(COLUMNS).enumerate() {
             panel = panel.child(row().gap(px(6.)).mb(px(5.)).children(
                 group.iter().enumerate().map(|(j, &name)| {
@@ -206,18 +231,25 @@ impl Dashboard {
                 panel.child(t.caption(error).text_size(px(12.)).mt_2())
             })
             .on_action(cx.listener(move |this, _: &crate::FocusNext, _, cx| {
-                if let Some(editor) = this.filters.edit.get_mut() {
+                if count > 0
+                    && let Some(editor) = this.filters.edit.get_mut()
+                {
                     editor.cursor = Some((cursor.unwrap_or(selected) + 1) % count);
                     cx.notify();
                 }
             }))
             .on_action(cx.listener(move |this, _: &crate::FocusPrevious, _, cx| {
-                if let Some(editor) = this.filters.edit.get_mut() {
+                if count > 0
+                    && let Some(editor) = this.filters.edit.get_mut()
+                {
                     editor.cursor = Some((cursor.unwrap_or(selected) + count - 1) % count);
                     cx.notify();
                 }
             }))
             .on_key_down(cx.listener(move |this, event: &KeyDownEvent, _, cx| {
+                if choices.is_empty() {
+                    return;
+                }
                 let index = cursor.unwrap_or(selected);
                 let last = choices.len() - 1;
                 let next = match event.keystroke.key.as_str() {

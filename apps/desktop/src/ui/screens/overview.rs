@@ -795,6 +795,7 @@ impl Dashboard {
                             t,
                             div()
                                 .when(received, |d| d.text_color(rgb(t.gain())))
+                                .when(item.pending, |d| d.text_color(rgb(t.muted)))
                                 .child(signed(item.cents)),
                             self.account_name(item.id.0, &item.account),
                         ))

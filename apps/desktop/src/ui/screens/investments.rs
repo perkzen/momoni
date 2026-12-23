@@ -171,7 +171,7 @@ fn share_bar(parts: &[Part], t: Theme) -> Div {
         )
 }
 
-/// One holding, coin or the cash: what it is on the left, its value on the right.
+/// One holding, coin or the cash: what it is on the left, its value and gain on the right.
 /// Nothing is written under the name if `below` is empty.
 fn line(
     id: ElementId,
@@ -195,13 +195,7 @@ fn line(
                 .min_w_0()
                 .child(div().truncate().font_weight(FontWeight::MEDIUM).child(name))
                 .when(!below.is_empty(), |d| {
-                    d.child(
-                        row()
-                            .mt(px(1.))
-                            .gap(px(12.))
-                            .child(t.caption(below).truncate().text_size(px(12.5)))
-                            .children(change.map(|c| c.flex_shrink_0().text_size(px(12.5)))),
-                    )
+                    d.child(t.caption(below).truncate().text_size(px(12.5)).mt(px(1.)))
                 }),
         )
         .children(bar)
@@ -210,8 +204,8 @@ fn line(
                 .flex_shrink_0()
                 .min_w(px(128.))
                 .text_right()
-                .font_weight(FontWeight::MEDIUM)
-                .child(amount),
+                .child(div().font_weight(FontWeight::MEDIUM).child(amount))
+                .children(change.map(|c| c.text_size(px(12.5)).mt(px(1.)))),
         )
 }
 
@@ -789,28 +783,36 @@ impl Dashboard {
         Some(list)
     }
 
-    /// Logos of the holdings that the price service is asked about.
+    /// The holdings with a price, or the ones that could get it while it is off.
     fn priced(&self, on: bool, t: Theme) -> Option<Div> {
         const SHOWN: usize = 7;
-        let shares = self.finance.shares();
-        let inr = self.finance.investments().portfolio().holdings;
-        let mut isins: Vec<&str> = vec![];
-        for holding in shares.iter().chain(&inr) {
-            // Crypto has a short code that the service does not know.
-            if parse_isin(&holding.isin).is_some() && !isins.contains(&holding.isin.as_str()) {
-                isins.push(&holding.isin);
-            }
+        let mut held = self.finance.shares();
+        held.extend(self.finance.investments().portfolio().holdings);
+        // Crypto has a short code that the service does not know.
+        held.retain(|h| parse_isin(&h.isin).is_some());
+        held.sort_by(|a, b| a.isin.cmp(&b.isin));
+        held.dedup_by(|a, b| a.isin == b.isin);
+        let count = held.len();
+        if count == 0 {
+            return None;
         }
-        let count = isins.len();
-        let text = match (count, on) {
-            (0, _) => return None,
-            (1, true) => "1 holding gets a price every day".to_owned(),
-            (1, false) => "1 holding can get daily prices".to_owned(),
-            (n, true) => format!("{n} holdings get a price every day"),
-            (n, false) => format!("{n} holdings can get daily prices"),
+        let holdings = if count == 1 { "holding" } else { "holdings" };
+        let text = if on {
+            // The last trade fills in where the service found nothing.
+            held.retain(|h| h.price > 0 && !h.from_trade);
+            match held.iter().map(|h| h.priced).max() {
+                Some(day) => format!(
+                    "Prices for {} of {count} {holdings}  ·  Updated {}",
+                    held.len(),
+                    self::day(day, today())
+                ),
+                None => "No prices found yet".into(),
+            }
+        } else {
+            format!("{count} {holdings} can get daily prices")
         };
-        let logos = isins.iter().take(SHOWN).map(|isin| {
-            let name = self.finance.investment_name(isin);
+        let logos = held.iter().take(SHOWN).map(|h| {
+            let name = self.finance.investment_name(&h.isin);
             self.icons.marks.company(name, t, 24.)
         });
         Some(

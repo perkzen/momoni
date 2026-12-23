@@ -27,10 +27,10 @@ use std::{cmp::Ordering, sync::Arc};
 
 type Apply = Box<dyn Fn(&mut Dashboard, &[&str]) -> Result<(), &'static str>>;
 
-/// Room for a value and a change of thousands, so the bars beside them line up.
-const WORTH: f32 = 144.;
-/// Room for an arrow and two digits before the point.
-const PERCENT: f32 = 52.;
+/// Room for a value and a change of tens of thousands, so the bars beside them line up.
+const WORTH: f32 = 150.;
+/// Room for an arrow and three digits before the point.
+const PERCENT: f32 = 60.;
 
 const DATE: &str = "Write the date as YYYY-MM-DD.";
 

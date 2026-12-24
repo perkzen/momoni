@@ -225,7 +225,6 @@ impl Dashboard {
     }
 
     pub(in crate::ui) fn home(&mut self, t: Theme, cx: &mut Context<Self>) -> Div {
-        let refresh = self.refresh_button(t, cx);
         let header = heading("Overview");
         let mut accounts = self
             .finance
@@ -236,7 +235,7 @@ impl Dashboard {
         let empty = accounts.peek().is_none();
         if empty || accounts.all(|a| a.hidden) {
             return div()
-                .child(header.children(refresh))
+                .child(header)
                 .children(self.net_worth(false, t, cx))
                 .children(self.investment_summary(t, cx).map(|d| d.mb_4()))
                 .child(self.nothing_to_show(empty, t, cx));
@@ -257,7 +256,7 @@ impl Dashboard {
         self.overview.period = self.overview.period.fit(&data.history);
         let control = (!data.history.is_empty())
             .then(|| self.period_control(&data.history, data.today, t, cx));
-        let page = div().child(header.children(refresh));
+        let page = div().child(header);
         let net_worth = self.net_worth(true, t, cx);
         let balance = self.balance(&data, net_worth.is_some(), control, t, cx);
         let mut page = page.children(net_worth).children(balance).child(

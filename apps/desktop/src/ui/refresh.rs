@@ -1,5 +1,11 @@
 //! One button that asks every connection for what is new.
-use super::{Motion, Page, components::row, import::Tone, sidebar::SidebarHint, theme::Theme};
+use super::{
+    Motion,
+    components::{Glow, row},
+    screens::overview::fresh_at,
+    sidebar::{SidebarHint, label, slot},
+    theme::Theme,
+};
 use crate::{BANKS, Dashboard};
 use gpui::{prelude::*, *};
 use momoni_services::ConnectionStatus;
@@ -8,7 +14,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-const NAME: &str = "Refresh all";
 /// Half a turn, after which the two arrows look the same again.
 const TURN: f32 = 0.6;
 const STEPS: usize = 36;
@@ -97,10 +102,6 @@ impl Dashboard {
         work.extend(coins.map(|job| self.run_binance(job, cx)));
         let since = Instant::now();
         self.refresh.since = Some(since);
-        // Only Overview has the button that shows it.
-        if self.page != Page::Overview {
-            self.announce("Refreshing…".into(), Tone::Busy, cx);
-        }
         cx.notify();
         cx.spawn(async move |this, cx| {
             for task in work {
@@ -154,57 +155,70 @@ impl Dashboard {
         failed
     }
 
-    /// The arrows, which turn while a refresh runs.
-    pub(super) fn arrows(&self, t: Theme) -> Img {
-        let turn = match self.refresh.since {
-            _ if self.reduced => 0.,
-            Some(since) => since.elapsed().as_secs_f32() / TURN,
-            None => self.refresh.hover.value(),
-        };
-        self.icons.arrows.at(turn, t)
-    }
-
-    /// As high as the switch beside it.
-    pub(super) fn refresh_button(&self, t: Theme, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
+    /// Above Settings on every page, because it asks for everything. It is not
+    /// a page, so it never looks selected.
+    pub(super) fn refresh_row(
+        &self,
+        progress: f32,
+        t: Theme,
+        cx: &mut Context<Self>,
+    ) -> Option<Stateful<Div>> {
         if !self.finance.can_refresh() {
             return None;
         }
-        let running = self.refresh.since.is_some();
-        let lit = if running {
-            1.
-        } else {
-            self.refresh.hover.value()
+        let since = self.refresh.since;
+        let hover = self.refresh.hover.value();
+        let lit = if since.is_some() { 1. } else { hover };
+        let turn = match since {
+            _ if self.reduced => 0.,
+            Some(since) => since.elapsed().as_secs_f32() / TURN,
+            None => hover,
         };
-        Some(
-            row()
-                .id("refresh-all")
-                .role(Role::Button)
-                .aria_label(if running { "Refreshing" } else { NAME })
-                .focusable()
-                .tab_stop(true)
-                .border_1()
-                .border_color(rgba(0))
-                .focus_visible(|r| r.border_color(rgb(t.ink)))
-                .flex_shrink_0()
-                .justify_center()
-                .size(px(36.))
-                .rounded_full()
-                .bg(rgb(t.ink).alpha(0.065 + 0.04 * lit))
-                .active(|h| h.opacity(0.7))
-                .cursor_pointer()
-                .tooltip(move |_, cx| cx.new(|_| SidebarHint("Refresh all  ⌘R", t)).into())
-                .on_hover(cx.listener(|this, over: &bool, _, cx| {
-                    let time = if this.reduced { 0. } else { 0.24 };
-                    this.refresh.hover.set(*over, time);
-                    cx.notify();
-                }))
-                .child(
-                    div()
-                        .opacity(0.62 + 0.38 * lit)
-                        .child(self.arrows(t).size(px(17.))),
-                )
-                .on_click(cx.listener(|this, _, _, cx| this.refresh_all(cx))),
-        )
+        let name = if since.is_some() {
+            "Refreshing…"
+        } else {
+            "Refresh"
+        };
+        let hint: SharedString = match self.finance.refreshed_at().and_then(fresh_at) {
+            Some(at) => format!("Refresh all  ⌘R  ·  Updated {at}").into(),
+            None => "Refresh all  ⌘R".into(),
+        };
+        let row = row()
+            .id("refresh-all")
+            .role(Role::Button)
+            .aria_label(name)
+            .focusable()
+            .tab_stop(true)
+            .focus_visible(|r| r.bg(rgb(t.active)))
+            .h(px(38.))
+            .gap_2()
+            .rounded(px(10.))
+            .glow(rgb(t.ink).alpha(0.05), 10.)
+            // After the glow, which places the row in the flow.
+            .absolute()
+            .bottom(px(42.))
+            .left_0()
+            .right_0()
+            .text_color(rgb(if since.is_some() { t.ink } else { t.muted }))
+            .text_size(px(14.))
+            .font_weight(FontWeight::MEDIUM)
+            .hover(|h| h.text_color(rgb(t.ink)))
+            .active(|h| h.opacity(0.7))
+            .cursor_pointer()
+            .tooltip(move |_, cx| cx.new(|_| SidebarHint(hint.clone(), t)).into())
+            .on_hover(cx.listener(|this, over: &bool, _, cx| {
+                let time = if this.reduced { 0. } else { 0.24 };
+                this.refresh.hover.set(*over, time);
+                cx.notify();
+            }))
+            .child(slot(
+                div()
+                    .opacity(0.62 + 0.38 * lit)
+                    .child(self.icons.arrows.at(turn, t)),
+            ))
+            .when(progress > 0., |r| r.child(label(name, progress)))
+            .on_click(cx.listener(|this, _, _, cx| this.refresh_all(cx)));
+        Some(row)
     }
 }
 

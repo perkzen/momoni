@@ -7,7 +7,6 @@ use std::{path::PathBuf, time::Duration};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Tone {
-    Busy,
     Done,
     Failed,
 }
@@ -103,8 +102,6 @@ impl Dashboard {
         let mut position = shown.unwrap_or_default();
         position.set(true, if self.reduced { 0. } else { 0.22 });
         let seconds = match tone {
-            // The result replaces it long before.
-            Tone::Busy => 300,
             Tone::Done => 5,
             Tone::Failed => 9,
         };
@@ -208,7 +205,6 @@ impl Dashboard {
                     .font_weight(FontWeight::MEDIUM)
                     .cursor_pointer()
                     .child(match notice.tone {
-                        Tone::Busy => self.arrows(t).size(px(16.)).into_any_element(),
                         Tone::Done => self.icons.marks.glyph("Check", 18.).into_any_element(),
                         Tone::Failed => div()
                             .flex_shrink_0()

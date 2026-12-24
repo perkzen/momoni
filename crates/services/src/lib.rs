@@ -625,6 +625,20 @@ impl Finance {
         self.links.iter().zip(self.banks).any(bank) || self.binance.connected || self.can_price()
     }
 
+    /// Since when everything that can be refreshed is at least this fresh.
+    /// A bank that needs a new approval does not count.
+    pub fn refreshed_at(&self) -> Option<i64> {
+        let banks = self.links.iter().zip(self.banks).filter(|(link, bank)| {
+            bank.provider.is_some() && link.linked() && link.status() != ConnectionStatus::Reconnect
+        });
+        let accounts = banks.flat_map(|(link, _)| &link.accounts);
+        let coins = self.binance.connected.then(|| self.binance().updated_at());
+        accounts
+            .filter_map(|account| account.updated_at)
+            .chain(coins.flatten())
+            .min()
+    }
+
     pub fn refreshing(&self) -> bool {
         self.links.iter().any(|link| link.linked() && link.busy)
             || self.binance.busy
@@ -1884,6 +1898,7 @@ mod tests {
         }
         let mut f = Finance::default();
         assert!(!f.can_refresh());
+        assert_eq!(f.refreshed_at(), None);
         assert!(f.refresh_banks().is_empty());
         let live = BANKS
             .iter()
@@ -1901,6 +1916,10 @@ mod tests {
             });
         }
         assert!(f.can_refresh() && !f.refreshing());
+        // The oldest counts, but not one that waits for a new approval.
+        f.links[live[0]].accounts[0].updated_at = Some(20);
+        f.links[live[1]].accounts[0].updated_at = Some(10);
+        assert_eq!(f.refreshed_at(), Some(20));
         // Checked a moment ago, but the owner wants it now.
         let mut jobs = f.refresh_banks();
         assert_eq!(jobs.len(), 1);

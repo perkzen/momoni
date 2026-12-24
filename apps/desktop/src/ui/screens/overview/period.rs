@@ -180,7 +180,7 @@ impl Dashboard {
             .font_weight(FontWeight::SEMIBOLD)
             .child(self.icons.marks.symbol("Calendar", 16.))
             .when(!lit, |r| {
-                r.tooltip(move |_, cx| cx.new(|_| SidebarHint("Custom range", t)).into())
+                r.tooltip(move |_, cx| cx.new(|_| SidebarHint("Custom range".into(), t)).into())
             })
             .when_some(name, |r, name| r.px(px(13.)).child(name))
             .child(

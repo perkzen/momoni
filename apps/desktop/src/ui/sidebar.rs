@@ -116,7 +116,7 @@ impl NavIcons {
     }
 }
 
-pub(super) struct SidebarHint(pub(super) &'static str, pub(super) Theme);
+pub(super) struct SidebarHint(pub(super) SharedString, pub(super) Theme);
 impl Render for SidebarHint {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         div()
@@ -127,8 +127,23 @@ impl Render for SidebarHint {
             .bg(rgb(self.1.ink))
             .text_color(rgb(self.1.paper))
             .text_size(px(12.))
-            .child(self.0)
+            .child(self.0.clone())
     }
+}
+/// The place of an icon, which stays when the sidebar closes.
+pub(super) fn slot(child: Div) -> Div {
+    row()
+        .justify_center()
+        .w(px(38.))
+        .flex_shrink_0()
+        .child(child)
+}
+/// The name beside an icon, there once the sidebar is more than half open.
+pub(super) fn label(text: &'static str, progress: f32) -> Div {
+    div()
+        .whitespace_nowrap()
+        .opacity((progress * 2. - 1.).max(0.))
+        .child(text)
 }
 fn panel_icon(color: u32) -> Div {
     div()
@@ -156,19 +171,6 @@ impl Dashboard {
     pub(super) fn sidebar(&self, t: Theme, cx: &mut Context<Self>) -> Div {
         let progress = self.sidebar_width.value();
         let collapsed = self.sidebar_width.to == 0.;
-        let label = |text: &'static str| {
-            div()
-                .whitespace_nowrap()
-                .opacity((progress * 2. - 1.).max(0.))
-                .child(text)
-        };
-        let slot = |child: Div| {
-            row()
-                .justify_center()
-                .w(px(38.))
-                .flex_shrink_0()
-                .child(child)
-        };
         let hint = if collapsed {
             "Expand sidebar  ⌘B"
         } else {
@@ -187,7 +189,7 @@ impl Dashboard {
             .focusable()
             .tab_stop(true)
             .cursor_pointer()
-            .tooltip(move |_, cx| cx.new(|_| SidebarHint(hint, t)).into())
+            .tooltip(move |_, cx| cx.new(|_| SidebarHint(hint.into(), t)).into())
             .glow(rgb(t.ink).alpha(0.055), 6.)
             .focus_visible(|r| r.bg(rgb(t.active)))
             .active(|r| r.opacity(0.65))
@@ -205,7 +207,7 @@ impl Dashboard {
             ))
             .when(progress > 0., |r| {
                 r.child(
-                    label("momoni")
+                    label("momoni", progress)
                         .text_size(px(21.))
                         .font_weight(FontWeight::BOLD),
                 )
@@ -214,6 +216,7 @@ impl Dashboard {
                 this.toggle_sidebar(matches!(event, ClickEvent::Keyboard(_)));
                 cx.notify()
             }));
+        let refresh = self.refresh_row(progress, t, cx);
         let menu = div()
             .relative()
             .flex_1()
@@ -230,6 +233,7 @@ impl Dashboard {
                     .rounded(px(10.))
                     .bg(rgb(t.ink).alpha(0.085)),
             )
+            .children(refresh)
             .children(Page::ALL.map(|(page, name)| {
                 let active = self.page == page;
                 let color = if active { t.ink } else { t.muted };
@@ -249,7 +253,7 @@ impl Dashboard {
                     .text_size(px(14.))
                     .font_weight(FontWeight::MEDIUM)
                     .when(collapsed, |r| {
-                        r.tooltip(move |_, cx| cx.new(|_| SidebarHint(name, t)).into())
+                        r.tooltip(move |_, cx| cx.new(|_| SidebarHint(name.into(), t)).into())
                     })
                     .when(!active, |r| r.hover(|h| h.text_color(rgb(t.ink))))
                     .on_hover(cx.listener(move |this, over: &bool, _, cx| {
@@ -270,7 +274,7 @@ impl Dashboard {
                         hover,
                         self.reduced,
                     )))
-                    .when(progress > 0., |r| r.child(label(name)))
+                    .when(progress > 0., |r| r.child(label(name, progress)))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.go(page);
                         cx.notify()

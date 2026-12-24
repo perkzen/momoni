@@ -1,0 +1,29 @@
+crates/core/src/merchant.rs
+  s_6a575b54ff53f5::t_be129eafe840c0 107,561
+  s_6a575b54ff53f5::t_bf22599c1133ab 50-57,60-61,100-106,108-168,170-174,176-203,276,301-324
+  s_6a575b54ff53f5::t_725f6f9ebb7421 83,88-90,169,175,204-206,260-262,537-560,562-660
+  s_6a575b54ff53f5::t_9b512d8a4e0207 661
+crates/core/src/insights.rs
+  s_6a575b54ff53f5::t_90f4cfafc95ca5 99,103,109,111-114
+  s_6a575b54ff53f5::t_dd4fa5d2779340 328-343
+assets/merchants/README.md
+  s_6a575b54ff53f5::t_613d55623eaa1a 81-173
+apps/desktop/src/ui/merchants.rs
+  s_6a575b54ff53f5::t_be129eafe840c0 75-76,264-265,270,316-408,745-748
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0903a5672a40256661c4a1149d40d174c61371f6",
+  "prompts": {},
+  "sessions": {
+    "s_6a575b54ff53f5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3559c825-3781-479c-8111-c25e1b52e84f",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

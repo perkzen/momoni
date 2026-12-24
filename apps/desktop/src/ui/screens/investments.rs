@@ -8,13 +8,13 @@ use crate::{
     ui::{
         Page, Section, Setup,
         components::{
-            Glow, TILE, card, even_digits, feature_card, figure, heading, pill, row, setting,
-            switch, trend,
+            Glow, TILE, card, even_digits, feature_card, figure, heading, link, pill, row,
+            section_card, setting, switch, trend,
         },
         empty::{Scene, empty_line},
         import::bank,
         insights::money,
-        screens::overview::fresh_at,
+        screens::overview::{fresh_at, section_head},
         theme::{Account, Theme},
     },
 };
@@ -825,7 +825,18 @@ impl Dashboard {
                     }),
                 )
             });
-        Some(card(t).mt_4().p(px(6.)).children(lines))
+        let open =
+            link(t, "open-investments", "See all").on_click(cx.listener(|this, _, _, cx| {
+                this.go(Page::Investments);
+                cx.notify();
+            }));
+        let head = section_head("Investments").child(open);
+        Some(
+            div()
+                .mt_8()
+                .child(head)
+                .child(section_card(t).children(lines)),
+        )
     }
 }
 

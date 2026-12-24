@@ -4,7 +4,7 @@ mod period;
 use super::investments::percent;
 use crate::ui::{
     Motion, Page, Section,
-    components::{Glow, card, feature_card, figure, heading, link, row},
+    components::{Glow, card, feature_card, figure, heading, link, row, section_card},
     empty::{Scene, quiet},
     insights::{Glance, Transaction, change_note, due, money, plan, whole_percent},
     theme::Theme,
@@ -159,11 +159,14 @@ pub(in crate::ui) fn short(date: NaiveDate, today: NaiveDate) -> String {
     date.format(format).to_string()
 }
 
-fn title(s: &'static str) -> Div {
-    div()
-        .text_size(px(16.))
-        .font_weight(FontWeight::SEMIBOLD)
-        .child(s)
+/// The name of a section above its card. What is added next goes to the right.
+pub(in crate::ui) fn section_head(name: &'static str) -> Div {
+    row().px_1().mb_3().gap_3().justify_between().child(
+        div()
+            .text_size(px(16.))
+            .font_weight(FontWeight::SEMIBOLD)
+            .child(name),
+    )
 }
 
 fn list_row(id: impl Into<ElementId>, lit: bool, t: Theme) -> Stateful<Div> {
@@ -237,7 +240,7 @@ impl Dashboard {
             return div()
                 .child(header)
                 .children(self.net_worth(false, t, cx))
-                .children(self.investment_summary(t, cx).map(|d| d.mb_4()))
+                .children(self.investment_summary(t, cx).map(|d| d.mb_8()))
                 .child(self.nothing_to_show(empty, t, cx));
         }
         let mut enabled = false;
@@ -262,10 +265,11 @@ impl Dashboard {
         let mut page = page.children(net_worth).children(balance).child(
             // Two columns while both fit, otherwise one above the other.
             div()
-                .mt_4()
+                .mt_8()
                 .flex()
                 .flex_wrap()
-                .gap_4()
+                .gap_x_4()
+                .gap_y_8()
                 .child(self.accounts(t, cx).flex_1().min_w(px(330.)))
                 .when(enabled, |d| {
                     d.child(
@@ -534,20 +538,11 @@ impl Dashboard {
     }
 
     fn accounts(&self, t: Theme, cx: &mut Context<Self>) -> Div {
-        let mut out = card(t).p(px(6.)).pb(px(8.)).child(
-            row()
-                .justify_between()
-                .px(px(12.))
-                .pt(px(10.))
-                .pb(px(6.))
-                .child(title("Accounts"))
-                .child(
-                    link(t, "manage", "Manage").on_click(cx.listener(|this, _, _, cx| {
-                        this.open_settings(Section::Integrations);
-                        cx.notify()
-                    })),
-                ),
-        );
+        let manage = link(t, "manage", "Manage").on_click(cx.listener(|this, _, _, cx| {
+            this.open_settings(Section::Integrations);
+            cx.notify()
+        }));
+        let mut out = section_card(t).flex_1();
         for (i, connection) in self.finance.connections().iter().enumerate() {
             for account in connection.accounts.iter().filter(|a| !a.hidden) {
                 let stale =
@@ -578,7 +573,11 @@ impl Dashboard {
                 );
             }
         }
-        out
+        div()
+            .flex()
+            .flex_col()
+            .child(section_head("Accounts").child(manage))
+            .child(out)
     }
 
     fn hover_part(&mut self, part: usize, over: bool, cx: &mut Context<Self>) {
@@ -616,43 +615,34 @@ impl Dashboard {
             }
             None => change_note(t, data.change, data.period.clone()),
         };
-        let head = div()
-            .px(px(12.))
-            .pt(px(10.))
-            .child(
-                row()
-                    .justify_between()
-                    .child(title("Spent this month"))
-                    .child(
-                        link(t, "open-spending", "Spending")
-                            .on_click(cx.listener(|this, _, _, cx| this.open_spending(None, cx))),
-                    ),
-            )
-            .child(
-                row()
-                    .mt_1()
-                    .flex_wrap()
-                    .gap_x_3()
-                    .child(figure(
-                        t,
-                        money(hovered.map_or(data.spent, |i| parts[i].1)),
-                        26.,
-                    ))
-                    .child(note),
-            );
-        let out = card(t).flex().flex_col().p(px(6.)).pb(px(8.)).child(head);
+        let head = div().px(px(12.)).pt(px(10.)).child(
+            row()
+                .flex_wrap()
+                .gap_x_3()
+                .child(figure(
+                    t,
+                    money(hovered.map_or(data.spent, |i| parts[i].1)),
+                    26.,
+                ))
+                .child(note),
+        );
+        let open = link(t, "open-spending", "Spending")
+            .on_click(cx.listener(|this, _, _, cx| this.open_spending(None, cx)));
+        let column = div()
+            .flex()
+            .flex_col()
+            .child(section_head("Spent this month").child(open));
+        let out = section_card(t).flex_1().flex().flex_col().child(head);
         if data.spent == 0 {
             let month = Local::now().date_naive().with_day(1).expect("a first day");
             let text = "Nothing spent yet this month";
-            return out.child(quiet(month, t, &self.scene, text).flex_1().py_4());
+            let quiet = quiet(month, t, &self.scene, text).flex_1().py_4();
+            return column.child(out.child(quiet));
         }
         let last = parts.len() - 1;
-        out.child(
-            row()
-                .mx(px(12.))
-                .mt(px(5.))
-                .mb(px(1.))
-                .children(
+        let out = out
+            .child(
+                row().mx(px(12.)).mt(px(5.)).mb(px(1.)).children(
                     parts
                         .into_iter()
                         .enumerate()
@@ -682,38 +672,39 @@ impl Dashboard {
                                 }))
                         }),
                 ),
-        )
-        // The rows share the height of the accounts beside them.
-        .child(
-            div()
-                .flex_1()
-                .flex()
-                .flex_col()
-                .children(top.iter().enumerate().map(|(i, (name, cents))| {
-                    let category = name.clone();
-                    list_row(("top-category", i), hovered == Some(i), t)
-                        .flex_1()
-                        .min_h(px(CATEGORY))
-                        .max_h(px(46.))
-                        .px(px(12.))
-                        .child(self.icons.marks.category_label(name).flex_1())
-                        .child(t.caption(whole_percent(share(*cents))).text_size(px(13.)))
-                        .child(
-                            div()
-                                .min_w(px(78.))
-                                .text_right()
-                                .text_size(px(14.))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .child(money(*cents)),
-                        )
-                        .on_hover(cx.listener(move |this, over: &bool, _, cx| {
-                            this.hover_part(i, *over, cx)
-                        }))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.open_spending(Some(category.clone()), cx)
-                        }))
-                })),
-        )
+            )
+            // The rows share the height of the accounts beside them.
+            .child(
+                div()
+                    .flex_1()
+                    .flex()
+                    .flex_col()
+                    .children(top.iter().enumerate().map(|(i, (name, cents))| {
+                        let category = name.clone();
+                        list_row(("top-category", i), hovered == Some(i), t)
+                            .flex_1()
+                            .min_h(px(CATEGORY))
+                            .max_h(px(46.))
+                            .px(px(12.))
+                            .child(self.icons.marks.category_label(name).flex_1())
+                            .child(t.caption(whole_percent(share(*cents))).text_size(px(13.)))
+                            .child(
+                                div()
+                                    .min_w(px(78.))
+                                    .text_right()
+                                    .text_size(px(14.))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child(money(*cents)),
+                            )
+                            .on_hover(cx.listener(move |this, over: &bool, _, cx| {
+                                this.hover_part(i, *over, cx)
+                            }))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.open_spending(Some(category.clone()), cx)
+                            }))
+                    })),
+            );
+        column.child(out)
     }
 
     fn upcoming(&self, data: &Report, t: Theme, cx: &mut Context<Self>) -> Option<Div> {
@@ -724,7 +715,7 @@ impl Dashboard {
         Some(
             div()
                 .mt_8()
-                .child(title("Coming up").px_1().mb_3())
+                .child(section_head("Coming up"))
                 // One card each, so a price never reads as the next charge's.
                 .child(div().flex().flex_wrap().gap_4().children(
                     items.iter().take(3).enumerate().map(|(i, item)| {
@@ -754,24 +745,13 @@ impl Dashboard {
     }
 
     fn recent(&self, data: &Report, stale: bool, t: Theme, cx: &mut Context<Self>) -> Div {
-        let out = div().mt_8().child(
-            row()
-                .px_1()
-                .mb_3()
-                .justify_between()
-                .child(
-                    row()
-                        .gap_3()
-                        .child(title("Recent transactions"))
-                        .when(stale, |r| {
-                            r.child(t.caption("Last saved activity").text_size(px(13.)))
-                        }),
-                )
-                .child(
-                    link(t, "all-transactions", "See all")
-                        .on_click(cx.listener(|this, _, _, cx| this.open_transactions(None, cx))),
-                ),
-        );
+        let all = link(t, "all-transactions", "See all")
+            .on_click(cx.listener(|this, _, _, cx| this.open_transactions(None, cx)));
+        let saved = stale.then(|| t.caption("Last saved activity").flex_1().text_size(px(13.)));
+        let head = section_head("Recent transactions")
+            .children(saved)
+            .child(all);
+        let out = div().mt_8().child(head);
         if data.recent.is_empty() {
             let (name, detail) = if stale {
                 (

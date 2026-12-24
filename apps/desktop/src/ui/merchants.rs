@@ -72,6 +72,8 @@ pub(super) struct Marks {
     symbols: HashMap<&'static str, Arc<RenderImage>>,
     glyphs: HashMap<&'static str, Arc<RenderImage>>,
     pngs: HashMap<&'static str, Arc<Image>>,
+    /// Square artwork with its own background, which fills the tile.
+    tiles: HashMap<&'static str, Arc<Image>>,
     /// By ticker, with the name of the coin.
     coins: HashMap<&'static str, (Arc<RenderImage>, &'static str)>,
     binance: Option<Arc<RenderImage>>,
@@ -259,12 +261,13 @@ impl Marks {
             56.,
         ));
         macro_rules! pngs {
-            ($($name:literal),*) => {
-                $(self.pngs.insert($name,Arc::new(Image::from_bytes(ImageFormat::Png,
+            ($set:ident: $($name:literal),*) => {
+                $(self.$set.insert($name,Arc::new(Image::from_bytes(ImageFormat::Png,
                     include_bytes!(concat!("../../../../assets/merchants/", $name, ".png")).to_vec())));)*
             };
         }
         pngs!(
+            pngs:
             "disney",
             "springer",
             "loccitane",
@@ -309,6 +312,99 @@ impl Marks {
             "zara",
             "dream-gym",
             "vevericka"
+        );
+        pngs!(
+            tiles:
+            "airalo",
+            "aldi",
+            "ale-hop",
+            "amazon",
+            "arriva",
+            "asfinag",
+            "automatic-servis",
+            "avolta",
+            "aws",
+            "azm",
+            "barca-store",
+            "bauhaus",
+            "bens-cookies",
+            "bunkergym",
+            "burger-house",
+            "burger-king",
+            "cacao",
+            "carrefour",
+            "centimeter",
+            "chutys",
+            "claude",
+            "clever-fit",
+            "conad",
+            "condis",
+            "costa",
+            "crai",
+            "cursor",
+            "dars",
+            "dfyne",
+            "douglas",
+            "drivalia",
+            "eni",
+            "etihad",
+            "eurospin",
+            "eventim",
+            "five-guys",
+            "franck",
+            "freenow",
+            "fudo",
+            "gen-i",
+            "gmt",
+            "hac",
+            "harvey-norman",
+            "headout",
+            "heinemann",
+            "jysk",
+            "ksisters",
+            "loterija",
+            "marks-spencer",
+            "marprom",
+            "mercadona",
+            "moderna-galerija",
+            "moemax",
+            "muji",
+            "myprotein",
+            "namecheap",
+            "np-krka",
+            "parallels",
+            "parktherme",
+            "relay",
+            "riot",
+            "sephora",
+            "sinsay",
+            "snaga",
+            "sorbillo",
+            "staninvest",
+            "stradivarius",
+            "studentski-servis",
+            "stylevana",
+            "swarovski",
+            "tedi",
+            "telemach",
+            "tesco",
+            "tezenis",
+            "tfl",
+            "the-alchemist",
+            "the-sushi-co",
+            "tortilla",
+            "triglav",
+            "trueqrcode",
+            "tus",
+            "univerza-mb",
+            "vapiano",
+            "vercel",
+            "viator",
+            "vueling",
+            "wagamama",
+            "wok-to-walk",
+            "xiaomi",
+            "zalando"
         );
         for &name in CATEGORIES.iter().chain([
             &"Search",
@@ -646,6 +742,10 @@ impl Marks {
         // GPUI clips child overflow to a rectangle. Round full-bleed images directly.
         let radius = px(12. * scale);
         let tile = blank(size);
+        if let Some(src) = self.tiles.get(logo) {
+            let image = img(src.clone()).size(px(size)).rounded(radius);
+            return Some(tile.child(image));
+        }
         if let Some(src) = self.pngs.get(logo) {
             // Smaller than the tile, on the colour of the artwork.
             let inset = match logo {

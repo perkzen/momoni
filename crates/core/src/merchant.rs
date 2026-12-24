@@ -47,8 +47,18 @@ pub fn identify(title: &str) -> Option<Merchant> {
                 category: "Travel",
             });
         }
+        // The company that runs e-Študentski Servis.
+        ["šs" | "ss", "d", "o", "o"] | ["e", "študentski" | "studentski", "servis"] => {
+            return Some(Merchant {
+                name: "e-Študentski Servis",
+                logo: "studentski-servis",
+                category: "Other",
+            });
+        }
         _ => {}
     }
+    // Some brands are also first names or common words. Those need more proof.
+    let alone = words.len() == 1;
     // Wallet prefixes identify a payment method, not the store.
     for (i, &word) in words.iter().enumerate() {
         let next = words.get(i + 1).copied().unwrap_or("");
@@ -70,12 +80,14 @@ pub fn identify(title: &str) -> Option<Merchant> {
             "buns"
                 if matches!(
                     &words[i + 1..],
-                    ["and", "much", "more", ..] | ["and", "more", ..] | ["more", ..]
+                    ["and", "much", "more", ..] | ["and", "more" | "morewl", ..] | ["more", ..]
                 ) =>
             {
                 ("Buns and More", "buns", "Dining")
             }
-            "lush" if next == "international" || words.len() == 1 => ("LUSH", "lush", "Shopping"),
+            "lush" if matches!(next, "international" | "vosendorf") || words.len() == 1 => {
+                ("LUSH", "lush", "Shopping")
+            }
             "furs" if i == 0 => ("FURS", "furs", "Taxes"),
             "finančna" | "financna" if next == "uprava" => ("FURS", "furs", "Taxes"),
             "cf" if next == "fitness" => ("Shape House", "shape-house", "Health"),
@@ -84,6 +96,113 @@ pub fn identify(title: &str) -> Option<Merchant> {
             // The company that runs the gym.
             "sd" if next == "drim" && words.get(i + 2) == Some(&"tim") => {
                 ("Dream Gym", "dream-gym", "Health")
+            }
+            "športno" | "sportno"
+                if matches!(next, "društvo" | "drustvo")
+                    && matches!(words.get(i + 2), Some(&("drim" | "dri"))) =>
+            {
+                ("Dream Gym", "dream-gym", "Health")
+            }
+            "bunkergym" => ("Bunker Gym", "bunkergym", "Health"),
+            "bunker" if next == "gym" => ("Bunker Gym", "bunkergym", "Health"),
+            "clever" if next == "fit" => ("clever fit", "clever-fit", "Health"),
+            "myprotein" => ("Myprotein", "myprotein", "Shopping"),
+            "telemach" => ("Telemach", "telemach", "Bills"),
+            "gen" if i == 0 && next == "i" => ("GEN-I", "gen-i", "Bills"),
+            "staninvest" => ("Staninvest", "staninvest", "Bills"),
+            "snaga" if alone || i > 0 && words[i - 1] == "podjetje" => ("Snaga", "snaga", "Bills"),
+            "marprom" | "marpromdoo" => ("Marprom", "marprom", "Transport"),
+            "arriva" => ("Arriva", "arriva", "Transport"),
+            "tfl" => ("Transport for London", "tfl", "Transport"),
+            "transport" if next == "for" && words.get(i + 2) == Some(&"london") => {
+                ("Transport for London", "tfl", "Transport")
+            }
+            "freenow" => ("FREENOW", "freenow", "Transport"),
+            "drivalia" => ("Drivalia", "drivalia", "Transport"),
+            "dars" => ("DARS", "dars", "Transport"),
+            "azm" if i == 0 => ("Autocesta Zagreb–Macelj", "azm", "Transport"),
+            "autocesta" if next == "zagreb" => ("Autocesta Zagreb–Macelj", "azm", "Transport"),
+            "eni" if alone || i == 0 && next.bytes().all(|b| b.is_ascii_digit()) => {
+                ("Eni", "eni", "Fuel")
+            }
+            "etihad" | "etihadair" => ("Etihad Airways", "etihad", "Travel"),
+            "vueling" => ("Vueling", "vueling", "Travel"),
+            "airalo" => ("Airalo", "airalo", "Travel"),
+            "viator" => ("Viator", "viator", "Travel"),
+            "headout" => ("Headout", "headout", "Travel"),
+            "cursor" if alone || next == "ai" => ("Cursor", "cursor", "Subscriptions"),
+            "claude" if alone || next == "ai" => ("Claude", "claude", "Subscriptions"),
+            "vercel" => ("Vercel", "vercel", "Subscriptions"),
+            "aws" => ("AWS", "aws", "Subscriptions"),
+            "parallels" => ("Parallels", "parallels", "Subscriptions"),
+            "namecheap" => ("Namecheap", "namecheap", "Subscriptions"),
+            "name" if next == "cheap" => ("Namecheap", "namecheap", "Subscriptions"),
+            "trueqrcode" => ("TrueQRCode", "trueqrcode", "Subscriptions"),
+            "riot" if alone || next == "games" => ("Riot Games", "riot", "Entertainment"),
+            "eventim" => ("Eventim", "eventim", "Entertainment"),
+            "loterija" if next == "slovenije" => {
+                ("Loterija Slovenije", "loterija", "Entertainment")
+            }
+            "amazon" => ("Amazon", "amazon", "Shopping"),
+            "zalando" => ("Zalando", "zalando", "Shopping"),
+            "zala" if next == "ndo" => ("Zalando", "zalando", "Shopping"),
+            // A name as well, so it needs the number of the shop.
+            "tedi" if alone || i > 0 && words[i - 1].bytes().all(|b| b.is_ascii_digit()) => {
+                ("TEDi", "tedi", "Shopping")
+            }
+            "jysk" => ("JYSK", "jysk", "Shopping"),
+            "bauhaus" => ("BAUHAUS", "bauhaus", "Shopping"),
+            "moemax" | "mömax" => ("mömax", "moemax", "Shopping"),
+            "harveynorman" => ("Harvey Norman", "harvey-norman", "Shopping"),
+            "harvey" if next == "norman" => ("Harvey Norman", "harvey-norman", "Shopping"),
+            "xiaomi" => ("Xiaomi", "xiaomi", "Shopping"),
+            "stradivarius" => ("Stradivarius", "stradivarius", "Shopping"),
+            "sinsay" => ("Sinsay", "sinsay", "Shopping"),
+            "tezenis" => ("Tezenis", "tezenis", "Shopping"),
+            "swarovski" => ("Swarovski", "swarovski", "Shopping"),
+            "sephora" => ("Sephora", "sephora", "Shopping"),
+            "douglas" if alone || next == "maribor" => ("Douglas", "douglas", "Shopping"),
+            "marks" if next == "spencer" => ("Marks & Spencer", "marks-spencer", "Shopping"),
+            "muji" => ("MUJI", "muji", "Shopping"),
+            "dfyne" => ("DFYNE", "dfyne", "Shopping"),
+            "stylevana" => ("Stylevana", "stylevana", "Shopping"),
+            "ksisters" => ("Ksisters", "ksisters", "Shopping"),
+            "alehop" => ("ALE-HOP", "ale-hop", "Shopping"),
+            "ale" if next == "hop" => ("ALE-HOP", "ale-hop", "Shopping"),
+            "barca" if next == "store" => ("Barça Store", "barca-store", "Shopping"),
+            "barça" if next == "store" => ("Barça Store", "barca-store", "Shopping"),
+            "avolta" | "wdfg" => ("Avolta", "avolta", "Shopping"),
+            "heinemann" if next == "duty" || i > 0 && words[i - 1] == "free" => {
+                ("Heinemann Duty Free", "heinemann", "Shopping")
+            }
+            "relay" if alone || i == 0 && matches!(next, "arrival" | "plaza") => {
+                ("RELAY", "relay", "Shopping")
+            }
+            "gmt" if alone || next == "pe" => ("GMT", "gmt", "Shopping"),
+            "eurospin" => ("Eurospin", "eurospin", "Groceries"),
+            "tuš" | "tus" if alone || matches!(next, "express" | "supermarket" | "market") => {
+                ("Tuš", "tus", "Groceries")
+            }
+            "aldi" => ("ALDI", "aldi", "Groceries"),
+            "tesco" => ("Tesco", "tesco", "Groceries"),
+            "mercadona" => ("Mercadona", "mercadona", "Groceries"),
+            "conad" => ("Conad", "conad", "Groceries"),
+            "carrefour" => ("Carrefour", "carrefour", "Groceries"),
+            "condis" => ("Condis", "condis", "Groceries"),
+            "crai" if alone => ("CRAI", "crai", "Groceries"),
+            "franck" if alone || next == "d" => ("Franck", "franck", "Dining"),
+            "chutys" => ("Chuty’s", "chutys", "Dining"),
+            "fudo" if alone => ("Fudo", "fudo", "Dining"),
+            "costa" if next == "coffee" => ("Costa Coffee", "costa", "Dining"),
+            "wagamama" => ("wagamama", "wagamama", "Dining"),
+            "vapiano" => ("Vapiano", "vapiano", "Dining"),
+            "tortilla" if alone || next == "greenwich" => ("Tortilla", "tortilla", "Dining"),
+            "sorbillo" => ("Gino Sorbillo", "sorbillo", "Dining"),
+            "centimeter" => ("Centimeter", "centimeter", "Dining"),
+            "cacao" if alone || next == "ljubljana" => ("Cacao", "cacao", "Dining"),
+            "parktherme" => ("Parktherme Bad Radkersburg", "parktherme", "Entertainment"),
+            "turkish" if next.starts_with("airl") => {
+                ("Turkish Airlines", "turkish-airlines", "Travel")
             }
             "vevericka" | "veverička" => ("Veverička", "vevericka", "Entertainment"),
             "trade" if next == "republic" => ("Trade Republic", "trade-republic", "Transfer"),
@@ -138,8 +257,9 @@ pub fn identify(title: &str) -> Option<Merchant> {
                 | ["1001dar", ..]
                 | ["tisoč", "in", "en", "dar", ..] => ("1001 Dar", "1001dar", "Shopping"),
                 ["patricks", "pub", ..] => ("Patrick’s Pub", "patricks", "Dining"),
-                ["pošta", "slovenije", ..] => ("Pošta Slovenije", "posta", "Other"),
-                ["turkish", "airlines", ..] => ("Turkish Airlines", "turkish-airlines", "Travel"),
+                ["pošta", "slovenije", ..] | ["posta", "2101" | "2107", "maribor"] => {
+                    ("Pošta Slovenije", "posta", "Other")
+                }
                 ["apple", "pay", "top", "up", ..] => ("Apple Pay top-up", "apple", "Transfer"),
                 ["whsmith", ..] | ["wh", "smith", ..] => ("WHSmith", "whsmith", "Shopping"),
                 ["dhiffushi", "inn", ..] => ("Dhiffushi Inn", "dhiffushi", "Travel"),
@@ -153,7 +273,7 @@ pub fn identify(title: &str) -> Option<Merchant> {
                 ["bags", "more", ..] | ["bags", "and", "more", ..] => {
                     ("Bags & More", "bagsandmore", "Shopping")
                 }
-                ["big", "bang", ..] => ("Big Bang", "bigbang", "Shopping"),
+                ["big", "bang", ..] | ["bigbang", ..] => ("Big Bang", "bigbang", "Shopping"),
                 ["continente", ..] => ("Continente", "continente", "Groceries"),
                 ["cafe", "co", ..] | ["café", "co", ..] => ("café+co", "cafeplusco", "Dining"),
                 ["gls", ..]
@@ -178,6 +298,30 @@ pub fn identify(title: &str) -> Option<Merchant> {
                 ["yauya", "patisserie", ..] => ("Yauya Patisserie", "yauya", "Dining"),
                 ["parakeetai", ..] => ("ParakeetAI", "parakeet-ai", "Subscriptions"),
                 ["rudnidis", ..] | ["e", "leclerc", ..] => ("E.Leclerc", "e-leclerc", "Groceries"),
+                ["digitale", "vignette", ..] | ["asfinag", ..] => {
+                    ("ASFINAG", "asfinag", "Transport")
+                }
+                ["autocesta", "a3", ..] | ["hrvatske", "autoceste", ..] => {
+                    ("Hrvatske autoceste", "hac", "Transport")
+                }
+                ["np", "krka", ..] => ("NP Krka", "np-krka", "Travel"),
+                ["moderna", "galerija", ..] => {
+                    ("Moderna galerija", "moderna-galerija", "Entertainment")
+                }
+                ["automatic", "servis", ..] => ("Automatic Servis", "automatic-servis", "Dining"),
+                ["burger", "king", ..] => ("Burger King", "burger-king", "Dining"),
+                ["burger", "house", "lenart", ..] | ["burger", "house"] => {
+                    ("Burger House", "burger-house", "Dining")
+                }
+                ["five", "guys", ..] => ("Five Guys", "five-guys", "Dining"),
+                ["bens", "cookies", ..] => ("Ben’s Cookies", "bens-cookies", "Dining"),
+                ["wok", "to", "walk", ..] => ("Wok to Walk", "wok-to-walk", "Dining"),
+                ["the", "sushi", "co", ..] => ("The Sushi Co", "the-sushi-co", "Dining"),
+                ["the", "alchemist"] => ("The Alchemist", "the-alchemist", "Dining"),
+                ["zavarovalnica", "triglav", ..] => ("Zavarovalnica Triglav", "triglav", "Bills"),
+                ["univerza", "v", "mariboru", ..] => {
+                    ("Univerza v Mariboru", "univerza-mb", "Other")
+                }
                 _ => continue,
             },
         };
@@ -389,4 +533,129 @@ fn companies_have_a_logo_without_becoming_shops() {
     }
     assert_eq!(company("Core MSCI World"), None);
     assert_eq!(identify("NVIDIA"), None);
+}
+
+#[test]
+fn brands_from_statements_keep_their_logo_under_their_own_name() {
+    for (raw, logo, category) in [
+        ("GEN-I, D.O.O.", "gen-i", "Bills"),
+        ("TELEMACH SLOVENIJA D.O.O.", "telemach", "Bills"),
+        ("STANINVEST D.O.O.", "staninvest", "Bills"),
+        ("JAVNO PODJETJE SNAGA, D.O.O.", "snaga", "Bills"),
+        ("ZAVAROVALNICA TRIGLAV", "triglav", "Bills"),
+        ("ŠS D.O.O.", "studentski-servis", "Other"),
+        ("SS D.O.O.", "studentski-servis", "Other"),
+        ("UNIVERZA V MARIBORU", "univerza-mb", "Other"),
+        ("POSTA 2101 MARIBOR", "posta", "Other"),
+        ("ŠPORTNO DRUŠTVO DRIM TIM", "dream-gym", "Health"),
+        ("SPORTNO DRUSTVO DRI", "dream-gym", "Health"),
+        ("Clever-Fit-Maribor", "clever-fit", "Health"),
+        ("BUNKERGYM", "bunkergym", "Health"),
+        ("JAVNO PODJETJE MARPROM D.O.O.", "marprom", "Transport"),
+        ("Nyx*marpromdoo", "marprom", "Transport"),
+        ("IJPP.ARRIVA.SI", "arriva", "Transport"),
+        ("Tfl Travel Ch", "tfl", "Transport"),
+        ("FREENOW* ABC-2", "freenow", "Transport"),
+        ("EVINJETA.DARS.SI", "dars", "Transport"),
+        ("AZM ZAPRESIC", "azm", "Transport"),
+        ("Digitale Vignette", "asfinag", "Transport"),
+        ("Autocesta A3 Bregana", "hac", "Transport"),
+        ("DRIVALIA BARCELONA", "drivalia", "Transport"),
+        ("Eni 1234", "eni", "Fuel"),
+        ("ETIHADAIR 1234567890", "etihad", "Travel"),
+        ("VUELING AIRLINES", "vueling", "Travel"),
+        ("TURKISH AIRL000000012X", "turkish-airlines", "Travel"),
+        ("NP KRKA SKRADIN 10", "np-krka", "Travel"),
+        ("Viator *it-1234", "viator", "Travel"),
+        ("Www.headout.com", "headout", "Travel"),
+        ("Airalo", "airalo", "Travel"),
+        ("Cursor, Ai Powered Ide", "cursor", "Subscriptions"),
+        ("Claude.ai Subscription", "claude", "Subscriptions"),
+        ("Aws Emea", "aws", "Subscriptions"),
+        ("NAME-CHEAP.COM* ABCDEF", "namecheap", "Subscriptions"),
+        ("CBA*Parallels", "parallels", "Subscriptions"),
+        ("Vercel Domains", "vercel", "Subscriptions"),
+        ("Trueqrcode.com", "trueqrcode", "Subscriptions"),
+        ("Riot*", "riot", "Entertainment"),
+        ("Eventim.si", "eventim", "Entertainment"),
+        ("Loterija Slovenije, d.d.", "loterija", "Entertainment"),
+        ("Moderna-galerija", "moderna-galerija", "Entertainment"),
+        ("Parktherme Gasteservic", "parktherme", "Entertainment"),
+        ("Www.amazon.* AB12", "amazon", "Shopping"),
+        ("Zala ndo Pay", "zalando", "Shopping"),
+        ("MyProtein", "myprotein", "Shopping"),
+        ("1234 TEDi Lenart", "tedi", "Shopping"),
+        ("Jysk D.o.o.", "jysk", "Shopping"),
+        ("Bauhaus D.o.o., K.d. 9", "bauhaus", "Shopping"),
+        ("MOEMAX MARIBOR", "moemax", "Shopping"),
+        ("HARVEYNORMAN.SI", "harvey-norman", "Shopping"),
+        ("XIAOMI STORE EUROPARK", "xiaomi", "Shopping"),
+        ("Stradivarius.com", "stradivarius", "Shopping"),
+        // LPP is the owner of Sinsay here, not the buses in Ljubljana.
+        ("LPP SINSAY 1234567", "sinsay", "Shopping"),
+        ("Tezenis", "tezenis", "Shopping"),
+        ("Swarovski PE Maribor", "swarovski", "Shopping"),
+        ("SEPHORA COSMETICOS", "sephora", "Shopping"),
+        ("Douglas Maribor", "douglas", "Shopping"),
+        ("Marks&spencer Plc Sf", "marks-spencer", "Shopping"),
+        ("Muji Oxford Street", "muji", "Shopping"),
+        ("Sp Dfyne", "dfyne", "Shopping"),
+        ("Pyn*stylevana", "stylevana", "Shopping"),
+        ("Ksisters S.r.o.", "ksisters", "Shopping"),
+        ("ALEHOP 420 LANZAROTE H", "ale-hop", "Shopping"),
+        ("Barca Store Canaletes", "barca-store", "Shopping"),
+        ("Avolta LANZAROTE DF CA", "avolta", "Shopping"),
+        ("Duty Free Heinemann", "heinemann", "Shopping"),
+        ("Relay Plaza T1 T2", "relay", "Shopping"),
+        ("GMT PE G.RADGONA", "gmt", "Shopping"),
+        ("Lush Vosendorf", "lush", "Shopping"),
+        ("WWW.BIGBANG.SI", "bigbang", "Shopping"),
+        ("EUROSPIN MARIBOR", "eurospin", "Groceries"),
+        ("TUS EXPRESS CELJE", "tus", "Groceries"),
+        ("ALDI PLAYA HONDA", "aldi", "Groceries"),
+        ("Tesco Stores 1234", "tesco", "Groceries"),
+        ("MERCADONA VALTERRA", "mercadona", "Groceries"),
+        ("CONAD", "conad", "Groceries"),
+        ("CARREFOUR SORRENTO", "carrefour", "Groceries"),
+        ("Condis", "condis", "Groceries"),
+        ("CRAI", "crai", "Groceries"),
+        ("Automatic Servis D.o.o", "automatic-servis", "Dining"),
+        ("Int*franck D.d.", "franck", "Dining"),
+        ("Buns and MoreWL ToM", "buns", "Dining"),
+        ("Burger King LOM 2", "burger-king", "Dining"),
+        ("Burger House Lenart", "burger-house", "Dining"),
+        ("CHUTYS", "chutys", "Dining"),
+        ("FUDO", "fudo", "Dining"),
+        ("Costa Coffee", "costa", "Dining"),
+        ("Wagamama Limited 123", "wagamama", "Dining"),
+        ("Vapiano Gran Via", "vapiano", "Dining"),
+        ("Tortilla Greenwich", "tortilla", "Dining"),
+        ("GINO SORBILLO ANTICA .", "sorbillo", "Dining"),
+        ("CENTIMETER PUNSCH", "centimeter", "Dining"),
+        ("Cacao Ljubljana Center", "cacao", "Dining"),
+        ("Five Guys Canary Wharf", "five-guys", "Dining"),
+        ("Ben's Cookies", "bens-cookies", "Dining"),
+        ("wok to walk", "wok-to-walk", "Dining"),
+        ("THE SUSHI CO", "the-sushi-co", "Dining"),
+        ("THE ALCHEMIST", "the-alchemist", "Dining"),
+    ] {
+        let found = identify(raw).unwrap_or_else(|| panic!("{raw}"));
+        assert_eq!((found.logo, found.category), (logo, category), "{raw}");
+        assert_eq!(identify(found.name), Some(found), "{raw}");
+    }
+    for raw in [
+        "ANA TEDI",
+        "FRANCK N.",
+        "CLAUDE N.",
+        "DOUGLAS N.",
+        "RIOT CLUB",
+        "SMOOTHIE CACAO BAR",
+        "BURGER HOUSE BERLIN",
+        "LPP LJUBLJANA",
+        "AVTO KRKA",
+        "ENI KOVAC",
+        "SS TRANSPORT",
+    ] {
+        assert_eq!(identify(raw), None, "{raw}");
+    }
 }

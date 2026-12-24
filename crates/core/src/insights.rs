@@ -96,22 +96,22 @@ pub fn classify(a: &Activity, own: &BTreeSet<&str>) -> &'static str {
     for (category, words) in [
         (
             "Groceries",
-            "eurospin|tus|tuš|aldi|tesco|supermarket|pekarna|sofine mart",
+            "tus|tuš|supermarket|supermercato|supereta|market|pekarna|sofine mart",
         ),
         (
             "Dining",
-            "glovo|restavracija|pizzeria|burger king|cafe|kavarna|bistro|sushi|brunch|pub|eating point",
+            "glovo|restavracija|restavr|restaurant|ristorante|trattoria|pizzeria|pizza|burger|falafel|wok|tacos|tapas|fast food|gostilna|gostišče|gostisce|okrepčevalnica|okrepcevalnica|kozlovna|cafe|caffe|coffee|kavarna|kava|bar|bistro|sushi|brunch|pub|bakery|slaščičarna|slascicarna|sladoledarna|sladolednica|gelateria|eating point",
         ),
         (
             "Subscriptions",
             "youtube premium|anthropic|icloud|disney plus",
         ),
-        ("Transport", "easypark|uber|bolt|lpp|dars|vignette"),
+        ("Transport", "uber|bolt|lpp|vignette|parkomat"),
         ("Fuel", "omv"),
-        ("Bills", "telekom slovenije|telemach|a1 slovenija|gen i"),
-        ("Shopping", "amazon|zara|zalando|mimovrste"),
-        ("Travel", "airbnb|ryanair|booking com|wizz air"),
-        ("Health", "lekarna|pharmacy"),
+        ("Bills", "telekom slovenije|a1 slovenija"),
+        ("Shopping", "cvetličarna|cvetlicarna"),
+        ("Travel", "airbnb|wizz air"),
+        ("Health", "lekarna|pharmacy|farmacia"),
     ] {
         if words.split('|').any(|w| tokens.contains(&format!(" {w} "))) {
             return category;
@@ -323,6 +323,22 @@ mod tests {
             ("CF Fitness d.o.o.", "Health"),
         ] {
             assert_eq!(classify(&sample(title, -100), &own), category);
+        }
+    }
+
+    #[test]
+    fn small_places_get_the_category_their_name_gives_away() {
+        for (title, category) in [
+            ("Kava Bar Borza", "Dining"),
+            ("Bestero*sladolednica", "Dining"),
+            ("SUMUP *PIZZA NA I", "Dining"),
+            ("PE KOZLOVNA POSTNA", "Dining"),
+            ("MARKET POBREZJE", "Groceries"),
+            ("PARKOMAT VZPENJACA A", "Transport"),
+            ("Cvetlicarna Maj", "Shopping"),
+            ("BARKADA", "Other"),
+        ] {
+            assert_eq!(classify(&sample(title, -100), &BTreeSet::new()), category);
         }
     }
 }

@@ -1,0 +1,26 @@
+docs/guide.md
+  s_6a575b54ff53f5::t_689b9a4b1e882a 44,58,88
+crates/services/src/import.rs
+  s_6a575b54ff53f5::t_980394e37a8be4 322
+crates/services/src/investments.rs
+  s_6a575b54ff53f5::t_980394e37a8be4 431-432,527-529,903-904,937
+apps/desktop/src/ui/screens/investments.rs
+  s_6a575b54ff53f5::t_c46d88f659e6e9 23,630,642
+  s_6a575b54ff53f5::t_689b9a4b1e882a 1-2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "df91e4b7685a7d10a2450502485af82caf4764f1",
+  "prompts": {},
+  "sessions": {
+    "s_6a575b54ff53f5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3559c825-3781-479c-8111-c25e1b52e84f",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

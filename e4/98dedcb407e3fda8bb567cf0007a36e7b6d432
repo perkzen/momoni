@@ -1,0 +1,40 @@
+apps/mcp/src/answers.rs
+  s_6a575b54ff53f5::t_61d6cc6d3ed2cc 355,382
+apps/desktop/src/ui/screens/overview.rs
+  s_6a575b54ff53f5::t_61d6cc6d3ed2cc 2,7,16,23,30-35,49,54-61,266-269,470-472,475,501-504,506,521
+crates/services/src/lib.rs
+  s_6a575b54ff53f5::t_61d6cc6d3ed2cc 124-137,879,899-900,909,1318-1330,1479
+apps/desktop/src/ui/components.rs
+  s_6a575b54ff53f5::t_61d6cc6d3ed2cc 517-518,525,538-539
+README.md
+  s_6a575b54ff53f5::t_ff011a8a4d0b34 35
+docs/guide.md
+  s_6a575b54ff53f5::t_ff011a8a4d0b34 20
+apps/desktop/src/ui/screens/overview/period.rs
+  s_6a575b54ff53f5::t_61d6cc6d3ed2cc 1-23,26-55,57-103,106-114,116-148,150-347,353,355-372,381-382,384,395-396,412,414-428,437-447,449,498-652
+  s_6a575b54ff53f5::t_81402738352cbb 56
+  s_6a575b54ff53f5::t_ff011a8a4d0b34 461,468,490-491,494-497
+  s_6a575b54ff53f5::t_f2e9798b637359 24-25,104-105,115,149,348-352,354,373-380,383,385-394,397-411,413,429-436,448,450-460,462-467,469-489,492-493
+apps/desktop/src/ui/mod.rs
+  s_6a575b54ff53f5::t_61d6cc6d3ed2cc 96-101,148,154,173,220,247
+docs/architecture.md
+  s_6a575b54ff53f5::t_ff011a8a4d0b34 16
+apps/desktop/src/ui/screens/overview/chart.rs
+  s_6a575b54ff53f5::t_61d6cc6d3ed2cc 31,48,87-92,94,99
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e498dedcb407e3fda8bb567cf0007a36e7b6d432",
+  "prompts": {},
+  "sessions": {
+    "s_6a575b54ff53f5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3559c825-3781-479c-8111-c25e1b52e84f",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

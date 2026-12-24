@@ -76,3 +76,5 @@ Marks belong to their respective owners. Momoni embeds them locally for identifi
 - [NVIDIA](https://cdn.jsdelivr.net/npm/simple-icons@v14/icons/nvidia.svg)
 - [TSMC](https://upload.wikimedia.org/wikipedia/en/6/63/Tsmc.svg)
 - [Disney](https://www.google.com/s2/favicons?domain=thewaltdisneycompany.com&sz=128)
+- [Dream Gym](https://dream-gym.com/wp-content/uploads/2026/09/dreamgym-logo.png) — emblem from the logo.
+- [Veverička](https://vevericka.si/wp-content/uploads/2024/11/logo-vevericka.svg) — squirrel from the logo.

@@ -306,7 +306,9 @@ impl Marks {
             "mueller",
             "notino",
             "gymshark",
-            "zara"
+            "zara",
+            "dream-gym",
+            "vevericka"
         );
         for &name in CATEGORIES.iter().chain([
             &"Search",

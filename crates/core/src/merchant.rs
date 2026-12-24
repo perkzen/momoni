@@ -80,6 +80,12 @@ pub fn identify(title: &str) -> Option<Merchant> {
             "finančna" | "financna" if next == "uprava" => ("FURS", "furs", "Taxes"),
             "cf" if next == "fitness" => ("Shape House", "shape-house", "Health"),
             "shape" if next == "house" => ("Shape House", "shape-house", "Health"),
+            "dream" if next == "gym" => ("Dream Gym", "dream-gym", "Health"),
+            // The company that runs the gym.
+            "sd" if next == "drim" && words.get(i + 2) == Some(&"tim") => {
+                ("Dream Gym", "dream-gym", "Health")
+            }
+            "vevericka" | "veverička" => ("Veverička", "vevericka", "Entertainment"),
             "trade" if next == "republic" => ("Trade Republic", "trade-republic", "Transfer"),
             "hetzner" => ("Hetzner", "hetzner", "Subscriptions"),
             "easypark" => ("EasyPark", "easypark", "Transport"),
@@ -257,6 +263,10 @@ fn matches_bank_descriptors_without_substring_matches() {
         ("MCDONALD’S", "McDonald’s"),
         ("Alpe Panon PE MS", "McDonald’s"),
         ("ALPE-PANON D.O.O.", "McDonald’s"),
+        ("SumUp  *SD DRIM TIM", "Dream Gym"),
+        ("Dream Gym", "Dream Gym"),
+        ("NYX*VEVERICKA", "Veverička"),
+        ("Veverička", "Veverička"),
         ("Petrol BS", "Petrol"),
         ("BS MOL SI", "MOL"),
         ("SHELL/123", "Shell"),
@@ -265,6 +275,8 @@ fn matches_bank_descriptors_without_substring_matches() {
     }
     for raw in [
         "THY",
+        "SumUp  *SD",
+        "DRIM TIM",
         "12345-2107 Ljubljana",
         "12345-2101 MARIBOR",
         "SPARKASSE",

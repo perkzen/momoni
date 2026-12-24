@@ -199,6 +199,9 @@ pub fn identify(title: &str) -> Option<Merchant> {
             "tortilla" if alone || next == "greenwich" => ("Tortilla", "tortilla", "Dining"),
             "sorbillo" => ("Gino Sorbillo", "sorbillo", "Dining"),
             "centimeter" => ("Centimeter", "centimeter", "Dining"),
+            "anomaly" if alone => ("Anomaly", "anomaly", "Subscriptions"),
+            // The company that runs the restaurant.
+            "gtr" if next == "d" => ("Casa del Nonno", "casa-del-nonno", "Dining"),
             "cacao" if alone || next == "ljubljana" => ("Cacao", "cacao", "Dining"),
             "parktherme" => ("Parktherme Bad Radkersburg", "parktherme", "Entertainment"),
             "turkish" if next.starts_with("airl") => {
@@ -313,6 +316,7 @@ pub fn identify(title: &str) -> Option<Merchant> {
                 ["burger", "house", "lenart", ..] | ["burger", "house"] => {
                     ("Burger House", "burger-house", "Dining")
                 }
+                ["casa", "del", "nonno", ..] => ("Casa del Nonno", "casa-del-nonno", "Dining"),
                 ["five", "guys", ..] => ("Five Guys", "five-guys", "Dining"),
                 ["bens", "cookies", ..] => ("Ben’s Cookies", "bens-cookies", "Dining"),
                 ["wok", "to", "walk", ..] => ("Wok to Walk", "wok-to-walk", "Dining"),
@@ -638,6 +642,9 @@ fn brands_from_statements_keep_their_logo_under_their_own_name() {
         ("wok to walk", "wok-to-walk", "Dining"),
         ("THE SUSHI CO", "the-sushi-co", "Dining"),
         ("THE ALCHEMIST", "the-alchemist", "Dining"),
+        ("GTR, d.o.o.", "casa-del-nonno", "Dining"),
+        ("Gtr D.o.o.", "casa-del-nonno", "Dining"),
+        ("Anomaly", "anomaly", "Subscriptions"),
     ] {
         let found = identify(raw).unwrap_or_else(|| panic!("{raw}"));
         assert_eq!((found.logo, found.category), (logo, category), "{raw}");
@@ -655,6 +662,8 @@ fn brands_from_statements_keep_their_logo_under_their_own_name() {
         "AVTO KRKA",
         "ENI KOVAC",
         "SS TRANSPORT",
+        "GTR RACING",
+        "ANOMALY BAR",
     ] {
         assert_eq!(identify(raw), None, "{raw}");
     }

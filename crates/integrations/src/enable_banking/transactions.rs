@@ -105,14 +105,17 @@ fn parse(row: &Value, status: &str, from: NaiveDate, to: NaiveDate) -> Result<Op
 
 /// Booked payments, and those the bank still calls pending. A bank's own app can
 /// show the latter as done, so leaving them out looks like a missing payment.
+///
+/// `all` asks for everything the bank has, which works right after an approval.
 pub(super) fn fetch(
     uid: Uuid,
     to: NaiveDate,
+    all: bool,
     mut request: impl FnMut(&str) -> Result<Value>,
 ) -> Result<Vec<Activity>> {
-    let mut rows = list(uid, BOOKED, to, &mut request)?;
+    let mut rows = list(uid, BOOKED, to, all, &mut request)?;
     // Not every bank shares these. That is no reason to lose the booked ones.
-    for mut row in list(uid, PENDING, to, &mut request).unwrap_or_default() {
+    for mut row in list(uid, PENDING, to, false, &mut request).unwrap_or_default() {
         // It can be booked between the two requests.
         if row.id.starts_with("ref:") && rows.iter().any(|r| r.id == row.id) {
             continue;
@@ -124,26 +127,37 @@ pub(super) fn fetch(
     Ok(rows)
 }
 
-/// A complete rolling snapshot avoids accumulating duplicates across refreshes.
-/// Keep separate, identical purchases when the bank provides no reference.
+/// A complete answer, or an error. Keep separate, identical purchases when the bank provides no reference.
 fn list(
     uid: Uuid,
     status: &str,
     to: NaiveDate,
+    all: bool,
     request: &mut impl FnMut(&str) -> Result<Value>,
 ) -> Result<Vec<Activity>> {
-    let from = to - Days::new(89);
+    let from = if all {
+        NaiveDate::MIN
+    } else {
+        to - Days::new(89)
+    };
+    let most = if all { 1000 } else { 100 };
     let mut keys = HashSet::new();
     let mut cursor = None::<String>;
     let mut rows: Vec<Activity> = vec![];
     let mut refs = HashMap::<String, usize>::new();
-    for _ in 0..100 {
+    for _ in 0..most {
         let mut query =
             reqwest::Url::parse("https://api.enablebanking.com/").map_err(|_| INVALID)?;
+        if all {
+            query.query_pairs_mut().append_pair("strategy", "longest");
+        } else {
+            query
+                .query_pairs_mut()
+                .append_pair("date_from", &from.to_string())
+                .append_pair("date_to", &to.to_string());
+        }
         query
             .query_pairs_mut()
-            .append_pair("date_from", &from.to_string())
-            .append_pair("date_to", &to.to_string())
             .append_pair("transaction_status", status);
         if let Some(key) = &cursor {
             query.query_pairs_mut().append_pair("continuation_key", key);
@@ -159,6 +173,14 @@ fn list(
             if item.id.is_empty() {
                 item.id = format!("row:{}", rows.len());
             } else if let Some(&index) = refs.get(&item.id) {
+                if all && rows[index].timestamp != item.timestamp {
+                    // Over the years a bank can use a reference again.
+                    item.id = format!("{}:{}:{}", item.id, item.timestamp, item.cents);
+                    if refs.insert(item.id.clone(), rows.len()).is_none() {
+                        rows.push(item);
+                    }
+                    continue;
+                }
                 if rows[index] != item {
                     return Err("Conflicting transaction references. Previous history kept.");
                 }
@@ -171,7 +193,7 @@ fn list(
         match &page["continuation_key"] {
             Value::Null => break,
             Value::String(key) if key.is_empty() => break,
-            Value::String(key) if keys.insert(key.clone()) && keys.len() < 100 => {
+            Value::String(key) if keys.insert(key.clone()) && keys.len() < most => {
                 cursor = Some(key.clone())
             }
             _ => return Err("Incomplete transaction history. Previous history kept."),
@@ -204,7 +226,7 @@ mod tests {
         b["credit_debit_indicator"] = json!("CRDT");
         b["remittance_information"] = json!(["Refund"]);
         let mut pages = 0;
-        let rows = fetch(Uuid::nil(), date(), |url| {
+        let rows = fetch(Uuid::nil(), date(), false, |url| {
             assert!(url.contains("date_from=2026-09-23"));
             if url.contains("transaction_status=PDNG") {
                 return Err("Not shared.");
@@ -242,9 +264,9 @@ mod tests {
     #[test]
     fn no_partial_snapshot() {
         let page = json!({"transactions":[debit()],"continuation_key":"loop"});
-        assert!(fetch(Uuid::nil(), date(), |_| Ok(page.clone())).is_err());
+        assert!(fetch(Uuid::nil(), date(), false, |_| Ok(page.clone())).is_err());
         assert!(
-            fetch(Uuid::nil(), date(), |_| Ok(
+            fetch(Uuid::nil(), date(), false, |_| Ok(
                 json!({"transactions":[{"status":"BOOK"}]})
             ))
             .is_err()
@@ -258,10 +280,41 @@ mod tests {
             Ok(json!({"transactions":[pending,usd]}))
         };
         assert!(
-            list(Uuid::nil(), BOOKED, date(), &mut { booked })
+            list(Uuid::nil(), BOOKED, date(), false, &mut { booked })
                 .unwrap()
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn the_full_history_has_no_first_day() {
+        let row = |id: &str, day: &str| {
+            let mut row = debit();
+            row["entry_reference"] = json!(id);
+            row["booking_date"] = json!(day);
+            row
+        };
+        let mut pages = 0;
+        let rows = fetch(Uuid::nil(), date(), true, |url| {
+            if url.contains("transaction_status=PDNG") {
+                assert!(url.contains("date_from=2026-09-23"));
+                return Ok(json!({"transactions":[]}));
+            }
+            assert!(url.contains("strategy=longest") && !url.contains("date_"));
+            pages += 1;
+            Ok(match pages {
+                // An empty page is not the end.
+                1 => json!({"transactions":[],"continuation_key":"a"}),
+                2 => json!({"transactions":[row("1", "2023-01-05")],"continuation_key":"b"}),
+                // The reference of 2023 again, once per page.
+                3 => json!({"transactions":[row("1", "2026-12-20")],"continuation_key":"c"}),
+                _ => json!({"transactions":[row("1", "2026-12-20"), row("2", "2026-12-21")]}),
+            })
+        })
+        .unwrap();
+        let ids: std::collections::HashSet<_> = rows.iter().map(|r| &r.id).collect();
+        assert_eq!((rows.len(), ids.len()), (3, 3));
+        assert!(fetch(Uuid::nil(), date(), true, |_| Err("Limit.")).is_err());
     }
 
     #[test]
@@ -288,7 +341,7 @@ mod tests {
             row["booking_date"] = json!(day);
             row
         };
-        let rows = fetch(Uuid::nil(), date(), |url| {
+        let rows = fetch(Uuid::nil(), date(), false, |url| {
             Ok(if url.contains("transaction_status=PDNG") {
                 json!({"transactions":[
                     row("PDNG", "1", Some("2026-12-20")),

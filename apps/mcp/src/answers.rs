@@ -157,12 +157,6 @@ fn data_from(entries: &[Entry<'_>]) -> Option<NaiveDate> {
     entries.iter().map(|e| e.date).min()
 }
 
-/// An imported export can reach back years before the connected banks do.
-fn complete_from(entries: &[Entry<'_>]) -> Option<NaiveDate> {
-    let live = entries.iter().filter(|e| BANKS[e.bank].provider.is_some());
-    live.map(|e| e.date).min().or_else(|| data_from(entries))
-}
-
 pub fn transactions(finance: &Finance, query: &TransactionQuery) -> Result<Transactions, String> {
     let (from, to) = (date(&query.from)?, date(&query.to)?);
     ordered(from, to)?;
@@ -260,8 +254,8 @@ pub struct Spending {
     categories: Vec<Amount>,
     /// The merchants with the most spending, at most 20.
     top_merchants: Vec<Amount>,
-    /// The first day with transactions from the connected banks. A period that starts earlier is
-    /// incomplete, even if an imported export goes back further.
+    /// From this day on, the transactions of all connected banks are saved. A period that starts
+    /// earlier is incomplete, even if one bank or an imported export goes back further.
     data_from: Option<NaiveDate>,
 }
 
@@ -299,7 +293,9 @@ pub fn spending(finance: &Finance, period: &Period, today: NaiveDate) -> Result<
         net: eur(sum.net()),
         categories: amounts(ranked(&sum.categories), usize::MAX),
         top_merchants: amounts(ranked(&sum.merchants), MERCHANTS),
-        data_from: complete_from(&entries),
+        data_from: finance
+            .complete_from(None, today)
+            .or_else(|| data_from(&entries)),
     })
 }
 
@@ -356,7 +352,7 @@ pub fn subscriptions(finance: &Finance, today: NaiveDate) -> Subscriptions {
 #[derive(Default, Deserialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct HistoryQuery {
-    /// How many days back, up to 90. 30 unless set.
+    /// How many days back, up to 365. 30 unless set.
     days: Option<usize>,
 }
 
@@ -383,7 +379,7 @@ pub fn cash_history(
     )?;
     let skip = history
         .len()
-        .saturating_sub(query.days.unwrap_or(30).clamp(1, 90));
+        .saturating_sub(query.days.unwrap_or(30).clamp(1, 365));
     let days = history[skip..]
         .iter()
         .map(|&(date, cents)| Day {

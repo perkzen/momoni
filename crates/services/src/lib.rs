@@ -1,5 +1,6 @@
 //! Session state and bank workflows shared by clients. No UI or clipboard access.
 pub mod binance;
+mod history;
 pub mod import;
 pub mod investments;
 pub mod lock;
@@ -8,7 +9,7 @@ use chrono::{Days, NaiveDate};
 use momoni_core::Balance;
 pub use momoni_integrations::BANKS;
 use momoni_integrations::{Authorization, Choice, Integration};
-use momoni_storage::{ReadError, Store};
+use momoni_storage::{ReadError, Span, Store};
 use std::{
     collections::{HashMap, HashSet},
     path::PathBuf,
@@ -88,6 +89,13 @@ pub struct Connection {
 /// Many banks answer four automatic requests per day.
 const EVERY: i64 = 6 * 3600;
 
+/// How far back the total cash goes, in days.
+pub const YEAR: u64 = 365;
+
+fn day(at: i64) -> Option<NaiveDate> {
+    Some(chrono::DateTime::from_timestamp(at, 0)?.date_naive())
+}
+
 fn now() -> i64 {
     chrono::Utc::now().timestamp()
 }
@@ -105,6 +113,17 @@ pub struct AccountSnapshot {
     pub error: Option<&'static str>,
     /// The balance was read without its transactions, so the two disagree.
     detached: bool,
+    span: Span,
+}
+
+impl AccountSnapshot {
+    /// The day from which no payment is missing, as far as anyone can tell.
+    fn known_from(&self) -> Option<NaiveDate> {
+        let hole = self.span.from.and_then(day);
+        let first = self.activity.iter().filter(|row| row.settled);
+        let first = first.filter_map(momoni_core::insights::booking_date).min();
+        hole.max(first)
+    }
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -524,6 +543,7 @@ impl Finance {
                     cached,
                     hidden,
                     detached: false,
+                    span: store.span(bank.id, slot as u32)?,
                 });
             }
         }
@@ -790,13 +810,37 @@ impl Finance {
         amounts.try_fold(first, |sum, cents| sum.checked_add(cents?))
     }
 
-    /// Total cash at the end of each day, oldest first and ending on `today`.
+    /// The day from which the visible bank accounts have all their payments.
+    /// Momoni always asks for the days in `WINDOW`, so an account whose first
+    /// payment is later counts as quiet before it.
+    pub fn complete_from(
+        &self,
+        only: Option<(usize, usize)>,
+        today: NaiveDate,
+    ) -> Option<NaiveDate> {
+        let mut known = vec![];
+        for (bank, link) in self.links.iter().enumerate() {
+            for (slot, account) in link.accounts.iter().enumerate() {
+                if !account.hidden
+                    && self.banks[bank].provider.is_some()
+                    && only.is_none_or(|id| id == (bank, slot))
+                {
+                    known.extend(account.known_from());
+                }
+            }
+        }
+        let asked = today - Days::new(history::WINDOW);
+        let (first, last) = (known.iter().min()?, known.iter().max()?);
+        Some(*last.min(&asked).max(first))
+    }
+
+    /// Total cash at the end of each day of the last year, oldest first and ending on `today`.
     /// Walks back from the current balances through booked activity, so money
     /// still pending is not placed on its real day. None when any visible
     /// account cannot be walked back.
     pub fn cash_history(&self, today: NaiveDate) -> Option<Vec<(NaiveDate, i64)>> {
         let mut total = self.total_cents()?;
-        let earliest = today - Days::new(89);
+        let earliest = today - Days::new(YEAR - 1);
         let mut start = None;
         let mut opened = None;
         let mut moved: HashMap<NaiveDate, i64> = HashMap::new();
@@ -805,10 +849,9 @@ impl Finance {
                 if account.detached {
                     return None;
                 }
-                let mut first = None;
+                let first = account.known_from().map(|date| date.min(today));
                 for row in account.activity.iter().filter(|a| a.settled) {
                     let date = momoni_core::insights::booking_date(row)?.min(today);
-                    first = Some(first.map_or(date, |d: NaiveDate| d.min(date)));
                     let sum = moved.entry(date).or_default();
                     *sum = sum.checked_add(row.cents)?;
                 }
@@ -816,8 +859,8 @@ impl Finance {
                     // An import reaches back to the opening, when it held zero.
                     opened = [opened, first].into_iter().flatten().min();
                 } else {
-                    // A bank may return less than 90 days, which looks the same as
-                    // a quiet account. Only cover days every account can prove.
+                    // A bank may share less than Momoni asks for, which looks the same
+                    // as a quiet account. Only cover days every account can prove.
                     start = start.max(Some(first?));
                 }
             }
@@ -1063,10 +1106,17 @@ impl Finance {
                 }
                 let rows = link.handles.get(slot).and_then(|h| h.account.activity());
                 if let Some(rows) = rows {
+                    let saved = &snapshot.activity;
+                    let read = snapshot.span.through.or(snapshot.updated_at);
+                    let at = now();
+                    let today = day(at).ok_or("Check the date on this Mac.")?;
+                    let span = history::span(snapshot.span, read, saved, rows, at);
+                    let rows = history::merge(saved, rows, today);
                     self.store
-                        .replace_activity(self.banks[index].id, slot as u32, rows)
+                        .replace_activity(self.banks[index].id, slot as u32, &rows, span)
                         .map_err(|_| "Could not save recent activity.")?;
-                    snapshot.activity = rows.to_vec();
+                    snapshot.activity = rows;
+                    snapshot.span = span;
                 }
                 let observed_at = self
                     .store
@@ -1231,6 +1281,194 @@ mod tests {
         assert!(f.cash_history(today).is_some());
         f.links[otp].accounts[0].balance = None;
         assert_eq!(f.cash_history(today), None);
+    }
+
+    /// A bank that shares these payments, and then those.
+    struct Sharing(Vec<momoni_core::Activity>);
+    impl CashAccount for Sharing {
+        fn read(&mut self, _: bool) -> Result<Balance> {
+            balance(10_000)
+        }
+        fn transaction_access(&self) -> bool {
+            true
+        }
+        fn activity(&self) -> Option<&[momoni_core::Activity]> {
+            Some(&self.0)
+        }
+    }
+
+    fn refresh(f: &mut Finance, index: usize, rows: &[momoni_core::Activity]) {
+        let choice = Choice {
+            label: "Current · EUR · •••• 1111".into(),
+            account: Box::new(Sharing(rows.to_vec())),
+        };
+        f.finish(Completion {
+            index,
+            result: Ok(Step::Read(vec![choice], vec![balance(10_000)])),
+        });
+    }
+
+    #[test]
+    fn renewed_access_keeps_the_saved_history() {
+        struct Renewal(Vec<Choice>);
+        impl Authorization for Renewal {
+            fn code(&self, _: &str) -> Result<String> {
+                Ok("code".into())
+            }
+            fn exchange(self: Box<Self>, _: String) -> Result<Vec<Choice>> {
+                Ok(self.0)
+            }
+        }
+        let dir = std::env::temp_dir().join(format!("momoni-renewal-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut f = Finance::open(&dir).unwrap();
+        f.persistent = false; // No Keychain in tests.
+        let otp = BANKS.iter().position(|b| b.id == "otp").unwrap();
+        let today = chrono::Utc::now().date_naive();
+        let row = |id: &str, ago: u64, cents| momoni_core::Activity {
+            id: format!("ref:{id}"),
+            timestamp: (today - Days::new(ago))
+                .and_hms_opt(12, 0, 0)
+                .unwrap()
+                .and_utc()
+                .timestamp(),
+            title: "Payment".into(),
+            kind: "Debit".into(),
+            cents,
+            settled: true,
+            ..Default::default()
+        };
+        let labels = ["1111", "2222"].map(|end| format!("Current · EUR · •••• {end}"));
+        let choice = |slot: usize, rows: &[momoni_core::Activity]| Choice {
+            label: labels[slot].clone(),
+            account: Box::new(Sharing(rows.to_vec())),
+        };
+        f.store.select("otp", &labels).unwrap();
+        f.links = Finance::restore(&f.store, BANKS).unwrap();
+        let old = [row("a", 200, -100), row("b", 5, -200)];
+        let other = [row("c", 300, -300), row("d", 6, -400)];
+        f.finish(Completion {
+            index: otp,
+            result: Ok(Step::Read(
+                vec![choice(0, &old), choice(1, &other)],
+                vec![balance(1), balance(2)],
+            )),
+        });
+        // The bank names the accounts in another order, and shares only new days.
+        let shared = vec![choice(1, &other[1..]), choice(0, &old[1..])];
+        let job = Job {
+            index: otp,
+            present: true,
+            request: Request::Exchange(Box::new(Renewal(shared)), "code".into(), labels.to_vec()),
+        };
+        let done = job.run(None);
+        assert!(matches!(done.result, Ok(Step::Renewed(..))));
+        f.finish(done);
+        let refresh = f.prepare(otp, None).unwrap();
+        f.finish(refresh.run(None));
+
+        let saved = Finance::open(&dir).unwrap();
+        for f in [&f, &saved] {
+            for (account, all) in f.links[otp].accounts.iter().zip([&old, &other]) {
+                let cents: Vec<_> = account.activity.iter().map(|r| r.cents).collect();
+                assert_eq!(cents, [all[1].cents, all[0].cents]);
+                assert!(account.span.through.is_some() && account.span.from.is_none());
+            }
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_refresh_adds_to_the_saved_history() {
+        let dir = std::env::temp_dir().join(format!("momoni-history-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut f = Finance::open(&dir).unwrap();
+        f.persistent = false; // No Keychain in tests.
+        let otp = BANKS.iter().position(|b| b.id == "otp").unwrap();
+        let today = chrono::Utc::now().date_naive();
+        let row = |ago: u64, cents| momoni_core::Activity {
+            id: format!("row:{}", ago % 2),
+            timestamp: (today - Days::new(ago))
+                .and_hms_opt(12, 0, 0)
+                .unwrap()
+                .and_utc()
+                .timestamp(),
+            title: "Payment".into(),
+            kind: "Debit".into(),
+            cents,
+            settled: true,
+            counterparty: Some(momoni_core::investments::INR_ACCOUNT.into()),
+            ..Default::default()
+        };
+        f.store
+            .select("otp", &["Current · EUR · •••• 1111".into()])
+            .unwrap();
+        f.links = Finance::restore(&f.store, BANKS).unwrap();
+        f.track_investments().unwrap();
+        refresh(&mut f, otp, &[row(3, -500), row(88, -700)]);
+        let paid = f.investments().portfolio().paid_in;
+        assert_eq!(paid, 1_200);
+
+        // The full history arrives. What the INR held then was typed in before.
+        refresh(
+            &mut f,
+            otp,
+            &[row(3, -500), row(88, -700), {
+                let mut old = row(800, -90_000);
+                old.id = "ref:old".into();
+                old
+            }],
+        );
+        assert_eq!(f.links[otp].accounts[0].activity.len(), 3);
+        assert_eq!(f.investments().portfolio().paid_in, paid);
+        let history = f.cash_history(today).unwrap();
+        assert_eq!(history.len() as u64, YEAR);
+        assert_eq!(history[0].1, 11_200);
+        assert_eq!(f.complete_from(None, today), Some(today - Days::new(800)));
+
+        // Then only the usual days again.
+        refresh(&mut f, otp, &[row(3, -500)]);
+        assert_eq!(f.links[otp].accounts[0].activity.len(), 3);
+        assert_eq!(f.investments().portfolio().paid_in, paid);
+        let saved = Finance::open(&dir).unwrap();
+        let (a, b) = (&f.links[otp].accounts[0], &saved.links[otp].accounts[0]);
+        assert_eq!(a.span, b.span);
+        assert!(a.span.through.is_some() && a.span.from.is_none());
+        assert_eq!(b.activity.len(), 3);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Run it with `--release -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "measures time"]
+    fn years_of_payments_are_sorted_out_quickly() {
+        let mut f = Finance::default();
+        for (bank, link) in f.links.iter_mut().enumerate() {
+            let activity = (0..5000)
+                .map(|n| momoni_core::Activity {
+                    id: n.to_string(),
+                    title: [
+                        "LIDL MARIBOR",
+                        "Revolut**1234*",
+                        "Apple Pay Top-Up by *5678",
+                        "Ana Novak",
+                    ][n % 4]
+                        .into(),
+                    timestamp: 1_700_000_000 + (n as i64 / 5) * 86_400,
+                    cents: if n % 4 == 2 { 500 } else { -500 } - (n as i64 % 90),
+                    settled: true,
+                    counterparty: (n % 7 == 0).then(|| format!("{bank}")),
+                    ..Default::default()
+                })
+                .collect();
+            link.accounts.push(AccountSnapshot {
+                activity,
+                ..Default::default()
+            });
+        }
+        let start = std::time::Instant::now();
+        let entries = f.entries().len();
+        println!("{entries} payments in {:?}", start.elapsed());
     }
 
     #[test]

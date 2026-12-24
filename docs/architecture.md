@@ -27,6 +27,12 @@ Clicking narrows a `Selection`. `ui/insights/spending/scope.rs` keeps the path o
 
 `Finance::entries` attaches a `Route` to own transfers when both banks are known. Evidence is a linked account's hashed IBAN, a provider name in the title or `Activity::counterparty_bank`. The Enable Banking adapter sets that field to a bank ID from the IBAN's bank code and never stores the IBAN itself. A transfer without evidence keeps a generic title.
 
+## History
+
+`Account::approved` is set by a new approval and lives only in memory. Until the full history arrives or an hour has passed, `read` sends `strategy=longest` without dates. Every other request covers 90 days. A limit or an ended consent is not followed by a second request.
+
+`history::merge` joins an answer with the saved rows. The answer replaces them, except for older booked rows it left out. A row is the same payment when its reference and amount match, or its day and amount. Rows without a reference only have a number from their answer, so a kept one gets a new id when the number is taken. `history::span` notes a hole when a bank was not read for longer than an answer covers. `cash_history` and `complete_from` never go past it. Both are saved in one transaction with the rows.
+
 ## Investments
 
 `investments.rs` in `crates/core` holds the arithmetic. Units and prices are whole millionths and money is whole cents. `portfolio` replays trades by date, purchases first, with an average cost that includes purchase fees. A holding uses the newer of its saved price and its last trade.
@@ -35,7 +41,7 @@ The INR is not in `BANKS`, because every connection counts as cash and would hid
 
 Shares from an export are in `Finance::shares`, not in `Investments`, because they belong to a bank and go when it is removed. `Finance::shared` leaves them empty. They use the same `portfolio` arithmetic without cash, and the same saved prices. Only valid ISINs are sent to the price service, since crypto has a short code instead.
 
-`detect_inr` runs after each refresh and import. It copies matching payments, because bank activity only covers 90 days. It compares the hashed counterparty with `INR_ACCOUNT`. The key of a detected payment is its bank, day, amount and count, since bank references can change. A removed payment stays in the table with a flag, so a sync cannot add it again. A payment that was already added another way, with the same day and amount, is not added either.
+`detect_inr` runs after each refresh and import. It copies matching payments, so that it stays when the bank is disconnected. It leaves out payments from more than 90 days before the last answer. They come with the full history of a new approval, and are already in the position the owner entered. It compares the hashed counterparty with `INR_ACCOUNT`. The key of a detected payment is its bank, day, amount and count, since bank references can change. A removed payment stays in the table with a flag, so a sync cannot add it again. A payment that was already added another way, with the same day and amount, is not added either.
 
 `lang_schwarz::quotes` uses the addresses of the Lang & Schwarz website, which are not documented. It searches the number of an ISIN once, then reads the chart of that number and takes the last point. The answer must repeat the ISIN, or the price is dropped. Times in the chart are the clock in Berlin written as UTC. A batch stops at the first failure. `scheduled_prices` runs with the half-hour check and skips an ISIN that was asked in the last 25 minutes, also after a failure. The database keeps the day of a price. Its time and the numbers are only in memory. An ignored test, `the_real_service_answers`, checks the real service.
 

@@ -17,7 +17,7 @@ Click the Momoni logo or press **⌘B** to expand or collapse the sidebar. Overv
 
 With investments, Overview opens with your net worth: total cash, Trade Republic shares, the OTP INR and Binance added together. Point at the bar or an amount to match them up. Investments use their last known prices. Net worth is unavailable until every visible account has a balance and Binance, if connected, has sent its first values.
 
-Overview charts total cash over the last 30 or 90 days. There is no line for net worth, because Momoni does not keep past prices. The chart leaves earlier dates blank when the shared history starts later. Hover over the chart to read a day. Past days are estimates, worked back from the current balances through booked transactions. The chart is hidden when a visible account has no balance or no matching activity, or when there are fewer than 14 days of history. Below it are your accounts, this month's spending, expected subscription charges and the latest transactions. Click a category, charge or transaction to open it in Spending or Transactions.
+Overview charts total cash over the last 30 or 90 days, or a year once about half of it is known. There is no line for net worth, because Momoni does not keep past prices. The chart leaves earlier dates blank when the shared history starts later. Hover over the chart to read a day. Past days are estimates, worked back from the current balances through booked transactions. The chart is hidden when a visible account has no balance or no matching activity, or when there are fewer than 14 days of history. Below it are your accounts, this month's spending, expected subscription charges and the latest transactions. Click a category, charge or transaction to open it in Spending or Transactions.
 
 ## Transactions
 
@@ -129,7 +129,7 @@ On Spending and Transactions, Tab moves between filters. Enter or Space opens th
 
 ## How the numbers are worked out
 
-The first and current months in the rolling 90-day window may be partial. An imported Trade Republic account keeps its whole history, and its balance is the sum of its payments. The current month compares spending through today with the same period last month when available. Refunds are shown separately.
+Every month with a payment is in the month menu. Payments stay in Momoni after the bank stops sharing them. The first month and the current one may be partial. If Momoni did not read a bank for more than 90 days, the days in between can be missing. Renewing access can bring them back. An imported Trade Republic account keeps its whole history, and its balance is the sum of its payments. The current month compares spending through today with the same period last month, if all shown accounts go back that far. Subscriptions come from the last 90 days. Refunds are shown separately.
 
 The **Personal transfers** total includes money received from other people, such as a friend paying you back. Net cash flow equals income, refunds and personal transfers minus spending. Savings rate divides net cash flow by income.
 

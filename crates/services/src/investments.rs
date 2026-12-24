@@ -4,7 +4,7 @@
 //! Nothing here counts as cash. Assistants can read and change the INR
 //! from another process, so read those changes before saving anything.
 use super::{Finance, Result, now};
-use chrono::{DateTime, Local, NaiveDate};
+use chrono::{DateTime, Days, Local, NaiveDate};
 use momoni_core::investments::{
     Cash, CashKind, Holding, INR_ACCOUNT, Instrument, MICROS, Portfolio, Trade, consistent,
     consistent_within, parse_isin, portfolio,
@@ -172,7 +172,9 @@ impl Finance {
             .unwrap_or(isin)
     }
 
-    /// Booked payments to and from the INR in the saved bank activity. The key
+    /// Booked payments to and from the INR in the saved bank activity, up to 90
+    /// days before the bank was last read. Older ones came with its full history,
+    /// and are already in what the owner said the INR held. The key
     /// is the bank, day, amount and count. References can change between syncs.
     fn inr_movements(&self) -> Vec<(String, Cash)> {
         let mut seen: HashMap<(usize, NaiveDate, i64), u32> = HashMap::new();
@@ -180,10 +182,17 @@ impl Finance {
             .iter()
             .enumerate()
             .flat_map(|(bank, link)| link.accounts.iter().map(move |a| (bank, a)))
-            .flat_map(|(bank, a)| a.activity.iter().map(move |row| (bank, row)))
-            .filter(|(_, row)| row.settled && row.cents != 0 && is_inr(row))
-            .filter_map(|(bank, row)| {
+            .flat_map(|(bank, a)| {
+                let read = a.span.through.and_then(super::day);
+                let since = read.map(|date| date - Days::new(super::history::WINDOW));
+                a.activity.iter().map(move |row| (bank, since, row))
+            })
+            .filter(|(.., row)| row.settled && row.cents != 0 && is_inr(row))
+            .filter_map(|(bank, since, row)| {
                 let date = momoni_core::insights::booking_date(row)?;
+                if Some(date) < since {
+                    return None;
+                }
                 let count = seen.entry((bank, date, row.cents)).or_default();
                 *count += 1;
                 let key = format!("{}:{date}:{}:{count}", self.banks[bank].id, row.cents);
@@ -207,7 +216,7 @@ impl Finance {
         self.inr_movements().len()
     }
 
-    /// Bank activity only covers 90 days, so copy new INR payments right away.
+    /// Copy new INR payments, which stay when the bank is disconnected.
     pub(super) fn detect_inr(&mut self) {
         self.sync_shared();
         if !self.investments.tracking {

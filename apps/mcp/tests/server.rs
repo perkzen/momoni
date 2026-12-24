@@ -47,7 +47,8 @@ fn seed(name: &str, allowed: bool) -> Data {
     let mut account = |bank: &str, slot, cents, rows: &[Activity]| {
         let kind = "Booked".into();
         db.record(bank, slot, &Balance { cents, kind }).unwrap();
-        db.replace_activity(bank, slot, rows).unwrap();
+        db.replace_activity(bank, slot, rows, Default::default())
+            .unwrap();
     };
     let mut pending = row("5", 0, "Hofer", -999);
     pending.settled = false;

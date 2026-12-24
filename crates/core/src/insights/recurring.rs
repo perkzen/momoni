@@ -91,13 +91,18 @@ fn plausible(prices: &[i64], known: bool, category: &str) -> bool {
     }
 }
 
+/// A subscription that still runs has charged in this time. Prices from years
+/// ago would only hide its rhythm.
+const RECENT: u64 = 90;
+
 /// Active on `today`, soonest next charge first within each kind.
 pub fn recurring(rows: &[Entry<'_>], today: NaiveDate) -> Vec<Recurring> {
+    let since = today - Days::new(RECENT - 1);
     let mut groups = BTreeMap::<_, (&Entry<'_>, Vec<Charge>)>::new();
     for e in rows.iter().filter(|e| {
         e.row.settled
             && e.outflow()
-            && e.date <= today
+            && (since..=today).contains(&e.date)
             && !matches!(e.category, "Cash" | "People")
             && !matches!(e.row.title.as_str(), "Debit" | "Credit")
     }) {

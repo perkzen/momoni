@@ -6,7 +6,7 @@ use crate::ui::{
     empty::{Scene, words},
     merchants::Mark,
 };
-use chrono::{Days, NaiveDate};
+use chrono::{Datelike, Days, NaiveDate};
 use gpui::{prelude::*, *};
 use momoni_core::{euro, merchant};
 use std::collections::HashMap;
@@ -395,7 +395,9 @@ impl Dashboard {
             } else if e.date == today - Days::new(1) {
                 "Yesterday".into()
             } else {
-                e.date.format("%A, %-d %B").to_string()
+                let this_year = e.date.year() == today.year();
+                let format = if this_year { "%A, %-d %B" } else { "%-d %B %Y" };
+                e.date.format(format).to_string()
             };
             page = page.child(
                 now.date.apply(

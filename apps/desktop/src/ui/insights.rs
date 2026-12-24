@@ -15,7 +15,7 @@ use super::{
     theme::Theme,
 };
 use crate::{BANKS, Dashboard};
-use chrono::{Datelike, Days, Local, Months, NaiveDate};
+use chrono::{Datelike, Local, NaiveDate};
 use gpui::{prelude::*, *};
 use momoni_core::{
     euro,
@@ -193,16 +193,24 @@ impl Dashboard {
     ) -> Div {
         let spending = self.page == Page::Spending;
         let today = Local::now().date_naive();
-        let start = today - Days::new(89);
         let current = today.with_day(1).unwrap();
-        let month = self
-            .filters
-            .month
-            .unwrap_or(current)
-            .clamp(start.with_day(1).unwrap(), current);
-        if self.filters.month.is_some() {
-            self.filters.month = Some(month);
+        // Every month with a payment, and always this one.
+        let mut start = today;
+        let mut months = std::collections::BTreeSet::from([current]);
+        for link in self.finance.connections() {
+            for account in link.accounts.iter().filter(|a| !a.hidden) {
+                let dates = account
+                    .activity
+                    .iter()
+                    .filter_map(momoni_core::insights::booking_date);
+                for date in dates.filter(|date| *date <= today) {
+                    start = start.min(date);
+                    months.insert(date.with_day(1).unwrap());
+                }
+            }
         }
+        self.filters.month = self.filters.month.filter(|m| months.contains(m));
+        let month = self.filters.month.unwrap_or(current);
         let mut banks = vec![];
         let mut needs = vec![];
         let mut stale = false;
@@ -231,7 +239,7 @@ impl Dashboard {
                 (false, _) => "Momoni needs your permission to read your payments.",
                 _ if linked => "No payments from the accounts you show.",
                 (_, true) => "Connect a bank to see your month by category and shop.",
-                (_, false) => "Connect a bank to see and search the last 90 days.",
+                (_, false) => "Connect a bank to see and search your payments.",
             };
             page = self.empty_page(scene, title, detail, t);
             if needs.is_empty() {
@@ -307,13 +315,9 @@ impl Dashboard {
         );
         let mut periods = Vec::new();
         if !spending {
-            periods.push((Value::Month(None), "90 days".to_string()));
+            periods.push((Value::Month(None), "All time".to_string()));
         }
-        for k in 0..4 {
-            let date = current - Months::new(k);
-            if date < start.with_day(1).unwrap() {
-                break;
-            }
+        for date in months.into_iter().rev() {
             periods.push((
                 Value::Month(Some(date)),
                 date.format(if compact { "%b %Y" } else { "%B %Y" })
@@ -331,7 +335,11 @@ impl Dashboard {
         if spending {
             let period = spending::Period {
                 month,
-                start,
+                first: start,
+                start: self
+                    .finance
+                    .complete_from(self.filters.account, today)
+                    .unwrap_or(start),
                 today,
             };
             let page = self.report(outer, t, period, cx);

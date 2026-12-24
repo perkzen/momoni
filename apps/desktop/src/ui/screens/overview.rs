@@ -20,12 +20,15 @@ const ACCOUNT: f32 = 60.;
 const CATEGORY: f32 = 34.;
 const SHORT: usize = 30;
 const LONG: usize = 90;
+const YEAR: usize = momoni_services::YEAR as usize;
+/// The chart offers a year once about half of it is known.
+const MOST: usize = 180;
 /// A line needs a couple of weeks before it says anything.
 const MINIMUM: usize = 14;
 
 #[derive(Default)]
 pub(crate) struct Overview {
-    /// Zero for 30 days, one for 90 days.
+    /// Zero for 30 days, one for 90 days, two for a year.
     range: Motion,
     hover: Option<usize>,
     /// The part of this month's spending under the pointer, in bar order.
@@ -139,8 +142,19 @@ fn day_name(date: NaiveDate, today: NaiveDate) -> String {
     match (today - date).num_days() {
         0 => "Today".into(),
         1 => "Yesterday".into(),
+        _ if date.year() != today.year() => short(date, today),
         _ => date.format("%a, %-d %b").to_string(),
     }
+}
+
+/// The year only when it is another one.
+fn short(date: NaiveDate, today: NaiveDate) -> String {
+    let format = if date.year() == today.year() {
+        "%-d %b"
+    } else {
+        "%-d %b %Y"
+    };
+    date.format(format).to_string()
 }
 
 fn title(s: &'static str) -> Div {
@@ -237,13 +251,24 @@ impl Dashboard {
             }
         }
         let data = self.overview_report();
-        let long = self.overview.range.to == 1.;
+        let spans: &[usize] = if data.history.len() >= MOST {
+            &[SHORT, LONG, YEAR]
+        } else {
+            &[SHORT, LONG]
+        };
+        if self.overview.range.to as usize >= spans.len() {
+            self.overview.range.target(1., 0.);
+        }
+        let chosen = self.overview.range.to as usize;
         let page = div().child(header.when(!data.history.is_empty(), |r| {
             let width = 74.;
             r.child(segments(t, width, self.overview.range.value()).children(
-                [SHORT, LONG].into_iter().enumerate().map(|(i, days)| {
-                    let active = long == (i == 1);
-                    let label = SharedString::from(format!("{days} days"));
+                spans.iter().enumerate().map(|(i, days)| {
+                    let active = chosen == i;
+                    let label = SharedString::from(match *days {
+                        YEAR => "1 year".into(),
+                        days => format!("{days} days"),
+                    });
                     segment(t, ("range", i), label.clone(), width, active)
                         .child(label)
                         .on_click(cx.listener(move |this, ev: &ClickEvent, _, cx| {
@@ -253,7 +278,7 @@ impl Dashboard {
                                 this.overview.hover = None;
                                 this.overview
                                     .range
-                                    .set(i == 1, if animate { 0.19 } else { 0. });
+                                    .target(i as f32, if animate { 0.19 } else { 0. });
                                 cx.notify();
                             }
                         }))
@@ -461,7 +486,7 @@ impl Dashboard {
     fn balance(&self, data: &Report, below: bool, t: Theme, cx: &mut Context<Self>) -> Option<Div> {
         let state = &self.overview;
         let all = data.history.len();
-        let span = if state.range.to == 1. { LONG } else { SHORT };
+        let span = [SHORT, LONG, YEAR][(state.range.to as usize).min(2)];
         let days = &data.history[all.saturating_sub(span)..];
         let hovered = state.hover.and_then(|i| days.get(i));
         let total = hovered
@@ -478,7 +503,7 @@ impl Dashboard {
                         .font_weight(FontWeight::MEDIUM)
                         .child(signed(now.saturating_sub(*before))),
                 )
-                .child(t.caption(format!("since {}", first.format("%-d %b")))),
+                .child(t.caption(format!("since {}", short(*first, data.today)))),
             (None, _, None) => row().child(t.caption("Waiting for a balance from every account")),
             _ => row(),
         };
@@ -506,7 +531,7 @@ impl Dashboard {
         if days.is_empty() {
             return Some(hero);
         }
-        let fade = (state.range.to - state.range.value()).abs();
+        let fade = (state.range.to - state.range.value()).abs().min(1.);
         let note = if below {
             "Cash in connected accounts, without investments. Past days are estimated from booked transactions."
         } else {

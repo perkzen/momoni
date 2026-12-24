@@ -32,7 +32,7 @@ Every euro you spend runs from your monthly total to a category and then to a sh
 
 ## Everything at a glance
 
-The overview shows your net worth with investments included, your total cash over 30 or 90 days, each account, this month's spending and the next expected charges.
+The overview shows your net worth with investments included, your total cash over 30 days, 90 days or a year, each account, this month's spending and the next expected charges.
 
 <p>
 <picture>
@@ -89,7 +89,7 @@ Coins at Binance show with their amount, price, value in EUR and gain since you 
 
 ## Supported banks
 
-Revolut and OTP banka connect through [Enable Banking](https://enablebanking.com), with up to 90 days of payments from personal EUR accounts in Slovenia. Trade Republic comes from the transaction export in its app. Drop the CSV file on the Momoni window.
+Revolut and OTP banka connect through [Enable Banking](https://enablebanking.com), with payments from personal EUR accounts in Slovenia. Right after you approve a bank, Momoni asks for everything it shares, often a year or more. Later it adds new payments and keeps the old ones. Trade Republic comes from the transaction export in its app. Drop the CSV file on the Momoni window.
 
 | | Bank | Balances | Transactions |
 | :---: | --- | :---: | :---: |

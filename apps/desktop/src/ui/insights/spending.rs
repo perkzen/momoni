@@ -144,6 +144,9 @@ impl Selection {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) struct Period {
     pub(super) month: NaiveDate,
+    /// The first payment of any account, for example in an export.
+    pub(super) first: NaiveDate,
+    /// From here on no payment is missing.
     pub(super) start: NaiveDate,
     pub(super) today: NaiveDate,
 }
@@ -164,11 +167,16 @@ impl Period {
         let previous = self.month - Months::new(1);
         let end = self.end();
         if previous < self.start || prior == 0 {
+            let start = if self.start <= end {
+                self.start
+            } else {
+                self.first
+            };
             return (
                 None,
                 format!(
                     "{} – {}",
-                    self.month.max(self.start).format("%-d %b"),
+                    self.month.max(start).format("%-d %b"),
                     end.format("%-d %b")
                 ),
             );
@@ -302,6 +310,7 @@ impl Glance {
                 scope: Selection::default(),
                 period: Period {
                     month: today.with_day(1).unwrap(),
+                    first: today - Days::new(89),
                     start: today - Days::new(89),
                     today,
                 },
@@ -476,7 +485,7 @@ impl Dashboard {
             account: self.filters.account,
             revision: self.finance.activity_revision(),
         };
-        // A hover or animation frame should never have to reclassify 90 days
+        // A hover or animation frame should never have to reclassify years
         // of transactions. Keep only the selected report while this page is open.
         while self
             .filters
@@ -721,6 +730,7 @@ mod tests {
         let mut period = Period {
             month: "2026-03-01".parse().unwrap(),
             today: "2026-03-21".parse().unwrap(),
+            first: "2025-12-23".parse().unwrap(),
             start: "2025-12-23".parse().unwrap(),
         };
         assert_eq!(
@@ -738,6 +748,12 @@ mod tests {
         assert_eq!(period.comparison(70, 100), (None, "1 Jan – 31 Jan".into()));
         period.month = "2025-12-01".parse().unwrap();
         assert_eq!(period.comparison(70, 0), (None, "23 Dec – 31 Dec".into()));
+        // Only an export goes back this far.
+        period.first = "2025-11-05".parse().unwrap();
+        period.month = "2025-11-01".parse().unwrap();
+        assert_eq!(period.comparison(70, 60), (None, "5 Nov – 30 Nov".into()));
+        period.month = "2025-12-01".parse().unwrap();
+        assert_eq!(period.comparison(70, 60), (None, "23 Dec – 31 Dec".into()));
     }
 
     #[test]

@@ -248,7 +248,7 @@ impl Dashboard {
         self.confirm(
             (
                 &format!("Sync {} transactions?", BANKS[i].name),
-                "Approve the same accounts at your bank. Momoni will read balances and up to 90 days of booked EUR transactions, including hidden accounts. History is saved locally without encryption. Your bank may replace the previous consent.",
+                "Approve the same accounts at your bank. Momoni will read balances and all EUR transactions your bank shares, including hidden accounts. History is saved locally without encryption. Your bank may replace the previous consent.",
                 "Continue",
             ),
             PromptLevel::Info,

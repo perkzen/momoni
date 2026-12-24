@@ -5,7 +5,10 @@ use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
 use momoni_core::Balance;
 use reqwest::{Url, blocking::Client};
 use serde_json::{Value, json};
-use std::{path::Path, time::Duration};
+use std::{
+    path::Path,
+    time::{Duration, Instant},
+};
 pub(crate) use transactions::{iban_bank, iban_hash};
 use uuid::Uuid;
 
@@ -34,7 +37,14 @@ struct Account {
     transactions: bool,
     #[serde(skip)]
     history: Option<Result<Vec<momoni_core::Activity>>>,
+    /// When the owner approved the access, until the full history is read.
+    #[serde(skip)]
+    approved: Option<Instant>,
 }
+
+/// Banks share the full history only for a while after an approval, some for
+/// five minutes and most for about an hour.
+const FULL: Duration = Duration::from_secs(3600);
 impl Api {
     fn request(&self, path: &str, body: Option<Value>) -> Result<Value> {
         self.send(path, body).map_err(Failure::message)
@@ -302,6 +312,7 @@ impl Authorization for Pending {
                         .and_then(|r| iban_hash(&r["account_id"]["iban"])),
                     transactions: true,
                     history: None,
+                    approved: Some(Instant::now()),
                 }),
             })
             .collect())
@@ -376,13 +387,36 @@ impl CashAccount for Account {
         let api = client(&self.path)?;
         let current = balance(&api.read(&format!("accounts/{}/balances", self.uid), present)?)?;
         if self.transactions {
-            self.history = Some(transactions::fetch(
-                self.uid,
-                Utc::now().date_naive(),
-                |path| api.read(path, present),
-            ));
+            let fetch = |all| {
+                let today = Utc::now().date_naive();
+                transactions::fetch(self.uid, today, all, |path| api.read(path, present))
+            };
+            let full = self.approved.is_some_and(|at| at.elapsed() < FULL);
+            self.history = Some(if full {
+                everything(fetch, &mut self.approved)
+            } else {
+                fetch(false)
+            });
         }
         Ok(current)
+    }
+}
+/// The full history, or the usual part of it when the bank does not give more.
+/// While `approved` is set, the next refresh tries again.
+fn everything<T>(fetch: impl Fn(bool) -> Result<T>, approved: &mut Option<Instant>) -> Result<T> {
+    match fetch(true) {
+        Ok(rows) => {
+            *approved = None;
+            Ok(rows)
+        }
+        // Asking for less would only use up another request.
+        Err(
+            error @ (crate::LIMITED
+            | crate::OFFLINE
+            | crate::CONSENT_EXPIRED
+            | crate::CONSENT_ENDED),
+        ) => Err(error),
+        Err(_) => fetch(false),
     }
 }
 fn balance(response: &Value) -> Result<Balance> {
@@ -514,10 +548,28 @@ mod tests {
             valid_until: 0,
             transactions: false,
             history: None,
+            approved: None,
         };
         let mut saved = restore(&account.credentials().unwrap()).unwrap();
         assert!(saved.expired());
         assert!(saved.read(true).unwrap_err().contains("expired"));
+    }
+    #[test]
+    fn the_full_history_is_asked_until_it_arrives() {
+        let ask = |full: Result<i32>| {
+            let asked = std::cell::RefCell::new(vec![]);
+            let mut approved = Some(Instant::now());
+            let fetch = |all: bool| {
+                asked.borrow_mut().push(all);
+                if all { full } else { Ok(90) }
+            };
+            let found = everything(fetch, &mut approved);
+            (found, asked.take(), approved.is_some())
+        };
+        assert_eq!(ask(Ok(900)), (Ok(900), vec![true], false));
+        assert_eq!(ask(Err("Odd.")), (Ok(90), vec![true, false], true));
+        let limited = Err(crate::LIMITED);
+        assert_eq!(ask(limited), (limited, vec![true], true));
     }
     #[test]
     fn validate_return() {

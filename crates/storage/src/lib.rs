@@ -26,6 +26,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/015_imported_trades.sql"),
     include_str!("../migrations/016_binance.sql"),
     include_str!("../migrations/017_binance_history.sql"),
+    include_str!("../migrations/018_history.sql"),
 ];
 
 pub struct Store(Connection);
@@ -38,6 +39,15 @@ pub struct Check {
     pub limited: bool,
     /// The connection includes transactions.
     pub transactions: bool,
+}
+
+/// How far the saved payments of an account can be trusted.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Span {
+    /// Earlier payments are saved too, but some days before this are missing.
+    pub from: Option<i64>,
+    /// When the bank last shared its payments.
+    pub through: Option<i64>,
 }
 
 /// Why another process cannot read the database.
@@ -261,11 +271,38 @@ impl Store {
         .collect()
     }
 
-    // Replace a complete recent snapshot so pending or reversed events cannot linger.
-    pub fn replace_activity(&mut self, bank: &str, slot: u32, rows: &[Activity]) -> Result<()> {
+    /// Save the complete history of an account, so that pending or reversed
+    /// payments cannot linger.
+    pub fn replace_activity(
+        &mut self,
+        bank: &str,
+        slot: u32,
+        rows: &[Activity],
+        span: Span,
+    ) -> Result<()> {
         let tx = self.0.transaction()?;
         replace(&tx, bank, slot, rows)?;
+        tx.execute(
+            "UPDATE selections SET history_from=?, history_through=? WHERE integration_id=? AND account_slot=?",
+            params![span.from, span.through, bank, slot],
+        )?;
         tx.commit()
+    }
+
+    pub fn span(&self, bank: &str, slot: u32) -> Result<Span> {
+        self.0
+            .query_row(
+                "SELECT history_from, history_through FROM selections WHERE integration_id=? AND account_slot=?",
+                params![bank, slot],
+                |r| {
+                    Ok(Span {
+                        from: r.get(0)?,
+                        through: r.get(1)?,
+                    })
+                },
+            )
+            .optional()
+            .map(Option::unwrap_or_default)
     }
 
     /// Save what an export brought: the only account of this bank, its complete
@@ -492,10 +529,10 @@ fn cached_activity_replaces_atomically_and_clears() -> Result<()> {
         settled: false,
         ..Default::default()
     };
-    store.replace_activity("tr", 0, std::slice::from_ref(&row))?;
+    store.replace_activity("tr", 0, std::slice::from_ref(&row), Span::default())?;
     assert!(
         store
-            .replace_activity("tr", 0, &[row.clone(), row.clone()])
+            .replace_activity("tr", 0, &[row.clone(), row.clone()], Span::default())
             .is_err()
     );
     store.clear("other")?;

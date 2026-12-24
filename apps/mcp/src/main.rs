@@ -45,8 +45,9 @@ impl Momoni {
     }
 
     /// Search booked and pending transactions, newest first. `net` adds up every match, not only
-    /// the returned page. Revolut and OTP banka cover about the last 90 days. Trade Republic covers
-    /// everything in the transaction exports that the owner imported.
+    /// the returned page. How far back Revolut and OTP banka go depends on what
+    /// each bank shared, see `data_from`. Trade Republic covers everything in the transaction
+    /// exports that the owner imported.
     #[tool(annotations(title = "Transactions", read_only_hint = true, open_world_hint = false))]
     fn transactions(
         &self,

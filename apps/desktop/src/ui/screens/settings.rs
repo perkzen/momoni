@@ -106,6 +106,17 @@ impl Dashboard {
     fn section_heading(&self, section: Section, t: Theme, cx: &mut Context<Self>) -> Div {
         // A running connection is left with Cancel, which also ends it.
         let back = !matches!(self.setup, Setup::Connecting { .. });
+        // Connecting is a step with a title of its own. The name of the section
+        // comes back together with its list.
+        let (title, shown) = match self.setup {
+            Setup::Connecting { .. } | Setup::Binance { .. } | Setup::Bank { back: None, .. } => {
+                ("", 0.)
+            }
+            Setup::Bank { back: Some(at), .. } => {
+                (section.title(), (at.elapsed().as_secs_f32() / 0.2).min(1.))
+            }
+            Setup::Top | Setup::Open(_) => (section.title(), 1.),
+        };
         row()
             .gap(px(14.))
             .when(back, |d| {
@@ -135,7 +146,7 @@ impl Dashboard {
                         })),
                 )
             })
-            .child(heading(section.title()))
+            .child(heading(title).opacity(shown))
     }
 
     fn section_list(&self, t: Theme, cx: &mut Context<Self>) -> Div {

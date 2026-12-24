@@ -1,0 +1,22 @@
+crates/services/src/lib.rs
+  s_6a575b54ff53f5::t_c308fc41a835a0 675-680,684-706,708-724,726,736,747,753,790,794,799,805,812,1569,1575,1582-1633
+  s_6a575b54ff53f5::t_45652b7bdd913f 681-683
+  s_6a575b54ff53f5::t_faeadee1e287aa 1634-1638
+  s_6a575b54ff53f5::t_d308ccc5ce81fb 1639-1640
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5bd5aa4f8372cef74efeb62d8563e297fd892289",
+  "prompts": {},
+  "sessions": {
+    "s_6a575b54ff53f5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3559c825-3781-479c-8111-c25e1b52e84f",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

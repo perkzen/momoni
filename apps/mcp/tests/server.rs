@@ -273,11 +273,11 @@ fn reports_what_the_app_shows_and_keeps_the_rest_private() {
     assert!(r[4]["next_offset"].is_null());
     assert_eq!(r[5]["matches"], 1);
 
-    // The pending payment and the transfer are not spending.
-    assert_eq!(r[6]["spent"], "34.32");
+    // The pending payment is spending already, the transfer never is.
+    assert_eq!(r[6]["spent"], "44.31");
     assert_eq!(
         r[6]["categories"][0],
-        json!({"name": "Subscriptions", "spent": "21.98"})
+        json!({"name": "Groceries", "spent": "22.33"})
     );
     assert_eq!(r[7]["subscriptions"][0]["name"], "Spotify");
     assert_eq!(r[7]["subscriptions"][0]["price"], "10.99");

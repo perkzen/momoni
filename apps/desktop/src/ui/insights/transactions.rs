@@ -24,7 +24,7 @@ pub(in crate::ui) struct Transaction {
     pub(in crate::ui) account: String,
     pub(in crate::ui) date: NaiveDate,
     pub(in crate::ui) cents: i64,
-    /// The bank has not booked it, so totals leave it out.
+    /// The bank has not booked it. Only payments count already.
     pub(in crate::ui) pending: bool,
 }
 

@@ -19,7 +19,7 @@ The Cargo workspace has two executables and four libraries. Only the desktop app
 
 ## Spending
 
-`Finance::entries` applies account visibility, transfer detection and local category overrides. The desktop filters this list by account and date. `Summary::add` collects booked movements in cents and `Summary::flow` groups expenses into categories and merchants. The smallest categories share a `bundled` branch, whose parts are categories. Each group retains its member names so clicking it can select the same expenses. The desktop handles layout, hit testing and rendering in `ui/insights/spending/sankey.rs`. Only the drawing step converts amounts to proportional widths.
+`Finance::entries` applies account visibility, transfer detection and local category overrides. The desktop filters this list by account and date. `Summary::add` collects booked movements and pending payments in cents, but not pending money in, and `Summary::flow` groups expenses into categories and merchants. The smallest categories share a `bundled` branch, whose parts are categories. Each group retains its member names so clicking it can select the same expenses. The desktop handles layout, hit testing and rendering in `ui/insights/spending/sankey.rs`. Only the drawing step converts amounts to proportional widths.
 
 Clicking narrows a `Selection`. `ui/insights/spending/scope.rs` keeps the path of selections, zooms between them and lists the matching payments. The report is cached by filters and selection, so animation frames do not classify activity again.
 

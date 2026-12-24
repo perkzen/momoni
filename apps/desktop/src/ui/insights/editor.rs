@@ -143,12 +143,14 @@ impl Dashboard {
                 )
             })
             .when(e.pending, |panel| {
-                let note = if named {
-                    "Pending. Your bank has not finished this payment yet, so it is not in your \
-                     balance or spending."
+                let note = if !debit || e.category == "Transfer" {
+                    "Pending. It is not in your balance until your bank finishes the payment."
+                } else if named {
+                    "Pending. It counts as spending already. Your balance follows once your bank \
+                     finishes the payment."
                 } else {
-                    "Pending. Your bank has not finished this payment or shared the name of the \
-                     shop yet. It is not in your balance or spending until then."
+                    "Pending. It counts as spending already. Your balance and the name of the shop \
+                     follow once your bank finishes the payment."
                 };
                 panel.child(
                     row()

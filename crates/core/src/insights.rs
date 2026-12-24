@@ -176,6 +176,7 @@ impl Entry<'_> {
     pub fn of_shares(&self) -> bool {
         matches!(self.row.kind.as_str(), "Trade" | "Dividend")
     }
+    /// Spending, even while the bank has it as pending: the money is already gone.
     pub fn outflow(&self) -> bool {
         self.row.cents < 0 && self.category != "Transfer"
     }
@@ -194,8 +195,9 @@ pub struct Summary {
     category_merchants: BTreeMap<String, BTreeMap<String, i128>>,
 }
 impl Summary {
+    /// Pending payments count, pending money in waits until it is booked.
     pub fn add(&mut self, e: &Entry<'_>) {
-        if !e.row.settled || e.category == "Transfer" {
+        if e.category == "Transfer" || !(e.row.settled || e.outflow()) {
             return;
         }
         let amount = i128::from(e.row.cents);
@@ -284,6 +286,23 @@ mod tests {
             (4000, 7500, Some(75.))
         );
         assert_eq!(Summary::default().savings_rate(), None);
+    }
+    #[test]
+    fn pending_payments_are_spent_but_pending_money_in_waits() {
+        let mut s = Summary::default();
+        for (category, cents) in [
+            ("Dining", -1930),
+            ("Transfer", -5000),
+            ("Income", 10_000),
+            ("Refund", 1000),
+            ("People", 500),
+        ] {
+            let mut row = sample("X", cents);
+            row.settled = false;
+            s.add(&entry(&row, category, "2026-03-03"));
+        }
+        assert_eq!((s.spent, s.net()), (1930, -1930));
+        assert_eq!(s.daily[&3], 1930);
     }
     #[test]
     fn identifies_cash_and_transfers_without_guessing_from_numbers() {

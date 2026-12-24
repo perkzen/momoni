@@ -27,7 +27,7 @@ Use Transactions to enable OTP and Revolut separately, filter by account or mont
 
 Spending starts with the net cash flow of the month. The upper bar is money in, the lower bar is money out and what is left, and the ring shows your savings rate. Hover over a part to match it with its amount.
 
-Below it, **Flow** is a Sankey chart of booked EUR spending by category and merchant. The smallest categories share one ribbon that splits into categories, not merchants. Hover over a ribbon to highlight its path. Click a category, a merchant or a group such as **+3** to zoom into it. The payments behind the current view are listed below the chart. Use the path above the total, the back button or Escape to step out. Switch to **Daily** and click a bar to open that day. Select a payment to change its category in place, or choose **Open in Transactions** for the full list.
+Below it, **Flow** is a Sankey chart of EUR spending, pending payments included, by category and merchant. The smallest categories share one ribbon that splits into categories, not merchants. Hover over a ribbon to highlight its path. Click a category, a merchant or a group such as **+3** to zoom into it. The payments behind the current view are listed below the chart. Use the path above the total, the back button or Escape to step out. Switch to **Daily** and click a bar to open that day. Select a payment to change its category in place, or choose **Open in Transactions** for the full list.
 
 **People** collects payments to private persons and **Bank** collects payments and fees to a bank. Names decide this, so correct a mistake with a category. Choose Transfer for money that should not count as spending. Transfers between your own accounts show both banks, for example **Revolut → Trade Republic**.
 
@@ -129,7 +129,7 @@ On Spending and Transactions, Tab moves between filters. Enter or Space opens th
 
 ## How the numbers are worked out
 
-Every month with a payment is in the month menu. Payments stay in Momoni after the bank stops sharing them. The first month and the current one may be partial. If Momoni did not read a bank for more than 90 days, the days in between can be missing. Renewing access can bring them back. An imported Trade Republic account keeps its whole history, and its balance is the sum of its payments. The current month compares spending through today with the same period last month, if all shown accounts go back that far. Subscriptions come from the last 90 days. Refunds are shown separately.
+Every month with a payment is in the month menu. Payments stay in Momoni after the bank stops sharing them. The first month and the current one may be partial. If Momoni did not read a bank for more than 90 days, the days in between can be missing. Renewing access can bring them back. An imported Trade Republic account keeps its whole history, and its balance is the sum of its payments. The current month compares spending through today with the same period last month, if all shown accounts go back that far. Subscriptions come from the last 90 days. Refunds are shown separately. Pending payments count as spending right away, although the bank can still change or cancel them. Pending money in counts once booked.
 
 The **Personal transfers** total includes money received from other people, such as a friend paying you back. Net cash flow equals income, refunds and personal transfers minus spending. Savings rate divides net cash flow by income.
 

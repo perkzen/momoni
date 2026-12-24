@@ -88,8 +88,7 @@ pub(super) struct Selection {
 
 impl Selection {
     pub(super) fn matches(&self, e: &Entry<'_>) -> bool {
-        e.row.settled
-            && e.outflow()
+        e.outflow()
             && self.day.is_none_or(|date| date == e.date)
             && (self.categories.is_empty() || self.categories.iter().any(|c| c == e.category))
             && (self.merchants.is_empty() || {
@@ -208,7 +207,7 @@ struct Report {
     /// The selected part of it.
     view: Summary,
     prior: i128,
-    booked: bool,
+    any: bool,
     repeats: Vec<Recurring>,
     /// Newest first, only for a selected part.
     purchases: Vec<super::Transaction>,
@@ -226,14 +225,14 @@ impl Report {
         let mut current = Summary::default();
         let mut view = Summary::default();
         let mut prior = 0;
-        let mut booked = false;
+        let mut any = false;
         let mut purchases = vec![];
         let mut kinds = HashMap::new();
-        for e in rows.iter().filter(|e| e.row.settled) {
+        for e in rows.iter().filter(|e| e.row.settled || e.outflow()) {
             let selected = key.scope.matches(e);
             if (month..=end).contains(&e.date) {
                 current.add(e);
-                booked = true;
+                any = true;
                 if e.outflow() {
                     kinds
                         .entry(e.display_name().to_owned())
@@ -259,7 +258,7 @@ impl Report {
             current,
             view,
             prior,
-            booked,
+            any,
             purchases,
             kinds,
         }
@@ -517,7 +516,7 @@ impl Dashboard {
         let scoped = !state.path.is_empty();
         let name = period.month.format("%B");
         let mut panel = feature_card(t);
-        if !data.booked {
+        if !data.any {
             let title = format!("No payments in {name}");
             let detail = "Choose another month or account at the top.";
             return page.child(self.empty_page(Scene::Month(period.month), title, detail, t));
@@ -757,7 +756,7 @@ mod tests {
     }
 
     #[test]
-    fn daily_selection_only_matches_booked_spending_on_that_date() {
+    fn daily_selection_only_matches_spending_on_that_date() {
         let day = "2026-03-05".parse().unwrap();
         let filter = Selection {
             day: Some(day),
@@ -782,7 +781,9 @@ mod tests {
         assert!(matches(day, "Dining", true, -500));
         assert!(!matches(day.pred_opt().unwrap(), "Dining", true, -500));
         assert!(!matches(day, "Transfer", true, -500));
-        assert!(!matches(day, "Dining", false, -500));
+        // Pending payments are spent already, as in the total.
+        assert!(matches(day, "Dining", false, -500));
+        assert!(!matches(day, "Refund", false, 500));
         assert!(!matches(day, "Refund", true, 500));
         assert_eq!(filter.label(), "Spending  /  5 March");
         let shop = Selection {
@@ -793,7 +794,7 @@ mod tests {
     }
 
     #[test]
-    fn selection_intersects_exact_merchant_and_category_for_booked_spending() {
+    fn selection_intersects_exact_merchant_and_category_for_spending() {
         let filter = Selection {
             categories: vec!["Fuel".into(), "Transport".into()],
             merchants: vec!["Petrol".into(), "Shell".into()],
@@ -820,7 +821,7 @@ mod tests {
         assert!(matches("Shell", "Transport", true, -20));
         assert!(!matches("Seashell", "Fuel", true, -20));
         assert!(!matches("Shell", "Dining", true, -20));
-        assert!(!matches("Shell", "Fuel", false, -20));
+        assert!(matches("Shell", "Fuel", false, -20));
         assert!(!matches("Shell", "Fuel", true, 20));
     }
 }

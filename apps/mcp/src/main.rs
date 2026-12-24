@@ -56,7 +56,8 @@ impl Momoni {
         answers::transactions(&self.finance()?, &query).map(Json)
     }
 
-    /// Add up booked spending by category and merchant, plus income, refunds and net cash flow.
+    /// Add up spending by category and merchant, plus income, refunds and net cash flow. Pending
+    /// payments count as spending and can still change. Money in counts once booked.
     /// Transfers between the owner's own accounts are left out. Defaults to this month so far.
     #[tool(annotations(title = "Spending", read_only_hint = true, open_world_hint = false))]
     fn spending(&self, Parameters(period): Parameters<Period>) -> Answer<Spending> {

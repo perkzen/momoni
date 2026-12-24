@@ -1,4 +1,4 @@
-//! Disjoint groups of booked expenses for a spending → category → merchant flow.
+//! Disjoint groups of expenses for a spending → category → merchant flow.
 use super::{Summary, ranked};
 use std::{cmp::Reverse, collections::BTreeMap};
 
@@ -92,11 +92,11 @@ mod tests {
     use super::*;
     use crate::{Activity, insights::Entry};
 
-    fn add(s: &mut Summary, category: &str, title: &str, cents: i64, settled: bool) {
+    fn add(s: &mut Summary, category: &str, title: &str, cents: i64) {
         let row = Activity {
             title: title.into(),
             cents,
-            settled,
+            settled: true,
             ..Default::default()
         };
         s.add(&Entry {
@@ -121,9 +121,8 @@ mod tests {
             ("Refund", "Petrol", 90),
             ("Income", "Payroll", 7000),
         ] {
-            add(&mut s, cat, title, cents, true);
+            add(&mut s, cat, title, cents);
         }
-        add(&mut s, "Dining", "Pending", -100, false);
         let branches = s.flow(5, 9);
         assert_eq!(branches.len(), 2);
         assert_eq!(branches[0].category.names, ["Fuel"]);
@@ -143,7 +142,7 @@ mod tests {
             ("Shopping", "Books", -5_000),
             ("Shopping", "Lamps", -4_000),
         ] {
-            add(&mut s, category, title, cents, true);
+            add(&mut s, category, title, cents);
         }
         let shown = |limit| {
             s.flow(5, limit)
@@ -166,7 +165,7 @@ mod tests {
             ("Fuel", "Shell", -5_000),
             ("Dining", "Sushi", -9_000),
         ] {
-            add(&mut s, category, title, cents, true);
+            add(&mut s, category, title, cents);
         }
         let branches = s.flow(2, 9);
         assert!(!branches[0].bundled() && branches[1].bundled());
@@ -186,7 +185,6 @@ mod tests {
                     &format!("Category {i}"),
                     &format!("Shop {j}"),
                     -((i + j) % 3 + 1),
-                    true,
                 );
             }
         }

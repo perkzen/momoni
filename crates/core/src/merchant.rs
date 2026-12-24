@@ -102,6 +102,8 @@ pub fn identify(title: &str) -> Option<Merchant> {
             "shell" => ("Shell", "shell", "Fuel"),
             "mcdonalds" | "mcdonald" | "mcd" => ("McDonald’s", "mcdonalds", "Dining"),
             "mc" if matches!(next, "donalds" | "donald") => ("McDonald’s", "mcdonalds", "Dining"),
+            // The company that runs the restaurants in Slovenia.
+            "alpe" if next == "panon" => ("McDonald’s", "mcdonalds", "Dining"),
             "starbucks" => ("Starbucks", "starbucks", "Dining"),
             "paketomat" if next == "lan" || words.len() == 1 => {
                 ("Paketomat", "paketomat", "Shopping")
@@ -253,6 +255,8 @@ fn matches_bank_descriptors_without_substring_matches() {
         ("APPLE PAY *SPAR 133", "SPAR"),
         ("Mc Donald's 97", "McDonald’s"),
         ("MCDONALD’S", "McDonald’s"),
+        ("Alpe Panon PE MS", "McDonald’s"),
+        ("ALPE-PANON D.O.O.", "McDonald’s"),
         ("Petrol BS", "Petrol"),
         ("BS MOL SI", "MOL"),
         ("SHELL/123", "Shell"),

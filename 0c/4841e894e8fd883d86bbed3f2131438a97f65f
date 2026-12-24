@@ -1,0 +1,68 @@
+crates/services/src/lib.rs
+  s_6a575b54ff53f5::t_1c7721c2bb2aff 3,12,1111-1114
+  s_6a575b54ff53f5::t_bd54b8438f32f4 92-98,116-126,546,816-820,822-827,829-831,837,843,852,862-863,1109-1110,1116,1118-1119
+  s_6a575b54ff53f5::t_df410eba6e38bd 835,1286-1403
+  s_6a575b54ff53f5::t_7dbe5e13bcc7e7 813-815,821,828,832-834
+  s_6a575b54ff53f5::t_9f2f1ac77fac0f 836
+crates/services/src/investments.rs
+  s_6a575b54ff53f5::t_1c7721c2bb2aff 7,175-177,185-191,193
+  s_6a575b54ff53f5::t_bd54b8438f32f4 194-195,219
+apps/mcp/tests/server.rs
+  s_6a575b54ff53f5::t_7dbe5e13bcc7e7 50-51
+apps/desktop/src/ui/insights/spending.rs
+  s_6a575b54ff53f5::t_7dbe5e13bcc7e7 147-149,170-174,179,313,488,733,751-756
+docs/setup.md
+  s_6a575b54ff53f5::t_cf0425e79b18cb 59
+docs/architecture.md
+  s_6a575b54ff53f5::t_cf0425e79b18cb 30-35,44
+docs/guide.md
+  s_6a575b54ff53f5::t_cf0425e79b18cb 20,132
+apps/mcp/src/answers.rs
+  s_6a575b54ff53f5::t_7dbe5e13bcc7e7 257-258,296-298,355,382
+crates/services/src/history.rs
+  s_6a575b54ff53f5::t_1c7721c2bb2aff 6,22-58,60-65,67,135-137,162,168-169,176,184,187-204,211,213,229,251-254,256-262
+  s_6a575b54ff53f5::t_bd54b8438f32f4 1-5,7-21,59,66,68-134,138-161,163-167,170-175,177-183,185-186,205-210,212,214-228,230-250,255,263-266
+apps/desktop/src/ui/insights.rs
+  s_6a575b54ff53f5::t_df410eba6e38bd 18,202-205
+  s_6a575b54ff53f5::t_7dbe5e13bcc7e7 197-201,206-210,212-213,242,318,320,338-342
+crates/storage/migrations/018_history.sql
+  s_6a575b54ff53f5::t_bd54b8438f32f4 1-5
+apps/desktop/src/ui/screens/overview.rs
+  s_6a575b54ff53f5::t_7dbe5e13bcc7e7 23-25,31,145,150-159,254-262,266-271,281,489,506,534
+README.md
+  s_6a575b54ff53f5::t_cf0425e79b18cb 35,92
+crates/storage/src/lib.rs
+  s_6a575b54ff53f5::t_bd54b8438f32f4 29,44-52,274-282,285-288,292-307,532,535
+crates/integrations/src/enable_banking.rs
+  s_6a575b54ff53f5::t_1c7721c2bb2aff 8-11,40-42,44-47,315,390-394,551
+  s_6a575b54ff53f5::t_7dbe5e13bcc7e7 395-399,404-419,558-572
+  s_6a575b54ff53f5::t_0b9a805234fa40 420-421,573-574
+crates/core/src/insights/recurring.rs
+  s_6a575b54ff53f5::t_7dbe5e13bcc7e7 94-97,100,105
+apps/desktop/src/ui/management.rs
+  s_6a575b54ff53f5::t_cf0425e79b18cb 251
+privacy.md
+  s_6a575b54ff53f5::t_cf0425e79b18cb 5
+apps/desktop/src/ui/insights/transactions.rs
+  s_6a575b54ff53f5::t_7dbe5e13bcc7e7 9,398-400
+apps/mcp/src/main.rs
+  s_6a575b54ff53f5::t_7dbe5e13bcc7e7 48-50
+crates/integrations/src/enable_banking/transactions.rs
+  s_6a575b54ff53f5::t_1c7721c2bb2aff 108-109,113,116,118,130,135,138-143,148,151-158,176-183,196,229,267,269,283,289-319,344
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0c4841e894e8fd883d86bbed3f2131438a97f65f",
+  "prompts": {},
+  "sessions": {
+    "s_6a575b54ff53f5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3559c825-3781-479c-8111-c25e1b52e84f",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

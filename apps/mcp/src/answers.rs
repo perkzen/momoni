@@ -352,7 +352,7 @@ pub fn subscriptions(finance: &Finance, today: NaiveDate) -> Subscriptions {
 #[derive(Default, Deserialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct HistoryQuery {
-    /// How many days back, up to 365. 30 unless set.
+    /// How many days back. 30 unless set.
     days: Option<usize>,
 }
 
@@ -379,7 +379,7 @@ pub fn cash_history(
     )?;
     let skip = history
         .len()
-        .saturating_sub(query.days.unwrap_or(30).clamp(1, 365));
+        .saturating_sub(query.days.unwrap_or(30).max(1));
     let days = history[skip..]
         .iter()
         .map(|&(date, cents)| Day {

@@ -89,9 +89,6 @@ pub struct Connection {
 /// Many banks answer four automatic requests per day.
 const EVERY: i64 = 6 * 3600;
 
-/// How far back the total cash goes, in days.
-pub const YEAR: u64 = 365;
-
 fn day(at: i64) -> Option<NaiveDate> {
     Some(chrono::DateTime::from_timestamp(at, 0)?.date_naive())
 }
@@ -123,6 +120,20 @@ impl AccountSnapshot {
         let first = self.activity.iter().filter(|row| row.settled);
         let first = first.filter_map(momoni_core::insights::booking_date).min();
         hole.max(first)
+    }
+
+    /// Whether the account was opened on the day of its first payment. Then it
+    /// held nothing before, which is as good as knowing its earlier days. A bank
+    /// that only shares the usual days leaves some opening balance behind.
+    fn opened(&self, today: NaiveDate) -> bool {
+        let settled = || self.activity.iter().filter(|row| row.settled);
+        let Some(first) = settled().min_by_key(|row| row.timestamp) else {
+            return false;
+        };
+        let old = day(first.timestamp).is_some_and(|d| d < today - Days::new(history::WINDOW));
+        let moved: i128 = settled().map(|row| i128::from(row.cents)).sum();
+        let held = self.balance.as_ref().map(|b| i128::from(b.cents));
+        old && self.span.from.is_none() && first.cents > 0 && held == Some(moved)
     }
 }
 
@@ -865,13 +876,12 @@ impl Finance {
         Some(*last.min(&asked).max(first))
     }
 
-    /// Total cash at the end of each day of the last year, oldest first and ending on `today`.
+    /// Total cash at the end of each known day, oldest first and ending on `today`.
     /// Walks back from the current balances through booked activity, so money
     /// still pending is not placed on its real day. None when any visible
     /// account cannot be walked back.
     pub fn cash_history(&self, today: NaiveDate) -> Option<Vec<(NaiveDate, i64)>> {
         let mut total = self.total_cents()?;
-        let earliest = today - Days::new(YEAR - 1);
         let mut start = None;
         let mut opened = None;
         let mut moved: HashMap<NaiveDate, i64> = HashMap::new();
@@ -886,8 +896,8 @@ impl Finance {
                     let sum = moved.entry(date).or_default();
                     *sum = sum.checked_add(row.cents)?;
                 }
-                if self.banks[bank].provider.is_none() {
-                    // An import reaches back to the opening, when it held zero.
+                if self.banks[bank].provider.is_none() || account.opened(today) {
+                    // It reaches back to the opening, when it held zero.
                     opened = [opened, first].into_iter().flatten().min();
                 } else {
                     // A bank may share less than Momoni asks for, which looks the same
@@ -896,7 +906,7 @@ impl Finance {
                 }
             }
         }
-        let start = start.or(opened)?.max(earliest);
+        let start = start.or(opened)?;
         let mut days = vec![(today, total)];
         for date in start
             .iter_days()
@@ -1305,6 +1315,19 @@ mod tests {
         assert_eq!(alone[0], (day("2026-01-02"), -50));
         assert_eq!(alone.last(), Some(&(today, 700)));
 
+        // An account that began with its first payment was empty before it.
+        f.set_hidden(revolut, &[false]).unwrap();
+        let opened = |f: &mut Finance, cents, first| {
+            f.links[otp].accounts[0].activity[4] = row("2025-06-01", 10, true);
+            f.links[revolut].accounts[0] = account(cents, vec![row(first, 300, true)]);
+            f.cash_history(today).unwrap()[0].0
+        };
+        assert_eq!(opened(&mut f, 300, "2025-11-05"), day("2025-06-01"));
+        // Money from before, or only the days any bank shares, prove nothing.
+        assert_eq!(opened(&mut f, 301, "2025-11-05"), day("2025-11-05"));
+        assert_eq!(opened(&mut f, 300, "2026-01-20"), day("2026-01-20"));
+        f.set_hidden(revolut, &[true]).unwrap();
+
         // A balance newer than its transactions cannot be walked back.
         f.update_balances(otp, vec![balance(900)]);
         assert_eq!(f.cash_history(today), None);
@@ -1453,7 +1476,7 @@ mod tests {
         assert_eq!(f.links[otp].accounts[0].activity.len(), 3);
         assert_eq!(f.investments().portfolio().paid_in, paid);
         let history = f.cash_history(today).unwrap();
-        assert_eq!(history.len() as u64, YEAR);
+        assert_eq!(history[0].0, today - Days::new(800));
         assert_eq!(history[0].1, 11_200);
         assert_eq!(f.complete_from(None, today), Some(today - Days::new(800)));
 

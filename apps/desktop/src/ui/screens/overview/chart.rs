@@ -28,7 +28,7 @@ fn scale(days: &[(NaiveDate, i64)]) -> (i128, i128, i128) {
     (floor, step, count)
 }
 
-// Balances are contiguous through today, but the window can start earlier.
+// Balances are contiguous to the last day, but the window can start earlier.
 fn nearest(x: f32, width: f32, span: usize, missing: usize) -> Option<usize> {
     let day = (x / width.max(1.)).clamp(0., 1.) * span.saturating_sub(1) as f32;
     (day.round() as usize).checked_sub(missing)
@@ -45,7 +45,7 @@ pub(super) fn chart(
     let color = rgb(t.accent());
     let strength = if t.light() { 0.28 } else { 0.34 };
     let missing = span - days.len();
-    let today = days.last().unwrap().0;
+    let last = days.last().unwrap().0;
     let position = |day: usize| day as f32 / (span - 1) as f32;
     let spots = days
         .iter()
@@ -84,16 +84,19 @@ pub(super) fn chart(
                 .left_0(),
         );
     }
-    for n in 0..DATES {
-        let index = n * (span - 1) / (DATES - 1);
-        let date = today - Days::new((span - 1 - index) as u64);
+    let dates = DATES.min(span);
+    // Two ends of a year would otherwise read the same.
+    let format = if span > 300 { "%b %Y" } else { "%-d %b" };
+    for n in 0..dates {
+        let index = n * (span - 1) / (dates - 1);
+        let date = last - Days::new((span - 1 - index) as u64);
         let label = t
-            .caption(date.format("%-d %b").to_string())
+            .caption(date.format(format).to_string())
             .text_size(px(12.))
             .w(px(60.));
         let label = match n {
             0 => label,
-            n if n == DATES - 1 => label.ml(px(-60.)).text_right(),
+            n if n == dates - 1 => label.ml(px(-60.)).text_right(),
             _ => label.ml(px(-30.)).text_center(),
         };
         plot = plot.child(

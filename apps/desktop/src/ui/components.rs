@@ -514,14 +514,15 @@ pub(super) fn link(t: Theme, id: &'static str, label: &'static str) -> Stateful<
         .active(|r| r.opacity(0.7))
 }
 /// The sliding track behind two segments. `position` runs from zero to one.
-pub(super) fn segments(t: Theme, width: f32, position: f32) -> Div {
+/// Without a position nothing is selected.
+pub(super) fn segments(t: Theme, width: f32, position: impl Into<Option<f32>>) -> Div {
     row()
         .relative()
         .flex_shrink_0()
         .rounded_full()
         .p(px(3.))
         .bg(rgb(t.ink).alpha(0.065))
-        .child(
+        .children(position.into().map(|position| {
             div()
                 .absolute()
                 .left(px(3. + position * width))
@@ -534,8 +535,8 @@ pub(super) fn segments(t: Theme, width: f32, position: f32) -> Div {
                     // Glass is about as bright as the grey for flat cards.
                     (false, Cards::Glass) => rgb(t.ink).alpha(0.17),
                     (false, _) => rgb(0x34363c),
-                }),
-        )
+                })
+        }))
 }
 pub(super) fn segment(
     t: Theme,

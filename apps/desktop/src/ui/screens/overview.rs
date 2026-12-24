@@ -1,9 +1,10 @@
 mod chart;
+mod period;
 
 use super::investments::percent;
 use crate::ui::{
     Motion, Page, Section,
-    components::{Glow, card, feature_card, figure, heading, link, row, segment, segments},
+    components::{Glow, card, feature_card, figure, heading, link, row},
     empty::{Scene, quiet},
     insights::{Glance, Transaction, change_note, due, money, plan, whole_percent},
     theme::Theme,
@@ -12,24 +13,26 @@ use crate::{BANKS, Dashboard};
 use chrono::{DateTime, Datelike, Days, Local, NaiveDate, NaiveDateTime};
 use gpui::{prelude::*, *};
 use momoni_core::{euro, insights::pretty};
+use period::{Period, Picker};
 use std::{cell::Cell, rc::Rc};
 
 const RECENT: usize = 6;
 /// One account, and the least one category needs beside it.
 const ACCOUNT: f32 = 60.;
 const CATEGORY: f32 = 34.;
-const SHORT: usize = 30;
+/// How many days of payments the cards below the chart look at.
 const LONG: usize = 90;
-const YEAR: usize = momoni_services::YEAR as usize;
-/// The chart offers a year once about half of it is known.
-const MOST: usize = 180;
 /// A line needs a couple of weeks before it says anything.
 const MINIMUM: usize = 14;
 
 #[derive(Default)]
 pub(crate) struct Overview {
-    /// Zero for 30 days, one for 90 days, two for a year.
-    range: Motion,
+    period: Period,
+    /// Where the highlight of the period switch is.
+    slider: Motion,
+    /// What is still missing of a chart that just changed its days.
+    fresh: Motion,
+    picker: Picker,
     hover: Option<usize>,
     /// The part of this month's spending under the pointer, in bar order.
     part: Option<usize>,
@@ -43,10 +46,18 @@ pub(crate) struct Overview {
 
 impl Overview {
     pub(in crate::ui) fn animating(&self) -> bool {
-        self.range.running() || self.hidden.running()
+        self.slider.running() || self.fresh.running() || self.hidden.running()
     }
     pub(in crate::ui) fn open(&mut self) {
         self.hidden.arrive(0.28);
+    }
+    /// Asked every frame, because it also removes a calendar that has faded out.
+    pub(in crate::ui) fn calendar_moves(&mut self) -> bool {
+        self.picker.calendar.moves()
+    }
+    /// False when it was not open.
+    pub(in crate::ui) fn close_calendar(&mut self) -> bool {
+        self.picker.calendar.close(false)
     }
     pub(in crate::ui) fn clear_hover(&mut self) {
         self.hover = None;
@@ -252,47 +263,10 @@ impl Dashboard {
             }
         }
         let data = self.overview_report();
-        let spans: &[usize] = if data.history.len() >= MOST {
-            &[SHORT, LONG, YEAR]
-        } else {
-            &[SHORT, LONG]
-        };
-        if self.overview.range.to as usize >= spans.len() {
-            self.overview.range.target(1., 0.);
-        }
-        let chosen = self.overview.range.to as usize;
-        let page = div().child(
-            header.child(
-                row()
-                    .gap_2()
-                    .when(!data.history.is_empty(), |r| {
-                        let width = 74.;
-                        r.child(segments(t, width, self.overview.range.value()).children(
-                            spans.iter().enumerate().map(|(i, days)| {
-                                let active = chosen == i;
-                                let label = SharedString::from(match *days {
-                                    YEAR => "1 year".into(),
-                                    days => format!("{days} days"),
-                                });
-                                segment(t, ("range", i), label.clone(), width, active)
-                                    .child(label)
-                                    .on_click(cx.listener(move |this, ev: &ClickEvent, _, cx| {
-                                        if !active {
-                                            let animate = !this.reduced
-                                                && !matches!(ev, ClickEvent::Keyboard(_));
-                                            this.overview.hover = None;
-                                            this.overview
-                                                .range
-                                                .target(i as f32, if animate { 0.19 } else { 0. });
-                                            cx.notify();
-                                        }
-                                    }))
-                            }),
-                        ))
-                    })
-                    .children(refresh),
-            ),
-        );
+        self.overview.period = self.overview.period.fit(&data.history);
+        let control = (!data.history.is_empty())
+            .then(|| self.period_control(&data.history, data.today, t, cx));
+        let page = div().child(header.child(row().gap_2().children(control).children(refresh)));
         let net_worth = self.net_worth(true, t, cx);
         let balance = self.balance(&data, net_worth.is_some(), t, cx);
         let mut page = page.children(net_worth).children(balance).child(
@@ -493,11 +467,12 @@ impl Dashboard {
     /// line, because the amount is already above.
     fn balance(&self, data: &Report, below: bool, t: Theme, cx: &mut Context<Self>) -> Option<Div> {
         let state = &self.overview;
-        let all = data.history.len();
-        let span = [SHORT, LONG, YEAR][(state.range.to as usize).min(2)];
-        let days = &data.history[all.saturating_sub(span)..];
+        let (days, span) = state.period.cut(&data.history);
+        // Own days can end before today, and then the amount is from their end.
+        let past = days.last().filter(|(date, _)| *date < data.today);
         let hovered = state.hover.and_then(|i| days.get(i));
         let total = hovered
+            .or(past)
             .map(|(_, cents)| *cents)
             .or_else(|| self.finance.total_cents());
         let note = match (hovered, days.first(), total) {
@@ -523,8 +498,12 @@ impl Dashboard {
         } else {
             feature_card(t)
         };
+        let name = match past.filter(|_| hovered.is_none()) {
+            Some((date, _)) => format!("Total cash on {}", short(*date, data.today)),
+            None => "Total cash".into(),
+        };
         let hero = hero.child(
-            div().min_w_0().child(t.caption("Total cash")).child(
+            div().min_w_0().child(t.caption(name)).child(
                 row()
                     .flex_wrap()
                     .gap_x_3()
@@ -539,7 +518,7 @@ impl Dashboard {
         if days.is_empty() {
             return Some(hero);
         }
-        let fade = (state.range.to - state.range.value()).abs().min(1.);
+        let fade = state.fresh.value();
         let note = if below {
             "Cash in connected accounts, without investments. Past days are estimated from booked transactions."
         } else {

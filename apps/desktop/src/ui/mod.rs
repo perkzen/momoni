@@ -93,8 +93,12 @@ impl Render for Dashboard {
             return screen.into_any_element();
         }
         self.setup.finish_back();
-        // Both are asked every time, because they also remove what has faded out.
-        let layers = [self.overlay.moves(), self.filters.edit_moves()];
+        // All are asked every time, because they also remove what has faded out.
+        let layers = [
+            self.overlay.moves(),
+            self.filters.edit_moves(),
+            self.overview.calendar_moves(),
+        ];
         if self.setup_moves()
             || layers.contains(&true)
             || self.arrival.running()
@@ -141,11 +145,13 @@ impl Render for Dashboard {
             .text_size(px(15.))
             .on_action(cx.listener(|this, _: &crate::FocusNext, window, cx| {
                 this.filters.close_menu();
+                this.overview.close_calendar();
                 window.focus_next(cx);
                 cx.notify();
             }))
             .on_action(cx.listener(|this, _: &crate::FocusPrevious, window, cx| {
                 this.filters.close_menu();
+                this.overview.close_calendar();
                 window.focus_prev(cx);
                 cx.notify();
             }))
@@ -164,7 +170,7 @@ impl Render for Dashboard {
                         d.track_scroll(self.filters.spending_scroll())
                     })
                     .on_scroll(cx.listener(|this, _, _, cx| {
-                        if this.filters.close_menu() {
+                        if this.filters.close_menu() | this.overview.close_calendar() {
                             cx.notify();
                         }
                     }))
@@ -211,6 +217,7 @@ impl Dashboard {
             || self.guard.close_dialog()
             || self.overlay.close(false)
             || self.filters.close_top()
+            || self.overview.close_calendar()
         {
             return;
         }
@@ -237,6 +244,7 @@ impl Dashboard {
         self.overlay.close(false);
         self.investing = None;
         self.overview.clear_hover();
+        self.overview.close_calendar();
         self.allocation.clear_hover();
         self.setup.leave();
         if self.page == page {

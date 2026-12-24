@@ -13,7 +13,7 @@ The Cargo workspace has two executables and four libraries. Only the desktop app
 
 ## Overview
 
-`Finance::cash_history` starts from the current total and subtracts settled activity day by day, by booking date. It starts at the latest first-activity date among visible connected accounts, so every day covers all of them. An imported account has its whole history and counts as zero before it, so it does not shorten the chart. It returns nothing for a missing balance, an account without settled activity, an account without synced activity or a balance recorded without its activity. The result is an estimate because a bank's available balance can include payments that are not booked yet.
+`Finance::cash_history` starts from the current total and subtracts settled activity day by day, by booking date. It starts at the latest first-activity date among visible connected accounts, so every day covers all of them. An imported account has its whole history and counts as zero before it, so it does not shorten the chart. The same goes for a bank account whose balance equals the sum of its payments, when the first one is money in and older than the usual 90 days: it was opened then. It returns nothing for a missing balance, an account without settled activity, an account without synced activity or a balance recorded without its activity. The result is an estimate because a bank's available balance can include payments that are not booked yet.
 
 `ui/screens/overview.rs` caches its report by activity revision and date, so hovering never classifies activity again. `ui/screens/overview/chart.rs` draws the line and maps the pointer to a day.
 

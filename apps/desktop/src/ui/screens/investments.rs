@@ -1,11 +1,10 @@
-//! Shares from the Trade Republic export, and the OTP INR: its value, what it
-//! holds, and a form for names and prices.
+//! Shares from the Trade Republic export, and the OTP INR: its value and
+//! what it holds.
 mod binance;
 pub(in crate::ui) mod ring;
 
 use crate::{
     BANKS, Dashboard,
-    form::{Field, Form},
     ui::{
         Page, Section, Setup,
         components::{
@@ -21,25 +20,17 @@ use crate::{
 };
 use chrono::{Datelike, Local, NaiveDate};
 use gpui::{prelude::*, *};
-use momoni_core::investments::{Holding, INR_NAME, Portfolio, micros, parse_isin, parse_micros};
+use momoni_core::investments::{Holding, INR_NAME, Portfolio, micros, parse_isin};
 pub(crate) use ring::Allocation;
 use ring::Part;
 pub(in crate::ui) use ring::segment as arc;
 use std::cmp::Ordering;
 
-type Apply = Box<dyn Fn(&mut Dashboard, &[&str]) -> Result<(), &'static str>>;
-
 /// Room for a value and a change of tens of thousands, so the bars beside them line up.
 const WORTH: f32 = 144.;
 
-const DATE: &str = "Write the date as YYYY-MM-DD.";
-
 fn today() -> NaiveDate {
     Local::now().date_naive()
-}
-
-fn date(text: &str) -> Result<NaiveDate, &'static str> {
-    text.parse().map_err(|_| DATE)
 }
 
 /// The year is left out while it is the current one.
@@ -214,62 +205,6 @@ fn pressable(line: Stateful<Div>, name: &str, t: Theme) -> Stateful<Div> {
 }
 
 impl Dashboard {
-    /// Ask again with the reason until the answer is accepted or cancelled.
-    fn investment_form(&self, mut form: Form, apply: Apply, cx: &mut Context<Self>) {
-        cx.spawn(async move |this, cx| {
-            while form.ask() {
-                let result = this.update(cx, |this, cx| {
-                    if this.guard.locked() {
-                        return Ok(());
-                    }
-                    let result = apply(this, &form.values());
-                    this.investing = None;
-                    this.check_prices(cx);
-                    cx.notify();
-                    result
-                });
-                match result {
-                    Ok(Err(error)) => form.error = Some(error),
-                    _ => return,
-                }
-            }
-        })
-        .detach();
-    }
-
-    /// `from` says what the price is now and where it comes from.
-    fn edit_holding(&self, isin: &str, from: &str, cx: &mut Context<Self>) {
-        let isin = isin.to_owned();
-        let name = self.finance.investment_name(&isin);
-        let form = Form {
-            title: name.to_owned(),
-            detail: format!(
-                "{isin}. {from}Leave the price empty to keep the current one. A newer automatic price replaces it."
-            ),
-            action: "Save",
-            fields: vec![
-                Field::text("Name", "Name", if name == isin { "" } else { name }),
-                Field::text("Price", "84,25", ""),
-                Field::text("Price date", "YYYY-MM-DD", today().to_string()),
-            ],
-            error: None,
-        };
-        let apply = move |this: &mut Self, values: &[&str]| {
-            let &[name, each, on] = values else {
-                return Err("Fill in the name.");
-            };
-            let price = if each.is_empty() {
-                None
-            } else {
-                let each = parse_micros(each).ok_or("Check the price, for example 84,25.")?;
-                Some((each, date(on)?))
-            };
-            let name: String = name.chars().take(80).collect();
-            this.finance.set_instrument(&isin, &name, price, today())
-        };
-        self.investment_form(form, Box::new(apply), cx);
-    }
-
     pub(crate) fn check_prices(&mut self, cx: &mut Context<Self>) {
         let job = self.finance.scheduled_prices();
         self.run_prices(job, cx);
@@ -692,20 +627,9 @@ impl Dashboard {
             let below = if h.price > 0 {
                 format!("{}  ·  {}", units(h.units), price(h.price))
             } else {
-                format!("{}  ·  Click to type the price", units(h.units))
+                format!("{}  ·  No price yet", units(h.units))
             };
             let change = (h.price > 0).then(|| gain_note(t, h.value - h.cost, h.cost));
-            let isin = h.isin.clone();
-            let from = (h.price > 0).then(|| {
-                let source = if h.from_trade {
-                    ", your last trade"
-                } else {
-                    ""
-                };
-                let on = day(h.priced, today());
-                format!("The price now is {} from {on}{source}. ", price(h.price))
-            });
-            let from = from.unwrap_or_default();
             let name = self.finance.investment_name(&h.isin);
             let line = line(
                 ((id, i).into(), self.allocation.hover == Some(first + i)),
@@ -715,9 +639,7 @@ impl Dashboard {
                 Some(share_bar(&parts[i..=i], t)),
                 money(h.value),
                 t,
-            )
-            .map(|r| pressable(r, name, t))
-            .on_click(cx.listener(move |this, _, _, cx| this.edit_holding(&isin, &from, cx)));
+            );
             self.link_part(line, first + i, cx)
         });
         rows.collect()

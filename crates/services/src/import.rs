@@ -319,7 +319,7 @@ mod tests {
         assert_eq!(held(&f), 2, "they belong to the bank");
         let fund = "IE00B4L5Y983";
         let today = day("2026-12-24");
-        f.set_instrument(fund, "Mine", Some((MICROS, today)), today)
+        f.set_instrument(fund, "Mine", Some((MICROS, today)))
             .unwrap();
         f.clear(bank("trade-republic"));
         assert!(f.shares().is_empty());

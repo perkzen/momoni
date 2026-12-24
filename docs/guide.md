@@ -41,7 +41,7 @@ Investments shows three things apart: the shares in your Trade Republic export, 
 
 [Import the transaction export](setup.md#import-trade-republic) and your shares appear, with their number, value and gain. There is nothing to type in. Import a newer export after you buy or sell.
 
-The export has no current prices. Until you turn on [automatic prices](#prices) or click a holding to type its price, Momoni uses your last trade. The cost includes purchase fees. If the export has a change that does not say how many shares you gained or lost, such as a split, Momoni asks you to check that holding in the Trade Republic app.
+The export has no current prices. Until you turn on [automatic prices](#prices), Momoni uses your last trade. The cost includes purchase fees. If the export has a change that does not say how many shares you gained or lost, such as a split, Momoni asks you to check that holding in the Trade Republic app.
 
 The shares count toward net worth on Overview and never toward total cash. **Remove** in the Trade Republic **•••** menu deletes them with the payments and their saved prices.
 
@@ -55,7 +55,7 @@ Momoni follows one INR. OTP does not share its cash or holdings with other apps,
 
 Momoni compares the units and cash with what it has and saves only the difference, so the same screenshot twice changes nothing. Dividends, fees and small differences are saved as a correction.
 
-To take out a wrong trade, deposit or correction, or to delete the whole INR, ask the agent too. Momoni has no buttons for changing the INR. You can still click a holding to name it or type its price. A change appears when you return to the Momoni window.
+To take out a wrong trade, deposit or correction, or to delete the whole INR, ask the agent too. Momoni has no buttons for changing the INR. A change appears when you return to the Momoni window.
 
 ### Binance
 
@@ -85,7 +85,7 @@ Trade Republic and the INR use the same prices. Coins use Binance's own. Open **
 
 Momoni asks when it opens, every half hour while it is open and when you click **Refresh**. A price is the middle between what buyers and sellers offer, so it can differ by a little from the one in your bank's app. When the exchange is closed, the last price stays.
 
-Each account shows when its newest price is from: the time for today, the day for an older one. Click a holding to see the same for its own price, and whether it is your last trade. Until a price is known, Momoni uses your last trade. If Lang & Schwarz does not have an investment, click it to type its price.
+Each account shows when its newest price is from: the time for today, the day for an older one. Until a price is known, Momoni uses your last trade. If Lang & Schwarz does not have an investment of your INR, your agent can save its price from a screenshot.
 
 The prices are for private use. Lang & Schwarz does not document this service for other apps, so it can change or stop. Momoni then keeps the last known prices and says so in Settings.
 

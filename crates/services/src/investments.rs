@@ -428,17 +428,13 @@ impl Finance {
         Ok(())
     }
 
-    /// Name an investment and, for one without automatic prices, set its price.
-    pub fn set_instrument(
+    #[cfg(test)]
+    pub(crate) fn set_instrument(
         &mut self,
         isin: &str,
         name: &str,
         price: Option<(i64, NaiveDate)>,
-        today: NaiveDate,
     ) -> Result<()> {
-        if price.is_some_and(|(_, date)| date > today) {
-            return Err("Use a date up to today.");
-        }
         self.update_instrument(isin, |known| {
             known.name = name.to_owned();
             known.price = price.or(known.price);
@@ -528,9 +524,9 @@ impl Finance {
             let Some(quote) = quote else {
                 // Its number may have changed, so search again the next time.
                 self.investments.quotes.remove(&isin);
-                self.investments.message.get_or_insert(
-                    "Lang & Schwarz has no price for some investments. Click one to type it in.",
-                );
+                self.investments
+                    .message
+                    .get_or_insert("Lang & Schwarz has no price for some investments.");
                 continue;
             };
             // A price from the future would keep every later one out.
@@ -904,14 +900,9 @@ mod tests {
         assert_eq!(f.investments.message, Some("pause"));
         assert!(f.scheduled_prices().is_none(), "not again right away");
 
-        // A typed price stays until a newer one arrives.
-        f.set_instrument(OTHER, "Mine", Some((20 * MICROS, today)), today)
+        // A price from a screenshot stays until a newer one arrives.
+        f.set_instrument(OTHER, "Mine", Some((20 * MICROS, today)))
             .unwrap();
-        let tomorrow = day_of(now() + DAY).unwrap();
-        assert!(
-            f.set_instrument(OTHER, "Mine", Some((1, tomorrow)), today)
-                .is_err()
-        );
         assert_eq!(f.refresh_prices().unwrap().0.len(), 2);
         let late = [quote(5, now() - 3 * DAY), quote(6, now() + 2 * DAY)];
         for old in late {
@@ -943,7 +934,7 @@ mod tests {
         assert_eq!((shares[0].isin.as_str(), shares[0].value), (FUND, 1_100));
         assert!(!shares[0].from_trade && shares[1].from_trade);
         assert_eq!(f.investment_name(FUND), "From the export");
-        f.set_instrument(FUND, "Mine", None, today()).unwrap();
+        f.set_instrument(FUND, "Mine", None).unwrap();
         assert_eq!(f.shares()[0].name, "Mine");
         assert!(f.investments.portfolio().holdings.is_empty());
     }

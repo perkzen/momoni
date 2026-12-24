@@ -223,6 +223,7 @@ impl Dashboard {
     }
 
     pub(in crate::ui) fn home(&mut self, t: Theme, cx: &mut Context<Self>) -> Div {
+        let refresh = self.refresh_button(t, cx);
         let header = heading("Overview");
         let mut accounts = self
             .finance
@@ -233,7 +234,7 @@ impl Dashboard {
         let empty = accounts.peek().is_none();
         if empty || accounts.all(|a| a.hidden) {
             return div()
-                .child(header)
+                .child(header.children(refresh))
                 .children(self.net_worth(false, t, cx))
                 .children(self.investment_summary(t, cx).map(|d| d.mb_4()))
                 .child(self.nothing_to_show(empty, t, cx));
@@ -260,31 +261,38 @@ impl Dashboard {
             self.overview.range.target(1., 0.);
         }
         let chosen = self.overview.range.to as usize;
-        let page = div().child(header.when(!data.history.is_empty(), |r| {
-            let width = 74.;
-            r.child(segments(t, width, self.overview.range.value()).children(
-                spans.iter().enumerate().map(|(i, days)| {
-                    let active = chosen == i;
-                    let label = SharedString::from(match *days {
-                        YEAR => "1 year".into(),
-                        days => format!("{days} days"),
-                    });
-                    segment(t, ("range", i), label.clone(), width, active)
-                        .child(label)
-                        .on_click(cx.listener(move |this, ev: &ClickEvent, _, cx| {
-                            if !active {
-                                let animate =
-                                    !this.reduced && !matches!(ev, ClickEvent::Keyboard(_));
-                                this.overview.hover = None;
-                                this.overview
-                                    .range
-                                    .target(i as f32, if animate { 0.19 } else { 0. });
-                                cx.notify();
-                            }
-                        }))
-                }),
-            ))
-        }));
+        let page = div().child(
+            header.child(
+                row()
+                    .gap_2()
+                    .when(!data.history.is_empty(), |r| {
+                        let width = 74.;
+                        r.child(segments(t, width, self.overview.range.value()).children(
+                            spans.iter().enumerate().map(|(i, days)| {
+                                let active = chosen == i;
+                                let label = SharedString::from(match *days {
+                                    YEAR => "1 year".into(),
+                                    days => format!("{days} days"),
+                                });
+                                segment(t, ("range", i), label.clone(), width, active)
+                                    .child(label)
+                                    .on_click(cx.listener(move |this, ev: &ClickEvent, _, cx| {
+                                        if !active {
+                                            let animate = !this.reduced
+                                                && !matches!(ev, ClickEvent::Keyboard(_));
+                                            this.overview.hover = None;
+                                            this.overview
+                                                .range
+                                                .target(i as f32, if animate { 0.19 } else { 0. });
+                                            cx.notify();
+                                        }
+                                    }))
+                            }),
+                        ))
+                    })
+                    .children(refresh),
+            ),
+        );
         let net_worth = self.net_worth(true, t, cx);
         let balance = self.balance(&data, net_worth.is_some(), t, cx);
         let mut page = page.children(net_worth).children(balance).child(

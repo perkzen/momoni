@@ -28,6 +28,7 @@ const MARK_SIZE: f32 = 32.;
 #[derive(Default)]
 pub(crate) struct ProviderIcons {
     pub(super) nav: super::sidebar::NavIcons,
+    pub(super) arrows: super::refresh::Arrows,
     pub(super) marks: super::merchants::Marks,
     pixels: i32,
     images: Vec<std::sync::Arc<RenderImage>>,
@@ -54,6 +55,7 @@ impl ProviderIcons {
             })
             .collect();
         self.nav.prepare(scale, cx);
+        self.arrows.prepare(scale, cx);
         self.marks.prepare(scale, cx);
         self.pixels = pixels;
     }

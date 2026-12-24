@@ -207,15 +207,16 @@ fn pressable(line: Stateful<Div>, name: &str, t: Theme) -> Stateful<Div> {
 impl Dashboard {
     pub(crate) fn check_prices(&mut self, cx: &mut Context<Self>) {
         let job = self.finance.scheduled_prices();
-        self.run_prices(job, cx);
+        if let Some(job) = job {
+            self.run_prices(job, cx).detach();
+        }
     }
 
-    fn run_prices(
+    pub(in crate::ui) fn run_prices(
         &mut self,
-        job: Option<momoni_services::investments::PriceJob>,
+        job: momoni_services::investments::PriceJob,
         cx: &mut Context<Self>,
-    ) {
-        let Some(job) = job else { return };
+    ) -> Task<()> {
         let work = cx.background_spawn(async move { job.run() });
         cx.spawn(async move |this, cx| {
             let done = work.await;
@@ -224,7 +225,6 @@ impl Dashboard {
                 cx.notify();
             });
         })
-        .detach();
     }
 
     /// When the newest price of these holdings is from: the time today, else
@@ -702,8 +702,9 @@ impl Dashboard {
                         .child("Refresh")
                         .on_click(cx.listener(|this, _, _, cx| {
                             // Nothing to do while the button fades out.
-                            let job = this.finance.refresh_prices();
-                            this.run_prices(job, cx);
+                            if let Some(job) = this.finance.refresh_prices() {
+                                this.run_prices(job, cx).detach();
+                            }
                             cx.notify();
                         })),
                 )

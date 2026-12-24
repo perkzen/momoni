@@ -5,10 +5,17 @@ use gpui::{prelude::*, *};
 use momoni_services::import::{Imported, read};
 use std::{path::PathBuf, time::Duration};
 
-/// How an import went. It goes away by itself or with a click.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Tone {
+    Busy,
+    Done,
+    Failed,
+}
+
+/// How an import or a refresh went. It goes away by itself or with a click.
 pub(crate) struct Notice {
     text: SharedString,
-    failed: bool,
+    tone: Tone,
     position: Motion,
     /// Dropping it stops the timer of a notice that was replaced.
     _timer: Task<()>,
@@ -61,7 +68,7 @@ impl Dashboard {
             return;
         };
         if !paths.is_empty() {
-            return self.notify_import(Err("Drop one file at a time."), cx);
+            return self.notify(Err("Drop one file at a time.".into()), cx);
         }
         let work = cx.background_spawn(async move { read(&path) });
         cx.spawn(async move |this, cx| {
@@ -77,22 +84,36 @@ impl Dashboard {
                 if imported.as_ref().is_ok_and(|done| done.first) {
                     this.go(Page::Overview);
                 }
-                this.notify_import(imported.map(|done| result(&done)), cx);
+                this.notify(imported.map(|done| result(&done)).map_err(Into::into), cx);
             });
         })
         .detach();
     }
 
-    fn notify_import(&mut self, outcome: Result<String, &'static str>, cx: &mut Context<Self>) {
-        let failed = outcome.is_err();
-        let mut position = Motion::default();
+    pub(super) fn notify(&mut self, outcome: Result<String, String>, cx: &mut Context<Self>) {
+        match outcome {
+            Ok(text) => self.announce(text, Tone::Done, cx),
+            Err(text) => self.announce(text, Tone::Failed, cx),
+        }
+    }
+
+    pub(super) fn announce(&mut self, text: String, tone: Tone, cx: &mut Context<Self>) {
+        // One that is already there only changes what it says.
+        let shown = self.notice.as_ref().map(|n| n.position);
+        let mut position = shown.unwrap_or_default();
         position.set(true, if self.reduced { 0. } else { 0.22 });
+        let seconds = match tone {
+            // The result replaces it long before.
+            Tone::Busy => 300,
+            Tone::Done => 5,
+            Tone::Failed => 9,
+        };
         self.notice = Some(Notice {
-            text: outcome.unwrap_or_else(Into::into).into(),
-            failed,
+            text: text.into(),
+            tone,
             position,
             _timer: cx.spawn(async move |this, cx| {
-                let time = Duration::from_secs(if failed { 9 } else { 5 });
+                let time = Duration::from_secs(seconds);
                 cx.background_executor().timer(time).await;
                 let _ = this.update(cx, |this, cx| this.dismiss_notice(cx));
             }),
@@ -186,15 +207,15 @@ impl Dashboard {
                     .text_size(px(14.))
                     .font_weight(FontWeight::MEDIUM)
                     .cursor_pointer()
-                    .child(if notice.failed {
-                        div()
+                    .child(match notice.tone {
+                        Tone::Busy => self.arrows(t).size(px(16.)).into_any_element(),
+                        Tone::Done => self.icons.marks.glyph("Check", 18.).into_any_element(),
+                        Tone::Failed => div()
                             .flex_shrink_0()
                             .size(px(7.))
                             .rounded_full()
                             .bg(rgb(t.bad()))
-                            .into_any_element()
-                    } else {
-                        self.icons.marks.glyph("Check", 18.).into_any_element()
+                            .into_any_element(),
                     })
                     .child(notice.text.clone())
                     .on_click(cx.listener(|this, _, _, cx| this.dismiss_notice(cx))),

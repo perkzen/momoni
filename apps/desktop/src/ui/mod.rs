@@ -38,6 +38,8 @@ mod management;
 mod merchants;
 pub(crate) use management::BankOverlay;
 mod motion;
+mod refresh;
+pub(crate) use refresh::Refresh;
 mod screens;
 pub(crate) use screens::{investments::Allocation, overview::Overview};
 mod setup;
@@ -102,6 +104,7 @@ impl Render for Dashboard {
             || self.overview.animating()
             || self.allocation.animating()
             || self.scene.running()
+            || self.refresh.moves(self.reduced)
             || self.hover.iter().any(Motion::running)
             || self.nav_hover.iter().any(Motion::running)
             || self.binance_hover.running()

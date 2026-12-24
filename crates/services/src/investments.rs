@@ -16,6 +16,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 const TRACKING: &str = "investments";
 const PRICES: &str = "live_prices";
 /// Less than the half hour between two checks.
+const NO_PRICE: &str = "Lang & Schwarz has no price for some investments.";
 const RECENT: i64 = 25 * 60;
 const SAVE: &str = "Could not save your changes.";
 
@@ -465,6 +466,15 @@ impl Finance {
         self.price_job(old.collect())
     }
 
+    /// The service did not answer. A missing price is no failure.
+    pub fn prices_failed(&self) -> bool {
+        self.can_price() && self.investments.message.is_some_and(|m| m != NO_PRICE)
+    }
+
+    pub(crate) fn can_price(&self) -> bool {
+        self.investments.prices && !self.held().is_empty()
+    }
+
     /// Ask for every price now.
     pub fn refresh_prices(&mut self) -> Option<PriceJob> {
         self.price_job(self.held())
@@ -524,9 +534,7 @@ impl Finance {
             let Some(quote) = quote else {
                 // Its number may have changed, so search again the next time.
                 self.investments.quotes.remove(&isin);
-                self.investments
-                    .message
-                    .get_or_insert("Lang & Schwarz has no price for some investments.");
+                self.investments.message.get_or_insert(NO_PRICE);
                 continue;
             };
             // A price from the future would keep every later one out.

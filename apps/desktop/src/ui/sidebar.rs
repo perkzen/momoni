@@ -116,7 +116,7 @@ impl NavIcons {
     }
 }
 
-struct SidebarHint(&'static str, Theme);
+pub(super) struct SidebarHint(pub(super) &'static str, pub(super) Theme);
 impl Render for SidebarHint {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         div()

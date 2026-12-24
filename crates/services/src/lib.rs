@@ -589,6 +589,37 @@ impl Finance {
             .collect()
     }
 
+    /// Every bank that can answer without a new approval, because the owner
+    /// asks for all of them.
+    pub fn refresh_banks(&mut self) -> Vec<Job> {
+        (0..self.links.len())
+            .filter_map(|index| {
+                let link = &self.links[index];
+                let skip = !link.linked()
+                    || link.pending()
+                    || link.status() == ConnectionStatus::Reconnect;
+                if skip {
+                    None
+                } else {
+                    self.prepare(index, None)
+                }
+            })
+            .collect()
+    }
+
+    /// Whether there is anything to refresh.
+    pub fn can_refresh(&self) -> bool {
+        let bank =
+            |(link, bank): (&Connection, &Integration)| link.linked() && bank.provider.is_some();
+        self.links.iter().zip(self.banks).any(bank) || self.binance.connected || self.can_price()
+    }
+
+    pub fn refreshing(&self) -> bool {
+        self.links.iter().any(|link| link.linked() && link.busy)
+            || self.binance.busy
+            || self.investments.busy
+    }
+
     pub fn connections(&self) -> &[Connection] {
         &self.links
     }
@@ -1814,6 +1845,52 @@ mod tests {
             assert_eq!(link.accounts[0].activity.len(), 1);
             assert_eq!(link.message, Some("History unavailable"));
         }
+    }
+
+    #[test]
+    fn refresh_all_asks_each_bank_once_and_never_for_approval() {
+        struct Source(bool);
+        impl CashAccount for Source {
+            fn read(&mut self, present: bool) -> Result<Balance> {
+                assert!(present, "the owner asked");
+                balance(7)
+            }
+            fn expired(&self) -> bool {
+                self.0
+            }
+        }
+        let mut f = Finance::default();
+        assert!(!f.can_refresh());
+        assert!(f.refresh_banks().is_empty());
+        let live = BANKS
+            .iter()
+            .enumerate()
+            .filter(|(_, b)| b.provider.is_some());
+        let live: Vec<_> = live.map(|(i, _)| i).take(2).collect();
+        for (&index, expired) in live.iter().zip([false, true]) {
+            let choice = Choice {
+                label: "Personal".into(),
+                account: Box::new(Source(expired)),
+            };
+            f.finish(Completion {
+                index,
+                result: Ok(Step::Read(vec![choice], vec![balance(5)])),
+            });
+        }
+        assert!(f.can_refresh() && !f.refreshing());
+        // Checked a moment ago, but the owner wants it now.
+        let mut jobs = f.refresh_banks();
+        assert_eq!(jobs.len(), 1);
+        assert!(f.refreshing());
+        assert!(f.refresh_banks().is_empty(), "already on its way");
+        let job = jobs.pop().unwrap();
+        assert!(!job.needs_key());
+        f.finish(job.run(None));
+        assert!(!f.refreshing());
+        assert_eq!(
+            f.links[live[0]].accounts[0].balance,
+            Some(balance(7).unwrap())
+        );
     }
 
     #[test]

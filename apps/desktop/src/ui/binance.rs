@@ -40,11 +40,11 @@ impl Dashboard {
     /// and while Binance wants a pause.
     pub(crate) fn refresh_binance(&mut self, cx: &mut Context<Self>) {
         if let Some(job) = self.finance.refresh_binance() {
-            self.run_binance(job, cx);
+            self.run_binance(job, cx).detach();
         }
     }
 
-    fn run_binance(&mut self, job: CoinJob, cx: &mut Context<Self>) {
+    pub(super) fn run_binance(&mut self, job: CoinJob, cx: &mut Context<Self>) -> Task<()> {
         cx.notify();
         let work = cx.background_spawn(async move { job.run() });
         cx.spawn(async move |this, cx| {
@@ -58,7 +58,6 @@ impl Dashboard {
                 cx.notify();
             });
         })
-        .detach();
     }
 
     /// The first time takes a few minutes, so every list is saved on its own.
@@ -106,7 +105,7 @@ impl Dashboard {
                     if copied.is_some_and(|text| [key, secret].contains(&text.trim())) {
                         cx.write_to_clipboard(ClipboardItem::new_string(String::new()));
                     }
-                    this.run_binance(job, cx);
+                    this.run_binance(job, cx).detach();
                     Ok(())
                 });
                 match sent {

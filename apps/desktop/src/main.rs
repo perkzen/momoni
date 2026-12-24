@@ -22,6 +22,7 @@ struct Dashboard {
     page: ui::Page,
     filters: ui::Filters,
     overview: ui::Overview,
+    refresh: ui::Refresh,
     allocation: ui::Allocation,
     setup: ui::Setup,
     arrival: ui::Arrival,
@@ -179,6 +180,7 @@ actions!(
         Quit,
         ToggleSidebar,
         LockNow,
+        RefreshAll,
         Find,
         DismissOverlay,
         FocusNext,
@@ -194,6 +196,7 @@ fn main() {
             KeyBinding::new("cmd-q", Quit, None),
             KeyBinding::new("cmd-b", ToggleSidebar, None),
             KeyBinding::new("cmd-l", LockNow, None),
+            KeyBinding::new("cmd-r", RefreshAll, None),
             KeyBinding::new("cmd-f", Find, None),
         ]);
         ui::bind_field_keys(cx);
@@ -279,6 +282,10 @@ fn main() {
                         this.lock_now();
                         cx.notify();
                     });
+                });
+                let weak = dashboard.downgrade();
+                cx.on_action(move |_: &RefreshAll, cx| {
+                    let _ = weak.update(cx, |this, cx| this.refresh_all(cx));
                 });
                 let weak = dashboard.downgrade();
                 cx.on_action(move |_: &ToggleSidebar, cx| {

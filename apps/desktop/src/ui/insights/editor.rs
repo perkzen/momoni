@@ -115,11 +115,9 @@ impl Dashboard {
                     .justify_center()
                     .rounded_full()
                     .bg(rgb(t.ink).alpha(0.055))
-                    .text_color(rgb(t.muted))
-                    .text_size(px(18.))
                     .cursor_pointer()
                     .glow(rgb(t.ink).alpha(0.08), PILL)
-                    .child("×")
+                    .child(self.icons.marks.symbol("Close", 14.))
                     .on_click(cx.listener(close)),
             );
         let mut panel = div()

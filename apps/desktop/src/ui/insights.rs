@@ -383,7 +383,7 @@ impl Dashboard {
                         .py_2()
                         .text_size(px(12.))
                         .child(div().min_w_0().truncate().child(scope.label()))
-                        .child("×")
+                        .child(self.icons.marks.symbol("Close", 10.))
                         .aria_label("Clear spending filter")
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.filters.reset_scope();

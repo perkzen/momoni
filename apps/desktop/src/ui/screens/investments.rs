@@ -1,7 +1,7 @@
 //! Shares from the Trade Republic export, and the OTP INR: its value, what it
 //! holds, and a form for names and prices.
 mod binance;
-mod ring;
+pub(in crate::ui) mod ring;
 
 use crate::{
     BANKS, Dashboard,

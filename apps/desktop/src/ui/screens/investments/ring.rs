@@ -11,12 +11,12 @@ use std::{
     rc::Rc,
 };
 
-const EDGE: f32 = 204.;
-const BAND: f32 = 17.;
+pub(in crate::ui) const EDGE: f32 = 204.;
+pub(in crate::ui) const BAND: f32 = 17.;
 /// How much wider the arc under the pointer is, on its outside.
-const LIFT: f32 = 5.;
+pub(in crate::ui) const LIFT: f32 = 5.;
 /// The space between two arcs, along the middle of the band.
-const GAP: f32 = 4.;
+pub(in crate::ui) const GAP: f32 = 4.;
 const CORNER: f32 = 5.;
 
 #[derive(Default)]
@@ -140,6 +140,15 @@ fn lighter(color: u32) -> Rgba {
     }
 }
 
+/// The fill of an arc, lit from above.
+pub(in crate::ui) fn shade(color: u32, alpha: f32) -> Background {
+    linear_gradient(
+        160.,
+        linear_color_stop(lighter(color).alpha(alpha), 0.),
+        linear_color_stop(rgb(color).alpha(alpha), 0.9),
+    )
+}
+
 impl Dashboard {
     pub(super) fn hover_investment(&mut self, next: Option<usize>, cx: &mut Context<Self>) {
         if self.allocation.hover != next {
@@ -193,12 +202,7 @@ impl Dashboard {
                         1.
                     };
                     if let Ok(path) = segment(center, inner, outer + lift, from, to).build() {
-                        let fill = linear_gradient(
-                            160.,
-                            linear_color_stop(lighter(colors[i]).alpha(alpha), 0.),
-                            linear_color_stop(rgb(colors[i]).alpha(alpha), 0.9),
-                        );
-                        window.paint_path(path, fill);
+                        window.paint_path(path, shade(colors[i], alpha));
                     }
                 }
             },

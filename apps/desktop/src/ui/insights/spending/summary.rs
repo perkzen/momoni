@@ -1,15 +1,17 @@
 //! The month in one card: what came in, what went out and what is left.
 use super::{Dashboard, Glow, Theme, feature_card, figure, money, row};
-use crate::ui::Motion;
+use crate::ui::{
+    Motion,
+    screens::investments::ring::{self, EDGE, segment, shade},
+};
 use gpui::{prelude::*, *};
 use momoni_core::insights::Summary;
-use std::{cell::Cell, f32::consts::PI, rc::Rc};
+use std::{
+    cell::Cell,
+    f32::consts::{FRAC_PI_2, TAU},
+    rc::Rc,
+};
 
-const EDGE: f32 = 172.;
-const INTERVALS: usize = 50;
-/// The dial leaves a quarter of the circle open at the bottom.
-const SWEEP: f32 = 1.5 * PI;
-const START: f32 = 0.75 * PI;
 const GAP: f32 = 16.;
 
 #[derive(Default)]
@@ -164,62 +166,56 @@ fn band(part: Part, t: Theme) -> Div {
     }
 }
 
-/// Each long mark is ten percent. The marker follows the exact rate between them.
-fn paint_dial(center: Point<Pixels>, value: f32, t: Theme, window: &mut Window) {
-    let color = rgb(t.good());
-    let track = rgb(t.ink).alpha(0.12);
-    let at = |radius: f32, fraction: f32| {
-        let angle = START + SWEEP * fraction;
-        center + point(px(radius * angle.cos()), px(radius * angle.sin()))
-    };
-    let outer = EDGE / 2. - 2.;
-    let radius = outer - 16.;
-    let mut dim = PathBuilder::stroke(px(1.6));
-    let mut lit = PathBuilder::stroke(px(1.6));
-    for i in 0..=INTERVALS {
-        let fraction = i as f32 / INTERVALS as f32;
-        let ticks = if value > 0. && fraction <= value {
-            &mut lit
-        } else {
-            &mut dim
-        };
-        let length = if i % 5 == 0 { 10. } else { 5. };
-        ticks.move_to(at(outer - length, fraction));
-        ticks.line_to(at(outer, fraction));
+/// How far the lit arc goes, in turns. Both arcs stay long enough to be seen.
+fn turn(value: f32) -> f32 {
+    if value <= 0. || value >= 1. {
+        value.clamp(0., 1.)
+    } else {
+        value.clamp(0.025, 0.975)
     }
-    for (ticks, ink) in [(dim, rgb(t.ink).alpha(0.24)), (lit, color.alpha(0.85))] {
-        if let Ok(path) = ticks.build() {
-            window.paint_path(path, ink);
-        }
-    }
+}
 
-    for (end, ink) in [(1., track), (value, color)] {
-        if end <= 0. {
-            continue;
-        }
-        let mut arc = PathBuilder::default().with_style(PathStyle::Stroke(StrokeOptions {
-            line_width: 5.,
-            line_cap: LineCap::Round,
-            ..Default::default()
-        }));
-        arc.move_to(at(radius, 0.));
-        arc.arc_to(
-            point(px(radius), px(radius)),
-            px(0.),
-            end * SWEEP > PI,
-            true,
-            at(radius, end),
-        );
-        if let Ok(path) = arc.build() {
-            window.paint_path(path, ink);
-        }
+/// The ring of Investments with two arcs: what is kept, and the rest.
+fn paint_dial(center: Point<Pixels>, value: f32, raised: bool, t: Theme, window: &mut Window) {
+    let outer = EDGE / 2. - ring::LIFT;
+    let inner = outer - ring::BAND;
+    let track = rgb(t.ink).alpha(0.07);
+    let color = t.good();
+    let turn = turn(value);
+    let whole = |ink: Rgba| {
+        let bounds = Bounds::centered_at(center, size(px(2. * outer), px(2. * outer)));
+        quad(
+            bounds,
+            px(outer),
+            rgba(0),
+            px(ring::BAND),
+            ink,
+            BorderStyle::default(),
+        )
+    };
+    if turn == 0. {
+        window.paint_quad(whole(track));
+        return;
     }
-    if value > 0. {
-        let tip = at(radius, value);
-        for (r, fill_color) in [(6., color), (3., rgb(0xffffff))] {
-            let bounds = Bounds::centered_at(tip, size(px(2. * r), px(2. * r)));
-            window.paint_quad(fill(bounds, fill_color).corner_radii(px(r)));
+    let lift = if raised { ring::LIFT } else { 0. };
+    if turn == 1. {
+        // Closes the seam where the arc meets itself.
+        window.paint_quad(whole(rgb(color)));
+        if let Ok(path) = segment(center, inner, outer, -FRAC_PI_2, TAU - FRAC_PI_2).build() {
+            window.paint_path(path, shade(color, 1.));
         }
+        return;
+    }
+    let gap = ring::GAP / (outer - ring::BAND / 2.) / 2.;
+    let arc = |from: f32, to: f32, outer: f32| {
+        let at = |turn: f32| turn * TAU - FRAC_PI_2;
+        segment(center, inner, outer, at(from) + gap, at(to) - gap).build()
+    };
+    if let Ok(path) = arc(turn, 1., outer) {
+        window.paint_path(path, track);
+    }
+    if let Ok(path) = arc(0., turn, outer + lift) {
+        window.paint_path(path, shade(color, 1.));
     }
 }
 
@@ -375,41 +371,22 @@ impl Dashboard {
         let lead = &self.filters.spending.lead;
         let value = lead.dial.value();
         let faded = lead.hover.is_some_and(|part| part != Part::Kept);
-        let color = rgb(Part::Kept.color(t));
+        let raised = lead.hover == Some(Part::Kept);
         let rate = rate(month);
-        let size = if rate.chars().count() > 4 { 25. } else { 32. };
         let dial = canvas(
             |_, _, _| {},
-            move |bounds, _, window, _| paint_dial(bounds.center(), value, t, window),
+            move |bounds, _, window, _| paint_dial(bounds.center(), value, raised, t, window),
         )
         .absolute()
         .inset_0()
         .size_full();
         row()
             .id("savings-dial")
-            // Compensate for the open bottom of the arc.
             .relative()
-            .top(px(9.))
             .flex_shrink_0()
             .size(px(EDGE))
             .justify_center()
             .when(faded, |d| d.opacity(0.7))
-            // A soft light behind the number, stronger the more is left.
-            .child(
-                div()
-                    .absolute()
-                    .inset(px(EDGE / 2. - 14.))
-                    .rounded_full()
-                    .shadow(vec![BoxShadow {
-                        color: color
-                            .alpha(value * if t.light() { 0.16 } else { 0.22 })
-                            .into(),
-                        offset: Point::default(),
-                        blur_radius: px(38.),
-                        spread_radius: px(16.),
-                        inset: false,
-                    }]),
-            )
             .child(dial)
             .child(
                 div()
@@ -417,12 +394,11 @@ impl Dashboard {
                     .text_center()
                     .child(
                         div()
-                            .line_height(px(38.))
-                            .text_size(px(size))
+                            .text_size(px(30.))
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(rate),
                     )
-                    .child(t.caption("Savings rate").mt(px(2.)).text_size(px(12.5))),
+                    .child(t.caption("Savings rate").text_size(px(12.5))),
             )
             .on_hover(
                 cx.listener(|this, over: &bool, _, cx| this.hover_month(Part::Kept, *over, cx)),
@@ -432,7 +408,7 @@ impl Dashboard {
 
 #[cfg(test)]
 mod tests {
-    use super::{Lead, Part, bars, lit, rate};
+    use super::{Lead, Part, bars, lit, rate, turn};
     use momoni_core::insights::Summary;
 
     fn month(incoming: i128, from_people: i128, refunds: i128, spent: i128) -> Summary {
@@ -478,6 +454,12 @@ mod tests {
             assert!((lit(&month) - fill).abs() < 0.001, "{text}");
             assert_eq!(rate(&month), text);
         }
+    }
+
+    #[test]
+    fn both_arcs_stay_visible_until_one_is_everything() {
+        assert_eq!([0., 0.58, 1.].map(turn), [0., 0.58, 1.]);
+        assert!(turn(0.001) > 0.02 && turn(0.999) < 0.98);
     }
 
     #[test]

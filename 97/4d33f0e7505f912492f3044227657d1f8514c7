@@ -1,0 +1,42 @@
+apps/desktop/src/ui/binance.rs
+  s_6a575b54ff53f5::t_6b2d31c71c922a 43,47,108
+apps/desktop/src/ui/import.rs
+  s_6a575b54ff53f5::t_6b2d31c71c922a 8,64,80,86,91
+apps/desktop/src/ui/refresh.rs
+  s_6a575b54ff53f5::t_f62118786a0524 1-109,122-181,187-246
+  s_6a575b54ff53f5::t_6b2d31c71c922a 110-121,182-186
+apps/desktop/src/ui/mod.rs
+  s_6a575b54ff53f5::t_6b2d31c71c922a 41-42,107
+apps/desktop/src/main.rs
+  s_6a575b54ff53f5::t_6b2d31c71c922a 25,183,199,287-288
+  s_6a575b54ff53f5::t_85fa606cb1ae00 289-290
+crates/services/src/lib.rs
+  s_6a575b54ff53f5::t_6b2d31c71c922a 592-622,1850-1894
+  s_6a575b54ff53f5::t_aec069cd98d2d5 1895
+crates/services/src/investments.rs
+  s_6a575b54ff53f5::t_6b2d31c71c922a 19,469-477,537
+docs/guide.md
+  s_6a575b54ff53f5::t_ff9f4011e12c53 16
+apps/desktop/src/ui/components.rs
+  s_6a575b54ff53f5::t_6b2d31c71c922a 31,58
+apps/desktop/src/ui/sidebar.rs
+  s_6a575b54ff53f5::t_6b2d31c71c922a 119,278-282
+apps/desktop/src/ui/screens/investments.rs
+  s_6a575b54ff53f5::t_6b2d31c71c922a 210-212,215,217,219,705-707
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "974d33f0e7505f912492f3044227657d1f8514c7",
+  "prompts": {},
+  "sessions": {
+    "s_6a575b54ff53f5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3559c825-3781-479c-8111-c25e1b52e84f",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

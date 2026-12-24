@@ -1,0 +1,41 @@
+apps/desktop/src/ui/insights/spending.rs
+  s_6a575b54ff53f5::t_e3e1c40835acb6 91,231,759,784-786,797,824
+  s_6a575b54ff53f5::t_32215400fcac26 210,228,235,261,519
+apps/mcp/src/main.rs
+  s_6a575b54ff53f5::t_e3e1c40835acb6 59-60
+crates/core/src/insights/flow.rs
+  s_6a575b54ff53f5::t_e3e1c40835acb6 1,95,99,124,145,168
+apps/mcp/tests/server.rs
+  s_6a575b54ff53f5::t_4aaea98ffe62cf 280
+  s_6a575b54ff53f5::t_e3e1c40835acb6 276-277
+docs/guide.md
+  s_6a575b54ff53f5::t_e3e1c40835acb6 30,132
+apps/desktop/src/ui/insights/editor.rs
+  s_6a575b54ff53f5::t_32215400fcac26 146-148
+  s_6a575b54ff53f5::t_e3e1c40835acb6 149-150,152-153
+apps/desktop/src/ui/insights/transactions.rs
+  s_6a575b54ff53f5::t_32215400fcac26 27
+docs/architecture.md
+  s_6a575b54ff53f5::t_e3e1c40835acb6 22
+docs/setup.md
+  s_6a575b54ff53f5::t_e3e1c40835acb6 59
+crates/core/src/insights.rs
+  s_6a575b54ff53f5::t_e3e1c40835acb6 179,198,200,291-305
+  s_6a575b54ff53f5::t_be37bd20b2ebe0 306-307
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0f9ed255288bee2fd33ee6a2a3270991c1370a89",
+  "prompts": {},
+  "sessions": {
+    "s_6a575b54ff53f5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3559c825-3781-479c-8111-c25e1b52e84f",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

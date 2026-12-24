@@ -22,6 +22,7 @@ struct Dashboard {
     page: ui::Page,
     filters: ui::Filters,
     overview: ui::Overview,
+    calendar: ui::Picker,
     refresh: ui::Refresh,
     allocation: ui::Allocation,
     setup: ui::Setup,

@@ -71,6 +71,7 @@ struct FilterKey {
     today: NaiveDate,
     account: Option<(usize, usize)>,
     month: Option<NaiveDate>,
+    range: Option<(NaiveDate, NaiveDate)>,
     category: Option<String>,
     query: String,
     scope: Option<Selection>,
@@ -267,6 +268,7 @@ impl Dashboard {
             today,
             account: f.account,
             month: f.month,
+            range: f.range,
             category: f.category.clone(),
             query,
             scope: f.spending.selection.clone(),
@@ -334,6 +336,7 @@ impl Dashboard {
         let query = query.filter(|text| !text.is_empty());
         let filtered = f.account.is_some()
             || f.month.is_some()
+            || f.range.is_some()
             || f.category.is_some()
             || f.spending.selection.is_some();
         let (scene, title, detail) = match query {
@@ -352,7 +355,7 @@ impl Dashboard {
             None if filtered => (
                 Scene::Search,
                 "Nothing matches your filters".into(),
-                "Try another month, account or category.",
+                "Try another period, account or category.",
             ),
             None => (
                 Scene::Payments,
@@ -477,6 +480,7 @@ mod tests {
             today: Default::default(),
             account: None,
             month: None,
+            range: None,
             category: None,
             query: query.into(),
             scope: None,

@@ -9,13 +9,14 @@ pub(super) use transactions::Transaction;
 
 use super::{
     Layer, Motion, Page, Section,
+    calendar::span_name,
     components::{Glow, PILL, card, heading, row, veil},
     empty::Scene,
     field::{self, Field},
     theme::Theme,
 };
 use crate::{BANKS, Dashboard};
-use chrono::{Datelike, Local, NaiveDate};
+use chrono::{Datelike, Days, Local, NaiveDate};
 use gpui::{prelude::*, *};
 use momoni_core::{
     euro,
@@ -29,6 +30,10 @@ pub(crate) struct Filters {
     menu: select::Menu,
     account: Option<(usize, usize)>,
     month: Option<NaiveDate>,
+    /// Own first and last day for Transactions, instead of a month.
+    range: Option<(NaiveDate, NaiveDate)>,
+    /// The first day with a payment, and today.
+    known: Option<(NaiveDate, NaiveDate)>,
     search: Option<Entity<Field>>,
     category: Option<String>,
     edit: Layer<editor::Editor>,
@@ -100,6 +105,18 @@ impl Filters {
             .as_ref()
             .is_some_and(|field| field.read(cx).focused(window))
     }
+    fn range_name(&self) -> String {
+        match (self.range, self.known) {
+            (Some((from, to)), Some((_, today))) => span_name(from, to, today),
+            _ => "Custom range".into(),
+        }
+    }
+    /// Own days take the place of a month.
+    pub(super) fn show_range(&mut self, range: (NaiveDate, NaiveDate)) {
+        self.spending.selection = None;
+        self.month = None;
+        self.range = Some(range);
+    }
     pub(super) fn reset_scope(&mut self) {
         self.dismiss();
         self.more = 0;
@@ -111,6 +128,9 @@ impl Filters {
             .as_ref()
             .is_none_or(|scope| scope.matches(e))
             && self.month.is_none_or(|m| e.date.with_day(1) == Some(m))
+            && self
+                .range
+                .is_none_or(|(from, to)| (from..=to).contains(&e.date))
             && self.category.as_deref().is_none_or(|cat| cat == e.category)
             && (query.is_empty()
                 || format!(
@@ -139,6 +159,7 @@ impl Dashboard {
         self.filters.account = None;
         self.filters.category = None;
         self.filters.month = None;
+        self.filters.range = None;
         self.go(Page::Transactions);
         if let Some(payment) = edit {
             self.open_category(payment, self.moves());
@@ -316,8 +337,9 @@ impl Dashboard {
         let mut periods = Vec::new();
         if !spending {
             periods.push((Value::Month(None), "All time".to_string()));
+            periods.push((Value::Range, "Custom range".to_string()));
         }
-        for date in months.into_iter().rev() {
+        for &date in months.iter().rev() {
             periods.push((
                 Value::Month(Some(date)),
                 date.format(if compact { "%b %Y" } else { "%B %Y" })
@@ -329,7 +351,21 @@ impl Dashboard {
         } else {
             self.filters.month
         };
-        let months = self.filter_select(t, Value::Month(selected), periods, cx);
+        let months = if spending {
+            let around = [
+                months.range(..month).next_back().copied(),
+                months.range(month + Days::new(1)..).next().copied(),
+            ];
+            self.month_steps(t, month, around, periods, cx)
+        } else {
+            let selected = match self.filters.range {
+                Some(_) => Value::Range,
+                None => Value::Month(selected),
+            };
+            self.filters.known = Some((start, today));
+            self.filter_select(t, selected, periods, cx)
+                .children(self.calendar_panel(39., t, cx))
+        };
         let header = header.child(row().gap_2().child(accounts).child(months));
         let outer = div().child(header).child(page);
         if spending {
@@ -451,11 +487,17 @@ mod tests {
             super::entry_name(&own("revolut", "revolut")),
             "Between Revolut accounts"
         );
+        let day = |s: &str| s.parse().unwrap();
         let mut f = Filters::default();
         assert!(f.matches(&e, "cafe"));
         f.month = Some("2026-11-01".parse().unwrap());
         assert!(!f.matches(&e, "cafe"));
         f.month = Some("2026-12-01".parse().unwrap());
+        f.show_range((day("2026-11-20"), day("2026-12-01")));
+        assert!(f.month.is_none() && f.matches(&e, "cafe"));
+        f.show_range((day("2026-12-02"), day("2026-12-24")));
+        assert!(!f.matches(&e, "cafe"));
+        f.show_range((day("2026-12-01"), day("2026-12-01")));
         f.category = Some("Dining".into());
         assert!(f.matches(&e, "3.50"));
         assert!(!f.matches(&e, "lidl"));

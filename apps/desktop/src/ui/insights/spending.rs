@@ -466,6 +466,7 @@ impl Dashboard {
         self.filters.clear_search(cx);
         self.filters.category = None;
         self.filters.month = month;
+        self.filters.range = None;
         self.filters.spending.selection = Some(scope);
         self.go(Page::Transactions);
         cx.notify();

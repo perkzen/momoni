@@ -28,8 +28,10 @@ pub(crate) use appearance::Patterns;
 mod assistants;
 mod backdrop;
 mod binance;
+mod calendar;
 pub(crate) use appearance::apply as apply_appearance;
 pub(crate) use assistants::Assistants;
+pub(crate) use calendar::Picker;
 mod import;
 pub(crate) use import::Notice;
 mod lock;
@@ -97,7 +99,7 @@ impl Render for Dashboard {
         let layers = [
             self.overlay.moves(),
             self.filters.edit_moves(),
-            self.overview.calendar_moves(),
+            self.calendar.moves(),
         ];
         if self.setup_moves()
             || layers.contains(&true)
@@ -145,13 +147,13 @@ impl Render for Dashboard {
             .text_size(px(15.))
             .on_action(cx.listener(|this, _: &crate::FocusNext, window, cx| {
                 this.filters.close_menu();
-                this.overview.close_calendar();
+                this.calendar.close(false);
                 window.focus_next(cx);
                 cx.notify();
             }))
             .on_action(cx.listener(|this, _: &crate::FocusPrevious, window, cx| {
                 this.filters.close_menu();
-                this.overview.close_calendar();
+                this.calendar.close(false);
                 window.focus_prev(cx);
                 cx.notify();
             }))
@@ -170,7 +172,7 @@ impl Render for Dashboard {
                         d.track_scroll(self.filters.spending_scroll())
                     })
                     .on_scroll(cx.listener(|this, _, _, cx| {
-                        if this.filters.close_menu() | this.overview.close_calendar() {
+                        if this.filters.close_menu() | this.calendar.close(false) {
                             cx.notify();
                         }
                     }))
@@ -217,7 +219,7 @@ impl Dashboard {
             || self.guard.close_dialog()
             || self.overlay.close(false)
             || self.filters.close_top()
-            || self.overview.close_calendar()
+            || self.calendar.close(false)
         {
             return;
         }
@@ -244,7 +246,7 @@ impl Dashboard {
         self.overlay.close(false);
         self.investing = None;
         self.overview.clear_hover();
-        self.overview.close_calendar();
+        self.calendar.close(false);
         self.allocation.clear_hover();
         self.setup.leave();
         if self.page == page {

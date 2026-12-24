@@ -13,7 +13,7 @@ use crate::{BANKS, Dashboard};
 use chrono::{DateTime, Datelike, Days, Local, NaiveDate, NaiveDateTime};
 use gpui::{prelude::*, *};
 use momoni_core::{euro, insights::pretty};
-use period::{Period, Picker};
+pub(in crate::ui) use period::Period;
 use std::{cell::Cell, rc::Rc};
 
 const RECENT: usize = 6;
@@ -32,7 +32,6 @@ pub(crate) struct Overview {
     slider: Motion,
     /// What is still missing of a chart that just changed its days.
     fresh: Motion,
-    picker: Picker,
     hover: Option<usize>,
     /// The part of this month's spending under the pointer, in bar order.
     part: Option<usize>,
@@ -50,14 +49,6 @@ impl Overview {
     }
     pub(in crate::ui) fn open(&mut self) {
         self.hidden.arrive(0.28);
-    }
-    /// Asked every frame, because it also removes a calendar that has faded out.
-    pub(in crate::ui) fn calendar_moves(&mut self) -> bool {
-        self.picker.calendar.moves()
-    }
-    /// False when it was not open.
-    pub(in crate::ui) fn close_calendar(&mut self) -> bool {
-        self.picker.calendar.close(false)
     }
     pub(in crate::ui) fn clear_hover(&mut self) {
         self.hover = None;
@@ -159,7 +150,7 @@ fn day_name(date: NaiveDate, today: NaiveDate) -> String {
 }
 
 /// The year only when it is another one.
-fn short(date: NaiveDate, today: NaiveDate) -> String {
+pub(in crate::ui) fn short(date: NaiveDate, today: NaiveDate) -> String {
     let format = if date.year() == today.year() {
         "%-d %b"
     } else {
@@ -266,9 +257,9 @@ impl Dashboard {
         self.overview.period = self.overview.period.fit(&data.history);
         let control = (!data.history.is_empty())
             .then(|| self.period_control(&data.history, data.today, t, cx));
-        let page = div().child(header.child(row().gap_2().children(control).children(refresh)));
+        let page = div().child(header.children(refresh));
         let net_worth = self.net_worth(true, t, cx);
-        let balance = self.balance(&data, net_worth.is_some(), t, cx);
+        let balance = self.balance(&data, net_worth.is_some(), control, t, cx);
         let mut page = page.children(net_worth).children(balance).child(
             // Two columns while both fit, otherwise one above the other.
             div()
@@ -465,7 +456,14 @@ impl Dashboard {
 
     /// Total cash and its line. Under net worth there is no card without a
     /// line, because the amount is already above.
-    fn balance(&self, data: &Report, below: bool, t: Theme, cx: &mut Context<Self>) -> Option<Div> {
+    fn balance(
+        &self,
+        data: &Report,
+        below: bool,
+        control: Option<Div>,
+        t: Theme,
+        cx: &mut Context<Self>,
+    ) -> Option<Div> {
         let state = &self.overview;
         let (days, span) = state.period.cut(&data.history);
         // Own days can end before today, and then the amount is from their end.
@@ -502,36 +500,37 @@ impl Dashboard {
             Some((date, _)) => format!("Total cash on {}", short(*date, data.today)),
             None => "Total cash".into(),
         };
+        let words = div().min_w_0().child(t.caption(name)).child(
+            row()
+                .flex_wrap()
+                .gap_x_3()
+                .child(figure(
+                    t,
+                    total.map(euro).unwrap_or_else(|| "Unavailable".into()),
+                    if below { 28. } else { 40. },
+                ))
+                .child(note),
+        );
         let hero = hero.child(
-            div().min_w_0().child(t.caption(name)).child(
-                row()
-                    .flex_wrap()
-                    .gap_x_3()
-                    .child(figure(
-                        t,
-                        total.map(euro).unwrap_or_else(|| "Unavailable".into()),
-                        if below { 28. } else { 40. },
-                    ))
-                    .child(note),
-            ),
+            row()
+                .items_start()
+                .justify_between()
+                .flex_wrap()
+                .gap_3()
+                .child(words)
+                .children(control),
         );
         if days.is_empty() {
             return Some(hero);
         }
         let fade = state.fresh.value();
-        let note = if below {
-            "Cash in connected accounts, without investments. Past days are estimated from booked transactions."
-        } else {
-            "Connected accounts only. Past days are estimated from booked transactions."
-        };
         Some(
             hero.child(
                 div()
                     .mt_6()
                     .opacity(1. - fade * 0.6)
                     .child(chart::chart(state, days, span, t, cx)),
-            )
-            .child(t.caption(note).text_size(px(12.)).mt_2()),
+            ),
         )
     }
 

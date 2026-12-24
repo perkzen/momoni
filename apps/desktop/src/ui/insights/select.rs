@@ -15,6 +15,8 @@ pub(super) enum Kind {
 pub(super) enum Value {
     Account(Option<(usize, usize)>),
     Month(Option<NaiveDate>),
+    /// Own days. Choosing it opens the calendar.
+    Range,
     Category(Option<&'static str>),
 }
 
@@ -22,7 +24,7 @@ impl Value {
     fn kind(self) -> Kind {
         match self {
             Self::Account(_) => Kind::Account,
-            Self::Month(_) => Kind::Month,
+            Self::Month(_) | Self::Range => Kind::Month,
             Self::Category(_) => Kind::Category,
         }
     }
@@ -30,7 +32,7 @@ impl Value {
     fn icon(self) -> &'static str {
         match self {
             Self::Account(_) => "Wallet",
-            Self::Month(_) => "Calendar",
+            Self::Month(_) | Self::Range => "Calendar",
             Self::Category(name) => name.unwrap_or("Tags"),
         }
     }
@@ -42,7 +44,12 @@ impl Value {
         filters.spending.clear_hover();
         match self {
             Self::Account(account) => filters.account = account,
-            Self::Month(month) => filters.month = month,
+            Self::Month(month) => {
+                filters.month = month;
+                filters.range = None;
+            }
+            // The calendar sets the days.
+            Self::Range => (),
             Self::Category(category) => filters.category = category.map(str::to_owned),
         }
     }
@@ -98,6 +105,17 @@ impl Menu {
 impl Dashboard {
     fn pick(&mut self, current: Value, value: Value, cx: &mut Context<Self>) {
         let animate = self.moves();
+        if value == Value::Range {
+            let Some(known) = self.filters.known else {
+                return;
+            };
+            let picked = self.filters.range;
+            self.filters.edit.close(false);
+            self.filters.menu.close(false);
+            self.calendar.open(known, picked, true, animate);
+            cx.notify();
+            return;
+        }
         if value != current {
             if self.page == Page::Spending {
                 self.filters.spending.change_filter(animate);
@@ -122,6 +140,51 @@ impl Dashboard {
         }
     }
 
+    /// The month, with a step to the one before and after it that has payments.
+    pub(super) fn month_steps(
+        &self,
+        t: Theme,
+        month: NaiveDate,
+        around: [Option<NaiveDate>; 2],
+        months: Vec<(Value, String)>,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let selected = Value::Month(Some(month));
+        let [back, on] = [("Previous month", "Back"), ("Next month", "Forward")];
+        let step = |(name, icon): (&'static str, &str), to: Option<NaiveDate>| {
+            row()
+                .id(name)
+                .role(Role::Button)
+                .aria_label(name)
+                .border_1()
+                .border_color(rgba(0))
+                .size(px(38.))
+                .flex_shrink_0()
+                .justify_center()
+                .rounded_full()
+                .bg(rgb(t.ink).alpha(0.065))
+                .child(self.icons.marks.symbol(icon, 16.))
+                .when(to.is_none(), |r| r.opacity(0.4))
+                .when_some(to, |r, to| {
+                    r.focusable()
+                        .tab_stop(true)
+                        .focus_visible(|r| r.border_color(rgb(t.ink)))
+                        .cursor_pointer()
+                        .glow(rgb(t.ink).alpha(0.045), PILL)
+                        .active(|r| r.opacity(0.7))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.pick(selected, Value::Month(Some(to)), cx);
+                        }))
+                })
+        };
+        let (back, on) = (step(back, around[0]), step(on, around[1]));
+        row()
+            .gap_1()
+            .child(back)
+            .child(self.filter_select(t, selected, months, cx))
+            .child(on)
+    }
+
     pub(super) fn filter_select(
         &self,
         t: Theme,
@@ -140,9 +203,16 @@ impl Dashboard {
         let spending = self.page == Page::Spending;
         let label = match selected {
             Value::Category(None) => "Category".into(),
+            Value::Range => self.filters.range_name(),
             _ => options[current].1.clone(),
         };
         let filtered = !spending && current > 0;
+        let steps = spending && kind == Kind::Month;
+        // "September 2026" and "Sep 2026" are the widest names.
+        let long = options
+            .iter()
+            .any(|(_, name)| name.len() > "Sep 2026".len());
+        let room = if long { 154. } else { 108. };
         let frame = menu.triggers[id].clone();
         let count = options.len();
         let cursor = menu.cursor.min(count - 1);
@@ -173,7 +243,9 @@ impl Dashboard {
             .active(|s| s.opacity(0.78))
             .text_size(px(13.))
             .font_weight(FontWeight::MEDIUM)
-            .child(self.select_icon(selected, t))
+            // The width stays, so that the arrows beside it do not move away.
+            .when(steps, |r| r.w(px(room)).justify_center())
+            .when(!steps, |r| r.child(self.select_icon(selected, t)))
             .child(div().truncate().child(label))
             .child(
                 self.icons
@@ -187,6 +259,9 @@ impl Dashboard {
                     .size_full(),
             )
             .on_click(cx.listener(move |this, click: &ClickEvent, _, cx| {
+                if this.calendar_enter(click, cx) {
+                    return;
+                }
                 let keyboard = matches!(click, ClickEvent::Keyboard(_));
                 if open && keyboard {
                     this.pick(selected, highlighted, cx);
@@ -202,6 +277,9 @@ impl Dashboard {
                 cx.notify()
             }))
             .on_key_down(cx.listener(move |this, ev: &KeyDownEvent, _, cx| {
+                if this.calendar_key(ev, cx) {
+                    return;
+                }
                 match ev.keystroke.key.as_str() {
                     key @ ("up" | "down" | "home" | "end") => {
                         if !open {

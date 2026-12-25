@@ -494,7 +494,8 @@ impl Dashboard {
             .as_ref()
             .is_none_or(|r| r.key != key)
         {
-            let rows = self.recent_entries(period.start, period.today);
+            // Older months show what is saved, even if some accounts start later.
+            let rows = self.recent_entries(period.first, period.today);
             let report = Report::new(key.clone(), &rows);
             let state = &mut self.filters.spending;
             state.clear_hover();

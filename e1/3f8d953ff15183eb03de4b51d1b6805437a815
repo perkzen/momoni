@@ -1,0 +1,24 @@
+crates/core/src/insights.rs
+  s_82847799076033::t_2d3a672b0be51a 194-195,222-227,311
+apps/desktop/src/ui/insights/spending/daily.rs
+  s_82847799076033::t_2d3a672b0be51a 1,4-5,8-9,37-122,127-128,131,155-159,166-176,194-201,209,230,258-271
+  s_82847799076033::t_e59fc867867df2 272
+docs/guide.md
+  s_82847799076033::t_2d3a672b0be51a 30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e13f8d953ff15183eb03de4b51d1b6805437a815",
+  "prompts": {},
+  "sessions": {
+    "s_82847799076033": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4d1b607f-a99b-4763-bbb4-dd38ab7aeefd",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

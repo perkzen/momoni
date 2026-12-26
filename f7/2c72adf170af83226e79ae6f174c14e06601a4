@@ -1,0 +1,30 @@
+apps/desktop/src/ui/insights/spending/scope.rs
+  s_82847799076033::t_9264864cb729cb 125-126,129,155,165,188-192,199,201,203,249,253,261-262
+  s_82847799076033::t_61a50df2438b91 3-6,185-186
+apps/desktop/src/ui/insights/spending.rs
+  s_82847799076033::t_9264864cb729cb 12,14,527,529-537,544,580-581,618-619
+  s_82847799076033::t_b749477de3f83a 622
+  s_82847799076033::t_61a50df2438b91 538-541
+apps/desktop/src/ui/insights/spending/subscriptions.rs
+  s_82847799076033::t_9264864cb729cb 74
+apps/desktop/src/ui/insights/spending/daily.rs
+  s_82847799076033::t_9264864cb729cb 50-54,56,60-65,70-72,74-76,78-79,82-88
+apps/desktop/src/ui/insights/spending/summary.rs
+  s_82847799076033::t_9264864cb729cb 15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f72c72adf170af83226e79ae6f174c14e06601a4",
+  "prompts": {},
+  "sessions": {
+    "s_82847799076033": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4d1b607f-a99b-4763-bbb4-dd38ab7aeefd",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

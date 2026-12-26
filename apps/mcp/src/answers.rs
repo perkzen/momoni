@@ -1,6 +1,6 @@
 //! The answers, built from the same reports the app shows. Hidden accounts,
 //! account hashes and bank references are never included.
-use chrono::{DateTime, Datelike, Days, Local, NaiveDate, SecondsFormat};
+use chrono::{DateTime, Datelike, Days, Local, NaiveDate, SecondsFormat, Utc};
 use momoni_core::insights::{CATEGORIES, Entry, Kind, Summary, pretty, ranked};
 use momoni_core::investments::{INR, INR_NAME};
 use momoni_services::{BANKS, Finance};
@@ -37,11 +37,22 @@ pub(crate) fn date(value: &Option<String>) -> Result<Option<NaiveDate>, String> 
         .transpose()
 }
 
-fn ordered(from: Option<NaiveDate>, to: Option<NaiveDate>) -> Result<(), String> {
+pub(crate) fn ordered(from: Option<NaiveDate>, to: Option<NaiveDate>) -> Result<(), String> {
     match (from, to) {
         (Some(from), Some(to)) if from > to => Err("`from` is after `to`.".into()),
         _ => Ok(()),
     }
+}
+
+/// Where a page that starts at `offset` ends.
+pub(crate) fn page_end(limit: Option<usize>, offset: usize) -> usize {
+    offset.saturating_add(limit.unwrap_or(PAGE).clamp(1, MOST))
+}
+
+/// A moment on the clock of this Mac.
+pub(crate) fn moment(time: DateTime<Utc>) -> String {
+    time.with_timezone(&Local)
+        .to_rfc3339_opts(SecondsFormat::Secs, false)
 }
 
 #[derive(Serialize, JsonSchema)]
@@ -79,10 +90,7 @@ pub fn accounts(finance: &Finance) -> Accounts {
             updated_at: a
                 .updated_at
                 .and_then(|time| DateTime::from_timestamp(time, 0))
-                .map(|time| {
-                    time.with_timezone(&Local)
-                        .to_rfc3339_opts(SecondsFormat::Secs, false)
-                }),
+                .map(moment),
         })
         .collect();
     Accounts {
@@ -144,6 +152,8 @@ struct Transaction {
     /// Money out is negative.
     amount: String,
     category: String,
+    /// What the bank calls the payment, such as Debit, Credit, Trade, Dividend or Interest.
+    kind: String,
     bank: &'static str,
     account: String,
     /// False while the payment is pending.
@@ -203,9 +213,7 @@ pub fn transactions(finance: &Finance, query: &TransactionQuery) -> Result<Trans
             })
         })
         .collect();
-    let end = query
-        .offset
-        .saturating_add(query.limit.unwrap_or(PAGE).clamp(1, MOST));
+    let end = page_end(query.limit, query.offset);
     Ok(Transactions {
         matches: found.len(),
         net: eur(found.iter().map(|e| i128::from(e.row.cents)).sum::<i128>()),
@@ -218,6 +226,7 @@ pub fn transactions(finance: &Finance, query: &TransactionQuery) -> Result<Trans
                 name: e.label().into_owned(),
                 amount: eur(e.row.cents),
                 category: e.category.into(),
+                kind: e.row.kind.clone(),
                 bank: BANKS[e.bank].name,
                 account: e.label.into(),
                 booked: e.row.settled,

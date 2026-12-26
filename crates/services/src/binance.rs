@@ -1,5 +1,5 @@
-//! Crypto at Binance. It is not a bank: nothing here counts as cash, there are
-//! no payments, and assistants never see it.
+//! Crypto at Binance. It is not a bank: nothing here counts as cash and
+//! there are no payments. Assistants can read it, never the key.
 use super::{Finance, Result, now};
 use momoni_core::coins::{Coin, Move, paid, total};
 pub use momoni_integrations::binance::SETUP_URL;
@@ -67,6 +67,16 @@ impl Binance {
     pub fn all_known(&self) -> bool {
         let mut coins = self.coins().into_iter();
         coins.all(|coin| coin.asset == "EUR" || self.paid(&coin.asset).is_some())
+    }
+
+    /// Everything that was read, also what `coins` leaves out.
+    pub fn every_coin(&self) -> &[Coin] {
+        &self.saved.coins
+    }
+
+    /// How the coins came and left, oldest first.
+    pub fn moves(&self) -> &[Move] {
+        &self.moves
     }
 
     /// The most valuable first. One that is worth nothing, or that Binance

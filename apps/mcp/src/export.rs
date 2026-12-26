@@ -11,8 +11,7 @@ pub struct ExportFile {
     path: String,
 }
 
-/// Agents cannot read the shares at Trade Republic, so this only says that
-/// there are new ones.
+/// Only counts. The `shares` and `share_trades` tools have the rest.
 #[derive(Serialize, JsonSchema)]
 pub struct Imported {
     /// Payments that Momoni did not have yet. 0 when the file has nothing new.

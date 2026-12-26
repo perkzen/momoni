@@ -435,15 +435,21 @@ impl Finance {
         Ok(finance)
     }
 
-    /// What an assistant may see: a copy of the saved accounts, without a
+    /// What an assistant may see: a copy of the saved accounts and investments, without a
     /// connection to the database, Keychain or any bank. Refused until the
     /// owner allows it in Settings.
     pub fn shared(dir: &std::path::Path) -> Result<Self> {
         Store::snapshot(dir, |store| {
             Refused::unless_allowed(store)?;
+            let shares = match import_bank(BANKS) {
+                Some(bank) => store.shares(BANKS[bank].id).map_err(Refused::failed)?,
+                None => vec![],
+            };
             Ok(Self {
                 links: Self::restore(store, BANKS).map_err(Refused::failed)?,
                 investments: investments::Investments::load(store).map_err(Refused::failed)?,
+                binance: binance::Binance::load(store).map_err(Refused::failed)?,
+                shares,
                 assistants: true,
                 ..Self::default()
             })

@@ -95,7 +95,7 @@ For the INR, **Value** is holdings at their last known price plus uninvested cas
 
 INR payments count as transfers, not as spending or income, unless you chose a category for that name. The account they go to is matched by its number. If OTP uses the same number for other investment accounts, ask an agent to remove the wrong ones. They do not come back.
 
-Disconnecting OTP keeps your INR. Deleting it through an agent keeps imported shares and Binance. AI agents cannot read your Trade Republic holdings or your coins, although Trade Republic purchases and sales appear in transactions.
+Disconnecting OTP keeps your INR. Deleting it through an agent keeps imported shares and Binance. AI agents can read all of your investments, but the INR is the only one they can edit.
 
 ## App lock
 
@@ -115,7 +115,7 @@ Momoni includes an [MCP](https://modelcontextprotocol.io) server, so an agent ca
 
 To add it by hand, use the path in that prompt as the server command, without arguments. If you move Momoni, copy the prompt again.
 
-The agent can read visible accounts with their balances, their transactions, spending, subscriptions, cash history and OTP INR. It sees what Momoni last saved, even while Momoni is closed. It can change two things, and only in Momoni: the INR, never your account at OTP, and your Trade Republic payments and shares, by importing an export. It cannot refresh a bank, trade or move money. Hidden accounts are left out, although a transfer to one can still name its bank.
+The agent can read visible accounts with their balances, their transactions, spending, subscriptions, cash history and net worth. It can also read your investments: Trade Republic shares and trades, the OTP INR, and your coins at Binance with how they were bought. It never sees your Binance key. It sees what Momoni last saved, even while Momoni is closed. It can change two things, and only in Momoni: the INR, never your account at OTP, and your Trade Republic payments and shares, by importing an export. It cannot refresh a bank, trade or move money. Hidden accounts are left out, although a transfer to one can still name its bank.
 
 To import a Trade Republic export, give your agent the file or its path on this Mac and ask it to import it into Momoni. The agent only needs the path, and Momoni reads the file itself. What is in the export stays on your Mac unless the agent opens the file or you attach it to a chat. New payments appear when you return to the Momoni window.
 

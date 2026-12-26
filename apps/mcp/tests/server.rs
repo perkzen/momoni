@@ -2,7 +2,8 @@
 use chrono::{Days, Local, NaiveDate};
 use momoni_core::{
     Activity, Balance,
-    coins::{Amount, Coin},
+    coins::{Amount, Coin, Move},
+    investments::{ShareTrade, Trade},
 };
 use momoni_storage::Store;
 use serde_json::{Value, json};
@@ -21,6 +22,11 @@ impl Drop for Data {
 
 fn day(ago: u64) -> NaiveDate {
     Local::now().date_naive() - Days::new(ago)
+}
+
+/// Noon, in milliseconds.
+fn moment(ago: u64) -> i64 {
+    row("", ago, "", 0).timestamp * 1000
 }
 
 fn row(id: &str, ago: u64, title: &str, cents: i64) -> Activity {
@@ -79,11 +85,33 @@ fn seed(name: &str, allowed: bool) -> Data {
     db.set_setting("assistants", allowed).unwrap();
     let decimal = |text| Amount::parse(text).unwrap();
     let coin = Coin {
-        asset: "SECRETCOIN".into(),
-        amount: decimal("31337.5"),
-        price: Some(decimal("2")),
+        asset: "BTC".into(),
+        amount: decimal("0.5"),
+        price: Some(decimal("80000.123456789")),
     };
-    db.save_binance(&[coin], "", 1_800_000_000).unwrap();
+    let unpriced = Coin {
+        asset: "ODD".into(),
+        amount: decimal("0.000000000000000001"),
+        price: None,
+    };
+    db.save_binance(&[unpriced, coin], "Locked Earn", 1_800_000_000)
+        .unwrap();
+    let bought = Move {
+        id: "trade BTCEUR secret-order-1".into(),
+        at: moment(9),
+        got: Some(("BTC".into(), decimal("0.5"))),
+        gave: Some(("EUR".into(), decimal("30000"))),
+        fee: Some(("BNB".into(), decimal("0.01"))),
+        eur: Some(decimal("30000")),
+    };
+    let deposit = Move {
+        id: "deposit secret-order-2".into(),
+        at: moment(4),
+        got: Some(("ODD".into(), decimal("1"))),
+        ..Move::default()
+    };
+    db.save_coin_history("test", &[bought, deposit], 1, false)
+        .unwrap();
     Data(dir)
 }
 
@@ -161,7 +189,7 @@ fn answers_old_and_new_clients_and_marks_what_can_change() {
     assert_eq!(new[0]["result"]["capabilities"], json!({"tools": {}}));
     for list in [&old[1], &new[1]] {
         let tools = list["result"]["tools"].as_array().unwrap();
-        assert_eq!(tools.len(), 10);
+        assert_eq!(tools.len(), 15);
         let with = |hint: &str, value: bool| {
             let mut names: Vec<_> = tools
                 .iter()
@@ -178,7 +206,7 @@ fn answers_old_and_new_clients_and_marks_what_can_change() {
             "update_inr",
         ];
         assert_eq!(with("readOnlyHint", false), changing);
-        assert_eq!(with("readOnlyHint", true).len(), 6);
+        assert_eq!(with("readOnlyHint", true).len(), 11);
         assert_eq!(
             with("destructiveHint", true),
             ["delete_inr", "remove_inr_entry"]
@@ -234,20 +262,16 @@ fn reports_what_the_app_shows_and_keeps_the_rest_private() {
             ("cash_history", json!({"days": 4})),
             ("transactions", json!({"limit": 200})),
             ("inr", json!({})),
+            ("net_worth", json!({})),
+            ("shares", json!({})),
+            ("share_trades", json!({})),
+            ("crypto", json!({})),
+            ("crypto_history", json!({})),
         ],
     );
     assert_eq!(std::fs::read(&file).unwrap(), before, "nothing was written");
     let text = Value::from(replies.clone()).to_string();
-    for private in [
-        "secret-",
-        "Secret savings",
-        "Hidden shop",
-        "7777",
-        "SECRETCOIN",
-        "31337",
-        "62675",
-        "inance",
-    ] {
+    for private in ["secret-", "Secret savings", "Hidden shop", "7777"] {
         assert!(!text.contains(private), "{private}");
     }
     let r: Vec<_> = replies.iter().map(|r| &r["structuredContent"]).collect();
@@ -290,6 +314,127 @@ fn reports_what_the_app_shows_and_keeps_the_rest_private() {
 }
 
 #[test]
+fn shows_every_investment() {
+    let data = seed("investments", true);
+    let trade = |n: i64, ago, units, price, unclear| ShareTrade {
+        id: format!("secret-trade-{n}"),
+        name: "World".into(),
+        trade: Trade {
+            id: 0,
+            isin: "IE00B4L5Y983".into(),
+            date: day(ago),
+            units,
+            price,
+            fee: 100,
+        },
+        unclear,
+    };
+    let trades = [
+        trade(1, 20, 10_000_000, 80_000_000, false),
+        trade(2, 10, -4_500_000, 90_000_000, false),
+        trade(3, 8, 0, 0, true),
+    ];
+    let balance = Balance {
+        cents: 100,
+        kind: "Calculated".into(),
+    };
+    let paid = [row("1", 30, "Ana", 100)];
+    Store::open(&data.0)
+        .unwrap()
+        .import("trade-republic", "Cash", &paid, &trades, &balance)
+        .unwrap();
+    let replies = ask(
+        &data,
+        &[
+            ("net_worth", json!({})),
+            ("shares", json!({})),
+            ("share_trades", json!({"search": "world", "limit": 2})),
+            ("share_trades", json!({"offset": 2})),
+            ("share_trades", json!({"from": day(15), "to": day(9)})),
+            ("crypto", json!({})),
+            ("crypto_history", json!({})),
+            ("crypto_history", json!({"asset": "bnb"})),
+            ("crypto_history", json!({"from": day(5), "limit": 1})),
+            ("crypto_history", json!({"from": "soon"})),
+            ("transactions", json!({"search": "ana", "bank": "trade"})),
+        ],
+    );
+    assert!(!Value::from(replies.clone()).to_string().contains("secret-"));
+    let r: Vec<_> = replies.iter().map(|r| &r["structuredContent"]).collect();
+
+    // 1250.11 + 1.00 in cash, 5.5 × 90 in shares and half a bitcoin.
+    assert_eq!(r[0]["total"], "41746.17");
+    assert_eq!(
+        r[0]["parts"],
+        json!([
+            {"name": "Total cash", "value": "1251.11"},
+            {"name": "Trade Republic shares", "value": "495.00"},
+            {"name": "Binance", "value": "40000.06"},
+        ])
+    );
+    assert_eq!(r[0]["binance_left_out"], "Locked Earn");
+
+    let held = &r[1]["holdings"][0];
+    assert_eq!(
+        (&held["units"], &held["name"]),
+        (&json!("5.5"), &json!("World"))
+    );
+    assert_eq!(
+        (&held["cost"], &held["gain"]),
+        (&json!("440.55"), &json!("54.45"))
+    );
+    assert_eq!(held["price_from_trade"], true);
+    assert_eq!(r[1]["unclear"], json!(["World"]));
+
+    assert_eq!(
+        (&r[2]["matches"], &r[2]["next_offset"]),
+        (&json!(3), &json!(2))
+    );
+    let unknown = &r[2]["trades"][0];
+    assert_eq!(unknown["direction"], "unknown");
+    assert!(unknown["units"].is_null() && unknown["value"].is_null());
+    let sold = &r[2]["trades"][1];
+    assert_eq!(
+        (&sold["direction"], &sold["units"]),
+        (&json!("out"), &json!("4.5"))
+    );
+    assert_eq!(sold["value"], "405.00");
+    assert_eq!(r[3]["trades"][0]["direction"], "in");
+    assert!(r[3]["next_offset"].is_null());
+    assert_eq!(r[4]["matches"], 1);
+
+    assert_eq!(
+        (&r[5]["connected"], &r[5]["value"]),
+        (&json!(true), &json!("40000.06"))
+    );
+    assert_eq!(
+        r[5]["coins"][0],
+        json!({"asset": "BTC", "amount": "0.5", "price": "80000.123456789",
+            "value": "40000.06", "cost": "30000.00", "gain": "10000.06"})
+    );
+    assert_eq!(
+        r[5]["coins"][1],
+        json!({"asset": "ODD", "amount": "0.000000000000000001", "price": null,
+            "value": null, "cost": null, "gain": null})
+    );
+    assert_eq!(r[5]["known_gain"], "10000.06");
+
+    assert_eq!(r[6]["matches"], 2);
+    assert_eq!(r[6]["entries"][0]["kind"], "deposit");
+    assert!(r[6]["entries"][0]["cost_eur"].is_null());
+    assert_eq!(r[7]["matches"], 1);
+    let trade = &r[7]["entries"][0];
+    assert_eq!(
+        (&trade["kind"], &trade["cost_eur"]),
+        (&json!("trade"), &json!("30000"))
+    );
+    assert_eq!(trade["given"], json!({"asset": "EUR", "amount": "30000"}));
+    assert_eq!(r[8]["matches"], 1);
+    assert_eq!(replies[9]["isError"], true);
+    assert_eq!(r[10]["transactions"][0]["kind"], "Debit");
+}
+
+#[test]
 fn explains_mistakes_and_missing_access() {
     let data = seed("mistakes", true);
     let replies = ask(
@@ -325,6 +470,11 @@ fn explains_mistakes_and_missing_access() {
             ("subscriptions", json!({})),
             ("cash_history", json!({})),
             ("inr", json!({})),
+            ("net_worth", json!({})),
+            ("shares", json!({})),
+            ("share_trades", json!({})),
+            ("crypto", json!({})),
+            ("crypto_history", json!({})),
             ("update_inr", json!({"cash": "1"})),
             ("remove_inr_entry", json!({"id": "cash-1"})),
             ("delete_inr", json!({})),
@@ -434,11 +584,9 @@ fn imports_an_export_without_showing_what_is_in_it() {
         import()["structuredContent"],
         json!({"new_payments": 0, "new_trades": false, "first_import": false})
     );
-    let inr = call("inr", json!({}));
-    assert!(
-        !inr.to_string().contains("IE00B4L5Y983"),
-        "shares stay private"
-    );
+    let shares = call("shares", json!({}))["structuredContent"].clone();
+    assert_eq!(shares["holdings"][0]["symbol"], "IE00B4L5Y983");
+    assert_eq!(shares["cost"], "101.00");
 
     std::fs::write(&file, "secret,words\n1,2\n").unwrap();
     for (reply, part) in [

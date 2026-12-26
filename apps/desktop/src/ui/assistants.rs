@@ -46,7 +46,7 @@ impl Assistants {
 /// What agents may do, as the tools in `apps/mcp` allow. The INR they update
 /// is the one in Momoni, never the account at OTP.
 const RIGHTS: [(bool, &str); 4] = [
-    (true, "Read accounts, transactions and INR"),
+    (true, "Read accounts, transactions and investments"),
     (true, "Update the INR shown in Momoni"),
     (true, "Import a Trade Republic export"),
     (false, "Change your real accounts or move money"),

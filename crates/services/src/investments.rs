@@ -6,8 +6,8 @@
 use super::{Finance, Result, now};
 use chrono::{DateTime, Days, Local, NaiveDate};
 use momoni_core::investments::{
-    Cash, CashKind, Holding, INR_ACCOUNT, Instrument, MICROS, Portfolio, Trade, consistent,
-    consistent_within, parse_isin, portfolio,
+    Cash, CashKind, Holding, INR_ACCOUNT, Instrument, MICROS, Portfolio, ShareTrade, Trade,
+    consistent, consistent_within, parse_isin, portfolio,
 };
 use momoni_integrations::lang_schwarz::{self, Quote, Wanted};
 use momoni_storage::Store;
@@ -137,6 +137,11 @@ impl Finance {
             holding.name = self.investment_name(&holding.isin).to_owned();
         }
         held
+    }
+
+    /// Every change in shares from the export, oldest first.
+    pub fn share_trades(&self) -> &[ShareTrade] {
+        &self.shares
     }
 
     fn trades_of(&self, isin: &str) -> Vec<Trade> {
@@ -570,10 +575,7 @@ impl Finance {
 mod tests {
     use super::super::{AccountSnapshot, BANKS};
     use super::*;
-    use momoni_core::{
-        Activity, Balance,
-        investments::{MICROS, ShareTrade},
-    };
+    use momoni_core::{Activity, Balance, investments::MICROS};
     const FUND: &str = "IE00B4L5Y983";
     const OTHER: &str = "US0378331005";
 

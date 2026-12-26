@@ -12,7 +12,7 @@ use std::{
     rc::Rc,
 };
 
-const GAP: f32 = 16.;
+const GAP: f32 = 32.;
 
 #[derive(Default)]
 pub(super) struct Lead {

@@ -9,8 +9,9 @@ pub(in crate::ui) use subscriptions::{due, plan};
 use super::{Dashboard, Entry, Glow, PILL, Page, Theme, money, row};
 use crate::ui::{
     Motion,
-    components::{card, feature_card, figure, segment, segments, trend},
+    components::{feature_card, figure, section_card, segment, segments, trend},
     empty::{Scene, quiet},
+    screens::overview::section_head,
 };
 use chrono::{Datelike, Days, Months, NaiveDate};
 use gpui::{prelude::*, *};
@@ -517,26 +518,30 @@ impl Dashboard {
         let current = &data.current;
         let scoped = !state.path.is_empty();
         let name = period.month.format("%B");
-        let mut panel = feature_card(t);
         if !data.any {
             let title = format!("No payments in {name}");
             let detail = "Choose another month or account at the top.";
             return page.child(self.empty_page(Scene::Month(period.month), title, detail, t));
         }
         page = page.children(self.month_summary(current, t, cx));
-        if scoped {
-            panel = panel.child(self.breadcrumb(t, cx));
-        } else {
-            panel = panel.child(t.caption("Spent"));
-        }
-        panel = panel.child(
+        let head = if scoped {
             row()
-                .gap_2()
-                .child(total(t, data.view.spent, data.comparison()))
-                .when(current.spent > 0 && data.chart().is_none(), |row| {
-                    row.child(self.chart_switch(t, cx))
+                .px_1()
+                .mb_3()
+                .gap_3()
+                .justify_between()
+                .child(self.breadcrumb(t, cx))
+        } else {
+            section_head("Spent")
+        };
+        // As high as the switch, so the card stays put when a step has none.
+        page = page.child(
+            head.min_h(px(36.))
+                .when(current.spent > 0 && data.chart().is_none(), |head| {
+                    head.child(self.chart_switch(t, cx))
                 }),
         );
+        let mut panel = feature_card(t).child(total(t, data.view.spent, data.comparison()));
         if current.spent == 0 {
             let text = format!("Nothing spent in {name}");
             panel = panel.child(quiet(period.month, t, &self.scene, text).h(px(180.)));
@@ -572,19 +577,8 @@ impl Dashboard {
                         }))
                 }),
         );
-        let mut breakdown = card(t).mt_4().p_4().child(
-            row()
-                .justify_between()
-                .px_2()
-                .mb_3()
-                .child(
-                    div()
-                        .text_size(px(17.))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child("Spending breakdown"),
-                )
-                .child(switch),
-        );
+        page = page.child(section_head("Spending breakdown").mt_8().child(switch));
+        let mut breakdown = section_card(t);
         let map = if merchants {
             &current.merchants
         } else {
@@ -621,11 +615,11 @@ impl Dashboard {
                     .aria_label(format!("{label}, {amount}, {percentage}"))
                     .gap_3()
                     .h(px(46.))
-                    .px_2()
-                    .rounded(px(9.))
+                    .px(px(12.))
+                    .rounded(px(11.))
                     .text_size(px(14.))
                     .cursor_pointer()
-                    .glow(rgb(t.ink).alpha(0.055), 9.)
+                    .glow(rgb(t.ink).alpha(0.055), 11.)
                     .active(|r| r.opacity(0.8))
                     .child(
                         if merchants {

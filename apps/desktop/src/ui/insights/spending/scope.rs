@@ -1,5 +1,9 @@
 //! Step into part of the chart, list its purchases, and step back out.
 use super::{Dashboard, Glow, PILL, Report, Selection, Theme, money, row};
+use crate::ui::{
+    components::{link, section_card},
+    screens::overview::section_head,
+};
 use gpui::{prelude::*, *};
 
 /// One step into the chart, with what is needed to return to the previous one.
@@ -118,10 +122,11 @@ impl Dashboard {
         }
         let last = names.len() - 1;
         row()
-            .mb_2()
+            .min_w_0()
+            .flex_1()
             .ml(px(-6.))
             .gap(px(2.))
-            .text_size(px(13.))
+            .text_size(px(16.))
             .child(
                 row()
                     .id("spending-back")
@@ -147,7 +152,7 @@ impl Dashboard {
                 row()
                     .min_w_0()
                     .when(i > 0, |r| {
-                        r.child(t.caption("/").text_size(px(13.)).opacity(0.5))
+                        r.child(t.caption("/").text_size(px(16.)).opacity(0.5))
                     })
                     .child(
                         div()
@@ -157,7 +162,7 @@ impl Dashboard {
                             .min_w_0()
                             .truncate()
                             .rounded(px(6.))
-                            .font_weight(FontWeight::MEDIUM)
+                            .font_weight(FontWeight::SEMIBOLD)
                             .child(name)
                             .when(i < last, |r| {
                                 r.text_color(rgb(t.muted))
@@ -177,41 +182,25 @@ impl Dashboard {
         let scope = data.key.scope.clone();
         let count = data.purchases.len();
         let limit = 30 + self.filters.more;
-        let mut list = crate::ui::components::card(t).mt_4().p_3().child(
-            row()
-                .justify_between()
-                .gap_3()
-                .pb_2()
-                .px_2()
-                .child(
-                    row()
-                        .gap_2()
-                        .child(
-                            div()
-                                .text_size(px(16.))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .child("Transactions"),
-                        )
-                        .child(t.caption(count.to_string())),
-                )
-                .child(
-                    crate::ui::components::link(t, "open-transactions", "Open in Transactions")
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.show_spending(Some(month), scope.clone(), cx)
-                        })),
-                ),
+        let open = link(t, "open-transactions", "Open in Transactions").on_click(
+            cx.listener(move |this, _, _, cx| this.show_spending(Some(month), scope.clone(), cx)),
         );
+        let head = section_head("Transactions")
+            .mt_8()
+            .child(t.caption(count.to_string()).flex_1())
+            .child(open);
+        let mut list = section_card(t);
         for (n, item) in data.purchases.iter().take(limit).enumerate() {
             let payment = item.clone();
             list = list.child(
                 row()
                     .id(("purchase", n))
                     .h(px(58.))
-                    .px_2()
+                    .px(px(12.))
                     .gap_3()
-                    .rounded(px(10.))
+                    .rounded(px(11.))
                     .cursor_pointer()
-                    .glow(rgb(t.ink).alpha(0.055), 10.)
+                    .glow(rgb(t.ink).alpha(0.055), 11.)
                     .child(
                         self.icons
                             .marks
@@ -257,11 +246,11 @@ impl Dashboard {
                     })),
             );
         }
-        list.when(count > limit, |d| {
+        let list = list.when(count > limit, |d| {
             d.child(
                 div().flex().child(
                     t.button("more-purchases", false)
-                        .mt_4()
+                        .m(px(12.))
                         .child("Show more")
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.filters.more += 30;
@@ -269,7 +258,8 @@ impl Dashboard {
                         })),
                 ),
             )
-        })
+        });
+        div().child(head).child(list)
     }
 }
 

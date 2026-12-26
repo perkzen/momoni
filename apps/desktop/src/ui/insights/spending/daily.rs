@@ -47,30 +47,45 @@ fn split(day: &BTreeMap<String, i128>, order: &[(&str, i128)]) -> Vec<(String, i
 /// The first part is at the bottom. Seams come out of the parts, so the bar
 /// keeps the exact height of its total.
 fn stack(t: Theme, parts: &[(String, i128)], total: i128, height: f32) -> Div {
-    let last = parts.len().saturating_sub(1);
+    let sizes = parts
+        .iter()
+        .map(|(_, cents)| height * (*cents as f64 / total as f64) as f32)
+        .collect::<Vec<_>>();
+    let mut top = height;
     div()
+        .relative()
         .w_full()
         .max_w(px(31.))
         .h(px(height))
-        .flex()
-        .flex_col_reverse()
-        .children(parts.iter().enumerate().map(|(i, (name, cents))| {
-            let size = height * (*cents as f64 / total as f64) as f32;
-            let seam = if i < last && size > SEAM * 2. {
+        .children(parts.iter().enumerate().map(|(i, (name, _))| {
+            let size = sizes[i];
+            top = (top - size).max(0.);
+            // A sliver has no room for a seam, on either side of it.
+            let above = sizes.get(i + 1).copied().unwrap_or_default();
+            let seam = if size.min(above) > SEAM * 2. {
                 SEAM
             } else {
                 0.
             };
+            let start = top + seam;
+            // Every part is a window onto a bar of its colour. The corners stay
+            // round even when the part at the top is thinner than they are.
             div()
+                .absolute()
+                .top(px(start))
+                .left_0()
                 .w_full()
-                .h(px(size))
-                .flex_shrink_0()
-                .pt(px(seam))
+                .h(px(size - seam))
+                .overflow_hidden()
                 .child(
                     div()
-                        .size_full()
-                        .bg(rgb(t.category(name)))
-                        .when(i == last, |r| r.rounded_t(px(4.))),
+                        .absolute()
+                        .top(px(-start))
+                        .left_0()
+                        .w_full()
+                        .h(px(height))
+                        .rounded_t(px(4.))
+                        .bg(rgb(t.category(name))),
                 )
         }))
 }

@@ -71,7 +71,7 @@ impl Dashboard {
                         div()
                             .child(
                                 div()
-                                    .text_size(px(17.))
+                                    .text_size(px(16.))
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .child(title),
                             )

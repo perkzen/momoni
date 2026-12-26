@@ -191,7 +191,8 @@ pub struct Summary {
     pub from_people: i128,
     pub categories: BTreeMap<String, i128>,
     pub merchants: BTreeMap<String, i128>,
-    pub daily: BTreeMap<u32, i128>,
+    /// Spending by day of the month, then by category.
+    pub daily: BTreeMap<u32, BTreeMap<String, i128>>,
     category_merchants: BTreeMap<String, BTreeMap<String, i128>>,
 }
 impl Summary {
@@ -218,7 +219,12 @@ impl Summary {
                 .or_default()
                 .entry(merchant)
                 .or_default() -= amount;
-            *self.daily.entry(e.date.day()).or_default() -= amount;
+            *self
+                .daily
+                .entry(e.date.day())
+                .or_default()
+                .entry(e.category.into())
+                .or_default() -= amount;
         }
     }
     pub fn net(&self) -> i128 {
@@ -302,7 +308,7 @@ mod tests {
             s.add(&entry(&row, category, "2026-03-03"));
         }
         assert_eq!((s.spent, s.net()), (1930, -1930));
-        assert_eq!(s.daily[&3], 1930);
+        assert_eq!(s.daily[&3].values().sum::<i128>(), 1930);
     }
     #[test]
     fn identifies_cash_and_transfers_without_guessing_from_numbers() {

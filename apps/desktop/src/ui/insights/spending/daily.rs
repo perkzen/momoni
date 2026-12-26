@@ -1,8 +1,12 @@
-use super::{ChartHint, Dashboard, Glow, Report, Selection, Theme, money, row};
+use super::{Dashboard, Glow, Report, Selection, Theme, money, row};
 use chrono::Datelike;
 use gpui::{prelude::*, *};
+use momoni_core::insights::{pretty, ranked};
+use std::collections::BTreeMap;
 
 pub(super) const HEIGHT: f32 = 308.;
+/// Surface showing between the categories of a bar.
+const SEAM: f32 = 1.5;
 
 // Use whole cents so very small totals cannot produce duplicate tick labels.
 // Prefer 3–5 intervals with readable multiples, e.g. €100 for a €258 peak.
@@ -30,19 +34,101 @@ fn label_day(day: u32, first: u32, end: u32) -> bool {
         || (day.is_multiple_of(5) && day - first >= 3 && end - day >= 3)
 }
 
+/// One day's categories in the order of the whole month, so a colour keeps its
+/// place from bar to bar.
+fn split(day: &BTreeMap<String, i128>, order: &[(&str, i128)]) -> Vec<(String, i128)> {
+    order
+        .iter()
+        .filter_map(|(name, _)| Some(((*name).to_owned(), *day.get(*name)?)))
+        .filter(|(_, cents)| *cents > 0)
+        .collect()
+}
+
+/// The first part is at the bottom. Seams come out of the parts, so the bar
+/// keeps the exact height of its total.
+fn stack(t: Theme, parts: &[(String, i128)], total: i128, height: f32) -> Div {
+    let last = parts.len().saturating_sub(1);
+    div()
+        .w_full()
+        .max_w(px(31.))
+        .h(px(height))
+        .flex()
+        .flex_col_reverse()
+        .children(parts.iter().enumerate().map(|(i, (name, cents))| {
+            let size = height * (*cents as f64 / total as f64) as f32;
+            let seam = if i < last && size > SEAM * 2. {
+                SEAM
+            } else {
+                0.
+            };
+            div()
+                .w_full()
+                .h(px(size))
+                .flex_shrink_0()
+                .pt(px(seam))
+                .child(
+                    div()
+                        .size_full()
+                        .bg(rgb(t.category(name)))
+                        .when(i == last, |r| r.rounded_t(px(4.))),
+                )
+        }))
+}
+
+/// The day's total and what it went to, in the order of the bar.
+struct DayHint {
+    title: String,
+    parts: Vec<(String, i128)>,
+    theme: Theme,
+}
+
+impl Render for DayHint {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let t = self.theme;
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .rounded_md()
+            .border_1()
+            .border_color(rgb(t.rule))
+            .shadow_md()
+            .px_3()
+            .py_2()
+            .bg(rgb(t.raised))
+            .text_color(rgb(t.ink))
+            .text_size(px(13.))
+            .child(self.title.clone())
+            .children(self.parts.iter().rev().map(|(name, cents)| {
+                row()
+                    .gap_2()
+                    .child(
+                        div()
+                            .size(px(8.))
+                            .flex_shrink_0()
+                            .rounded(px(2.))
+                            .bg(rgb(t.category(name))),
+                    )
+                    .child(
+                        t.caption(pretty(name).into_owned())
+                            .text_size(px(13.))
+                            .flex_1()
+                            .pr_4(),
+                    )
+                    .child(money(*cents))
+            }))
+    }
+}
+
 pub(super) fn chart(t: Theme, data: &Report, progress: f32, cx: &mut Context<Dashboard>) -> Div {
     let summary = &data.view;
     let period = &data.key.period;
     let (first, end) = (period.month.max(period.start), period.end());
-    let (step, ticks) = scale_for(summary.daily.values().copied().max().unwrap_or(1));
+    let peak = summary.daily.values().map(|day| day.values().sum()).max();
+    let (step, ticks) = scale_for(peak.unwrap_or(1));
     let ceiling = step * ticks;
     let days = end.day() - first.day() + 1;
-    // Inside one category the bars keep its colour.
-    let mut kinds = summary.categories.keys();
-    let color = rgb(match (kinds.next(), kinds.next()) {
-        (Some(only), None) => t.category(only),
-        _ => t.accent(),
-    });
+    let order = ranked(&summary.categories);
     let height = HEIGHT - 54.;
     let mut plot = div().relative().flex_1().min_w_0().flex().h(px(height));
     let mut scale = div().relative().h(px(height)).mr_3().w(px(62.));
@@ -66,13 +152,28 @@ pub(super) fn chart(t: Theme, data: &Report, progress: f32, cx: &mut Context<Das
         );
     }
     for day in first.day()..=end.day() {
-        let amount = summary.daily.get(&day).copied().unwrap_or_default();
+        let parts = summary
+            .daily
+            .get(&day)
+            .map_or_else(Vec::new, |spent| split(spent, &order));
+        let amount = parts.iter().map(|(_, cents)| cents).sum::<i128>();
         let label = format!("{} {day}  ·  {}", first.format("%b"), money(amount));
         let fraction = amount as f32 / ceiling as f32;
         let date = first.with_day(day).unwrap();
         let show_label = label_day(day, first.day(), end.day());
         let index = (day - first.day()) as f32 / days as f32;
         let growth = ((progress - index * 0.15) / (1. - index * 0.15)).clamp(0., 1.);
+        let size = (height * fraction * (0.55 + growth * 0.45)).max(2.);
+        let bar = if amount > 0 {
+            stack(t, &parts, amount, size)
+        } else {
+            div()
+                .w_full()
+                .max_w(px(31.))
+                .h(px(size))
+                .rounded_t(px(4.))
+                .bg(rgb(t.rule))
+        };
         let scope = Selection {
             day: Some(date),
             ..data.key.scope.clone()
@@ -90,7 +191,14 @@ pub(super) fn chart(t: Theme, data: &Report, progress: f32, cx: &mut Context<Das
                 .px(px(2.))
                 .rounded(px(6.))
                 .aria_label(label.clone())
-                .tooltip(move |_, cx| cx.new(|_| ChartHint(label.clone(), t)).into())
+                .tooltip(move |_, cx| {
+                    cx.new(|_| DayHint {
+                        title: label.clone(),
+                        parts: parts.clone(),
+                        theme: t,
+                    })
+                    .into()
+                })
                 .when(amount > 0, |r| {
                     r.cursor_pointer()
                         .glow(rgb(t.ink).alpha(0.055), 6.)
@@ -98,15 +206,7 @@ pub(super) fn chart(t: Theme, data: &Report, progress: f32, cx: &mut Context<Das
                             this.drill(scope.clone(), None, true, cx)
                         }))
                 })
-                .child(
-                    div()
-                        .w_full()
-                        .max_w(px(31.))
-                        .h(px((height * fraction * (0.55 + growth * 0.45)).max(2.)))
-                        .rounded_t(px(4.))
-                        .bg(rgb(t.rule))
-                        .when(amount > 0, |r| r.bg(color)),
-                )
+                .child(bar)
                 .when(show_label, |r| {
                     r.child(
                         t.caption(day.to_string())
@@ -127,7 +227,7 @@ pub(super) fn chart(t: Theme, data: &Report, progress: f32, cx: &mut Context<Das
 
 #[cfg(test)]
 mod tests {
-    use super::{label_day, scale_for, tick_label};
+    use super::{label_day, scale_for, split, tick_label};
 
     #[test]
     fn scale_encloses_the_peak_and_uses_distinct_labels() {
@@ -153,6 +253,21 @@ mod tests {
         assert_eq!(scale_for(25_750), (10_000, 3));
         assert_eq!(tick_label(100), "€1");
         assert_eq!(tick_label(50), "€0.50");
+    }
+
+    #[test]
+    fn a_day_keeps_the_order_of_the_month() {
+        let day = [("Dining", 900), ("Groceries", 100), ("Travel", 0)]
+            .map(|(name, cents)| (name.to_owned(), cents))
+            .into();
+        let month = [
+            ("Groceries", 5_000),
+            ("People", 4_000),
+            ("Dining", 900),
+            ("Travel", 0),
+        ];
+        let parts = split(&day, &month);
+        assert_eq!(parts, [("Groceries".into(), 100), ("Dining".into(), 900)]);
     }
 
     #[test]

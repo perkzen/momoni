@@ -1,0 +1,45 @@
+apps/mcp/src/export.rs
+  s_af0282a134277a::t_ddd8e3d98db03f 14
+apps/mcp/src/answers.rs
+  s_af0282a134277a::t_ddd8e3d98db03f 3,40,47-57,93,155-156,216,229
+crates/services/src/binance.rs
+  s_af0282a134277a::t_ddd8e3d98db03f 1-2,72-80
+  s_af0282a134277a::t_8c8cf83ff8c242 81
+crates/services/src/import.rs
+  s_af0282a134277a::t_ddd8e3d98db03f 63
+  s_af0282a134277a::t_c281b814d66eef 312
+apps/desktop/src/ui/assistants.rs
+  s_af0282a134277a::t_ddd8e3d98db03f 49
+docs/architecture.md
+  s_af0282a134277a::t_51999a81f9414a 8,62,107,111
+privacy.md
+  s_af0282a134277a::t_51999a81f9414a 13,17
+crates/services/src/investments.rs
+  s_af0282a134277a::t_ddd8e3d98db03f 9-10,142-146,578
+apps/mcp/src/main.rs
+  s_af0282a134277a::t_ddd8e3d98db03f 8,15-17,89-136,205-209
+apps/mcp/tests/server.rs
+  s_af0282a134277a::t_51999a81f9414a 5-6,27-31,88-90,92-114,192,209,265-269,274,316-436,473-477,587-589
+crates/services/src/lib.rs
+  s_af0282a134277a::t_ddd8e3d98db03f 438,444-447,451-452
+apps/mcp/src/investments.rs
+  s_af0282a134277a::t_ddd8e3d98db03f 1-388
+docs/guide.md
+  s_af0282a134277a::t_51999a81f9414a 98,118
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6ada6a7c4038223ef2432d7f4f460d507391ade2",
+  "prompts": {},
+  "sessions": {
+    "s_af0282a134277a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fec93de0-1865-423c-a147-d1b25988499c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

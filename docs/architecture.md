@@ -5,7 +5,7 @@ The Cargo workspace has two executables and four libraries. Only the desktop app
 | Package | Owns |
 | --- | --- |
 | `apps/desktop` | Window, clipboard, key picker, browser launch and background scheduling |
-| `apps/mcp` | MCP server for AI agents. Reads, updates the OTP INR and imports Trade Republic exports |
+| `apps/mcp` | MCP server for AI agents. Reads the saved data, updates the OTP INR and imports Trade Republic exports |
 | `crates/services` | Session state, authorization workflow, refresh, clearing and checked cash totals |
 | `crates/integrations` | Bank registry, provider interfaces, Enable Banking, Lang & Schwarz and Binance HTTP requests and the Trade Republic export reader |
 | `crates/storage` | SQLite schema, migrations and balance history |
@@ -59,7 +59,7 @@ A refresh replaces all coins in one transaction or changes nothing. The exceptio
 
 `binance/history.rs` reads how the coins were bought, one `Source` after another, after each refresh of the balances. `binance_history` saves where each source continues, so later checks are short. A failure ends the check without a message, since only the gain is missing. A source that Binance refuses is skipped. `coins::paid` replays the moves by time with an average cost, and gives a coin no cost when the moves explain less than 95% of it.
 
-Like the INR, Binance is not in `BANKS`, and `Finance::shared` and `Finance::shared_investments` do not load it, so agents never see it. A test in `apps/mcp` checks that. The request address holds the signature, so never show or log a request error.
+Like the INR, Binance is not in `BANKS`. `Finance::shared` loads the saved coins and their history for agents, never the key. `Finance::shared_investments`, which can write, does not load them. The request address holds the signature, so never show or log a request error.
 
 `form.rs` in `apps/desktop` shows native dialogs. It adds an Edit menu while a dialog is open, because ⌘V needs one.
 
@@ -104,11 +104,11 @@ Append numbered SQL migrations to `crates/storage/migrations` and register them 
 
 The INR tools write through `Finance::shared_investments`. It opens the existing file with the same checks and uses the same rules as the app. `match_investments` takes the totals OTP shows and saves the difference as trades and cash, so repeating it is safe.
 
-`import_trade_republic` takes only a path. `import::shared` reads the file with the same reader, checks and transaction as a file dropped on the window. The reply has counts, never a name, an ISIN or a line of the file, because agents cannot see shares.
+`import_trade_republic` takes only a path. `import::shared` reads the file with the same reader, checks and transaction as a file dropped on the window. The reply has only counts, never a line of the file. What was imported can be read with `transactions`, `shares` and `share_trades`.
 
 The app keeps investments and imported payments in memory, so it calls `sync_shared` before it saves any and when its window becomes active. That compares SQLite's `data_version`, which changes only when another connection saves. Without it, the app would bring removed entries back and drop payments that an agent imported.
 
-`answers.rs` builds each reply from the same reports as the app. Leave out hidden accounts, account hashes and bank references. Amounts are decimal strings, because a float could change a cent. Names in transactions are untrusted text.
+`answers.rs` and `investments.rs` build each reply from the same reports as the app. Leave out hidden accounts, account hashes, and references from banks, exports and Binance. `net_worth` has the parts that Overview shows. `crypto` also lists coins without a price, which the app leaves out. Amounts are decimal strings, because a float could change a cent. Names are untrusted text.
 
 Set `MOMONI_DATA_DIR` to run the server on test data. `rmcp` and `rmcp-macros` must have the same version in `Cargo.lock`.
 

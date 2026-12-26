@@ -60,7 +60,7 @@ fn balance(rows: &[Activity], first: bool) -> Result<i64> {
 }
 
 /// For an assistant that the owner hands an export. Only the path comes from
-/// the assistant. It never sees the shares.
+/// the assistant.
 pub fn shared(dir: &Path, path: &Path) -> Result<Imported> {
     let mut finance = Finance::shared_investments(dir)?;
     let bank = super::import_bank(finance.banks).ok_or(FAILED)?;
@@ -309,8 +309,7 @@ mod tests {
         drop(f);
         f = Finance::open(&dir).unwrap();
         f.set_assistants(true).unwrap();
-        drop(f);
-        assert!(Finance::shared(&dir).unwrap().shares.is_empty());
+        assert_eq!(Finance::shared(&dir).unwrap().shares, f.shares);
         std::fs::remove_dir_all(dir).unwrap();
 
         let mut f = Finance::default();

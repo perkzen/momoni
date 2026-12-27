@@ -1,0 +1,17 @@
+# Exact builds this inside the app. It is not a part of the repository's workspace.
+[package]
+name = "momoni-module"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+chrono = "0.4"
+momoni-mobile = { path = "../../../../../crates/mobile" }
+
+[profile.release]
+overflow-checks = true
+
+[workspace]

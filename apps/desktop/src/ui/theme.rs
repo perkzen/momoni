@@ -1,5 +1,6 @@
 use super::components::{Glow, PILL};
 use gpui::{prelude::*, *};
+use momoni_services::view;
 /// Where investments are.
 #[derive(Clone, Copy)]
 pub(super) enum Account {
@@ -85,61 +86,45 @@ impl Theme {
     pub(super) fn light(self) -> bool {
         self.paper == 0xffffff
     }
+    fn shade(self, (dark, light): view::Shades) -> u32 {
+        if self.light() { light } else { dark }
+    }
     /// One steady hue per category, shared by icons, ribbons and bars.
     pub(super) fn category(self, name: &str) -> u32 {
-        let (dark, light) = match name {
-            "Groceries" => (0x3fc8a1, 0x048f70),
-            "Dining" => (0xf6825f, 0xc65029),
-            "Transport" => (0x35b2fc, 0x0482c0),
-            "Shopping" => (0xa27dfa, 0x774bcb),
-            "Travel" => (0x09bbda, 0x0389a0),
-            "Health" => (0xf67c8e, 0xc64961),
-            "Entertainment" => (0xd684db, 0xa853ad),
-            "Fuel" => (0xdab327, 0xa98904),
-            "Subscriptions" => (0x9a9bfe, 0x6e6ad5),
-            "Bills" => (0x06c1b2, 0x018d82),
-            "Taxes" => (0xf9b134, 0xd28f00),
-            "Cash" => (0x46bc69, 0x05893e),
-            "People" => (0xfe799d, 0xd94b78),
-            "Bank" => (0x77a6fe, 0x4376d8),
-            // Everything else stays neutral.
-            _ => (0x808693, 0x747a87),
-        };
-        if self.light() { light } else { dark }
+        self.shade(view::category_shades(name))
     }
     /// One hue per investment account, away from the ones of categories. Cash
     /// has the accent.
     pub(super) fn account(self, account: Account) -> u32 {
-        let (dark, light) = match account {
-            Account::Shares => (0x5bbcf5, 0x1f86c9),
-            Account::Coins => (0xc3a4f7, 0x8a5fd0),
-            Account::Inr => (0x4fd0b5, 0x12917a),
-        };
-        if self.light() { light } else { dark }
+        self.shade(match account {
+            Account::Shares => view::SHARES,
+            Account::Coins => view::COINS,
+            Account::Inr => view::INR_HUE,
+        })
     }
     /// Connected, on.
     pub(super) fn good(self) -> u32 {
-        if self.light() { 0x16814c } else { 0x50c88a }
+        self.shade(view::GOOD)
     }
     /// Needs a look, but nothing is lost.
     pub(super) fn warn(self) -> u32 {
-        if self.light() { 0xb85806 } else { 0xffb454 }
+        self.shade(view::WARN)
     }
     /// Errors, and actions that remove something.
     pub(super) fn bad(self) -> u32 {
-        if self.light() { 0xbd3535 } else { 0xff8585 }
+        self.shade(view::BAD)
     }
     /// Money that came in. Quieter than `good`, because it repeats in lists.
     pub(super) fn gain(self) -> u32 {
-        if self.light() { 0x19744e } else { 0x79c6a1 }
+        self.shade(view::GAIN)
     }
     /// An investment worth less than it cost. Quiet like `gain`, `bad` is for errors.
     pub(super) fn loss(self) -> u32 {
-        if self.light() { 0xa84a47 } else { 0xe29c96 }
+        self.shade(view::LOSS)
     }
     /// Charts that are not about one category.
     pub(super) fn accent(self) -> u32 {
-        if self.light() { 0x4a62c9 } else { 0x99aefb }
+        self.shade(view::ACCENT)
     }
     pub(super) fn caption(self, s: impl Into<SharedString>) -> Div {
         div()

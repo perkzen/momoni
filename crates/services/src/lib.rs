@@ -1,10 +1,15 @@
 //! Session state and bank workflows shared by clients. No UI or clipboard access.
 pub mod binance;
+pub mod flow;
 mod history;
+pub mod icons;
 pub mod import;
 pub mod investments;
 pub mod lock;
+pub mod pattern;
 mod session;
+pub mod transfer;
+pub mod view;
 use chrono::{Days, NaiveDate};
 use momoni_core::Balance;
 pub use momoni_integrations::BANKS;
@@ -58,6 +63,19 @@ impl Pattern {
         Self::Banknote,
         Self::Dots,
     ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Plain => "Plain",
+            Self::Graphite => "Graphite",
+            Self::Waves => "Waves",
+            Self::Silk => "Silk",
+            Self::Contours => "Contours",
+            Self::Rings => "Rings",
+            Self::Banknote => "Banknote",
+            Self::Dots => "Dots",
+        }
+    }
 
     fn setting(self) -> Option<&'static str> {
         match self {
@@ -277,8 +295,21 @@ fn align_accounts(mut shared: Vec<Choice>, labels: &[String]) -> Result<Vec<Choi
 }
 
 impl Job {
+    /// The bank this work is for.
+    pub fn index(&self) -> usize {
+        self.index
+    }
+
     pub fn needs_key(&self) -> bool {
         matches!(self.request, Request::Start(_))
+    }
+
+    /// The owner opened the app to see this, so it does not count as automatic.
+    pub fn for_owner(self) -> Self {
+        Self {
+            present: true,
+            ..self
+        }
     }
 
     /// Run on a worker thread. A cancelled key picker passes None.
@@ -1019,6 +1050,22 @@ impl Finance {
             link.choices.clear();
             link.message = None;
         }
+    }
+
+    /// The sign-in that waits for the bank, to be saved by a client that can be
+    /// closed meanwhile.
+    pub fn saved_sign_in(&self, index: usize) -> Option<Vec<u8>> {
+        self.links.get(index)?.pending.as_ref()?.saved()
+    }
+
+    pub fn resume_sign_in(&mut self, index: usize, saved: &[u8]) -> Result<()> {
+        let bank = self.banks.get(index).ok_or(NO_CONNECTION)?;
+        let provider = bank.provider.ok_or(NO_CONNECTION)?;
+        let link = &mut self.links[index];
+        if !link.busy && link.pending.is_none() {
+            link.pending = Some((provider.resume)(saved)?);
+        }
+        Ok(())
     }
 
     pub fn prepare(&mut self, index: usize, callback: Option<&str>) -> Option<Job> {
@@ -1814,6 +1861,8 @@ mod tests {
                 name: "Test",
                 setup_url: "https://example.invalid",
                 restore: |_| Ok(Box::new(Fake)),
+                resume: |_| Ok(Box::new(Fake)),
+                pack: |_| Err("Not in this test."),
                 start: |_, _| Ok((Box::new(Fake), "https://example.invalid/auth".into())),
             }),
         };
@@ -2068,6 +2117,8 @@ mod tests {
                 setup_url: "https://example.invalid",
                 start: |_, _| panic!("unexpected bank authorization"),
                 restore: |data| Ok(Box::new(Fake(data[0]))),
+                resume: |_| panic!("unexpected bank authorization"),
+                pack: |_| Err("Not in this test."),
             }),
         }];
         let dir = std::env::temp_dir().join(format!(

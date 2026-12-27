@@ -141,7 +141,7 @@ impl Dashboard {
 
     pub(super) fn integrations(&self, t: Theme, cx: &mut Context<Self>) -> Div {
         let (i, start, back) = match &self.setup {
-            Setup::Top | Setup::Open(_) => return self.bank_list(t, cx),
+            Setup::Top | Setup::Open(_) | Setup::Phone(_) => return self.bank_list(t, cx),
             Setup::Binance { since } => return self.binance_setup(*since, t, cx),
             Setup::Connecting {
                 bank,

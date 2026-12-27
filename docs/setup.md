@@ -8,6 +8,7 @@
 - [Transaction sync for OTP and Revolut](#transaction-sync-for-otp-and-revolut)
 - [Import Trade Republic](#import-trade-republic)
 - [Connect Binance](#connect-binance)
+- [iPhone app](#iphone-app)
 
 ## Build and run
 
@@ -75,3 +76,89 @@ Momoni reads the file on your Mac and does not keep a copy. The payments and tra
 ## Connect Binance
 
 Open **Settings → Integrations** and click **Connect** next to Binance. Momoni shows the steps for a key that can only read. Paste the key only into Momoni, never into a chat, an issue or a file in the repo. [How it works](guide.md#binance).
+
+## iPhone app
+
+The iPhone app has the Mac app's pages, laid out for a phone. It keeps its own data. [Copy everything from your Mac](#copy-everything-from-your-mac), or [connect on the iPhone](#connect-on-the-iphone). It has been installed and opened on a real iPhone. Everything else has been tried only in the iOS Simulator with made-up data, so scanning with the camera and using a real bank have not been tried.
+
+Tap the page's name in the bar at the bottom to go back to that page from Settings, or to the top of it. Press and hold it to choose another page.
+
+It has no AI agent access and cannot start OTP INR tracking. You read a chart by tapping it, and the total cash chart has fixed periods only.
+
+### Run it in the Simulator
+
+It is built with [Exact](https://github.com/expo/exact), written against commit `6649fc9ed0`. You need a Mac with Apple silicon, Xcode with an iOS Simulator runtime, Rust via rustup and [Bun](https://bun.sh).
+
+Install Exact from a clone, and keep the clone because `exact` builds from it:
+
+```sh
+git clone https://github.com/expo/exact.git
+cd exact
+git checkout 6649fc9ed0
+bun install --frozen-lockfile
+cargo install --locked --path cli
+```
+
+Then, in this repository:
+
+```sh
+cd apps/ios
+rustup target add aarch64-apple-ios-sim
+sh assets.sh
+exact dev ios
+```
+
+`assets.sh` copies the icons and logos from the Mac app. Run it again when they change.
+
+To try the app with made-up accounts, create a file named `demo` in its data folder, then close and reopen the app. `exact dev ios` prints the bundle ID. Only Simulator builds read this file.
+
+```sh
+data=$(xcrun simctl get_app_container booted BUNDLE_ID data)
+mkdir -p "$data/Library/Application Support/modules/momoni"
+touch "$data/Library/Application Support/modules/momoni/demo"
+```
+
+### Install it on your iPhone
+
+You need an Apple Development certificate and a development provisioning profile that covers your phone and the bundle ID in `apps/ios/app.json`. Change that ID to one of your own. A free Apple account works, but its profile ends after 7 days. Then make a new one and install again over the app, which keeps its data.
+
+In the Exact clone, build the host app once:
+
+```sh
+rustup target add aarch64-apple-ios
+cargo run --locked --release -p exact-apple-tool -- pack-dev-device ../ios-host-device
+```
+
+In `apps/ios`, add the same Rust target, then build and sign. `security find-identity -v -p codesigning` lists your certificates, and `xcrun devicectl list devices` your phones.
+
+```sh
+rustup target add aarch64-apple-ios
+exact build ios --sdk device --host-pack /path/to/ios-host-device \
+  --sign-identity FINGERPRINT --provisioning-profile PATH
+xcrun devicectl device install app --device UDID .exact/build/ios/device-signed/Momoni.app
+```
+
+### Copy everything from your Mac
+
+This brings your accounts, history, categories, bank access, Enable Banking key and Binance key to the phone, so you do not set anything up again. It replaces what Momoni has on the iPhone, except its PIN. Both devices need the same version of Momoni and the same Wi-Fi.
+
+1. On the Mac, open **Settings → iPhone** and click **Show code**. Confirm with Touch ID or your password.
+2. On the iPhone, open **Settings → Integrations** and tap **Copy** next to **Copy from your Mac**. Tap **Scan the code** and point the camera at the Mac.
+3. If iOS asks whether Momoni may find devices on your local network, allow it. If macOS asks whether Momoni may accept incoming connections, allow that too.
+
+The code works once, for 5 minutes. It opens all your accounts, so do not share it. In the Simulator, which has no camera, choose **Copy code** on the Mac and **Paste the code instead** in the app. [What is sent and how](../privacy.md#copy-from-the-mac).
+
+It is a copy, not a sync. Later changes on one device do not reach the other. To update the phone, copy again.
+
+Both devices use the same approval at the bank. When it ends, choose **Renew access** on the Mac and copy again. Enable Banking ties an approval to your key, so the same key should work on both, but this has not been tried with a real bank. Both devices ask the bank separately. The iPhone app asks only while you have it open and tells the bank so, so that its requests do not use up the few automatic ones that many banks allow per day.
+
+### Connect on the iPhone
+
+Skip this if you copied from your Mac.
+
+
+1. For Revolut or OTP banka, send your Enable Banking `.pem` file to the phone and save it in Files. It can be the key from your Mac. In Momoni, open **Settings → Integrations** and tap **Choose key file**. Then delete the file.
+2. Tap **Connect** next to the bank and approve. Safari then says it cannot open the page. That is expected: copy the whole address, paste it into Momoni and tap **Finish**. Some banks keep one approval at a time, so this can end the one on your Mac.
+3. For Trade Republic, save the transaction export to Files and tap **Choose CSV file**.
+4. Binance connects as on the Mac.
+

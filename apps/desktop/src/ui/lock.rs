@@ -236,6 +236,7 @@ impl Dashboard {
         self.overlay.close(false);
         self.filters.dismiss();
         self.overview.clear_hover();
+        self.end_handover();
         let guard = &mut self.guard;
         guard.dialog = None;
         guard.prompt = None;
@@ -280,7 +281,7 @@ impl Dashboard {
         });
     }
 
-    fn ask(
+    pub(super) fn ask(
         &mut self,
         (prompt, answer): (touch_id::Prompt, futures_channel::oneshot::Receiver<bool>),
         cx: &mut Context<Self>,

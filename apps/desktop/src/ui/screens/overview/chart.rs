@@ -2,31 +2,15 @@
 use super::Overview;
 use crate::{
     Dashboard,
-    ui::{
-        components::row,
-        insights::{scale_for, tick_label},
-        theme::Theme,
-    },
+    ui::{components::row, insights::tick_label, theme::Theme},
 };
 use chrono::{Days, NaiveDate};
 use gpui::{prelude::*, *};
+use momoni_services::view::balance_scale;
 
 const HEIGHT: f32 = 176.;
 const AXIS: f32 = 30.;
 const DATES: usize = 5;
-
-/// Readable bounds around the line: the floor, the step and the step count.
-/// The floor is not zero, so the axis always carries its labels.
-fn scale(days: &[(NaiveDate, i64)]) -> (i128, i128, i128) {
-    let values = || days.iter().map(|(_, cents)| i128::from(*cents));
-    let low = values().min().unwrap_or(0);
-    let high = values().max().unwrap_or(0);
-    let span = (high - low).max(100);
-    let (step, _) = scale_for(span * 5 / 3);
-    let floor = low.div_euclid(step) * step;
-    let count = (high - floor + step - 1).div_euclid(step).max(1);
-    (floor, step, count)
-}
 
 // Balances are contiguous to the last day, but the window can start earlier.
 fn nearest(x: f32, width: f32, span: usize, missing: usize) -> Option<usize> {
@@ -41,7 +25,7 @@ pub(super) fn chart(
     t: Theme,
     cx: &mut Context<Dashboard>,
 ) -> Div {
-    let (floor, step, count) = scale(days);
+    let (floor, step, count) = balance_scale(days);
     let color = rgb(t.accent());
     let strength = if t.light() { 0.28 } else { 0.34 };
     let missing = span - days.len();
@@ -202,29 +186,7 @@ impl Dashboard {
 
 #[cfg(test)]
 mod tests {
-    use super::{nearest, scale};
-    use chrono::NaiveDate;
-
-    #[test]
-    fn scale_encloses_every_balance() {
-        for values in [
-            vec![0, 0],
-            vec![123_456, 123_456],
-            vec![-4_200, 9_900],
-            vec![250_000, 612_345, 401_000],
-            vec![-90_000, -10_000],
-        ] {
-            let days = values
-                .iter()
-                .map(|cents| (NaiveDate::default(), *cents))
-                .collect::<Vec<_>>();
-            let (floor, step, count) = scale(&days);
-            assert!((1..=5).contains(&count), "{values:?}");
-            for cents in values {
-                assert!((floor..=floor + step * count).contains(&i128::from(cents)));
-            }
-        }
-    }
+    use super::nearest;
 
     #[test]
     fn partial_history_is_right_aligned_in_the_full_window() {

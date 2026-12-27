@@ -6,14 +6,17 @@ use momoni_core::Balance;
 use reqwest::{Url, blocking::Client};
 use serde_json::{Value, json};
 use std::{
-    path::Path,
+    path::{Path, PathBuf},
     time::{Duration, Instant},
 };
 pub(crate) use transactions::{iban_bank, iban_hash};
 use uuid::Uuid;
 
 const CALLBACK: &str = "https://127.0.0.1:28787/otp";
+#[cfg(not(target_os = "ios"))]
 const AGENT: &str = concat!("Momoni/", env!("CARGO_PKG_VERSION"), " (Macintosh)");
+#[cfg(target_os = "ios")]
+const AGENT: &str = concat!("Momoni/", env!("CARGO_PKG_VERSION"), " (iPhone)");
 
 struct Api {
     client: Client,
@@ -23,11 +26,16 @@ struct Api {
 struct Pending {
     api: Api,
     state: String,
-    path: std::path::PathBuf,
+    path: PathBuf,
+}
+#[derive(serde::Serialize, serde::Deserialize)]
+struct Waiting {
+    path: PathBuf,
+    state: String,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 struct Account {
-    path: std::path::PathBuf,
+    path: PathBuf,
     session_id: Uuid,
     valid_until: i64,
     uid: Uuid,
@@ -157,17 +165,41 @@ fn request_error(status: u16, code: Option<&str>) -> &'static str {
     }
 }
 
-fn client(path: &Path) -> Result<Api> {
-    let kid = path
-        .file_stem()
+/// The id of the application, which names its key file.
+fn key_id(path: &Path) -> Result<String> {
+    path.file_stem()
         .and_then(|s| s.to_str())
         .and_then(|s| Uuid::parse_str(s).ok())
-        .ok_or("Select the original UUID-named PEM file.")?;
-    let pem = std::fs::read(path).map_err(|_| "Cannot read the selected key.")?;
+        .map(|id| id.to_string())
+        .ok_or("Select the original UUID-named PEM file.")
+}
+
+fn signing_key(pem: &[u8]) -> Result<EncodingKey> {
+    EncodingKey::from_rsa_pem(pem).map_err(|_| "Select the Enable Banking RSA private key.")
+}
+
+/// The id of the application that a key file belongs to, if it is a usable key.
+pub fn check_key(name: &str, pem: &[u8]) -> Result<String> {
+    let id = key_id(Path::new(name))?;
+    signing_key(pem)?;
+    Ok(id)
+}
+
+#[cfg(not(target_os = "ios"))]
+fn read_key(path: &Path) -> Result<Vec<u8>> {
+    std::fs::read(path).map_err(|_| "Cannot read the selected key.")
+}
+
+/// An iPhone keeps the key in its Keychain, under the name of the file.
+#[cfg(target_os = "ios")]
+fn read_key(path: &Path) -> Result<Vec<u8>> {
+    momoni_storage::keychain::load_key(&key_id(path)?)
+}
+
+fn client(path: &Path) -> Result<Api> {
     let api = Api {
-        kid: kid.to_string(),
-        key: EncodingKey::from_rsa_pem(&pem)
-            .map_err(|_| "Select the Enable Banking RSA private key.")?,
+        kid: key_id(path)?,
+        key: signing_key(&read_key(path)?)?,
         client: Client::builder()
             .timeout(Duration::from_secs(25))
             .redirect(reqwest::redirect::Policy::none())
@@ -177,9 +209,29 @@ fn client(path: &Path) -> Result<Api> {
     Ok(api)
 }
 
+/// A sign-in that was waiting for the bank when the app was closed.
+pub fn resume(bytes: &[u8]) -> Result<Box<dyn Authorization>> {
+    let waiting: Waiting = serde_json::from_slice(bytes).map_err(|_| "Invalid saved sign-in.")?;
+    Ok(Box::new(Pending {
+        api: client(&waiting.path)?,
+        state: waiting.state,
+        path: waiting.path,
+    }))
+}
+
 pub fn restore(bytes: &[u8]) -> Result<Box<dyn CashAccount>> {
     let account: Account = serde_json::from_slice(bytes).map_err(|_| "Invalid saved session.")?;
     Ok(Box::new(account))
+}
+
+/// The iPhone finds the key by the name of the file, so the folder it is in on
+/// this Mac stays here.
+pub fn pack(bytes: &[u8]) -> Result<(PathBuf, Vec<u8>)> {
+    let mut account: Account =
+        serde_json::from_slice(bytes).map_err(|_| "Invalid saved session.")?;
+    let name = format!("{}.pem", key_id(&account.path)?);
+    let place = std::mem::replace(&mut account.path, name.into());
+    Ok((place, account.credentials()?))
 }
 
 pub fn start(
@@ -278,6 +330,13 @@ pub fn callback(raw: &str, state: &str) -> Result<String> {
     code.ok_or(bad)
 }
 impl Authorization for Pending {
+    fn saved(&self) -> Option<Vec<u8>> {
+        serde_json::to_vec(&Waiting {
+            path: self.path.clone(),
+            state: self.state.clone(),
+        })
+        .ok()
+    }
     fn code(&self, raw: &str) -> Result<String> {
         callback(raw, &self.state)
     }
@@ -537,6 +596,30 @@ mod tests {
         let restored = restore(&data).unwrap();
         assert!(restored.transaction_access());
         assert_eq!(restored.activity(), None);
+    }
+    #[test]
+    fn a_packed_account_does_not_tell_where_the_key_was() {
+        let id = Uuid::new_v4();
+        let place = format!("/Users/someone/Keys/{id}.pem");
+        let account = Account {
+            path: place.clone().into(),
+            session_id: Uuid::new_v4(),
+            uid: Uuid::new_v4(),
+            identity: None,
+            valid_until: 42,
+            transactions: true,
+            history: None,
+            approved: None,
+        };
+        let (found, packed) = pack(&account.credentials().unwrap()).unwrap();
+        assert_eq!(found, Path::new(&place));
+        let packed: Account = serde_json::from_slice(&packed).unwrap();
+        assert_eq!(packed.path, Path::new(&format!("{id}.pem")));
+        assert_eq!(key_id(&packed.path).unwrap(), id.to_string());
+        assert_eq!(
+            (packed.session_id, packed.uid, packed.valid_until),
+            (account.session_id, account.uid, 42)
+        );
     }
     #[test]
     fn expired_credentials_do_not_send_requests() {

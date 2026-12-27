@@ -1,0 +1,4 @@
+.exact/
+/assets/
+**/target/
+/drawings.contract

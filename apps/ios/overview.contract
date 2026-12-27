@@ -1,0 +1,173 @@
+// Overview, in the order and shapes of the Mac app.
+use Overview, Part, Line from "local/momoni"
+use Card, Feature, Hero, Caption, Small, SectionHead, Money, Trend, Segments, Drawing, Entry, Payment from "./parts.contract"
+use Empty, EmptyRow, Quiet from "./scenes.contract"
+use Primary, Tap from "./styles.contract"
+
+component OverviewScreen(page: Overview, choose: action(string), accounts: action, spending: action, category: action(string), transactions: action, investments: action):
+  view:
+    column gap=16:
+      if page.netShown:
+        NetWorth(page=page)
+      if page.blank.title != "":
+        if page.blank.scene != "":
+          Empty(page=page.blank):
+            button press=accounts class=Primary margin-top=18 testId="connect":
+              text page.blank.button
+        else:
+          EmptyRow(page=page.blank, symbol="M2 9l10-6 10 6H2 M5 12v6 M12 12v6 M19 12v6 M2 21h20"):
+            button press=accounts class=Primary margin-top=14 align-self="flex-start" testId="connect":
+              text page.blank.button
+        if page.investments.length > 0:
+          Investments(lines=page.investments, open=investments)
+      else:
+        if page.cashShown:
+          Cash(page=page, choose=choose)
+        column margin-top=8:
+          SectionHead(title="Accounts", label="Manage", open=accounts)
+          Card():
+            for line in page.accounts key=line.key:
+              Entry(line=line)
+        if page.activity:
+          column margin-top=8:
+            SectionHead(title="Spent this month", label="Spending", open=spending)
+            Spent(page=page, category=category)
+        if page.investments.length > 0:
+          Investments(lines=page.investments, open=investments)
+        if page.activity:
+          if page.upcoming.length > 0:
+            column margin-top=8:
+              SectionHead(title="Coming up", label="", open=spending)
+              column gap=10:
+                for line in page.upcoming key=line.key:
+                  Card():
+                    Entry(line=line)
+          column margin-top=8:
+            SectionHead(title="Recent transactions", label="See all", open=transactions)
+            if page.recent.length == 0:
+              EmptyRow(page=page.recentEmpty, symbol="M3 3h9l9 9-9 9-9-9Z M8 7a1 1 0 1 0 0 2 1 1 0 0 0 0-2")
+            else:
+              Card():
+                if page.recentNote != "":
+                  column padding="6px 10px":
+                    Small(words=page.recentNote)
+                for payment in page.recent key=payment.key:
+                  button press=transactions class=Tap:
+                    Payment(payment=payment)
+
+component Investments(lines: Line[], open: action):
+  view:
+    column margin-top=8:
+      SectionHead(title="Investments", label="See all", open=open)
+      Card():
+        for line in lines key=line.key:
+          button press=open class=Tap testId=`open-${line.key}`:
+            Entry(line=line)
+
+component NetWorth(page: Overview):
+  view:
+    column gap=6:
+      Hero(name="Net worth", amount=page.net):
+        if page.netNote != "":
+          Small(words=page.netNote)
+      Feature():
+        Bar(parts=page.assets, height=10, round=3, space=3)
+        if page.binanceNote != "":
+          column margin-top=12:
+            Small(words=page.binanceNote)
+        column display="grid" grid-template-columns="1fr 1fr" gap=8 margin-top=10:
+          for part in page.assets key=part.key:
+            column gap=3 padding="6px 0" min-width=0:
+              row gap=8 align-items="center":
+                column width=8 height=8 border-radius=4 background-color=part.color flex-shrink=0
+                text part.name font-size=13 color="color.muted" flex=1 min-width=0 line-clamp=2
+              row gap=6 align-items="baseline":
+                text part.value font-size=17 font-weight=600 font-variant-numeric="tabular-nums"
+                text part.percent font-size=12.5 color="color.muted"
+
+component Bar(parts: Part[], height: number, round: number, space: number):
+  view:
+    row gap=space height=height width="100%":
+      for part in parts key=part.key:
+        if part.fraction > 0:
+          column flex-grow=part.fraction flex-shrink=1 flex-basis=0 min-width=5 height=height border-radius=round background-color=part.color
+
+component Cash(page: Overview, choose: action(string)):
+  // The day a tap on the chart chose. A second tap on it lets it go.
+  state held = -1
+  action point(e: MouseEvent):
+    let last = page.chart.readings.length - 1
+    if last >= 0:
+      let i = round((e.offsetX - page.chart.first) / page.chart.step)
+      let day = i < 0 ? 0 : (i > last ? last : i)
+      haptic("selection")
+      held = day == held ? -1 : day
+  action span(value: string):
+    held = -1
+    choose(value)
+  view:
+    Feature():
+      row align-items="center" justify-content="space-between" min-height=36 margin-bottom=2:
+        Caption(words=page.cashName)
+        if page.periods.length > 1:
+          Segments(items=page.periods, chosen=page.period, choose=span)
+      // As tall while a day is read, so that the chart stays under the finger.
+      column min-height=(page.netShown ? 56 : 68):
+        if held >= 0 && held < page.chart.readings.length:
+          for r in page.chart.readings.slice(0, 10000).slice(held, held + 1) key=r.key:
+            column:
+              Money(amount=r.amount, size=(page.netShown ? 28 : 38))
+              Caption(words=r.date)
+        else:
+          Money(amount=page.cash, size=(page.netShown ? 28 : 38))
+          row gap=6 align-items="baseline":
+            if page.difference != "":
+              text page.difference font-size=14 font-weight=500 font-variant-numeric="tabular-nums"
+            Caption(words=page.since)
+      if page.chart.shown:
+        column margin-top=14 gap=12:
+          column gap=6:
+            row:
+              column width=52 height=page.chart.height position="relative" flex-shrink=0:
+                for tick in page.chart.ticks key=tick.key:
+                  text tick.label position="absolute" left=0 top=(tick.y - 8) font-size=11 color="color.muted"
+              column width=page.chart.width height=page.chart.height position="relative":
+                svg width=page.chart.width height=page.chart.height aria-label="Total cash over time":
+                  path d=page.chart.grid fill="none" stroke="tint.track" stroke-width=1
+                  path d=page.chart.area fill="light-dark(#4a62c9, #99aefb)" fill-opacity=0.16 stroke="none"
+                  path d=page.chart.line fill="none" stroke="color.accent" stroke-width=2 stroke-linejoin="round" stroke-linecap="round"
+                  circle cx=page.chart.dotX cy=page.chart.dotY r=4 fill="color.accent"
+                if held >= 0:
+                  for r in page.chart.readings.slice(0, 10000).slice(held, held + 1) key=r.key:
+                    column position="absolute" top=0 left=0 width=page.chart.width height=page.chart.height:
+                      column position="absolute" left=(r.x - 0.5) top=0 width=1 height=page.chart.height background-color="color.muted"
+                      column position="absolute" left=(r.x - 5) top=(r.y - 5) width=10 height=10 border-radius=5 background-color="color.accent"
+                button press=point appearance="none" position="absolute" top=0 left=0 width=page.chart.width height=page.chart.height padding=0 aria-label="Read a day from the chart" testId="balance-chart":
+                  column
+            row justify-content="space-between" margin-left=52:
+              for date in page.chart.dates key=date.value:
+                text date.label font-size=11 color="color.muted"
+
+component Spent(page: Overview, category: action(string)):
+  view:
+    Card():
+      column padding="6px 10px 0 10px":
+        row column-gap=12 align-items="baseline" flex-wrap="wrap":
+          Money(amount=page.spent, size=26)
+          if page.spentChange.percent != "":
+            Trend(way=page.spentChange.way, words=page.spentChange.percent, color=page.spentChange.tone)
+          Caption(words=page.spentChange.against)
+      if page.nothingSpent:
+        column padding="22px 10px 18px 10px":
+          Quiet(days=page.quiet, words="Nothing spent yet this month")
+      else:
+        column padding="10px 10px 6px 10px":
+          Bar(parts=page.slices, height=6, round=2, space=2)
+        for part in page.categories key=part.key:
+          button press=category(part.key) class=Tap:
+            row gap=12 align-items="center" min-height=40 width="100%" padding="0 10px" box-sizing="border-box":
+              column width=20 align-items="center" flex-shrink=0:
+                Drawing(path=part.drawing, size=19, color="#929298")
+              text part.name flex=1 min-width=0 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+              text part.percent font-size=13 color="color.muted"
+              text part.value font-size=14 font-weight=600 min-width=78 text-align="right" font-variant-numeric="tabular-nums"

@@ -56,10 +56,11 @@ fn list(names: &[&str]) -> String {
 }
 
 impl Section {
-    const ALL: [Self; 4] = [
+    const ALL: [Self; 5] = [
         Self::Integrations,
         Self::Appearance,
         Self::Security,
+        Self::Phone,
         Self::Assistants,
     ];
     fn title(self) -> &'static str {
@@ -67,6 +68,7 @@ impl Section {
             Self::Integrations => "Integrations",
             Self::Appearance => "Appearance",
             Self::Security => "Security",
+            Self::Phone => "iPhone",
             Self::Assistants => "AI agents",
         }
     }
@@ -75,6 +77,7 @@ impl Section {
             Self::Integrations => "Bank",
             Self::Appearance => "Theme",
             Self::Security => "Lock",
+            Self::Phone => "Phone",
             Self::Assistants => "Assistants",
         }
     }
@@ -93,6 +96,7 @@ impl Dashboard {
                         Section::Integrations => self.integrations(t, cx),
                         Section::Appearance => self.appearance_settings(t, cx),
                         Section::Security => self.security(t, cx),
+                        Section::Phone => self.phone_copy(t, cx),
                         Section::Assistants => self.assistant_access(t, cx),
                     })
             }
@@ -115,7 +119,7 @@ impl Dashboard {
             Setup::Bank { back: Some(at), .. } => {
                 (section.title(), (at.elapsed().as_secs_f32() / 0.2).min(1.))
             }
-            Setup::Top | Setup::Open(_) => (section.title(), 1.),
+            Setup::Top | Setup::Open(_) | Setup::Phone(_) => (section.title(), 1.),
         };
         row()
             .gap(px(14.))
@@ -190,6 +194,7 @@ impl Dashboard {
             Section::Integrations => self.integrations_problem(),
             Section::Appearance => self.appearance_error.map(Into::into),
             Section::Security => self.guard.error().map(Into::into),
+            Section::Phone => None,
             Section::Assistants => self.assistants.error().map(Into::into),
         }
     }

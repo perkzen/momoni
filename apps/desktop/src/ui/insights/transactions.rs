@@ -1,70 +1,12 @@
 //! Variable-height rows keep each date heading with its payment.
-use super::{
-    BANKS, Dashboard, Entry, Glow, Motion, Theme, bank_name, entry_name, row, spending::Selection,
-};
-use crate::ui::{
-    empty::{Scene, words},
-    merchants::Mark,
-};
-use chrono::{Datelike, Days, NaiveDate};
+use super::{Dashboard, Glow, Motion, Theme, row, spending::Selection};
+use crate::ui::empty::{Scene, words};
+use chrono::NaiveDate;
 use gpui::{prelude::*, *};
-use momoni_core::{euro, merchant};
+use momoni_core::euro;
 use std::collections::HashMap;
 
-#[derive(Clone)]
-pub(in crate::ui) struct Transaction {
-    pub(super) title: String,
-    pub(in crate::ui) id: (usize, usize, String),
-    pub(in crate::ui) name: String,
-    pub(in crate::ui) label: String,
-    pub(in crate::ui) category: String,
-    pub(in crate::ui) route: Option<(&'static str, &'static str)>,
-    pub(in crate::ui) mark: Mark,
-    /// The label of the account. `Dashboard::account_name` shows it.
-    pub(in crate::ui) account: String,
-    pub(in crate::ui) date: NaiveDate,
-    pub(in crate::ui) cents: i64,
-    /// The bank has not booked it. Only payments count already.
-    pub(in crate::ui) pending: bool,
-}
-
-impl Transaction {
-    /// The line below the name.
-    pub(in crate::ui) fn kind(&self) -> String {
-        match (self.pending, self.category.as_str()) {
-            (false, category) => category.into(),
-            // The bank does not say yet what it was for.
-            (true, "Other") => "Pending".into(),
-            (true, category) => format!("{category}  ·  Pending"),
-        }
-    }
-}
-
-impl From<&Entry<'_>> for Transaction {
-    fn from(e: &Entry<'_>) -> Self {
-        Self {
-            title: e.row.title.clone(),
-            id: (e.bank, e.slot, e.row.id.clone()),
-            name: e.display_name().to_owned(),
-            label: entry_name(e),
-            category: e.category.to_owned(),
-            route: e.route.map(|r| (bank_name(r.from), bank_name(r.to))),
-            mark: if e.of_shares() {
-                Mark::Shares
-            } else if matches!(e.row.kind.as_str(), "Interest" | "Reward") {
-                Mark::Bank(BANKS[e.bank].name)
-            } else if merchant::is_card_payment(&e.row.title) {
-                Mark::Card
-            } else {
-                Mark::Payee
-            },
-            account: e.label.into(),
-            date: e.date,
-            cents: e.row.cents,
-            pending: !e.row.settled,
-        }
-    }
-}
+pub(in crate::ui) use momoni_services::view::Transaction;
 
 #[derive(PartialEq)]
 struct FilterKey {
@@ -393,15 +335,7 @@ impl Dashboard {
         let now = feed.now(n);
         let mut page = div().w_full();
         if let Some(gap) = date_gap(&feed.rows, n) {
-            let day = if e.date == today {
-                "Today".into()
-            } else if e.date == today - Days::new(1) {
-                "Yesterday".into()
-            } else {
-                let this_year = e.date.year() == today.year();
-                let format = if this_year { "%A, %-d %B" } else { "%-d %B %Y" };
-                e.date.format(format).to_string()
-            };
+            let day = momoni_services::view::day_heading(e.date, today);
             page = page.child(
                 now.date.apply(
                     t.caption(day)
@@ -473,7 +407,8 @@ impl Dashboard {
 
 #[cfg(test)]
 mod tests {
-    use super::{DATE, Feed, FilterKey, Mark, Place, RISE, ROW, Transaction, starts};
+    use super::{DATE, Feed, FilterKey, Place, RISE, ROW, Transaction, starts};
+    use crate::ui::merchants::Mark;
     use gpui::{ListOffset, px};
     fn feed(start: usize, query: &str, old: Option<&Feed>) -> Feed {
         let key = FilterKey {

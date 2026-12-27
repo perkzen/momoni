@@ -1,0 +1,224 @@
+// What the screens are made of: the Mac app's components, at phone width.
+use Icon, Figure, Line, Row, Pick from "local/momoni"
+use Primary, Quiet, Tap from "./styles.contract"
+
+// What cards are made of, as on the Mac: "flat" on a plain page, and over a
+// pattern "glass" or "edged".
+component Surface(pad: string):
+  inject:
+    cards: string = "flat"
+    painted: string = ""
+  slot
+  view:
+    if cards == "glass":
+      // Exact leaves buttons on glass in the colors of the theme before, so the
+      // glass is made anew once another theme shows.
+      for theme in [painted] key=theme:
+        column backgroundMaterial="glass" glassInteractive=false border-radius=20 padding=pad box-sizing="border-box" width="100%":
+          children
+    else:
+      column background-color=(cards == "edged" ? "tint.solid" : "color.card") border-radius=20 box-shadow=(cards == "edged" ? "0px 0px 0px 1px tint.edge" : "none") padding=pad box-sizing="border-box" width="100%":
+        children
+
+// A group of rows, which bring their own padding.
+component Card:
+  slot
+  view:
+    Surface(pad="6px"):
+      children
+
+component Feature:
+  slot
+  view:
+    Surface(pad="18px 18px 16px 18px"):
+      children
+
+// Between two icons where one lies on the other, the color of the card.
+component Rim(round: number):
+  inject:
+    cards: string = "flat"
+  slot
+  view:
+    column position="absolute" right=-2 bottom=-2 padding=2 border-radius=round background-color=(cards == "glass" ? "tint.rim" : cards == "edged" ? "tint.solid" : "color.card"):
+      children
+
+// The pattern behind a page. It stays where it is while the page moves.
+component Backdrop(picture: string):
+  view:
+    column position="absolute" inset=0 z-index=-1 pointer-events="none":
+      if picture != "":
+        image picture position="absolute" inset=0 width="100%" height="100%" object-fit="fill" alt=""
+
+component Caption(words: string):
+  view:
+    text words font-size=14 color="color.muted"
+
+component Small(words: string):
+  view:
+    text words font-size=13 color="color.muted"
+
+// Small, because the bar names the page too and the figures matter more.
+component PageHead(title: string):
+  slot
+  view:
+    row min-height=44 align-items="center" justify-content="space-between" gap=8 padding="0 4px":
+      text title font-size=22 font-weight=600 role="heading" aria-level=1
+      row gap=8 align-items="center":
+        children
+
+// Opens another page, which the arrow says.
+component Link(label: string, open: action):
+  view:
+    button press=open appearance="none" padding="4px 0" -exact-hit-slop="9px 0" aria-label=`${label}, open`:
+      row gap=5 align-items="center":
+        text label font-size=13 color="color.muted"
+        svg width=14 height=9 viewBox="0 0 14 9" aria-hidden=true:
+          path d="M1 4.500h11 M8.400 .900L12 4.500L8.400 8.100" fill="none" stroke="color.muted" stroke-width=1.2
+
+// The name of a section above its card.
+component SectionHead(title: string, label: string, open: action):
+  view:
+    row align-items="center" justify-content="space-between" padding="0 4px" margin-bottom=10:
+      text title font-size=16 font-weight=600 role="heading" aria-level=2
+      if label != "":
+        Link(label=label, open=open)
+
+component Rule(inset: number):
+  view:
+    column height=1 margin-left=inset margin-right=12 background-color="tint.line" flex-shrink=0
+
+// A large amount with quieter cents.
+component Money(amount: Figure, size: number):
+  view:
+    row align-items="baseline":
+      text amount.whole font-size=size font-weight=600 font-variant-numeric="tabular-nums"
+      text amount.cents font-size=size font-weight=600 color="color.muted" font-variant-numeric="tabular-nums"
+
+// What a page is about, large on the page itself and not in a card.
+component Hero(name: string, amount: Figure):
+  slot
+  view:
+    column align-items="center" gap=2 padding="14px 0 12px 0":
+      text name font-size=14 font-weight=500 color="color.muted" text-align="center"
+      Money(amount=amount, size=(amount.whole.length > 8 ? 42 : 52))
+      children
+
+// How far something moved, with a triangle for the way it went.
+component Trend(way: number, words: string, color: string):
+  view:
+    row gap=4 align-items="center" flex-shrink=0:
+      if way != 0:
+        text (way > 0 ? "▲" : "▼") font-size=9 color=color aria-hidden=true
+      text words font-size=14 font-weight=500 color=color font-variant-numeric="tabular-nums"
+
+component Switch(on: bool, label: string, id: string, toggle: action):
+  view:
+    button role="switch" aria-checked=on press=toggle appearance="none" width=46 height=28 flex-shrink=0 border-radius=14 position="relative" -exact-hit-slop="6px" background-color=(on ? "color.ink" : "color.off") aria-label=label testId=id:
+      column position="absolute" top=3 left=(on ? 21 : 3) width=22 height=22 border-radius=11 background-color=(on ? "color.paper" : "#ffffff")
+
+// A sliding choice between a few.
+component Segments(items: Pick[], chosen: string, choose: action(string)):
+  view:
+    row padding=3 border-radius=999 background-color="tint.track" align-self="flex-start":
+      for p in items key=p.value:
+        button press=choose(p.value) appearance="none" width=48 height=34 border-radius=17 -exact-hit-slop="3px 0" background-color=(p.value == chosen ? "color.segment" : "transparent") aria-selected=(p.value == chosen) testId=`period-${p.value}`:
+          text p.label font-size=13 font-weight=600 color=(p.value == chosen ? "color.ink" : "color.muted") text-align="center"
+
+// One of two, like the Mac's sliding choices.
+component Either(first: string, second: string, on: bool, width: number, choose: action(bool), id: string):
+  view:
+    row padding=3 border-radius=999 background-color="tint.track" flex-shrink=0:
+      button press=choose(false) appearance="none" width=width height=34 border-radius=17 -exact-hit-slop="3px 0" background-color=(on ? "transparent" : "color.segment") aria-selected=(!on) testId=`${id}-first`:
+        text first font-size=13 font-weight=600 color=(on ? "color.muted" : "color.ink") text-align="center"
+      button press=choose(true) appearance="none" width=width height=34 border-radius=17 -exact-hit-slop="3px 0" background-color=(on ? "color.segment" : "transparent") aria-selected=on testId=`${id}-second`:
+        text second font-size=13 font-weight=600 color=(on ? "color.ink" : "color.muted") text-align="center"
+
+// Colors the edge below a sheet, where the system would show its own.
+component SheetEnd(width: number):
+  view:
+    column height=0 position="relative":
+      column position="absolute" top=0 left=0 width=width height=80 background-color="color.raised"
+
+// The bars of Momoni.
+component Mark:
+  view:
+    row gap=3 align-items="center":
+      column width=5 height=13 border-radius=3 background-image="linear-gradient(125deg, light-dark(#a3a5ad, #eeeeef), light-dark(#3a3c43, #797980))"
+      column width=5 height=20 border-radius=3 background-image="linear-gradient(125deg, light-dark(#a3a5ad, #eeeeef), light-dark(#3a3c43, #797980))"
+      column width=5 height=27 border-radius=3 background-image="linear-gradient(125deg, light-dark(#a3a5ad, #eeeeef), light-dark(#3a3c43, #797980))"
+
+component Drawing(path: string, size: number, color: string):
+  view:
+    svg width=size height=size viewBox="0 0 24 24" aria-hidden=true:
+      path d=path fill="none" stroke=color stroke-width=1.8 stroke-linecap="round" stroke-linejoin="round"
+
+component Tile(icon: Icon, size: number):
+  view:
+    column width=size height=size border-radius=(size * 0.28) overflow="hidden" align-items="center" justify-content="center" flex-shrink=0 box-sizing="border-box" background-color=(icon.letters != "" ? icon.tint : icon.ground) border-width=(icon.ground == "#ffffff" ? 1 : 0) border-style="solid" border-color="#00000014":
+      if icon.image != "":
+        image icon.image width=(icon.width * size / 40) height=(icon.height * size / 40) object-fit="contain" alt=""
+      elif icon.letters != "":
+        text icon.letters font-size=(size * 0.35) font-weight=600
+      else:
+        Drawing(path=icon.drawing, size=(size * 0.5), color="#929298")
+
+component Words(name: string, below: string):
+  view:
+    column flex=1 min-width=0 gap=1:
+      text name font-weight=500 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+      text below font-size=12.5 color="color.muted" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+
+component Amounts(value: string, note: string, color: string, tone: string):
+  view:
+    column align-items="flex-end" gap=1 flex-shrink=0:
+      text value font-weight=500 color=color font-variant-numeric="tabular-nums"
+      if note != "":
+        text note font-size=12.5 color=tone font-variant-numeric="tabular-nums"
+
+component Entry(line: Line):
+  view:
+    row gap=12 align-items="center" min-height=56 padding="0 10px":
+      Tile(icon=line.icon, size=38)
+      Words(name=line.name, below=line.below)
+      Amounts(value=line.value, note=line.note, color="light-dark(#151517, #f7f8fa)", tone=line.tone)
+
+component Payment(payment: Row):
+  view:
+    row gap=12 align-items="center" min-height=58 padding="0 10px":
+      column width=40 height=40 position="relative" flex-shrink=0:
+        if payment.moved:
+          column position="absolute" top=0 left=0:
+            Tile(icon=payment.origin, size=27)
+          Rim(round=11):
+            Tile(icon=payment.icon, size=25)
+        else:
+          Tile(icon=payment.icon, size=40)
+        if payment.unbooked:
+          column position="absolute" right=-4 bottom=-4 width=18 height=18 border-radius=9 align-items="center" justify-content="center" background-color="color.active" aria-label="Pending":
+            Drawing(path="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 7v5l3.500 2", size=12, color="#929298")
+      Words(name=payment.title, below=payment.note)
+      Amounts(value=payment.amount, note=payment.account, color=payment.tone, tone="light-dark(#60636d, #9da0a9)")
+
+// Only for something out of the ordinary.
+component Status(name: string, tone: string, wash: string):
+  view:
+    row padding="4px 10px" border-radius=999 background-color=wash flex-shrink=0:
+      text name font-size=12 font-weight=500 color=tone
+
+// The name of a group, above its card.
+component Group(name: string):
+  view:
+    text name font-size=13 font-weight=500 color="color.muted" padding="0 18px 8px 18px" role="heading" aria-level=2
+
+component Badge(path: string):
+  view:
+    column width=30 height=30 border-radius=9 align-items="center" justify-content="center" background-color="tint.field" flex-shrink=0:
+      Drawing(path=path, size=15, color="color.ink")
+
+// A name over a quieter line, taking the free width of its row.
+component Named(name: string, below: string):
+  view:
+    column flex=1 min-width=0 gap=3:
+      text name font-weight=600
+      if below != "":
+        text below font-size=13 color="color.muted"

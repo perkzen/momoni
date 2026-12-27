@@ -1,0 +1,84 @@
+// The sheet that asks for a Binance key. It stays until Binance has said what
+// the key may do.
+use Settings, Reply from "local/momoni"
+use connectBinance from "local/momoni"
+use Small, SheetEnd from "./parts.contract"
+use Primary, Secondary, Quiet, Field from "./styles.contract"
+
+component BinanceSheet(page: Settings, width: number, height: number, covered: bool, changed: action):
+  state apiKey = ""
+  state secret = ""
+  state said = ""
+  // How many answers there will be once this key has its own.
+  state awaited = 0
+  // The two halves are copied from Binance one by one, and the app lock closes
+  // every sheet when the owner leaves. This one then comes back as it was.
+  state shown = false
+  state paused = false
+  mutation act as shape Reply then sent
+  task cover when shown && covered key=covered:
+    change(pause)
+  task uncover when paused && !covered key=covered:
+    after(400, reopen)
+  task answer when awaited > 0 && page.binanceAnswers >= awaited key=page.binanceAnswers:
+    after(20, answered)
+  action pause:
+    paused = true
+  action reopen:
+    paused = false
+    showModal("binance-sheet")
+  action typeKey(value: string):
+    shown = true
+    apiKey = value
+  action typeSecret(value: string):
+    shown = true
+    secret = value
+  action openBinance:
+    shown = true
+    openURL(page.binanceSetup)
+  action connect:
+    shown = true
+    said = ""
+    awaited = page.binanceAnswers + 1
+    send act = connectBinance(key=apiKey, secret=secret)
+  action sent(reply: Reply):
+    if !reply.ok:
+      awaited = 0
+      said = reply.message
+    changed()
+  action answered:
+    awaited = 0
+    said = page.binanceError
+    if page.binanceError == "":
+      shown = false
+      paused = false
+      apiKey = ""
+      secret = ""
+      close("binance-sheet")
+  action left:
+    if !paused:
+      shown = false
+      apiKey = ""
+      secret = ""
+      said = ""
+      awaited = 0
+  view:
+    dialog id="binance-sheet" closedby="any" close=left aria-label="Binance key":
+      scroll max-height=(height - 110) width=width:
+        column padding=20 gap=12 width="100%" box-sizing="border-box" background-color="color.raised" color="color.ink":
+          row gap=12 align-items="center":
+            column width=42 height=42 border-radius=12 overflow="hidden" flex-shrink=0:
+              image "assets/coins/binance.svg" width=42 height=42 alt=""
+            text "Binance key" flex=1 font-size=20 font-weight=600 role="heading" aria-level=2
+            button press=openBinance class=Quiet min-height=42:
+              text "Open Binance"
+          Small(words="Open API Management there and create a System generated key. Leave only “Enable Reading” on, without an IP restriction. The secret key is shown once.")
+          input type="password" value=apiKey input=typeKey aria-label="API key" placeholder="API key" testId="binance-key" class=Field height=42
+          input type="password" value=secret input=typeSecret aria-label="Secret key" placeholder="Secret key" testId="binance-secret" class=Field height=42
+          if said != "":
+            text said font-size=13 color="color.bad" testId="binance-said"
+          button press=connect disabled=(apiKey == "" || secret == "" || awaited > 0) class=Primary min-height=42 testId="binance-connect":
+            text (awaited > 0 ? "Checking the key…" : "Connect")
+          button commandfor="binance-sheet" command="close" class=Secondary min-height=42:
+            text "Cancel"
+      SheetEnd(width=width)

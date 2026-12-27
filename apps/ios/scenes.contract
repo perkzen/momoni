@@ -1,0 +1,182 @@
+// What a page shows while it has nothing yet: the Mac's quiet pictures, drawn
+// again 300 points wide for a phone, and the words below them. The Mac draws
+// them in apps/desktop/src/ui/empty.rs.
+use Blank, Days from "local/momoni"
+use Surface, Feature, Drawing from "./parts.contract"
+
+// The picture, what the page is for, and what to do next as children.
+component Empty(page: Blank):
+  slot
+  view:
+    Surface(pad="32px 16px 30px 16px"):
+      column align-items="center":
+        column aria-hidden=true:
+          if page.scene == "accounts":
+            Accounts()
+          elif page.scene == "payments":
+            Payments()
+          elif page.scene == "spending":
+            Ribbons()
+          elif page.scene == "investments":
+            HalfRing()
+          elif page.scene == "search":
+            Search()
+          elif page.scene == "month":
+            Shaded(days=page.days, past=0.145, today=0.72, ahead=0.05)
+        text page.title margin-top=26 font-size=20 font-weight=600 text-align="center" role="heading" aria-level=2
+        // So narrow that no word is left alone on the last line.
+        text page.detail margin-top=5 font-size=14.5 color="color.muted" text-align="center" max-width=250
+        children
+
+// For a page with other cards on it: one row instead of a picture.
+component EmptyRow(page: Blank, symbol: string):
+  slot
+  view:
+    Feature():
+      row gap=12 align-items="center":
+        column width=40 height=40 border-radius=12 align-items="center" justify-content="center" background-color="tint.field" flex-shrink=0:
+          Drawing(path=symbol, size=18, color="#929298")
+        column flex=1 min-width=0 gap=2:
+          text page.title font-weight=600
+          text page.detail font-size=13 color="color.muted"
+      children
+
+// The days of a month in a row, for a card that already has a name and a total.
+component Quiet(days: Days, words: string):
+  view:
+    column align-items="center" gap=14:
+      Shaded(days=days, past=0.17, today=0.85, ahead=0.06)
+      text words font-size=14 color="color.muted" text-align="center"
+
+component Shaded(days: Days, past: number, today: number, ahead: number):
+  view:
+    svg width=days.width height=days.height aria-hidden=true:
+      path d=days.past fill="color.ink" fill-opacity=past
+      path d=days.today fill="color.ink" fill-opacity=today
+      path d=days.ahead fill="color.ink" fill-opacity=ahead
+
+// Banks that flow into Momoni.
+component Accounts:
+  view:
+    column width=300 height=176 position="relative":
+      column position="absolute" left=70 top=8 width=160 height=160 box-sizing="border-box" border-radius=46 border-width=1 border-style="solid" border-color="light-dark(#15151705, #f7f8fa05)" background-color="light-dark(#15151702, #f7f8fa02)"
+      column position="absolute" left=84 top=22 width=132 height=132 box-sizing="border-box" border-radius=38 border-width=1 border-style="solid" border-color="light-dark(#1515170b, #f7f8fa0b)" background-color="light-dark(#15151705, #f7f8fa05)"
+      column position="absolute" left=98 top=36 width=104 height=104 box-sizing="border-box" border-radius=30 border-width=1 border-style="solid" border-color="light-dark(#15151713, #f7f8fa13)" background-color="light-dark(#15151709, #f7f8fa09)"
+      svg position="absolute" left=0 top=0 width=300 height=176 viewBox="0 0 300 176":
+        defs:
+          linearGradient id="into" x1=0 y1=0 x2=1 y2=0:
+            stop offset=0 stop-color="light-dark(#1515170d, #f7f8fa0d)"
+            stop offset=1 stop-color="light-dark(#1515174d, #f7f8fa80)"
+          linearGradient id="out-of" x1=0 y1=0 x2=1 y2=0:
+            stop offset=0 stop-color="light-dark(#1515174d, #f7f8fa80)"
+            stop offset=1 stop-color="light-dark(#1515170d, #f7f8fa0d)"
+        path d="M45 31C80.5 31 80.5 76.8 116 76.8V86.8C80.5 86.8 80.5 41 45 41Z M45 135C80.5 135 80.5 89.2 116 89.2V99.2C80.5 99.2 80.5 145 45 145Z" fill="url(#into)"
+        path d="M184 76.8C219.5 76.8 219.5 31 255 31V41C219.5 41 219.5 86.8 184 86.8Z M184 89.2C219.5 89.2 219.5 135 255 135V145C219.5 145 219.5 99.2 184 99.2Z" fill="url(#out-of)"
+      BankTile(image="assets/banks/revolut.svg", left=3, top=13, full=false)
+      BankTile(image="assets/banks/otp.svg", left=3, top=117, full=false)
+      BankTile(image="assets/banks/trade-republic.svg", left=251, top=13, full=false)
+      BankTile(image="assets/coins/binance.svg", left=251, top=117, full=true)
+      row position="absolute" left=111 top=49 width=78 height=78 box-sizing="border-box" border-radius=21 border-width=1 border-style="solid" border-color="#ffffff2b" background-image="linear-gradient(165deg, #34363c 0%, #0c0d0f 80%)" box-shadow="0px 12px 26px -7px light-dark(#00000040, #00000080)" align-items="center" justify-content="center" gap=4:
+        column width=6.5 height=17 border-radius=3.5 background-image="linear-gradient(125deg, #eeeeef, #797980)"
+        column width=6.5 height=26 border-radius=3.5 background-image="linear-gradient(125deg, #eeeeef, #797980)"
+        column width=6.5 height=35 border-radius=3.5 background-image="linear-gradient(125deg, #eeeeef, #797980)"
+
+component BankTile(image: string, left: number, top: number, full: bool):
+  view:
+    column position="absolute" left=left top=top width=46 height=46 box-sizing="border-box" border-radius=13 overflow="hidden" align-items="center" justify-content="center" background-color="#ffffff" border-width=(full ? 0 : 1) border-style="solid" border-color="#00000014":
+      image image width=(full ? 46 : 28) height=(full ? 46 : 28) object-fit="contain" alt=""
+
+// Payments without words, two of them further back.
+component Payments:
+  view:
+    column width=300 height=176 position="relative":
+      column position="absolute" left=0 top=1 opacity=0.5:
+        Blanked(image="assets/merchants/spotify.svg", ground="#101010", size=28, first=78, second=50)
+      column position="absolute" left=16 top=121 opacity=0.5:
+        Blanked(image="assets/merchants/lidl.svg", ground="#0050aa", size=36, first=66, second=54)
+      column position="absolute" left=44 top=61:
+        Blanked(image="assets/merchants/ikea.svg", ground="#0058ab", size=31, first=104, second=64)
+
+// A card with a logo, and lines where its words will be.
+component Blanked(image: string, ground: string, size: number, first: number, second: number):
+  view:
+    row width=256 height=54 box-sizing="border-box" padding="0 11px" gap=11 align-items="center" border-radius=16 border-width=1 border-style="solid" border-color="light-dark(#15151712, #f7f8fa1a)" background-image="linear-gradient(180deg, light-dark(#ffffff, #3d3f46), light-dark(#f7f8fa, #2b2c32))" box-shadow="0px 10px 24px -6px light-dark(#00000017, #00000052)":
+      column width=36 height=36 border-radius=11 overflow="hidden" align-items="center" justify-content="center" background-color=ground flex-shrink=0:
+        if image != "":
+          image image width=size height=size object-fit="contain" alt=""
+      column flex=1 gap=7:
+        column width=first height=8 border-radius=4 background-color="light-dark(#15151742, #f7f8fa42)"
+        column width=second height=6 border-radius=3 background-color="light-dark(#1515171f, #f7f8fa1f)"
+      column gap=7 align-items="flex-end":
+        column width=44 height=8 border-radius=4 background-color="light-dark(#15151742, #f7f8fa42)"
+        column width=30 height=6 border-radius=3 background-color="light-dark(#1515171f, #f7f8fa1f)"
+
+// The month runs into categories, in the colors they have on the real page.
+component Ribbons:
+  view:
+    column width=300 height=176 position="relative":
+      svg position="absolute" left=0 top=-2 width=258 height=180 viewBox="0 -2 258 180":
+        defs:
+          linearGradient id="bills" x1=0 y1=0 x2=1 y2=0:
+            stop offset=0 stop-color="light-dark(#018d8200, #06c1b200)"
+            stop offset=1 stop-color="light-dark(#018d82eb, #06c1b2eb)"
+          linearGradient id="shopping" x1=0 y1=0 x2=1 y2=0:
+            stop offset=0 stop-color="light-dark(#774bcb00, #a27dfa00)"
+            stop offset=1 stop-color="light-dark(#774bcbeb, #a27dfaeb)"
+          linearGradient id="groceries" x1=0 y1=0 x2=1 y2=0:
+            stop offset=0 stop-color="light-dark(#048f7000, #3fc8a100)"
+            stop offset=1 stop-color="light-dark(#048f70eb, #3fc8a1eb)"
+          linearGradient id="travel" x1=0 y1=0 x2=1 y2=0:
+            stop offset=0 stop-color="light-dark(#0389a000, #09bbda00)"
+            stop offset=1 stop-color="light-dark(#0389a0eb, #09bbdaeb)"
+          linearGradient id="dining" x1=0 y1=0 x2=1 y2=0:
+            stop offset=0 stop-color="light-dark(#c6502900, #f6825f00)"
+            stop offset=1 stop-color="light-dark(#c65029eb, #f6825feb)"
+        path d="M0 39.5C129 39.5 129 -2 258 -2V32C129 32 129 73.5 0 73.5Z" fill="url(#bills)"
+        path d="M0 73.5C129 73.5 129 40 258 40V63C129 63 129 96.5 0 96.5Z" fill="url(#shopping)"
+        path d="M0 96.5C129 96.5 129 79 258 79V97C129 97 129 114.5 0 114.5Z" fill="url(#groceries)"
+        path d="M0 114.5C129 114.5 129 118 258 118V131C129 131 129 127.5 0 127.5Z" fill="url(#travel)"
+        path d="M0 127.5C129 127.5 129 156.5 258 156.5V165.5C129 165.5 129 136.5 0 136.5Z" fill="url(#dining)"
+      Kind(path="M5 3h14v18l-4-2-3 2-3-2-4 2z M9 8h6 M9 12h4", top=0)
+      Kind(path="M4 8h16l1 13H3z M9 10V6a3 3 0 0 1 6 0v4", top=36.5)
+      Kind(path="M3 9h18l-2 11H5z M7 9l3-6 M17 9l-3-6 M9 13v3 M15 13v3", top=73)
+      Kind(path="M3 10l7-1 1-6q1-2 2 0l1 6 7 1v3l-7-1-1 6 3 2v1H8v-1l3-2-1-6-7 1z", top=109.5)
+      Kind(path="M4 3v5q0 3 3 3t3-3V3 M7 3v18 M19 21V3q-5 3-5 11h5", top=146)
+
+component Kind(path: string, top: number):
+  view:
+    column position="absolute" right=0 top=top width=30 height=30 border-radius=9 align-items="center" justify-content="center" background-color="tint.field":
+      Drawing(path=path, size=14, color="#929298")
+
+// The upper half of the ring, with a figure inside.
+component HalfRing:
+  view:
+    column width=288 height=146 position="relative":
+      svg position="absolute" left=0 top=0 width=288 height=146 viewBox="0 0 288 146":
+        defs:
+          linearGradient id="shares" x1=0 y1=0 x2=0 y2=1:
+            stop offset=0 stop-color="light-dark(#1f86c9, #5bbcf5)"
+            stop offset=1 stop-color="light-dark(#1f86c980, #5bbcf580)"
+          linearGradient id="coins" x1=0 y1=0 x2=0 y2=1:
+            stop offset=0 stop-color="light-dark(#8a5fd0, #c3a4f7)"
+            stop offset=1 stop-color="light-dark(#8a5fd080, #c3a4f780)"
+          linearGradient id="inr" x1=0 y1=0 x2=0 y2=1:
+            stop offset=0 stop-color="light-dark(#12917a, #4fd0b5)"
+            stop offset=1 stop-color="light-dark(#12917a80, #4fd0b580)"
+        path d="M4.1 140.8A140 140 0 0 1 125.7 7.2Q128.1 6.9 128.4 9.4L130.1 24.3Q130.4 26.8 127.9 27.1A120 120 0 0 0 24.1 141.2Q24 143.7 21.5 143.6L6.5 143.4Q4 143.3 4.1 140.8Z" fill="url(#shares)"
+        path d="M136 6.2A140 140 0 0 1 218.3 27.4Q220.5 28.7 219.1 30.8L210.9 43.4Q209.5 45.5 207.4 44.1A120 120 0 0 0 137.5 26.2Q135 26.3 134.8 23.8L133.7 8.9Q133.5 6.4 136 6.2Z" fill="url(#coins)"
+        path d="M226.9 33.2A140 140 0 0 1 283.9 140.8Q284 143.3 281.5 143.4L266.5 143.6Q264 143.7 263.9 141.2A120 120 0 0 0 215.4 49.5Q213.3 48.1 214.8 46L223.5 33.8Q224.9 31.7 226.9 33.2Z" fill="url(#inr)"
+      column position="absolute" left=0 bottom=8 width=288 gap=12 align-items="center":
+        column width=48 height=8 border-radius=4 background-color="light-dark(#1515171f, #f7f8fa1f)"
+        column width=124 height=22 border-radius=11 background-color="light-dark(#1515173d, #f7f8fa3d)"
+        column width=66 height=8 border-radius=4 background-color="light-dark(#1515171f, #f7f8fa1f)"
+
+component Search:
+  view:
+    column width=300 height=136 position="relative":
+      column position="absolute" left=5 top=8 opacity=0.45:
+        Blanked(image="", ground="light-dark(#15151717, #f7f8fa17)", size=0, first=78, second=50)
+      column position="absolute" left=39 top=70 opacity=0.45:
+        Blanked(image="", ground="light-dark(#15151717, #f7f8fa17)", size=0, first=104, second=64)
+      column position="absolute" left=114 top=30 width=72 height=72 box-sizing="border-box" border-radius=36 border-width=1 border-style="solid" border-color="light-dark(#15151712, #f7f8fa1a)" background-image="linear-gradient(180deg, light-dark(#ffffff, #3d3f46), light-dark(#f7f8fa, #2b2c32))" box-shadow="0px 10px 24px -6px light-dark(#00000017, #00000052)" align-items="center" justify-content="center":
+        Drawing(path="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6", size=28, color="#929298")

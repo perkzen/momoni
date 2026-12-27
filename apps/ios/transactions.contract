@@ -1,0 +1,86 @@
+// Transactions: every payment, narrowed as on the Mac, and what each was for.
+use Transactions, Detail from "local/momoni"
+use SheetEnd, Caption, Small, Card, Feature, Tile, Drawing, Payment from "./parts.contract"
+use Empty from "./scenes.contract"
+use Dropdown from "./menu.contract"
+use Primary, Secondary, Field, Tap from "./styles.contract"
+
+// The filters and the reads live in the root, which is where Exact keeps them.
+component TransactionsScreen(page: Transactions, typed: string, search: action(string), menu: string, show: action(string, number, number), clear: action, more: action, open: action(string), accounts: action, wholeList: action):
+  view:
+    column gap=12:
+      if page.blank.title != "":
+        Empty(page=page.blank):
+          button press=accounts class=Primary margin-top=18:
+            text page.blank.button
+      else:
+        // The search, and one row of filters that runs to the edges of the screen.
+        column gap=8:
+          column position="relative":
+            input type="search" value=typed input=search aria-label="Search transactions" placeholder="Search transactions" enterkeyhint="search" testId="search" class=Field padding="0 14px 0 38px"
+            column position="absolute" left=14 top=12 pointer-events="none":
+              Drawing(path="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6", size=16, color="color.muted")
+          row gap=8 overflow-x="auto" align-items="center" margin="0 -16px" padding="0 16px":
+            if page.part != "":
+              row gap=8 padding="0 6px 0 14px" height=40 border-radius=20 background-color="tint.picked" align-items="center" flex-shrink=0:
+                text page.part font-size=13 font-weight=500 white-space="nowrap"
+                button press=wholeList appearance="none" width=28 height=28 border-radius=14 -exact-hit-slop="6px" display="flex" align-items="center" justify-content="center" aria-label="Show every payment" testId="clear-part":
+                  Drawing(path="M6 6l12 12 M18 6L6 18", size=13, color="color.ink")
+            Dropdown(name="account", label="Account", choices=page.accounts, chosen=page.account, words="", symbol="", menu=menu, bare=false, fill=false, show=show)
+            Dropdown(name="month", label="Period", choices=page.months, chosen=page.month, words=page.range, symbol="M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2 M3 10h18 M8 3v4 M16 3v4", menu=(menu == "calendar" ? "month" : menu), bare=false, fill=false, show=show)
+            Dropdown(name="category", label="Category", choices=page.categories, chosen=page.category, words=(page.category == "" ? "Category" : ""), symbol="", menu=menu, bare=false, fill=false, show=show)
+        if page.notice != "":
+          Small(words=page.notice)
+        if page.days.length == 0:
+          Empty(page=page.nothing):
+            if page.nothing.button != "":
+              button press=clear class=Secondary margin-top=18:
+                text page.nothing.button
+        else:
+          for day in page.days key=day.key:
+            column gap=8 margin-top=6:
+              text day.name font-size=14 font-weight=500 color="color.muted" padding="0 6px" role="heading" aria-level=2
+              Card():
+                for r in day.rows key=r.key:
+                  button press=open(r.key) class=Tap:
+                    Payment(payment=r)
+          if page.more > 0:
+            button press=more class=Secondary align-self="center" margin="6px 0" testId="more":
+              text "Show more"
+
+// One payment, to say what it was for. It opens from Transactions and Spending.
+component PaymentSheet(detail: Detail, failure: string, width: number, height: number, pick: action(string)):
+  view:
+    column:
+    dialog id="payment" closedby="any" aria-label="Payment":
+      scroll max-height=(height - 110) width=width:
+        column padding=20 gap=14 width="100%" box-sizing="border-box" background-color="color.raised" color="color.ink":
+          if detail.title != "":
+            row gap=12 align-items="center":
+              Tile(icon=detail.icon, size=44)
+              column flex=1 min-width=0 gap=2:
+                text detail.title font-size=20 font-weight=600 line-clamp=2
+                Caption(words=detail.below)
+              text detail.amount font-weight=600 font-variant-numeric="tabular-nums"
+            if detail.sent != "":
+              text detail.sent font-size=12.5 color="color.muted"
+            if detail.pending != "":
+              row gap=10 padding=12 border-radius=12 background-color="tint.quiet":
+                Drawing(path="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 7v5l3.500 2", size=18, color="#929298")
+                text detail.pending font-size=13 flex=1
+            if detail.categories.length > 0:
+              row justify-content="space-between" align-items="center":
+                text "Category" font-size=15 font-weight=600
+                button press=pick("") commandfor="payment" command="close" appearance="none" -exact-hit-slop="14px 8px":
+                  text "Reset to automatic" font-size=13 color="color.muted"
+              column display="grid" grid-template-columns="1fr 1fr" gap=6:
+                for c in detail.categories key=c.key:
+                  button press=pick(c.key) commandfor="payment" command="close" appearance="none" width="100%" box-sizing="border-box" text-align="left" min-height=42 padding="0 10px" border-radius=10 background-color=(c.key == detail.category ? "tint.picked" : "transparent") aria-selected=(c.key == detail.category) testId=`category-${c.key}`:
+                    row gap=8 align-items="center":
+                      Drawing(path=c.icon.drawing, size=18, color="#929298")
+                      text c.name font-size=14 font-weight=500 line-clamp=1
+          if failure != "":
+            text failure color="color.bad" font-size=13
+          button commandfor="payment" command="close" class=Secondary min-height=42:
+            text "Done"
+      SheetEnd(width=width)

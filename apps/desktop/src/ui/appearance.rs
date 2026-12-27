@@ -146,19 +146,6 @@ impl Dashboard {
     }
 }
 
-fn pattern_name(pattern: Pattern) -> &'static str {
-    match pattern {
-        Pattern::Plain => "Plain",
-        Pattern::Graphite => "Graphite",
-        Pattern::Waves => "Waves",
-        Pattern::Silk => "Silk",
-        Pattern::Contours => "Contours",
-        Pattern::Rings => "Rings",
-        Pattern::Banknote => "Banknote",
-        Pattern::Dots => "Dots",
-    }
-}
-
 /// One picture to choose, with its name below.
 fn option(t: Theme, name: &'static str, on: bool, picture: impl IntoElement) -> Stateful<Div> {
     div()
@@ -267,7 +254,7 @@ impl Dashboard {
                 )
             };
             let picture = window(look, image.cloned()).h(px(PREVIEW)).rounded(px(12.));
-            option(t, pattern_name(choice), choice == chosen, picture)
+            option(t, choice.name(), choice == chosen, picture)
                 .on_click(cx.listener(move |this, _, _, cx| this.choose_pattern(choice, cx)))
                 .on_hover(cx.listener(move |_, over, window, cx| {
                     if *over {

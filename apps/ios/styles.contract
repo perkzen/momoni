@@ -1,0 +1,30 @@
+// The Mac app's shapes, from apps/desktop/src/ui/{theme,components}.rs. Colors
+// are the tokens of app.forma.
+//
+// Whatever can be tapped is at least 40 points high. What is drawn smaller, like
+// a switch, reaches past its edge with `-exact-hit-slop`. In a sheet it is 42,
+// because iOS shows a sheet a little smaller.
+
+style Primary:
+  appearance="none" min-height=40 padding="0 18px" border-radius=999 background-color="color.ink" color="color.paper" font-size=13 font-weight=600 text-align="center"
+  :active:
+    opacity=0.74
+
+style Secondary = Primary with:
+  background-color="color.active" color="color.ink"
+
+// The quiet button at the end of a setting.
+style Quiet = Primary with:
+  padding="0 16px" background-color="tint.quiet" color="color.ink"
+
+style Danger = Quiet with:
+  color="color.bad"
+
+style Field:
+  height=40 border-radius=20 padding="0 14px" background-color="tint.field" color="color.ink" font-size=15 box-sizing="border-box" width="100%"
+
+// A whole row or card that opens something.
+style Tap:
+  appearance="none" width="100%" text-align="left" border-radius=11
+  :active:
+    opacity=0.8

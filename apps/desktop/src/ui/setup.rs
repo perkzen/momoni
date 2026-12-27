@@ -1,5 +1,5 @@
 //! Where Settings is: its list, one section, or a page inside Integrations.
-use super::{Page, motion::Origin};
+use super::{Page, motion::Origin, phone::Handover};
 use crate::Dashboard;
 use gpui::{ClickEvent, Task};
 use std::{
@@ -12,6 +12,7 @@ pub(crate) enum Section {
     Integrations,
     Appearance,
     Security,
+    Phone,
     Assistants,
 }
 
@@ -21,6 +22,8 @@ pub(crate) enum Setup {
     #[default]
     Top,
     Open(Section),
+    /// Copying to the iPhone. Leaving this ends the code.
+    Phone(Handover),
     /// Explains a bank before it is connected.
     Bank {
         bank: usize,
@@ -101,6 +104,7 @@ impl Setup {
     pub(super) fn step_back(&mut self) {
         match self {
             Self::Bank { .. } | Self::Binance { .. } => *self = Self::Open(Section::Integrations),
+            Self::Phone(_) => *self = Self::Open(Section::Phone),
             _ => self.leave(),
         }
     }
@@ -110,6 +114,7 @@ impl Setup {
         match self {
             Self::Top => None,
             Self::Open(section) => Some(*section),
+            Self::Phone(_) => Some(Section::Phone),
             _ => Some(Section::Integrations),
         }
     }
@@ -123,6 +128,7 @@ impl Setup {
             // A bank page fades into the list that it was opened from.
             Self::Bank { .. } => 3,
             Self::Open(section) => 3 + *section as usize,
+            Self::Phone(_) => 3 + Section::Phone as usize,
         }
     }
 
@@ -183,7 +189,7 @@ impl Dashboard {
     pub(super) fn setup_moves(&self) -> bool {
         let opening = |since: &Instant| since.elapsed().as_secs_f32() < 1.;
         match &self.setup {
-            Setup::Top | Setup::Open(_) => false,
+            Setup::Top | Setup::Open(_) | Setup::Phone(_) => false,
             Setup::Bank { back: Some(_), .. } => true,
             _ if self.reduced => false,
             Setup::Bank { since, .. } => opening(since),

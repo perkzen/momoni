@@ -18,12 +18,17 @@ use jobs::{Done, Jobs};
 use momoni_services::{
     Appearance, BANKS, ConnectionStatus, Effect, Finance, Job, Pattern,
     lock::{AppLock, LockJob, Reply as LockReply},
+    transfer::{self, Vault},
 };
 use momoni_storage::keychain;
 pub use spending::Look;
 use std::{
     collections::BTreeSet,
     path::{Path, PathBuf},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
 };
 pub use transactions::Query;
 use types::*;
@@ -34,8 +39,10 @@ const IDLE: i64 = 300;
 /// How often banks and price services are asked on their own.
 const EVERY: i64 = 1800;
 
-/// Where the key of the Enable Banking application is kept.
+/// Where the key of the Enable Banking application is kept, and the rest of
+/// what a copy from the Mac brings.
 pub struct Keys {
+    pub vault: &'static dyn Vault,
     pub current: fn() -> Option<String>,
     pub save: fn(&str, &[u8]) -> Result<(), &'static str>,
     pub remove: fn(),
@@ -43,6 +50,7 @@ pub struct Keys {
 
 impl Keys {
     pub const KEYCHAIN: Self = Self {
+        vault: &transfer::Keychain,
         current: keychain::current_key,
         save: keychain::save_key,
         remove: keychain::remove_keys,
@@ -67,6 +75,11 @@ pub struct App {
     /// How many pasted Binance keys were answered, and why the last was refused.
     coin_answers: u32,
     coin_error: String,
+    /// Set to give up on the copy from the Mac that is being fetched.
+    copying: Option<Arc<AtomicBool>>,
+    /// How many copies were tried, and why the last one failed.
+    copy_answers: u32,
+    copy_error: String,
     lock_error: String,
     error: String,
     /// Made-up data does not ask anyone.
@@ -134,6 +147,9 @@ impl App {
             open_url: String::new(),
             coin_answers: 0,
             coin_error: String::new(),
+            copying: None,
+            copy_answers: 0,
+            copy_error: String::new(),
             lock_error,
             error,
             offline: false,
@@ -142,10 +158,11 @@ impl App {
         app
     }
 
-    /// Ask banks and price services for what is old.
+    /// Ask banks and price services for what is old. The app only runs while
+    /// the owner looks at it, so banks do not count this as automatic.
     fn start(&mut self) {
         for job in self.finance.startup_checks() {
-            self.run_bank(job);
+            self.run_bank(job.for_owner());
         }
         self.ask_services();
     }
@@ -179,7 +196,7 @@ impl App {
         if now - self.asked >= EVERY && !self.offline {
             self.asked = now;
             for job in self.finance.scheduled_banks() {
-                self.run_bank(job);
+                self.run_bank(job.for_owner());
                 self.changed();
             }
             self.ask_services();
@@ -265,6 +282,21 @@ impl App {
             Done::History(done) => {
                 if let Some(job) = self.finance.finish_coin_history(done) {
                     self.jobs.run(move || Done::History(job.run()));
+                }
+            }
+            Done::Copy(stop, copy) => {
+                // One that was cancelled can still arrive.
+                if self
+                    .copying
+                    .take_if(|now| Arc::ptr_eq(now, &stop))
+                    .is_some()
+                {
+                    self.copy_answers += 1;
+                    self.copy_error = copy
+                        .and_then(|copy| self.install(copy))
+                        .err()
+                        .unwrap_or_default()
+                        .into();
                 }
             }
             Done::Picture(look, drawn) => {
@@ -454,6 +486,53 @@ impl App {
             (app.keys.remove)();
             Ok(String::new())
         })
+    }
+
+    /// Fetch everything that the Mac has. `code` is what the Mac shows.
+    pub fn copy_from_mac(&mut self, code: &str) -> Reply {
+        self.act(|app| {
+            if app.copying.is_some() {
+                return Err("Already copying from your Mac.".into());
+            }
+            let stop = Arc::<AtomicBool>::default();
+            app.copying = Some(stop.clone());
+            app.copy_error.clear();
+            let code = code.to_owned();
+            app.jobs.run(move || {
+                let copy = transfer::fetch(&code, &stop);
+                Done::Copy(stop, copy)
+            });
+            Ok(String::new())
+        })
+    }
+
+    pub fn cancel_copy(&mut self) -> Reply {
+        if let Some(stop) = self.copying.take() {
+            stop.store(true, Ordering::Relaxed);
+            self.changed();
+        }
+        done()
+    }
+
+    /// Everything is replaced, except the lock.
+    fn install(&mut self, copy: transfer::Copy) -> Result<(), &'static str> {
+        let ready = copy.check(&self.dir)?;
+        // Work that still runs is about the old accounts, so nobody waits for it.
+        self.jobs = Jobs::default();
+        self.pictures.again();
+        // Close the old database first.
+        self.finance = Finance::default();
+        let installed = ready.install(self.keys.vault);
+        self.finance = Finance::open(&self.dir)?;
+        self.pages = vec![String::new(); BANKS.len()];
+        installed?;
+        for bank in 0..BANKS.len() {
+            let _ = std::fs::remove_file(self.sign_in_file(bank));
+        }
+        if !self.offline {
+            self.start();
+        }
+        Ok(())
     }
 
     pub fn import_export(&mut self, path: &Path) -> Reply {
@@ -732,6 +811,9 @@ impl App {
         page.face = self.lock.touch_id();
         page.binance_answers = self.coin_answers.into();
         page.binance_error = self.coin_error.clone();
+        page.copying = self.copying.is_some();
+        page.copy_answers = self.copy_answers.into();
+        page.copy_error = self.copy_error.clone();
         page
     }
 

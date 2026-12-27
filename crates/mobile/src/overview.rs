@@ -77,8 +77,8 @@ impl Overview {
             page.blank = if accounts.is_empty() {
                 Blank {
                     title: "All your money in one place".into(),
-                    detail: "Connect a bank to start. Momoni can only read, never pay.".into(),
-                    button: "Connect a bank".into(),
+                    detail: "Copy everything from your Mac, or connect a bank here. Momoni can only read, never pay.".into(),
+                    button: "Get started".into(),
                 }
             } else {
                 Blank {

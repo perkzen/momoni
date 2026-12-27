@@ -1,6 +1,15 @@
 use super::*;
-use momoni_services::lock::Vault;
-use std::sync::{Arc, Mutex};
+use momoni_services::{
+    lock::Vault,
+    transfer::{Offer, Progress},
+};
+use momoni_storage::keychain::Item;
+use std::{
+    collections::HashMap,
+    net::Ipv4Addr,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 
 #[derive(Default)]
 struct Memory(Mutex<Option<Vec<u8>>>);
@@ -18,7 +27,35 @@ impl Vault for Memory {
     }
 }
 
+/// The other secrets, for one test.
+#[derive(Default)]
+struct Safe(Mutex<HashMap<Item, Vec<u8>>>);
+impl transfer::Vault for Safe {
+    fn read(&self, item: &Item) -> std::result::Result<Option<Vec<u8>>, &'static str> {
+        Ok(self.0.lock().unwrap().get(item).cloned())
+    }
+    fn write(&self, item: &Item, data: Option<&[u8]>) -> std::result::Result<(), &'static str> {
+        let mut items = self.0.lock().unwrap();
+        match data {
+            Some(data) => items.insert(item.clone(), data.into()),
+            None => items.remove(item),
+        };
+        Ok(())
+    }
+}
+
+struct Nothing;
+impl transfer::Vault for Nothing {
+    fn read(&self, _: &Item) -> std::result::Result<Option<Vec<u8>>, &'static str> {
+        Ok(None)
+    }
+    fn write(&self, _: &Item, _: Option<&[u8]>) -> std::result::Result<(), &'static str> {
+        Ok(())
+    }
+}
+
 const NO_KEYS: Keys = Keys {
+    vault: &Nothing,
     current: || None,
     save: |_, _| Ok(()),
     remove: || {},
@@ -61,7 +98,7 @@ fn a_new_app_says_to_connect_a_bank() {
     let status = app.status(1001, today());
     assert!(!status.locked && !status.busy && !status.linked && !status.can_refresh);
     let page = app.overview("1M", 340.);
-    assert_eq!(page.blank.button, "Connect a bank");
+    assert_eq!(page.blank.button, "Get started");
     assert!(!page.net_shown && page.accounts.is_empty());
     assert_eq!(app.connect(0).message, "Add your Enable Banking key first.");
     assert!(!app.finish_connect(0, "https://example.com").ok);
@@ -468,4 +505,129 @@ fn every_pattern_has_a_small_picture() {
     let read = |s: &Swatch| std::fs::read(folder.0.join("pictures").join(&s.image)).unwrap();
     let pictures: std::collections::HashSet<_> = swatches[1..].iter().map(read).collect();
     assert_eq!(pictures.len(), 7, "each one is different");
+}
+
+/// A Mac with made-up accounts, a made-up key and sessions that no bank knows.
+fn made_up_mac(folder: &Folder, day: NaiveDate, open: Duration, hosts: &[Ipv4Addr]) -> Offer {
+    demo::seed(&folder.0, day).unwrap();
+    let made = std::process::Command::new("/usr/bin/openssl")
+        .args(["genrsa", "2048"])
+        .output()
+        .unwrap();
+    let key = folder.0.join("00000000-0000-4000-8000-000000000001.pem");
+    std::fs::write(&key, made.stdout).unwrap();
+    let safe = Safe::default();
+    let store = momoni_storage::Store::open(&folder.0).unwrap();
+    for bank in ["revolut", "otp"] {
+        let accounts = store.selections(bank).unwrap().into_iter();
+        let accounts: Vec<_> = accounts
+            .map(|(label, _)| {
+                let account = format!(
+                    r#"{{"path":{key:?},"session_id":"{id}","valid_until":9999999999,"uid":"{id}","transactions":true}}"#,
+                    id = "00000000-0000-4000-8000-0000000000aa"
+                );
+                (label, account.into_bytes())
+            })
+            .collect();
+        let parts: Vec<_> = accounts
+            .iter()
+            .map(|(label, data)| format!("[{label:?},{data:?}]"))
+            .collect();
+        let saved = format!("[{}]", parts.join(","));
+        safe.0
+            .lock()
+            .unwrap()
+            .insert(Item::Session(bank), saved.into_bytes());
+    }
+    drop(store);
+    let mut finance = Finance::open(&folder.0).unwrap();
+    let copy = finance.copy_job().unwrap().run(&safe).unwrap();
+    Offer::at(copy, hosts[0], hosts, open).unwrap()
+}
+
+fn copied(app: &mut App) -> Settings {
+    let before = app.settings().copy_answers;
+    for _ in 0..1500 {
+        app.status(1001, today());
+        if app.settings().copy_answers > before {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    app.settings()
+}
+
+#[test]
+fn everything_comes_over_from_the_mac() {
+    let (at_mac, at_phone) = (Folder::new("copy-mac"), Folder::new("copy-phone"));
+    let offer = made_up_mac(
+        &at_mac,
+        today(),
+        Duration::from_secs(60),
+        &[Ipv4Addr::LOCALHOST],
+    );
+    let safe: &'static Safe = Box::leak(Box::default());
+    let (lock, job) = AppLock::with_vault(Arc::<Memory>::default());
+    let keys = Keys {
+        vault: safe,
+        ..NO_KEYS
+    };
+    let mut app = App::open(&at_phone.0, lock, Some(job), keys, 1000);
+    app.offline = true;
+    assert!(app.set_pin("", "1234", 1000).ok);
+    std::fs::write(app.sign_in_file(0), "https://example.com\n{}").unwrap();
+
+    // A wrong code changes nothing, and says why.
+    assert!(app.copy_from_mac("hello").ok);
+    assert!(app.settings().copying);
+    assert!(!app.copy_from_mac(offer.code()).ok, "one at a time");
+    let page = copied(&mut app);
+    assert!(!page.copying && page.copy_error.contains("not a code"));
+    assert!(!app.status(1001, today()).linked);
+
+    assert!(app.copy_from_mac(offer.code()).ok);
+    let page = copied(&mut app);
+    assert_eq!(page.copy_error, "");
+    assert_eq!(offer.progress(), Progress::Sent);
+    let mac = at_mac.app(Arc::default());
+    assert!(app.status(1001, today()).linked);
+    assert!(app.overview("1M", 340.) == mac.overview("1M", 340.));
+    assert!(app.investments() == mac.investments());
+    // Its own lock stays, and an old sign-in is over.
+    assert!(app.status(1001, today()).locking);
+    assert!(!app.sign_in_file(0).exists());
+    let items = safe.0.lock().unwrap();
+    assert!(items.contains_key(&Item::CurrentKey) && items.contains_key(&Item::Session("otp")));
+}
+
+#[test]
+fn a_copy_can_be_cancelled_and_a_locked_app_does_not_start_one() {
+    let folder = Folder::new("copy-cancel");
+    let mut app = folder.app(Arc::default());
+    // Nobody answers at this address, which is only for documents.
+    let code = format!("MOMONI1:{}:9:192.0.2.1", "0".repeat(64));
+    assert!(app.copy_from_mac(&code).ok && app.settings().copying);
+    assert!(app.cancel_copy().ok && !app.settings().copying);
+    assert_eq!(app.settings().copy_answers, 0.);
+    assert!(app.set_pin("", "1234", 1000).ok && app.lock_now().ok);
+    assert!(!app.copy_from_mac(&code).ok);
+}
+
+/// For a trial in the simulator, which shares the network of the Mac.
+#[test]
+#[ignore = "waits ten minutes for the simulator and prints the code to paste"]
+fn a_made_up_mac_for_the_simulator() {
+    let folder = Folder::new("copy-trial");
+    let day = today() - chrono::Days::new(1);
+    let offer = made_up_mac(
+        &folder,
+        day,
+        Duration::from_secs(600),
+        &[Ipv4Addr::LOCALHOST],
+    );
+    println!("{}", offer.code());
+    while offer.progress() == Progress::Waiting {
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    println!("{:?}", offer.progress());
 }

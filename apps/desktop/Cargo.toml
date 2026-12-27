@@ -6,6 +6,7 @@ edition.workspace = true
 [dependencies]
 block2 = "0.6"
 chrono = "0.4"
+qrcodegen = "1.8"
 futures-channel = "0.3"
 image = { version = "0.25", default-features = false }
 rustls = { version = "0.23", default-features = false, features = ["std", "ring", "tls12"] }

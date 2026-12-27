@@ -5,14 +5,21 @@ use momoni_services::{
     Completion,
     binance::{CoinCompletion, HistoryCompletion},
     investments::PriceCompletion,
+    transfer::Copy,
 };
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{
+    Arc,
+    atomic::AtomicBool,
+    mpsc::{Receiver, Sender, channel},
+};
 
 pub enum Done {
     Bank(usize, Completion),
     Prices(PriceCompletion),
     Coins(CoinCompletion),
     History(HistoryCompletion),
+    /// What came from the Mac, and what would have cancelled it.
+    Copy(Arc<AtomicBool>, Result<Copy, &'static str>),
     /// Whether the picture could be drawn and saved.
     Picture(Look, bool),
 }

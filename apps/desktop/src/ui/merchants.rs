@@ -160,6 +160,7 @@ impl Marks {
             &"Forward",
             &"Lock",
             &"Fingerprint",
+            &"Phone",
             &"Pin",
             &"Copy",
             &"Theme",

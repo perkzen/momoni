@@ -6,7 +6,7 @@ use momoni_core::Balance;
 use reqwest::{Url, blocking::Client};
 use serde_json::{Value, json};
 use std::{
-    path::Path,
+    path::{Path, PathBuf},
     time::{Duration, Instant},
 };
 pub(crate) use transactions::{iban_bank, iban_hash};
@@ -26,16 +26,16 @@ struct Api {
 struct Pending {
     api: Api,
     state: String,
-    path: std::path::PathBuf,
+    path: PathBuf,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 struct Waiting {
-    path: std::path::PathBuf,
+    path: PathBuf,
     state: String,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 struct Account {
-    path: std::path::PathBuf,
+    path: PathBuf,
     session_id: Uuid,
     valid_until: i64,
     uid: Uuid,
@@ -222,6 +222,16 @@ pub fn resume(bytes: &[u8]) -> Result<Box<dyn Authorization>> {
 pub fn restore(bytes: &[u8]) -> Result<Box<dyn CashAccount>> {
     let account: Account = serde_json::from_slice(bytes).map_err(|_| "Invalid saved session.")?;
     Ok(Box::new(account))
+}
+
+/// The iPhone finds the key by the name of the file, so the folder it is in on
+/// this Mac stays here.
+pub fn pack(bytes: &[u8]) -> Result<(PathBuf, Vec<u8>)> {
+    let mut account: Account =
+        serde_json::from_slice(bytes).map_err(|_| "Invalid saved session.")?;
+    let name = format!("{}.pem", key_id(&account.path)?);
+    let place = std::mem::replace(&mut account.path, name.into());
+    Ok((place, account.credentials()?))
 }
 
 pub fn start(
@@ -586,6 +596,30 @@ mod tests {
         let restored = restore(&data).unwrap();
         assert!(restored.transaction_access());
         assert_eq!(restored.activity(), None);
+    }
+    #[test]
+    fn a_packed_account_does_not_tell_where_the_key_was() {
+        let id = Uuid::new_v4();
+        let place = format!("/Users/someone/Keys/{id}.pem");
+        let account = Account {
+            path: place.clone().into(),
+            session_id: Uuid::new_v4(),
+            uid: Uuid::new_v4(),
+            identity: None,
+            valid_until: 42,
+            transactions: true,
+            history: None,
+            approved: None,
+        };
+        let (found, packed) = pack(&account.credentials().unwrap()).unwrap();
+        assert_eq!(found, Path::new(&place));
+        let packed: Account = serde_json::from_slice(&packed).unwrap();
+        assert_eq!(packed.path, Path::new(&format!("{id}.pem")));
+        assert_eq!(key_id(&packed.path).unwrap(), id.to_string());
+        assert_eq!(
+            (packed.session_id, packed.uid, packed.valid_until),
+            (account.session_id, account.uid, 42)
+        );
     }
     #[test]
     fn expired_credentials_do_not_send_requests() {

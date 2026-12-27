@@ -1,0 +1,120 @@
+// The sheet that copies everything from the Mac. The Mac shows a code, and this
+// scans it. Where the camera cannot be used, the code can be pasted.
+use barcode-scanner, DetectedBarcode, ScannerRefusal from "@exact/barcode-scanner"
+use Settings, Reply from "local/momoni"
+use copyFromMac, cancelCopy from "local/momoni"
+use Small, SheetEnd from "./parts.contract"
+use Primary, Secondary, Field from "./styles.contract"
+
+component CopySheet(page: Settings, width: number, height: number, covered: bool, changed: action):
+  state scanning = false
+  state pasting = false
+  state pasted = ""
+  state said = ""
+  state finished = false
+  // How many copies there will be once this one has ended.
+  state awaited = 0
+  // iOS asks about the camera and the network over the app, and the app lock
+  // then closes every sheet. This one comes back as it was.
+  state shown = false
+  state paused = false
+  mutation act as shape Reply then sent
+  mutation stop as shape Reply then stopped
+  task cover when shown && covered key=covered:
+    change(pause)
+  task uncover when paused && !covered key=covered:
+    after(400, reopen)
+  task answer when awaited > 0 && page.copyAnswers >= awaited key=page.copyAnswers:
+    after(20, answered)
+  action pause:
+    paused = true
+  action reopen:
+    paused = false
+    showModal("copy-sheet")
+  action scan:
+    shown = true
+    said = ""
+    pasting = false
+    scanning = true
+  action paste:
+    shown = true
+    said = ""
+    scanning = false
+    pasting = true
+  action typeCode(value: string):
+    pasted = value
+    said = ""
+  action copy(code: string):
+    shown = true
+    scanning = false
+    said = ""
+    awaited = page.copyAnswers + 1
+    send act = copyFromMac(code=code)
+  action found(code: DetectedBarcode):
+    if awaited == 0:
+      haptic("success")
+      copy(code.rawValue)
+  action refuse(refusal: ScannerRefusal):
+    scanning = false
+    pasting = true
+    said = refusal.reason == "denied" ? "Allow the camera for Momoni in the Settings app, or paste the code." : "The camera cannot be used here. Paste the code instead."
+  action sent(reply: Reply):
+    if !reply.ok:
+      awaited = 0
+      said = reply.message
+    changed()
+  action stopped(reply: Reply):
+    changed()
+  action answered:
+    awaited = 0
+    said = page.copyError
+    if page.copyError == "":
+      finished = true
+      pasting = false
+      pasted = ""
+  action left:
+    if !paused:
+      if awaited > 0:
+        send stop = cancelCopy()
+      shown = false
+      scanning = false
+      pasting = false
+      pasted = ""
+      said = ""
+      finished = false
+      awaited = 0
+  view:
+    dialog id="copy-sheet" closedby="any" close=left aria-label="Copy from your Mac":
+      scroll max-height=(height - 110) width=width:
+        column padding=20 gap=12 width="100%" box-sizing="border-box" background-color="color.raised" color="color.ink":
+          text (finished ? "Copied from your Mac" : "Copy from your Mac") font-size=20 font-weight=600 role="heading" aria-level=2
+          if finished:
+            Small(words="Your accounts, history and keys are on this iPhone. Both devices use the same bank approval, so renew it on your Mac and copy again when it ends.")
+            button commandfor="copy-sheet" command="close" class=Primary min-height=42 testId="copy-done":
+              text "Done"
+          elif awaited > 0:
+            Small(words="Copying… Keep Momoni open. If iOS asks whether Momoni may find devices on your local network, allow it.")
+            button commandfor="copy-sheet" command="close" class=Secondary min-height=42 testId="copy-cancel":
+              text "Cancel"
+          else:
+            Small(words="On your Mac, open Momoni → Settings → iPhone and choose Show code. Both need the same Wi-Fi.")
+            if page.filled:
+              text "This replaces everything Momoni has on this iPhone, except its PIN." font-size=13 font-weight=600
+            if scanning:
+              barcode-scanner active=(scanning && !covered) formats=["qr_code"] detect=found unavailable=refuse width="100%" height=280 border-radius=22
+            if pasting:
+              input type="text" value=pasted input=typeCode aria-label="Code from your Mac" placeholder="MOMONI1:…" testId="copy-code" class=Field height=42
+            if said != "":
+              text said font-size=13 color="color.bad" testId="copy-said"
+            if pasting:
+              button press=copy(pasted) disabled=(pasted == "") class=Primary min-height=42 testId="copy-go":
+                text "Copy"
+            if !scanning:
+              button press=scan class=(pasting ? Secondary : Primary) min-height=42 testId="copy-scan":
+                text "Scan the code"
+            if !pasting:
+              button press=paste class=Secondary min-height=42 testId="copy-paste":
+                text "Paste the code instead"
+            button commandfor="copy-sheet" command="close" class=Secondary min-height=42:
+              text "Cancel"
+      SheetEnd(width=width)

@@ -99,7 +99,7 @@ Revolut and OTP banka connect through [Enable Banking](https://enablebanking.com
 
 ## iPhone app
 
-Momoni also runs on iPhone, with the same pages laid out for a phone. It is a separate app with its own data: it signs in to your banks itself, and nothing is synced with your Mac. It is not in the App Store, and so far it has only run in the iOS Simulator. [Build it yourself](docs/setup.md#iphone-app).
+Momoni also runs on iPhone, with the same pages laid out for a phone. Copy your accounts, history and bank access from your Mac by scanning a code, or connect your banks on the phone. The two do not sync after that. It is not in the App Store, and so far it has only run in the iOS Simulator. [Build it yourself](docs/setup.md#iphone-app).
 
 ## Quick start
 

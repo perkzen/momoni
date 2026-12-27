@@ -15,7 +15,7 @@ fn last_payment(link: &Connection) -> Option<String> {
     Some(day.format("Payments up to %-d %b %Y").to_string())
 }
 
-fn detail(link: &Connection, imported: bool) -> String {
+fn detail(link: &Connection, imported: bool, from_mac: bool) -> String {
     let count = link.accounts.len();
     let unit = if count == 1 { "account" } else { "accounts" };
     let access = if link.transactions_enabled {
@@ -32,6 +32,10 @@ fn detail(link: &Connection, imported: bool) -> String {
             }
         }
         (ConnectionStatus::Checking, _) => "Checking…".into(),
+        // Approving here could end the approval that the Mac uses.
+        (ConnectionStatus::Reconnect, _) if from_mac => {
+            "Renew access on your Mac, then copy again.".into()
+        }
         (_, Some(message)) => message.into(),
         _ if imported => last_payment(link).unwrap_or_default(),
         _ => format!("{count} {unit}  ·  {access}"),
@@ -80,7 +84,7 @@ fn bank(finance: &Finance, index: usize, url: &str) -> Bank {
         icon: draw::bank(info.name),
         name: info.name.into(),
         detail: match state {
-            "linked" => detail(link, imported),
+            "linked" => detail(link, imported, finance.from_mac()),
             "new" => link
                 .message
                 .or(info.provider.map(|p| p.name))
@@ -147,6 +151,9 @@ impl Settings {
                 .map(|p| p.setup_url)
                 .unwrap_or_default()
                 .into(),
+            filled: binance.connected
+                || finance.investments().tracking
+                || finance.connections().iter().any(|link| link.linked()),
             binance: binance.connected,
             binance_busy: binance.busy,
             binance_detail: if binance.connected {

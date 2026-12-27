@@ -1,11 +1,12 @@
 //! Store only opaque session material in the local user's Keychain.
-use security_framework::passwords::{
-    delete_generic_password, get_generic_password, set_generic_password,
-};
 #[cfg(target_os = "ios")]
 use security_framework::{
     access_control::{ProtectionMode, SecAccessControl},
     passwords::{PasswordOptions, set_generic_password_options},
+};
+use security_framework::{
+    item::{ItemClass, ItemSearchOptions},
+    passwords::{delete_generic_password, get_generic_password, set_generic_password},
 };
 
 const SERVICE: &str = "com.domen.momoni.bank-session.v1";
@@ -91,6 +92,51 @@ pub fn remove_lock() -> Result<(), &'static str> {
     }
 }
 
+/// One of the items that a copy of the setup puts in the Keychain.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Item {
+    Session(&'static str),
+    /// The private key of an Enable Banking application, by its id.
+    Key(String),
+    /// The id of the key in use.
+    CurrentKey,
+    Binance,
+}
+
+impl Item {
+    fn place(&self) -> (&str, &str) {
+        match self {
+            Self::Session(bank) => (SERVICE, bank),
+            Self::Key(id) => (KEY_SERVICE, id),
+            Self::CurrentKey => (KEY_SERVICE, CURRENT_KEY),
+            Self::Binance => (BINANCE_SERVICE, BINANCE_ACCOUNT),
+        }
+    }
+}
+
+/// A missing item is None. A refused read stays an error.
+pub fn read(item: &Item) -> Result<Option<Vec<u8>>, &'static str> {
+    let (service, account) = item.place();
+    match get_generic_password(service, account) {
+        Ok(data) => Ok(Some(data)),
+        Err(e) if e.code() == ITEM_NOT_FOUND => Ok(None),
+        Err(_) => Err("Allow Keychain access and try again."),
+    }
+}
+
+/// Saves the item, or removes it when there is no data for it.
+pub fn write(item: &Item, data: Option<&[u8]>) -> Result<(), &'static str> {
+    let (service, account) = item.place();
+    match data {
+        Some(data) => set(service, account, data).map_err(|_| "Could not save to Keychain."),
+        None => match delete_generic_password(service, account) {
+            Ok(()) => Ok(()),
+            Err(e) if e.code() == ITEM_NOT_FOUND => Ok(()),
+            Err(_) => Err("Could not remove an old item from Keychain."),
+        },
+    }
+}
+
 /// The private key of the owner's Enable Banking application, by its id. The Mac
 /// reads it from a file. An iPhone has no folder for it, so it keeps it here.
 pub fn save_key(id: &str, pem: &[u8]) -> Result<(), &'static str> {
@@ -108,11 +154,12 @@ pub fn current_key() -> Option<String> {
     String::from_utf8(get_generic_password(KEY_SERVICE, CURRENT_KEY).ok()?).ok()
 }
 
+/// Every key, also one that only some bank still used.
 pub fn remove_keys() {
-    if let Some(id) = current_key() {
-        let _ = delete_generic_password(KEY_SERVICE, &id);
-        let _ = delete_generic_password(KEY_SERVICE, CURRENT_KEY);
-    }
+    let _ = ItemSearchOptions::new()
+        .class(ItemClass::generic_password())
+        .service(KEY_SERVICE)
+        .delete();
 }
 
 /// The read-only key for Binance and its secret, in one item.

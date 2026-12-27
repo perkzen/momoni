@@ -6,17 +6,19 @@
   },
   "apple": {
     "permissions": {
-      "NSFaceIDUsageDescription": "Unlocks Momoni."
+      "NSFaceIDUsageDescription": "Unlocks Momoni.",
+      "NSCameraUsageDescription": "Scans the code that Momoni on your Mac shows.",
+      "NSLocalNetworkUsageDescription": "Copies your accounts directly from your Mac."
     }
   },
   "icons": [{ "src": "assets/icon.png", "purpose": "any maskable" }],
-  "grants": ["fs.read app:/tmp", "local-auth"],
+  "grants": ["fs.read app:/tmp", "local-auth", "media.camera", "device.local-network"],
   "host": {
     "ios": {
       "deviceFamily": ["iphone"],
       "minimumOS": "17.0"
     }
   },
-  "packages": ["local/momoni", "local/faceid"],
+  "packages": ["local/momoni", "local/faceid", "@exact/barcode-scanner"],
   "assets": ["assets/merchants", "assets/coins", "assets/banks", "assets/other"]
 }

@@ -15,7 +15,7 @@ type Transactions = { blank: Blank, accounts: Pick[], account: string, months: P
 type Detail = { key: string, icon: Icon, title: string, below: string, amount: string, sent: string, pending: string, category: string, categories: Line[] }
 type Toggle = { key: string, label: string, on: bool }
 type Bank = { index: number, icon: Icon, name: string, detail: string, status: string, tone: string, wash: string, state: string, imported: bool, url: string, allow: bool, accounts: Toggle[], choices: Pick[], removal: string }
-type Settings = { banks: Bank[], key: bool, callback: string, setup: string, binance: bool, binanceBusy: bool, binanceDetail: string, binanceSetup: string, binanceAnswers: number, binanceError: string, prices: bool, pricesDetail: string, pin: bool, face: bool, version: string }
+type Settings = { banks: Bank[], key: bool, callback: string, setup: string, binance: bool, binanceBusy: bool, binanceDetail: string, binanceSetup: string, binanceAnswers: number, binanceError: string, copying: bool, copyAnswers: number, copyError: string, filled: bool, prices: bool, pricesDetail: string, pin: bool, face: bool, version: string }
 type Gain = { amount: string, percent: string, way: number, tone: string }
 type Stake = { key: string, icon: Icon, name: string, below: string, value: string, gain: Gain, share: string, color: string, fraction: number }
 type InvestAccount = { key: string, icon: Icon, name: string, below: string, value: Figure, share: string, bar: Part[], rest: number, lines: Stake[], note: string }
@@ -36,6 +36,8 @@ type Swatch = { name: string, image: string }
 type Reply = { ok: bool, message: string }
 
 module:
+  // To reach the Mac for a copy.
+  requires device.local-network
   read status(tick: number) -> Status
   read overview(revision: number, period: string, width: number) -> Overview
   read transactions(revision: number, account: string, month: string, category: string, search: string, from: string, to: string, part: string, shown: number) -> Transactions
@@ -55,6 +57,8 @@ module:
   async importExport(path: string) -> Reply
   async connectBinance(key: string, secret: string) -> Reply
   async disconnectBinance() -> Reply
+  async copyFromMac(code: string) -> Reply
+  async cancelCopy() -> Reply
   async setPrices(on: bool) -> Reply
   async setAppearance(choice: string) -> Reply
   read backdrop(revision: number, scheme: string, width: number, height: number) -> string

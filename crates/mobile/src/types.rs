@@ -290,6 +290,12 @@ pub struct Settings {
     /// How many pasted keys were answered, and why the last one was refused.
     pub binance_answers: f64,
     pub binance_error: String,
+    /// A copy from the Mac is being fetched. Then as for Binance.
+    pub copying: bool,
+    pub copy_answers: f64,
+    pub copy_error: String,
+    /// There is something that a copy would replace.
+    pub filled: bool,
     pub prices: bool,
     pub prices_detail: String,
     pub pin: bool,

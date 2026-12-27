@@ -128,6 +128,14 @@ The patterns behind the pages are drawings in `crates/services`, in `pattern.rs`
 
 The iPhone keeps the bank key in the Keychain instead of a file. All its Keychain items are for that device only.
 
+### Copy from the Mac
+
+`crates/services/src/transfer.rs` builds and installs the copy. `Finance::copy_job` takes the database with SQLite's `serialize`, and its worker adds the keys and sessions from Keychain. The path to the `.pem` in a session is replaced by the key itself. On the phone, `Copy::check` opens the copy in a folder of its own and refuses it before anything is touched. `Ready::install` then writes the Keychain items and moves the database in place. If a step fails, it puts the old items back.
+
+`transfer/link.rs` carries it. The QR code holds a random 32-byte secret, a port and the Mac's addresses. HKDF makes one key that proves the phone has the code and another that encrypts the copy with ChaCha20-Poly1305. The secret is used once, and the `Offer` ends when it is dropped, taken or 5 minutes old. The phone retries for 45 seconds, because iOS can refuse the first connections while it asks about the local network.
+
+Keychain goes through the `Vault` trait, so tests use one in memory. Never let a test or a trial read the owner's real items. To try the phone's side in the Simulator, run `cargo test -p momoni-mobile --lib a_made_up_mac -- --ignored --nocapture`. It offers made-up accounts on this Mac for 10 minutes and prints the code to paste.
+
 Check it with `cargo test -p momoni-mobile`, and with `sh assets.sh && exact check ios` in `apps/ios`. [Setup](setup.md#iphone-app) has the rest.
 
 ## Checks

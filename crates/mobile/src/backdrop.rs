@@ -121,6 +121,11 @@ impl Pictures {
         }
     }
 
+    /// Nobody will hear from the ones that are being drawn.
+    pub fn again(&mut self) {
+        self.drawing.clear();
+    }
+
     /// The name of the picture, or empty while it is being drawn.
     pub fn find(&mut self, look: Look, jobs: &Jobs) -> String {
         let file = look.file();

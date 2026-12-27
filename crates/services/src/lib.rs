@@ -8,6 +8,7 @@ pub mod investments;
 pub mod lock;
 pub mod pattern;
 mod session;
+pub mod transfer;
 pub mod view;
 use chrono::{Days, NaiveDate};
 use momoni_core::Balance;
@@ -301,6 +302,14 @@ impl Job {
 
     pub fn needs_key(&self) -> bool {
         matches!(self.request, Request::Start(_))
+    }
+
+    /// The owner opened the app to see this, so it does not count as automatic.
+    pub fn for_owner(self) -> Self {
+        Self {
+            present: true,
+            ..self
+        }
     }
 
     /// Run on a worker thread. A cancelled key picker passes None.
@@ -1853,6 +1862,7 @@ mod tests {
                 setup_url: "https://example.invalid",
                 restore: |_| Ok(Box::new(Fake)),
                 resume: |_| Ok(Box::new(Fake)),
+                pack: |_| Err("Not in this test."),
                 start: |_, _| Ok((Box::new(Fake), "https://example.invalid/auth".into())),
             }),
         };
@@ -2108,6 +2118,7 @@ mod tests {
                 start: |_, _| panic!("unexpected bank authorization"),
                 restore: |data| Ok(Box::new(Fake(data[0]))),
                 resume: |_| panic!("unexpected bank authorization"),
+                pack: |_| Err("Not in this test."),
             }),
         }];
         let dir = std::env::temp_dir().join(format!(

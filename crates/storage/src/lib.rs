@@ -1,9 +1,11 @@
 //! SQLite storage for balance observations. Credentials never enter the database.
 mod binance;
+mod incoming;
 mod investments;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub mod keychain;
 pub use binance::Binance;
+pub use incoming::Incoming;
 use momoni_core::{Activity, Balance, investments::ShareTrade};
 pub use rusqlite::Error;
 use rusqlite::{Connection, OpenFlags, OptionalExtension, Result, Row, params, types::Type};
@@ -114,6 +116,11 @@ impl Store {
             return Err(ReadError::OtherVersion);
         }
         Ok(())
+    }
+
+    /// The whole database as it is now, as the bytes of a file.
+    pub fn copy(&mut self) -> Result<Vec<u8>> {
+        Ok(self.0.serialize("main")?.to_vec())
     }
 
     /// Changes whenever another connection saves something, and never because

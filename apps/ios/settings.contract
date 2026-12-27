@@ -4,6 +4,7 @@ use connect, finishConnect, cancelConnect, disconnect, choose, toggleHidden, imp
 use unlockWithFace from "local/faceid"
 use PinSheet from "./lock.contract"
 use BinanceSheet from "./binance.contract"
+use CopySheet from "./copy.contract"
 use Card, Small, Tile, Drawing, Switch, Segments, Status, Group, Badge, Named, Rule, PageHead from "./parts.contract"
 use Primary, Quiet, Danger, Field, Tap from "./styles.contract"
 
@@ -172,6 +173,12 @@ component SettingsScreen(page: Settings, appearance: string, pattern: string, gl
             Drawing(path="M15 6l-6 6 6 6", size=18, color="color.ink")
           text section font-size=22 font-weight=600 role="heading" aria-level=1
       if section == "Integrations":
+        Card():
+          row gap=14 align-items="center" min-height=68 padding="0 10px":
+            Badge(path="M5 4h14q2 0 2 2v8q0 2-2 2H5q-2 0-2-2V6q0-2 2-2 M8 20h8 M12 16v4")
+            Named(name="Copy from your Mac", below="Accounts, history and keys")
+            button commandfor="copy-sheet" command="show-modal" class=Quiet testId="copy":
+              text "Copy"
         column:
           Group(name="Banks")
           Card():
@@ -220,7 +227,7 @@ component SettingsScreen(page: Settings, appearance: string, pattern: string, gl
                           text (b.allow ? "Enable transactions" : "Renew access")
                         button press=askRemove(b.index, b.name, b.removal) class=Danger testId=`remove-${b.index}`:
                           text "Disconnect"
-          text "Some banks keep one approval at a time, so approving here can end the one on your Mac." font-size=13 color="color.muted" padding="10px 18px 0 18px"
+          text "Some banks keep one approval at a time, so approving here can end the one on your Mac. A copy from your Mac shares its approval." font-size=13 color="color.muted" padding="10px 18px 0 18px"
         column:
           Group(name="Bank key")
           Card():
@@ -347,6 +354,7 @@ component SettingsScreen(page: Settings, appearance: string, pattern: string, gl
             button press=lock class=Quiet align-self="center" testId="lock-now":
               text "Lock now"
 
+      CopySheet(page=page, width=width, height=height, covered=covered, changed=changed)
       BinanceSheet(page=page, width=width, height=height, covered=covered, changed=changed)
       PinSheet(way=way, width=width, changed=changed, closed=pinDone)
       dialog id="said" role="alertdialog" aria-label="Momoni":

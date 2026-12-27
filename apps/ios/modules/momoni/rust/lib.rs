@@ -82,7 +82,7 @@ same!(Status { revision, busy, locked, locking, face, digits, wait, epoch, lock_
 same!(Reply { ok, message } parts {} lists {});
 same!(Toggle { key, label, on } parts {} lists {});
 same!(Bank { index, name, detail, status, tone, wash, state, imported, url, allow, removal } parts { icon } lists { accounts, choices });
-same!(Settings { key, callback, setup, binance, binance_busy, binance_detail, binance_setup, binance_answers, binance_error, prices, prices_detail, pin, face, version } parts {} lists { banks });
+same!(Settings { key, callback, setup, binance, binance_busy, binance_detail, binance_setup, binance_answers, binance_error, copying, copy_answers, copy_error, filled, prices, prices_detail, pin, face, version } parts {} lists { banks });
 same!(Transactions { account, month, category, first, last, more, notice, part } parts { blank, nothing } lists { accounts, months, categories, days });
 same!(Dated { key, name } parts {} lists { rows });
 same!(Detail { key, title, below, amount, sent, pending, category } parts { icon } lists { categories });
@@ -282,6 +282,22 @@ impl Operations for Provider {
         _: api::DisconnectBinanceArgs,
     ) -> Result<api::Reply, String> {
         Ok(self.app(context)?.disconnect_binance().into())
+    }
+
+    fn copy_from_mac(
+        &mut self,
+        context: &Context,
+        args: api::CopyFromMacArgs,
+    ) -> Result<api::Reply, String> {
+        Ok(self.app(context)?.copy_from_mac(&args.code).into())
+    }
+
+    fn cancel_copy(
+        &mut self,
+        context: &Context,
+        _: api::CancelCopyArgs,
+    ) -> Result<api::Reply, String> {
+        Ok(self.app(context)?.cancel_copy().into())
     }
 
     fn set_prices(

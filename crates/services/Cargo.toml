@@ -8,5 +8,6 @@ chrono = "0.4"
 momoni-core.workspace = true
 momoni-storage.workspace = true
 momoni-integrations.workspace = true
+if-addrs = "0.13"
 ring = "0.17"
 serde_json = "1"

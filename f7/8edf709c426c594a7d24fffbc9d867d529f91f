@@ -1,0 +1,62 @@
+crates/mobile/src/spending.rs
+  s_50bed5df7f011c::t_05025a779c30e0 6,506,574-576,608
+apps/ios/transactions.contract
+  s_50bed5df7f011c::t_254dce1a18294c 3-4,12-14,55-58
+crates/mobile/src/empty.rs
+  s_50bed5df7f011c::t_27acaa90d936b6 1-49,51-88
+  s_50bed5df7f011c::t_05025a779c30e0 50
+apps/ios/scenes.contract
+  s_50bed5df7f011c::t_9cd5bc4039c3d8 27-28
+  s_50bed5df7f011c::t_76c0adb930cc63 53
+  s_50bed5df7f011c::t_254dce1a18294c 1-26,29-52,54-182
+crates/mobile/src/tests.rs
+  s_50bed5df7f011c::t_886a6aa944a01c 102-108,255
+crates/mobile/src/types.rs
+  s_50bed5df7f011c::t_27acaa90d936b6 128-141,167-168,544-545
+apps/ios/nav.contract
+  s_50bed5df7f011c::t_f971c5e1d4385b 35,38
+  s_50bed5df7f011c::t_76c0adb930cc63 33,36,39,42
+  s_50bed5df7f011c::t_254dce1a18294c 2-3,13,17,21-22,27-28,30-32,34,37,40-41
+apps/ios/modules/momoni/module.contract
+  s_50bed5df7f011c::t_05025a779c30e0 11-13,34
+apps/ios/modules/momoni/rust/lib.rs
+  s_50bed5df7f011c::t_05025a779c30e0 77-78,80,102
+crates/mobile/src/lib.rs
+  s_50bed5df7f011c::t_05025a779c30e0 7
+crates/mobile/src/overview.rs
+  s_50bed5df7f011c::t_05025a779c30e0 3,77-82,88-89,96-97,167,308-310
+  s_50bed5df7f011c::t_ef653002dd2426 123,292
+crates/mobile/src/transactions.rs
+  s_50bed5df7f011c::t_dec3f975619a60 87-88
+  s_50bed5df7f011c::t_05025a779c30e0 65,184,189-190,202
+crates/mobile/src/investments.rs
+  s_50bed5df7f011c::t_05025a779c30e0 169-170
+apps/ios/investments.contract
+  s_50bed5df7f011c::t_254dce1a18294c 4-5,12,130,132-133
+  s_50bed5df7f011c::t_9e76b1d021a866 136
+apps/ios/overview.contract
+  s_50bed5df7f011c::t_254dce1a18294c 3-4,13-19,47-56,161-162
+apps/ios/assets.sh
+  s_50bed5df7f011c::t_27acaa90d936b6 12
+apps/ios/spending.contract
+  s_50bed5df7f011c::t_254dce1a18294c 4-5,12-14,30,132-133
+apps/ios/app.contract
+  s_50bed5df7f011c::t_f971c5e1d4385b 271
+  s_50bed5df7f011c::t_254dce1a18294c 13,178,270
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f78edf709c426c594a7d24fffbc9d867d529f91f",
+  "prompts": {},
+  "sessions": {
+    "s_50bed5df7f011c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f074b63f-b370-45d1-9baa-663c16bc7de8",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

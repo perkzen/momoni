@@ -1,0 +1,36 @@
+apps/ios/modules/momoni/module.contract
+  s_50bed5df7f011c::t_a5b0f9d553c3f1 18
+crates/mobile/src/lib.rs
+  s_50bed5df7f011c::t_a5b0f9d553c3f1 67-69,135-136,254-260,733-734
+crates/mobile/src/tests.rs
+  s_50bed5df7f011c::t_a5b0f9d553c3f1 242-246
+apps/ios/app.contract
+  s_50bed5df7f011c::t_a5b0f9d553c3f1 114,274
+apps/ios/modules/momoni/rust/lib.rs
+  s_50bed5df7f011c::t_a5b0f9d553c3f1 85
+crates/mobile/src/settings.rs
+  s_50bed5df7f011c::t_a5b0f9d553c3f1 154-155,157-159
+apps/ios/binance.contract
+  s_50bed5df7f011c::t_a5b0f9d553c3f1 1-23,25-50,52,54,57-84
+  s_50bed5df7f011c::t_cd12e2a958a70e 24,51,53,55-56
+apps/ios/settings.contract
+  s_50bed5df7f011c::t_a5b0f9d553c3f1 3,6,57,277-278,283,285,350
+crates/mobile/src/types.rs
+  s_50bed5df7f011c::t_a5b0f9d553c3f1 290-292
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2238200e1580f1b2494fe31bcf5b6fbd16368f30",
+  "prompts": {},
+  "sessions": {
+    "s_50bed5df7f011c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f074b63f-b370-45d1-9baa-663c16bc7de8",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

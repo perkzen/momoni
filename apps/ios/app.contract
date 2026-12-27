@@ -216,44 +216,44 @@ component App:
   action openInvestments:
     tab = "investments"
   view:
-    main width="100%" height="100%" display="flex" flex-direction="column" background-color="color.page" color="color.ink" font-size=15 position="relative":
-      column flex=1 min-height=0 position="relative" overflow="hidden":
+    main width="100%" height="100%" display="flex" flex-direction="column" background-color="color.page" color="color.ink" font-size=15 position="relative" viewport-fit="cover":
+      column flex=1 min-height=0 position="relative" overflow="hidden" margin-top="env(safe-area-inset-top)":
         column display=(tab == "overview" ? "flex" : "none") flex-direction="column" position="absolute" inset=0:
           scroll flex=1 min-height=0 keyboardDismissMode="on-drag" refresh=reload refreshing=now.busy:
-            column padding="4px 16px 28px 16px" gap=16:
+            column padding-top=4 padding-left=16 padding-right=16 padding-bottom="calc(env(safe-area-inset-bottom) + 76px)" gap=16:
               Head(name="overview", busy=now.busy, canRefresh=now.canRefresh, reload=reload)
               if now.error != "":
                 text now.error color="color.bad"
               OverviewScreen(page=home, choose=choosePeriod, accounts=openSettings, spending=openSpending, category=openCategory, transactions=openTransactions, investments=openInvestments)
         column display=(tab == "transactions" ? "flex" : "none") flex-direction="column" position="absolute" inset=0:
           scroll flex=1 min-height=0 keyboardDismissMode="on-drag" refresh=reload refreshing=now.busy:
-            column padding="4px 16px 28px 16px" gap=16:
+            column padding-top=4 padding-left=16 padding-right=16 padding-bottom="calc(env(safe-area-inset-bottom) + 76px)" gap=16:
               Head(name="transactions", busy=now.busy, canRefresh=now.canRefresh, reload=reload)
               if now.error != "":
                 text now.error color="color.bad"
               TransactionsScreen(page=list, month=month, typed=typed, from=from, to=to, search=typeSearch, pickAccount=pickAccount, pickMonth=pickMonth, pickCategory=pickCategory, pickFrom=pickFrom, pickTo=pickTo, clear=clearFilters, more=moreRows, open=openPayment, accounts=openSettings, wholeList=wholeList)
         column display=(tab == "spending" ? "flex" : "none") flex-direction="column" position="absolute" inset=0:
           scroll flex=1 min-height=0 keyboardDismissMode="on-drag" refresh=reload refreshing=now.busy:
-            column padding="4px 16px 28px 16px" gap=16:
+            column padding-top=4 padding-left=16 padding-right=16 padding-bottom="calc(env(safe-area-inset-bottom) + 76px)" gap=16:
               Head(name="spending", busy=now.busy, canRefresh=now.canRefresh, reload=reload)
               if now.error != "":
                 text now.error color="color.bad"
               SpendingScreen(page=spend, daily=spendDaily, merchants=spendMerchants, pickAccount=pickSpendAccount, pickMonth=pickSpendMonth, go=goTo, showDaily=showDaily, showMerchants=showMerchants, more=moreSpending, open=openPayment, inTransactions=openInTransactions, accounts=openSettings)
         column display=(tab == "investments" ? "flex" : "none") flex-direction="column" position="absolute" inset=0:
           scroll flex=1 min-height=0 keyboardDismissMode="on-drag" refresh=reload refreshing=now.busy:
-            column padding="4px 16px 28px 16px" gap=16:
+            column padding-top=4 padding-left=16 padding-right=16 padding-bottom="calc(env(safe-area-inset-bottom) + 76px)" gap=16:
               Head(name="investments", busy=now.busy, canRefresh=now.canRefresh, reload=reload)
               if now.error != "":
                 text now.error color="color.bad"
               InvestmentsScreen(page=invest, connect=openSettings)
         column display=(tab == "settings" ? "flex" : "none") flex-direction="column" position="absolute" inset=0:
           scroll flex=1 min-height=0 keyboardDismissMode="on-drag":
-            column padding="4px 16px 28px 16px" gap=16:
+            column padding-top=4 padding-left=16 padding-right=16 padding-bottom="calc(env(safe-area-inset-bottom) + 76px)" gap=16:
               if now.error != "":
                 text now.error color="color.bad"
               SettingsScreen(page=setup, appearance=now.appearance, section=section, go=showSection, changed=beat)
       if screen.keyboardHeight < 120:
-        row padding="6px 6px 2px 6px" flex-shrink=0 position="relative" z-index=10 background-color="color.page" border-top-width=1 border-top-style="solid" border-top-color="tint.line" testId="tabs":
+        row position="absolute" left=16 right=16 bottom="max(calc(env(safe-area-inset-bottom) - 8px), 12px)" z-index=10 padding=4 border-radius=31 background-color="tint.bar" border-width=1 border-style="solid" border-color="tint.line" box-shadow="0px 6px 20px tint.shade" testId="tabs":
           button press=pick("overview") testId="tab-overview" aria-label="Overview" aria-current=(tab == "overview" ? "page" : "false") appearance="none" flex=1 padding=0:
             Tab(page="overview", name="Overview", on=(tab == "overview"))
           button press=pick("transactions") testId="tab-transactions" aria-label="Transactions" aria-current=(tab == "transactions" ? "page" : "false") appearance="none" flex=1 padding=0:

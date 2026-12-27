@@ -1,0 +1,50 @@
+// What covers the app until the owner is back, laid out like the Mac's.
+use Status, Reply from "local/momoni"
+use Mark, Drawing from "./parts.contract"
+use Primary, Secondary from "./styles.contract"
+
+component Dot(full: bool):
+  view:
+    column width=13 height=13 border-radius=7 box-sizing="border-box" border-width=1 border-style="solid" border-color=(full ? "color.ink" : "color.muted") background-color=(full ? "color.ink" : "transparent")
+
+component LockScreen(state: Status, entered: option<Reply>, enter: action(string), face: action, forgot: action):
+  state pin = ""
+  action type(v: string):
+    pin = v
+    if v.length == state.digits:
+      enter(v)
+      pin = ""
+  view:
+    column position="absolute" inset=0 z-index=100 padding=40 align-items="center" justify-content="center" background-color="color.page":
+      column width=68 height=68 border-radius=20 background-color="color.card" align-items="center" justify-content="center":
+        Mark()
+      text "Momoni is locked" font-size=23 font-weight=600 role="heading" aria-level=1 margin-top=24
+      if state.lockError != "":
+        text state.lockError font-size=14 color="color.muted" text-align="center" margin-top=8
+        button press=enter("") class=Primary margin-top=24:
+          text "Try again"
+        button press=forgot appearance="none" padding="10px 16px" margin-top=12 testId="reset-lock":
+          text "Reset with your iPhone passcode" font-size=13 color="color.muted"
+      else:
+        text "Enter your PIN" font-size=14 color="color.muted" margin-top=8
+        // The dots are what shows; the field over them brings up the keypad.
+        column position="relative" margin-top=24 width=200 height=36 align-items="center" justify-content="center":
+          row gap=15:
+            Dot(full=(pin.length > 0))
+            Dot(full=(pin.length > 1))
+            Dot(full=(pin.length > 2))
+            Dot(full=(pin.length > 3))
+          input type="password" inputmode="numeric" autofocus=true value=pin input=type aria-label="PIN" position="absolute" top=0 left=0 width=200 height=36 opacity=0.020 accent-color="#00000000" color="#00000000" id="pin" testId="pin"
+        column height=20 margin-top=8:
+          match entered:
+            case some(r):
+              if !r.ok:
+                text r.message font-size=13 color="color.bad" testId="pin-error"
+            case none:
+              text ""
+        if state.face:
+          button press=face class=Secondary display="flex" align-items="center" gap=8 margin-top=8 testId="face":
+            Drawing(path="M6 19c1-2.200 1.400-4.500 1.400-7a4.600 4.600 0 0 1 9.200 0c0 2.600-.200 5-.900 7.400 M12 11.600c0 3.400-.400 6.200-1.600 9 M3.600 15.500c.4-1.300.600-2.300.600-3.500a7.800 7.800 0 0 1 13.300-5.500 M19.500 9.500c.4 2.200.400 4.600 0 7", size=17, color="color.ink")
+            text "Use Face ID"
+        button press=forgot appearance="none" padding="10px 16px" margin-top=12 testId="forgot-pin":
+          text "Forgot PIN?" font-size=13 color="color.muted"

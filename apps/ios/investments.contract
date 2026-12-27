@@ -1,0 +1,148 @@
+// Investments, in the order and shapes of the Mac app: the total with its ring,
+// then one card for each account.
+use Investments, InvestAccount, Stake, Gain, Part from "local/momoni"
+use Card, Feature, Caption, Small, Money, Tile, Nothing from "./parts.contract"
+use Tap from "./styles.contract"
+
+component InvestmentsScreen(page: Investments, connect: action):
+  view:
+    column gap=16:
+      if page.blank.title != "":
+        Choices(title=page.blank.title, detail=page.blank.detail, connect=connect)
+      if page.totalShown:
+        Total(page=page)
+      if page.message != "":
+        column padding="0 18px":
+          Small(words=page.message)
+      for account in page.accounts key=account.key:
+        Holdings(account=account)
+
+component Total(page: Investments):
+  view:
+    Feature():
+      Caption(words="Total investments")
+      Money(amount=page.total, size=42)
+      if page.known:
+        row column-gap=8 margin-top=4 align-items="baseline" flex-wrap="wrap":
+          Delta(gain=page.gain, size=14)
+          if page.without != "":
+            text page.without font-size=12.5 color="color.muted"
+      if page.binanceNote != "":
+        column margin-top=8:
+          Small(words=page.binanceNote)
+      row gap=24 align-items="center" justify-content=(page.known ? "flex-start" : "center") margin-top=16:
+        Ring(page=page)
+        if page.known:
+          column gap=14 flex=1 min-width=0:
+            Stat(name="Put in", value=page.putIn)
+            if page.cash != "":
+              Stat(name="Uninvested cash", value=page.cash)
+
+component Stat(name: string, value: string):
+  view:
+    column gap=2:
+      text name font-size=12.5 color="color.muted"
+      text value font-size=16 font-weight=600 font-variant-numeric="tabular-nums"
+
+// One arc for every holding, in the color of its account. Rust draws the arcs.
+component Ring(page: Investments):
+  view:
+    column width=150 height=150 position="relative" flex-shrink=0:
+      svg width=150 height=150 viewBox="0 0 194 194" aria-label=`${page.count} ${page.noun}`:
+        circle cx=97 cy=97 r=88.5 fill="none" stroke=(page.ringShares == "" && page.ringCoins == "" && page.ringInr == "" && page.ringCash == "" ? "tint.track" : "transparent") stroke-width=17
+        path d=page.ringShares fill="color.shares"
+        path d=page.ringCoins fill="color.coins"
+        path d=page.ringInr fill="color.inr"
+        path d=page.ringCash fill="color.idle"
+      column position="absolute" top=0 left=0 width=150 height=150 align-items="center" justify-content="center":
+        text page.count font-size=26 font-weight=600 text-align="center"
+        text page.noun font-size=12.5 color="color.muted" text-align="center"
+
+// The change in euros, then how much that is. Only the last one has a color.
+component Delta(gain: Gain, size: number):
+  view:
+    row gap=6 align-items="center" flex-shrink=0:
+      if gain.amount != "":
+        text gain.amount font-size=size color="color.muted" font-variant-numeric="tabular-nums"
+      row gap=3 align-items="center":
+        if gain.way != 0:
+          text (gain.way > 0 ? "▲" : "▼") font-size=9 color=gain.tone aria-hidden=true
+        text gain.percent font-size=size font-weight=500 color=gain.tone font-variant-numeric="tabular-nums"
+
+// How much of all investments these parts are, in the colors of their arcs.
+component Share(parts: Part[], rest: number, label: string):
+  view:
+    row gap=10 align-items="center":
+      row flex=1 height=4 border-radius=2 gap=1.5 overflow="hidden" background-color="tint.field":
+        for part in parts key=part.key:
+          column flex-grow=part.fraction flex-shrink=1 flex-basis=0 min-width=4 height=4 border-radius=2 background-color=part.color
+        column flex-grow=rest flex-shrink=1 flex-basis=0 height=4
+      text label width=44 text-align="right" font-size=12.5 color="color.muted" font-variant-numeric="tabular-nums"
+
+// One account with what it holds.
+component Holdings(account: InvestAccount):
+  view:
+    Card():
+      column padding="10px 10px 8px 10px" gap=10:
+        row gap=12 align-items="center":
+          Tile(icon=account.icon, size=38)
+          column flex=1 min-width=0 gap=1:
+            text account.name font-size=17 font-weight=600 role="heading" aria-level=2
+            text account.below font-size=12.5 color="color.muted"
+          if account.value.whole != "":
+            Money(amount=account.value, size=19)
+        if account.share != "":
+          Share(parts=account.bar, rest=account.rest, label=account.share)
+      for line in account.lines key=line.key:
+        Held(line=line)
+      if account.note != "":
+        column padding="6px 10px 10px 10px":
+          Small(words=account.note)
+
+// One holding, coin or the cash, with its bar below it.
+component Held(line: Stake):
+  view:
+    column padding="9px 10px" gap=6:
+      row gap=12 align-items="center":
+        Tile(icon=line.icon, size=38)
+        // The name has the line to itself but for the value, so that it shows.
+        column flex=1 min-width=0 gap=1:
+          row gap=10 align-items="baseline":
+            text line.name font-weight=500 flex=1 min-width=0 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+            text line.value font-weight=500 font-variant-numeric="tabular-nums" flex-shrink=0
+          row gap=10 align-items="baseline":
+            text line.below font-size=12.5 color="color.muted" flex=1 min-width=0 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+            if line.gain.percent != "":
+              Delta(gain=line.gain, size=12.5)
+      column padding-left=50:
+        Bar(line=line)
+
+component Bar(line: Stake):
+  view:
+    row gap=10 align-items="center":
+      row flex=1 height=4 border-radius=2 overflow="hidden" background-color="tint.field":
+        if line.fraction > 0:
+          column flex-grow=line.fraction flex-shrink=1 flex-basis=0 min-width=4 height=4 border-radius=2 background-color=line.color
+        column flex-grow=(1 - line.fraction) flex-shrink=1 flex-basis=0 height=4
+      text line.share width=44 text-align="right" font-size=12.5 color="color.muted" font-variant-numeric="tabular-nums"
+
+// The ways to get investments into Momoni, while there are none.
+component Choices(title: string, detail: string, connect: action):
+  view:
+    Feature():
+      column gap=10:
+        Nothing(title=title, detail=detail)
+        button press=connect class=Tap testId="add-shares":
+          row gap=12 align-items="center" padding=12 border-radius=16 background-color="tint.field":
+            column width=38 height=38 border-radius=11 align-items="center" justify-content="center" background-color="#ffffff" border-width=1 border-style="solid" border-color="#00000014":
+              image "assets/banks/trade-republic.svg" width=24 height=24 object-fit="contain" alt=""
+            column:
+              text "Trade Republic" font-weight=600
+              text "Import a CSV file" font-size=13 color="color.muted"
+        button press=connect class=Tap testId="add-coins":
+          row gap=12 align-items="center" padding=12 border-radius=16 background-color="tint.field":
+            column width=38 height=38 border-radius=11 overflow="hidden":
+              image "assets/coins/binance.svg" width=38 height=38 alt=""
+            column:
+              text "Binance" font-weight=600
+              text "Connect a key" font-size=13 color="color.muted"

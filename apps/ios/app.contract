@@ -1,0 +1,285 @@
+// Momoni for iPhone. Every number and sentence comes from Rust in
+// `crates/mobile`; this shows them and sends back what the owner does.
+use Status, Overview, Transactions, Detail, Spending, Investments, Settings, Reply from "local/momoni"
+use status, overview, spending, investments, settings, transactions, payment, categorize, refresh, opened, unlock, faceUnlocked, forgotPin from "local/momoni"
+use unlockWithFace, confirmOwner from "local/faceid"
+use OverviewScreen from "./overview.contract"
+use LockScreen from "./lock.contract"
+use TransactionsScreen, PaymentSheet from "./transactions.contract"
+use SpendingScreen from "./spending.contract"
+use SettingsScreen from "./settings.contract"
+use InvestmentsScreen from "./investments.contract"
+use Drawings from "./drawings.contract"
+use Tab from "./nav.contract"
+use PageHead, Drawing, Mark from "./parts.contract"
+
+type Page = { visibilityState: string, hasFocus: bool }
+type Viewport = { width: number, keyboardHeight: number }
+
+component App:
+  state tick = 0
+  // Back in front, nothing shows before the lock was asked again.
+  state awaited = 0
+  // Which page is open, as the sidebar on the Mac picks one.
+  state tab = "overview"
+  // The open part of Settings, kept here so that a reset lock can open Security.
+  state section = ""
+  state period = "1M"
+  state asked = 0
+  // Transactions
+  state account = ""
+  state month = ""
+  state category = ""
+  state typed = ""
+  state search = ""
+  state from = ""
+  state to = ""
+  state rows = 60
+  // Spending
+  state spendAccount = ""
+  state spendMonth = ""
+  state spendPath = ""
+  state spendDaily = false
+  state spendMerchants = false
+  state spendRows = 30
+  // The part of Spending that Transactions is narrowed to.
+  state part = ""
+  state selected = ""
+  state failure = ""
+  resource page = exactPage() as shape Page
+  resource screen = exactViewport() as shape Viewport
+  resource now = status(tick=tick) as shape Status else empty()
+  resource home = overview(revision=now.revision, period=period, width=screen.width - 64) as shape Overview else empty()
+  resource list = transactions(revision=now.revision, account=account, month=month, category=category, search=search, from=from, to=to, part=part, shown=rows) as shape Transactions else empty()
+  resource spend = spending(revision=now.revision, account=spendAccount, month=spendMonth, path=spendPath, width=screen.width - 76, shown=spendRows) as shape Spending else empty()
+  resource setup = settings(revision=now.revision) as shape Settings else empty()
+  resource invest = investments(revision=now.revision) as shape Investments else empty()
+  resource detail = payment(revision=now.revision, key=selected) as shape Detail else empty()
+  mutation chose as shape Reply then afterChoice
+  mutation done as shape Reply refreshes now
+  mutation entered as shape Reply refreshes now
+  mutation face as shape bool then afterFace
+  mutation owner as shape bool then afterOwner
+  task clock when page.visibilityState == "visible":
+    every(1000, beat)
+  task scheme when now.appearance != "" key=now.appearance:
+    change(applyScheme)
+  task browser when now.openUrl != "" key=now.openUrl:
+    after(100, openBank)
+  // Every payment is read for a search, so wait until the typing stops.
+  task debounce when typed != search key=typed:
+    after(300, applySearch)
+  // A sheet lies above the lock, so it must not stay open under one.
+  task focus key=page.hasFocus:
+    change(refocus)
+  task shut key=now.locked || (now.locking && !page.hasFocus):
+    change(closeSheets)
+  task prompt when now.locked && now.face && page.visibilityState == "visible" key=now.epoch:
+    after(400, askFace)
+  action beat:
+    tick = tick + 1
+  action refocus:
+    if page.hasFocus:
+      let next = tick + 1
+      tick = next
+      awaited = next
+    else:
+      awaited = 1000000000
+  action closeSheets:
+    if now.locked || (now.locking && !page.hasFocus):
+      close("payment")
+      // A field behind the lock must not keep the keys.
+      blur()
+    if now.locked:
+      focus("pin")
+  action typeSearch(value: string):
+    typed = value
+  action applySearch:
+    search = typed
+    rows = 60
+  action pickAccount(value: string):
+    account = value
+    rows = 60
+  action pickMonth(value: string):
+    month = value
+    rows = 60
+  action pickCategory(value: string):
+    category = value
+    rows = 60
+  action pickFrom(value: string):
+    from = value
+  action pickTo(value: string):
+    to = value
+  action clearFilters:
+    typed = ""
+    search = ""
+    if list.nothing.button == "Clear filters":
+      part = ""
+      account = ""
+      month = ""
+      category = ""
+      from = ""
+      to = ""
+  action moreRows:
+    if list.more > 0:
+      rows = rows + 60
+  action openPayment(key: string):
+    selected = key
+    failure = ""
+    showModal("payment")
+  action categorizeAs(name: string):
+    send chose = categorize(key=selected, category=name)
+  action afterChoice(reply: Reply):
+    failure = reply.ok ? "" : reply.message
+    tick = tick + 1
+  action applyScheme:
+    setScheme(now.appearance)
+  action openBank:
+    openURL(now.openUrl)
+    send done = opened()
+  action askFace:
+    asked = now.epoch
+    send face = unlockWithFace(reason="Unlock Momoni")
+  action afterFace(matched: bool):
+    if matched:
+      send entered = faceUnlocked(epoch=asked)
+  action askOwner:
+    asked = now.epoch
+    send owner = confirmOwner(reason="Reset the app lock")
+  // As on the Mac, the lock is removed and Settings opens to set another.
+  action afterOwner(yes: bool):
+    if yes:
+      send entered = forgotPin(epoch=asked)
+      tab = "settings"
+      section = "Security"
+  action showSection(name: string):
+    section = name
+  action enter(pin: string):
+    send entered = unlock(pin=pin)
+  action pick(name: string):
+    if name == tab:
+      scrollIntoView(`top-${name}`)
+    else:
+      tab = name
+  action reload:
+    send done = refresh()
+  action choosePeriod(value: string):
+    period = value
+  action openSettings:
+    tab = "settings"
+  action openSpending:
+    spendPath = ""
+    spendAccount = ""
+    spendMonth = ""
+    tab = "spending"
+  action openCategory(name: string):
+    spendPath = `c:${name}`
+    spendAccount = ""
+    spendMonth = ""
+    spendRows = 30
+    tab = "spending"
+  action pickSpendAccount(value: string):
+    spendAccount = value
+    spendRows = 30
+  action pickSpendMonth(value: string):
+    if value != "":
+      spendMonth = value
+      spendRows = 30
+  // Into a part of a chart or back out, from the top of the page.
+  action goTo(path: string):
+    spendPath = path
+    spendRows = 30
+    scrollIntoView("spending-top")
+  action showDaily(on: bool):
+    spendDaily = on
+  action showMerchants(on: bool):
+    spendMerchants = on
+  action moreSpending:
+    spendRows = spendRows + 30
+  // Transactions, narrowed to a part of Spending. An empty month is all time.
+  action openInTransactions(path: string, of: string):
+    part = path
+    month = of
+    account = ""
+    category = ""
+    typed = ""
+    search = ""
+    from = ""
+    to = ""
+    rows = 60
+    tab = "transactions"
+  action wholeList:
+    part = ""
+    rows = 60
+  action openTransactions:
+    tab = "transactions"
+  action openInvestments:
+    tab = "investments"
+  view:
+    main width="100%" height="100%" display="flex" flex-direction="column" background-color="color.page" color="color.ink" font-size=15 position="relative":
+      column flex=1 min-height=0 position="relative" overflow="hidden":
+        column display=(tab == "overview" ? "flex" : "none") flex-direction="column" position="absolute" inset=0:
+          scroll flex=1 min-height=0 keyboardDismissMode="on-drag" refresh=reload refreshing=now.busy:
+            column padding="4px 16px 28px 16px" gap=16:
+              Head(name="overview", busy=now.busy, canRefresh=now.canRefresh, reload=reload)
+              if now.error != "":
+                text now.error color="color.bad"
+              OverviewScreen(page=home, choose=choosePeriod, accounts=openSettings, spending=openSpending, category=openCategory, transactions=openTransactions, investments=openInvestments)
+        column display=(tab == "transactions" ? "flex" : "none") flex-direction="column" position="absolute" inset=0:
+          scroll flex=1 min-height=0 keyboardDismissMode="on-drag" refresh=reload refreshing=now.busy:
+            column padding="4px 16px 28px 16px" gap=16:
+              Head(name="transactions", busy=now.busy, canRefresh=now.canRefresh, reload=reload)
+              if now.error != "":
+                text now.error color="color.bad"
+              TransactionsScreen(page=list, month=month, typed=typed, from=from, to=to, search=typeSearch, pickAccount=pickAccount, pickMonth=pickMonth, pickCategory=pickCategory, pickFrom=pickFrom, pickTo=pickTo, clear=clearFilters, more=moreRows, open=openPayment, accounts=openSettings, wholeList=wholeList)
+        column display=(tab == "spending" ? "flex" : "none") flex-direction="column" position="absolute" inset=0:
+          scroll flex=1 min-height=0 keyboardDismissMode="on-drag" refresh=reload refreshing=now.busy:
+            column padding="4px 16px 28px 16px" gap=16:
+              Head(name="spending", busy=now.busy, canRefresh=now.canRefresh, reload=reload)
+              if now.error != "":
+                text now.error color="color.bad"
+              SpendingScreen(page=spend, daily=spendDaily, merchants=spendMerchants, pickAccount=pickSpendAccount, pickMonth=pickSpendMonth, go=goTo, showDaily=showDaily, showMerchants=showMerchants, more=moreSpending, open=openPayment, inTransactions=openInTransactions, accounts=openSettings)
+        column display=(tab == "investments" ? "flex" : "none") flex-direction="column" position="absolute" inset=0:
+          scroll flex=1 min-height=0 keyboardDismissMode="on-drag" refresh=reload refreshing=now.busy:
+            column padding="4px 16px 28px 16px" gap=16:
+              Head(name="investments", busy=now.busy, canRefresh=now.canRefresh, reload=reload)
+              if now.error != "":
+                text now.error color="color.bad"
+              InvestmentsScreen(page=invest, connect=openSettings)
+        column display=(tab == "settings" ? "flex" : "none") flex-direction="column" position="absolute" inset=0:
+          scroll flex=1 min-height=0 keyboardDismissMode="on-drag":
+            column padding="4px 16px 28px 16px" gap=16:
+              if now.error != "":
+                text now.error color="color.bad"
+              SettingsScreen(page=setup, appearance=now.appearance, section=section, go=showSection, changed=beat)
+      if screen.keyboardHeight < 120:
+        row padding="6px 6px 2px 6px" flex-shrink=0 position="relative" z-index=10 background-color="color.page" border-top-width=1 border-top-style="solid" border-top-color="tint.line" testId="tabs":
+          button press=pick("overview") testId="tab-overview" aria-label="Overview" aria-current=(tab == "overview" ? "page" : "false") appearance="none" flex=1 padding=0:
+            Tab(page="overview", name="Overview", on=(tab == "overview"))
+          button press=pick("transactions") testId="tab-transactions" aria-label="Transactions" aria-current=(tab == "transactions" ? "page" : "false") appearance="none" flex=1 padding=0:
+            Tab(page="transactions", name="Transactions", on=(tab == "transactions"))
+          button press=pick("spending") testId="tab-spending" aria-label="Spending" aria-current=(tab == "spending" ? "page" : "false") appearance="none" flex=1 padding=0:
+            Tab(page="spending", name="Spending", on=(tab == "spending"))
+          button press=pick("investments") testId="tab-investments" aria-label="Investments" aria-current=(tab == "investments" ? "page" : "false") appearance="none" flex=1 padding=0:
+            Tab(page="investments", name="Investments", on=(tab == "investments"))
+          button press=pick("settings") testId="tab-settings" aria-label="Settings" aria-current=(tab == "settings" ? "page" : "false") appearance="none" flex=1 padding=0:
+            Tab(page="settings", name="Settings", on=(tab == "settings"))
+      PaymentSheet(detail=detail, failure=failure, width=screen.width, pick=categorizeAs)
+      if now.locked:
+        LockScreen(state=now, entered=entered, enter=enter, face=askFace, forgot=askOwner)
+      elif now.locking && (!page.hasFocus || now.asked < awaited):
+        column position="absolute" inset=0 z-index=90 background-color="color.page" align-items="center" justify-content="center":
+          Mark()
+      Drawings()
+
+component Head(name: string, busy: bool, canRefresh: bool, reload: action):
+  view:
+    column id=`top-${name}`:
+      PageHead(title=(name == "overview" ? "Overview" : name == "transactions" ? "Transactions" : name == "spending" ? "Spending" : name == "investments" ? "Investments" : "Settings")):
+        if busy:
+          text "Updating…" font-size=13 color="color.muted"
+        if canRefresh && name != "settings":
+          button press=reload disabled=busy aria-label="Refresh" appearance="none" width=36 height=36 border-radius=10 display="flex" align-items="center" justify-content="center" testId=`refresh-${name}`:
+            :active:
+              background-color="tint.picked"
+            Drawing(path="M3 12a9 9 0 0 1 9-9 9.750 9.750 0 0 1 6.740 2.740L21 8 M21 3v5h-5 M21 12a9 9 0 0 1-9 9 9.750 9.750 0 0 1-6.740-2.740L3 16 M8 16H3v5", size=20, color="color.muted")

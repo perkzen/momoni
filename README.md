@@ -97,6 +97,10 @@ Revolut and OTP banka connect through [Enable Banking](https://enablebanking.com
 | <img src="docs/images/otp.svg" width="28" alt=""> | **OTP banka** | ✓ | ✓ |
 | <img src="docs/images/trade-republic.svg" width="28" alt=""> | **Trade Republic** | ✓ | [From a CSV file](docs/setup.md#import-trade-republic) |
 
+## iPhone app
+
+Momoni also runs on iPhone, with the same pages laid out for a phone. It is a separate app with its own data: it signs in to your banks itself, and nothing is synced with your Mac. It is not in the App Store, and so far it has only run in the iOS Simulator. [Build it yourself](docs/setup.md#iphone-app).
+
 ## Quick start
 
 Install Momoni with [Homebrew](https://brew.sh) on macOS 26 or later.
@@ -147,6 +151,8 @@ More in the [privacy notice](privacy.md) and [terms of use](terms.md).
 | --- | --- |
 | [`apps/desktop`](apps/desktop) | The Mac app and its charts, drawn with GPUI |
 | [`apps/mcp`](apps/mcp) | Access for AI agents over MCP |
+| [`apps/ios`](apps/ios) | The iPhone app's screens, built with [Exact](https://github.com/expo/exact) |
+| [`crates/mobile`](crates/mobile) | What each iPhone screen shows |
 | [`crates/services`](crates/services) | Connecting, refreshing and totals |
 | [`crates/integrations`](crates/integrations) | Bank connections and the Trade Republic import |
 | [`crates/storage`](crates/storage) | SQLite and Keychain |

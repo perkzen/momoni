@@ -1,0 +1,41 @@
+//! Work for banks and price services runs on its own threads. The app's module
+//! answers one call at a time, so results wait here until the next one.
+use momoni_services::{
+    Completion,
+    binance::{CoinCompletion, HistoryCompletion},
+    investments::PriceCompletion,
+};
+use std::sync::mpsc::{Receiver, Sender, channel};
+
+pub enum Done {
+    Bank(usize, Completion),
+    Prices(PriceCompletion),
+    Coins(CoinCompletion),
+    History(HistoryCompletion),
+}
+
+pub struct Jobs {
+    send: Sender<Done>,
+    done: Receiver<Done>,
+}
+
+impl Default for Jobs {
+    fn default() -> Self {
+        let (send, done) = channel();
+        Self { send, done }
+    }
+}
+
+impl Jobs {
+    pub fn run(&self, work: impl FnOnce() -> Done + Send + 'static) {
+        let send = self.send.clone();
+        // Nobody reads the result of an app that was closed.
+        std::thread::spawn(move || {
+            let _ = send.send(work());
+        });
+    }
+
+    pub fn finished(&self) -> Option<Done> {
+        self.done.try_recv().ok()
+    }
+}

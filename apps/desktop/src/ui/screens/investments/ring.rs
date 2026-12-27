@@ -5,6 +5,7 @@ use crate::{
     ui::{Motion, components::row, insights::money, theme::Theme},
 };
 use gpui::{prelude::*, *};
+use momoni_services::view::arcs;
 use std::{
     cell::Cell,
     f32::consts::{FRAC_PI_2, TAU},
@@ -56,31 +57,6 @@ pub(super) fn finish(parts: &mut [Part]) {
     for part in parts {
         part.share = part.value.max(0) as f32 / total.max(1) as f32;
     }
-}
-
-/// Start and length of every arc, in turns of the ring from the top. Tiny
-/// parts get enough room to be seen, taken from the larger ones.
-fn arcs(shares: &[f32]) -> Vec<(f32, f32)> {
-    let shown = shares.iter().filter(|s| **s > 0.).count().max(1) as f32;
-    let least = (0.018_f32).min(0.5 / shown);
-    let raised = |s: f32| if s > 0. { s.max(least) } else { 0. };
-    let small: f32 = shares.iter().filter(|s| **s > 0. && **s <= least).count() as f32 * least;
-    let large: f32 = shares.iter().filter(|s| **s > least).sum();
-    let mut start = 0.;
-    shares
-        .iter()
-        .map(|&share| {
-            let length = if share > least {
-                // Scaling can push a part just below the minimum, never to zero.
-                share * (1. - small) / large
-            } else {
-                raised(share)
-            };
-            let arc = (start, length);
-            start += length;
-            arc
-        })
-        .collect()
 }
 
 /// The arc under a point measured from the centre.
@@ -257,24 +233,6 @@ impl Dashboard {
 #[cfg(test)]
 mod tests {
     use super::{EDGE, arcs, hit};
-
-    #[test]
-    fn arcs_fill_the_ring_and_small_parts_stay_visible() {
-        for shares in [
-            vec![1.],
-            vec![0.5, 0.3, 0.2],
-            vec![0.98, 0.0001, 0.0199, 0.],
-            vec![1. / 60.; 60],
-        ] {
-            let arcs = arcs(&shares);
-            let total: f32 = arcs.iter().map(|a| a.1).sum();
-            assert!((total - 1.).abs() < 0.001, "{shares:?} {total}");
-            for (share, (_, length)) in shares.iter().zip(&arcs) {
-                assert_eq!(*share > 0., *length > 0.005);
-            }
-        }
-        assert!(arcs(&[0., 0.]).iter().all(|a| a.1 == 0.));
-    }
 
     #[test]
     fn pointer_finds_the_arc() {

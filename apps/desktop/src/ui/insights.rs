@@ -4,7 +4,7 @@ mod spending;
 mod transactions;
 use select::Value;
 pub(super) use spending::percent as whole_percent;
-pub(super) use spending::{Glance, change_note, due, plan, scale_for, tick_label};
+pub(super) use spending::{Glance, change_note, due, plan, tick_label};
 pub(super) use transactions::Transaction;
 
 use super::{
@@ -20,8 +20,7 @@ use chrono::{Datelike, Days, Local, NaiveDate};
 use gpui::{prelude::*, *};
 use momoni_core::{
     euro,
-    insights::{CATEGORIES, Entry, Route},
-    investments::{INR, INR_NAME},
+    insights::{CATEGORIES, Entry},
 };
 
 #[derive(Default)]
@@ -41,30 +40,7 @@ pub(crate) struct Filters {
     reveal: bool,
     more: usize,
 }
-pub(super) fn money(n: i128) -> String {
-    i64::try_from(n).map(euro).unwrap_or_else(|_| "—".into())
-}
-pub(super) fn bank_name(id: &str) -> &'static str {
-    if id == INR {
-        return INR_NAME;
-    }
-    BANKS.iter().find(|b| b.id == id).map_or("Bank", |b| b.name)
-}
-/// The bank, with the end of the account number only when the bank has several.
-fn account_name(bank: &str, label: &str, several: bool) -> String {
-    match label.rsplit_once(" · ") {
-        Some((_, number)) if several => format!("{bank} {}", number.replace("••••", "••")),
-        _ => bank.into(),
-    }
-}
-/// Say where the user's own money went instead of repeating their name.
-pub(super) fn entry_name(e: &Entry<'_>) -> String {
-    match e.route {
-        Some(Route { from, to }) if from == to => format!("Between {} accounts", bank_name(to)),
-        Some(Route { from, to }) => format!("{} → {}", bank_name(from), bank_name(to)),
-        None => e.label().into_owned(),
-    }
-}
+pub(super) use momoni_services::view::money;
 impl Filters {
     pub(super) fn animating(&self) -> bool {
         self.menu.running()
@@ -132,25 +108,14 @@ impl Filters {
                 .range
                 .is_none_or(|(from, to)| (from..=to).contains(&e.date))
             && self.category.as_deref().is_none_or(|cat| cat == e.category)
-            && (query.is_empty()
-                || format!(
-                    "{} {} {} {} {} {}",
-                    entry_name(e),
-                    e.display_name(),
-                    e.row.title,
-                    e.category,
-                    e.label,
-                    euro(e.row.cents)
-                )
-                .to_lowercase()
-                .contains(query))
+            && momoni_services::view::found(e, query)
     }
 }
 impl Dashboard {
     pub(super) fn account_name(&self, bank: usize, label: &str) -> String {
         let accounts = &self.finance.connections()[bank].accounts;
         let several = accounts.iter().filter(|a| !a.hidden).count() > 1;
-        account_name(BANKS[bank].name, label, several)
+        momoni_services::view::account_name(BANKS[bank].name, label, several)
     }
     /// Open the whole list, with the category picker open for a given payment.
     pub(super) fn open_transactions(&mut self, edit: Option<Transaction>, cx: &mut Context<Self>) {
@@ -448,17 +413,7 @@ impl Dashboard {
 
 #[cfg(test)]
 mod tests {
-    use super::{Entry, Filters, account_name};
-    #[test]
-    fn accounts_have_a_number_only_when_a_bank_has_several() {
-        let label = "Current · EUR · •••• 1111";
-        assert_eq!(account_name("Revolut", label, true), "Revolut •• 1111");
-        assert_eq!(account_name("Revolut", label, false), "Revolut");
-        assert_eq!(
-            account_name("Trade Republic", "Cash", true),
-            "Trade Republic"
-        );
-    }
+    use super::{Entry, Filters};
     #[test]
     fn filters_intersect_month_category_and_search() {
         let a = momoni_core::Activity {
@@ -475,18 +430,6 @@ mod tests {
             category: "Dining",
             date: "2026-12-01".parse().unwrap(),
         };
-        let own = |from, to| Entry {
-            route: Some(super::Route { from, to }),
-            category: "Transfer",
-            ..e
-        };
-        let sent = own("revolut", "trade-republic");
-        assert_eq!(super::entry_name(&sent), "Revolut → Trade Republic");
-        assert!(Filters::default().matches(&sent, "trade republic"));
-        assert_eq!(
-            super::entry_name(&own("revolut", "revolut")),
-            "Between Revolut accounts"
-        );
         let day = |s: &str| s.parse().unwrap();
         let mut f = Filters::default();
         assert!(f.matches(&e, "cafe"));

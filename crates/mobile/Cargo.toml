@@ -1,0 +1,15 @@
+[package]
+name = "momoni-mobile"
+version.workspace = true
+edition.workspace = true
+
+[features]
+# Made-up data for trials. The simulator has it without the feature.
+demo = []
+
+[dependencies]
+chrono = "0.4"
+momoni-core.workspace = true
+momoni-integrations.workspace = true
+momoni-services.workspace = true
+momoni-storage.workspace = true

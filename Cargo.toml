@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
 members = ["apps/*", "crates/*"]
+# Its Rust is built by Exact, inside the app.
+exclude = ["apps/ios"]
 
 [workspace.package]
 version = "0.1.3"

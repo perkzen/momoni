@@ -1,0 +1,5 @@
+module:
+  requires local-auth
+  // Not `present`: the lock screen asks by itself, with no tap to start it.
+  async unlockWithFace(reason: string) -> bool
+  present confirmOwner(reason: string) -> bool

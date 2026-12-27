@@ -3206,6 +3206,7 @@ dependencies = [
  "hmac 0.12.1",
  "jsonwebtoken",
  "momoni-core",
+ "momoni-storage",
  "reqwest",
  "serde",
  "serde_json",
@@ -3227,6 +3228,17 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
+]
+
+[[package]]
+name = "momoni-mobile"
+version = "0.1.3"
+dependencies = [
+ "chrono",
+ "momoni-core",
+ "momoni-integrations",
+ "momoni-services",
+ "momoni-storage",
 ]
 
 [[package]]

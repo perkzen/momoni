@@ -18,9 +18,14 @@ use crate::{
         theme::{Account, Theme},
     },
 };
-use chrono::{Datelike, Local, NaiveDate};
+use chrono::{Local, NaiveDate};
 use gpui::{prelude::*, *};
-use momoni_core::investments::{Holding, INR_NAME, Portfolio, micros, parse_isin};
+use momoni_core::investments::{Holding, INR_NAME, Portfolio, parse_isin};
+pub(super) use momoni_services::view::percent;
+use momoni_services::view::{
+    IDLE_CASH, Invested, binance_note, gain, invested, price_day, signed_total, totals, unit_price,
+    units,
+};
 pub(crate) use ring::Allocation;
 use ring::Part;
 pub(in crate::ui) use ring::segment as arc;
@@ -33,81 +38,19 @@ fn today() -> NaiveDate {
     Local::now().date_naive()
 }
 
-/// The year is left out while it is the current one.
-fn day(date: NaiveDate, today: NaiveDate) -> String {
-    if date == today {
-        "today".into()
-    } else if date.year() == today.year() {
-        date.format("%-d %b").to_string()
-    } else {
-        date.format("%-d %b %Y").to_string()
-    }
-}
-
-/// EUR for one unit in whole cents, like every other amount.
-fn price(value: i64) -> String {
-    money((i128::from(value) + 5_000) / 10_000)
-}
-
-fn units(value: i64) -> String {
-    let unit = if value == 1_000_000 { "unit" } else { "units" };
-    format!("{} {unit}", micros(value))
-}
-
-fn signed(cents: i128) -> String {
-    if cents > 0 {
-        format!("+{}", money(cents))
-    } else {
-        money(cents)
-    }
-}
-
-/// The change as a share of the money put in, when there is any, and which way
-/// it goes. What rounds to nothing goes nowhere.
-fn gain(cents: i128, base: i128) -> (Option<String>, Ordering) {
-    let way = cents.cmp(&0);
-    if base <= 0 {
-        return (None, way);
-    }
-    let percent = format!("{:.1}%", (cents as f64 / base as f64 * 100.).abs());
-    let way = if percent == "0.0%" {
-        Ordering::Equal
-    } else {
-        way
-    };
-    (Some(percent), way)
-}
-
 /// The change in euros, then how much that is. Only the last one has a colour.
 fn gain_note(t: Theme, change: i128, base: i128) -> Div {
     let (percent, way) = gain(change, base);
     let Some(percent) = percent else {
-        return trend(t, Ordering::Equal, true, signed(change)).when(change != 0, |d| {
+        return trend(t, Ordering::Equal, true, signed_total(change)).when(change != 0, |d| {
             d.text_color(rgb(if change > 0 { t.gain() } else { t.loss() }))
         });
     };
     row()
         .gap(px(6.))
         .font_features(even_digits())
-        .child(div().text_color(rgb(t.muted)).child(signed(change)))
+        .child(div().text_color(rgb(t.muted)).child(signed_total(change)))
         .child(trend(t, way, true, percent))
-}
-
-/// A share of the whole. Something small is never shown as nothing.
-pub(super) fn percent(share: f32) -> String {
-    let value = share * 100.;
-    if value > 0. && value < 0.1 {
-        "<0.1%".into()
-    } else {
-        format!("{value:.1}%")
-    }
-}
-
-/// What holdings are worth, and what they cost.
-fn totals(holdings: &[Holding]) -> (i128, i128) {
-    holdings
-        .iter()
-        .fold((0, 0), |(value, cost), h| (value + h.value, cost + h.cost))
 }
 
 /// A small figure under the total.
@@ -235,7 +178,7 @@ impl Dashboard {
         let at = self.finance.quoted_at(newest).and_then(fresh_at);
         Some(match at {
             Some(at) if newest.priced == today() => at,
-            _ => day(newest.priced, today()),
+            _ => price_day(newest.priced, today()),
         })
     }
 
@@ -310,7 +253,7 @@ impl Dashboard {
                 cash: true,
                 name: "Euro".into(),
                 value: p.cash,
-                color: if t.light() { 0xc3c6cf } else { 0x565963 },
+                color: if t.light() { IDLE_CASH.1 } else { IDLE_CASH.0 },
                 share: 0.,
             }))
             .collect();
@@ -355,24 +298,13 @@ impl Dashboard {
         t: Theme,
         cx: &mut Context<Self>,
     ) -> Div {
-        let (mut value, mut base) = totals(shares);
-        if let Some(p) = portfolio {
-            value += p.value;
-            base += p.paid_in;
-        }
-        // Coins with an unknown cost are in the total and never in the gain.
-        let binance = self.finance.binance();
-        let coins = binance.known();
-        let (coins_value, coins_cost) = coins.unwrap_or_default();
-        base += coins_cost;
-        let change = value + coins_value - base;
-        let known = !shares.is_empty() || portfolio.is_some() || coins.is_some();
-        value += binance.total().unwrap_or_default();
-        let without = match coins {
-            _ if !binance.connected || binance.all_known() => None,
-            Some(_) => Some("without some coins"),
-            None => Some("without Binance"),
-        };
+        let Invested {
+            value,
+            base,
+            change,
+            known,
+            without,
+        } = invested(shares, portfolio, self.finance.binance());
         feature_card(t).py(px(24.)).child(
             row()
                 .justify_between()
@@ -395,7 +327,7 @@ impl Dashboard {
                             )
                         })
                         .children(
-                            self.binance_note()
+                            binance_note(self.finance.binance())
                                 .map(|note| t.caption(note).text_size(px(12.5)).mt_2()),
                         )
                         .when(known, |d| {
@@ -625,7 +557,7 @@ impl Dashboard {
     ) -> Vec<Stateful<Div>> {
         let rows = holdings.iter().enumerate().map(|(i, h)| {
             let below = if h.price > 0 {
-                format!("{}  ·  {}", units(h.units), price(h.price))
+                format!("{}  ·  {}", units(h.units), unit_price(h.price))
             } else {
                 format!("{}  ·  No price yet", units(h.units))
             };
@@ -837,37 +769,5 @@ impl Dashboard {
                 .child(head)
                 .child(section_card(t).children(lines)),
         )
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{day, gain, percent, price, units};
-    use std::cmp::Ordering;
-
-    #[test]
-    fn days_are_short() {
-        let on = |text: &str| text.parse().unwrap();
-        let days = ["2026-03-02", "2026-03-01", "2025-12-31"].map(|d| day(on(d), on("2026-03-02")));
-        assert_eq!(days, ["today", "1 Mar", "31 Dec 2025"]);
-    }
-
-    #[test]
-    fn amounts_are_readable() {
-        assert_eq!(price(84_000_000), "€84.00");
-        assert_eq!(price(84_500_000), "€84.50");
-        assert_eq!(price(84_255_000), "€84.26");
-        assert_eq!(
-            (units(1_000_000), units(2_500_000)),
-            ("1 unit".into(), "2.5 units".into())
-        );
-        assert_eq!(gain(550, 10_000), (Some("5.5%".into()), Ordering::Greater));
-        assert_eq!(gain(-550, 10_000), (Some("5.5%".into()), Ordering::Less));
-        assert_eq!(gain(-4, 10_000), (Some("0.0%".into()), Ordering::Equal));
-        assert_eq!(gain(5, 0), (None, Ordering::Greater));
-        assert_eq!(
-            [0., 0.0004, 0.1234, 1.].map(percent),
-            ["0.0%", "<0.1%", "12.3%", "100.0%"]
-        );
     }
 }

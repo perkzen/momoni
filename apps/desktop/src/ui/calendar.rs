@@ -3,7 +3,7 @@ use super::{
     backdrop::menu,
     components::{Glow, PILL, row},
     motion::Layer,
-    screens::overview::{Period, short},
+    screens::overview::Period,
     theme::Theme,
 };
 use crate::{Dashboard, ui::Page};
@@ -17,17 +17,7 @@ const PAGE: f32 = 6. * DAY + 50.;
 
 type Range = (NaiveDate, NaiveDate);
 
-/// The years only when they are not both this one.
-pub(super) fn span_name(from: NaiveDate, to: NaiveDate, today: NaiveDate) -> String {
-    if from == to {
-        return short(to, today);
-    }
-    if from.year() == to.year() {
-        format!("{} – {}", from.format("%-d %b"), short(to, today))
-    } else {
-        format!("{} – {}", from.format("%-d %b %Y"), to.format("%-d %b %Y"))
-    }
-}
+pub(super) use momoni_services::view::span_name;
 
 fn first_of(day: NaiveDate) -> NaiveDate {
     day - Days::new(day.day0().into())

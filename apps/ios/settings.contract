@@ -1,0 +1,378 @@
+// Settings: the banks, their keys, prices, the look and the lock.
+use Settings, Bank, Reply from "local/momoni"
+use connect, finishConnect, cancelConnect, disconnect, choose, toggleHidden, importKey, removeKey, importExport, connectBinance, disconnectBinance, setPrices, setAppearance, setPin, removePin, setFace, lockNow from "local/momoni"
+use unlockWithFace from "local/faceid"
+use Card, Small, Tile, Drawing, Switch, Segments, Status, Group, Badge, Named, Rule, PageHead from "./parts.contract"
+use Primary, Quiet, Danger, Field, Tap from "./styles.contract"
+
+component SectionRow(path: string, name: string, open: action):
+  view:
+    button press=open class=Tap testId=`section-${name}`:
+      row gap=14 align-items="center" height=56 padding="0 10px" width="100%" box-sizing="border-box":
+        Badge(path=path)
+        text name flex=1 font-weight=600
+        Drawing(path="M9 6l6 6-6 6", size=17, color="color.muted")
+
+// The three dots that open what else can be done.
+component More(label: string, open: action, id: string):
+  view:
+    button press=open appearance="none" width=34 height=34 flex-shrink=0 border-radius=9 display="flex" align-items="center" justify-content="center" gap=3 aria-label=label testId=id:
+      column width=4 height=4 border-radius=2 background-color="color.muted"
+      column width=4 height=4 border-radius=2 background-color="color.muted"
+      column width=4 height=4 border-radius=2 background-color="color.muted"
+
+component ThemeChoice(value: string, name: string, chosen: string, choose: action):
+  view:
+    button press=choose appearance="none" width=84 height=30 border-radius=15 background-color=(value == chosen ? "color.segment" : "transparent") aria-selected=(value == chosen) testId=`theme-${value}`:
+      text name font-size=13 font-weight=600 color=(value == chosen ? "color.ink" : "color.muted") text-align="center"
+
+component SettingsScreen(page: Settings, appearance: string, section: string, go: action(string), changed: action):
+  state said = ""
+  state pasted = ""
+  state picked = ""
+  state removing = -1
+  state removal = ""
+  state removingName = ""
+  state adding = false
+  state apiKey = ""
+  state secret = ""
+  state old = ""
+  state next = ""
+  state repeat = ""
+  // As on the Mac: a list of sections, and one of them open.
+  state open = -1
+  state changing = false
+  mutation act as shape Reply then report
+  mutation proof as shape bool then afterProof
+  action report(reply: Reply):
+    said = reply.message
+    if reply.message != "":
+      showModal("said")
+    changed()
+  action say(words: string):
+    said = words
+    showModal("said")
+  action link(bank: number):
+    send act = connect(bank=bank)
+  action reopen(url: string):
+    openURL(url)
+  action paste(value: string):
+    pasted = value
+  action finish(bank: number):
+    send act = finishConnect(bank=bank, url=pasted)
+    pasted = ""
+  action cancel(bank: number):
+    picked = ""
+    send act = cancelConnect(bank=bank)
+  // Which of the shared accounts to show, as ",0,2,".
+  action enterSection(name: string):
+    go(name)
+  action leave:
+    go("")
+    open = -1
+    changing = false
+    old = ""
+    next = ""
+    repeat = ""
+  action expand(bank: number):
+    open = open == bank ? -1 : bank
+  action toggleChanging:
+    changing = !changing
+    old = ""
+    next = ""
+    repeat = ""
+  action tickChoice(index: string, on: bool):
+    picked = on ? `${picked},${index},` : picked.replaceAll(`,${index},`, "")
+  action importPicked(bank: number):
+    send act = choose(bank=bank, picked=picked)
+    picked = ""
+  action show(bank: number, account: string):
+    send act = toggleHidden(bank=bank, account=account)
+  action askRemove(bank: number, name: string, words: string):
+    removing = bank
+    removingName = name
+    removal = words
+    showModal("remove")
+  action remove:
+    send act = disconnect(bank=removing)
+  action pickKey(files: Picked[]):
+    let path = match files.at(0) { case some(f) => f.path, case none => "" }
+    let name = match files.at(0) { case some(f) => f.name, case none => "" }
+    if path != "":
+      send act = importKey(path=path, name=name)
+  action pickExport(files: Picked[]):
+    let path = match files.at(0) { case some(f) => f.path, case none => "" }
+    if path != "":
+      send act = importExport(path=path)
+  action forgetKey:
+    send act = removeKey()
+  action openSetup:
+    openURL(page.setup)
+  action openBinance:
+    openURL(page.binanceSetup)
+  action startBinance:
+    adding = true
+  action stopBinance:
+    adding = false
+    apiKey = ""
+    secret = ""
+  action typeKey(value: string):
+    apiKey = value
+  action typeSecret(value: string):
+    secret = value
+  action saveBinance:
+    send act = connectBinance(key=apiKey, secret=secret)
+    adding = false
+    apiKey = ""
+    secret = ""
+  action dropBinance:
+    send act = disconnectBinance()
+  action switchPrices(on: bool):
+    if on:
+      showModal("prices")
+    else:
+      send act = setPrices(on=false)
+  action allowPrices:
+    send act = setPrices(on=true)
+  action look(value: string):
+    send act = setAppearance(choice=value)
+  action typeOld(value: string):
+    old = value
+  action typeNext(value: string):
+    next = value
+  action typeRepeat(value: string):
+    repeat = value
+  action savePin:
+    if next != repeat:
+      say("The PINs didn’t match. Start again.")
+    else:
+      send act = setPin(old=old, next=next)
+    old = ""
+    next = ""
+    repeat = ""
+  action dropPin:
+    send act = removePin(pin=old)
+    old = ""
+  // As on the Mac: prove that it works before relying on it.
+  action face(on: bool):
+    if on:
+      send proof = unlockWithFace(reason="Turn on Face ID")
+    else:
+      send act = setFace(on=false)
+  action afterProof(matched: bool):
+    if matched:
+      send act = setFace(on=true)
+  action lock:
+    send act = lockNow()
+    changing = false
+    old = ""
+    next = ""
+    repeat = ""
+  view:
+    column gap=16:
+      if section == "":
+        PageHead(title="Settings")
+        Card():
+          SectionRow(path="M2 9l10-6 10 6H2 M5 12v6 M12 12v6 M19 12v6 M2 21h20", name="Integrations", open=enterSection("Integrations"))
+          Rule(inset=58)
+          SectionRow(path="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18v18 M12.900 7.500h4.400 M12.900 10.500h6.600 M12.900 13.500h6.600 M12.900 16.500h4.400", name="Appearance", open=enterSection("Appearance"))
+          Rule(inset=58)
+          SectionRow(path="M7 10V7a5 5 0 1 1 10 0v3 M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2 M12 14v3", name="Security", open=enterSection("Security"))
+        text `Momoni ${page.version}` font-size=12 color="color.muted" text-align="center"
+      else:
+        row min-height=48 align-items="center" gap=14:
+          button press=leave appearance="none" width=36 height=36 border-radius=18 display="flex" align-items="center" justify-content="center" background-color="tint.track" aria-label="Back" testId="back":
+            Drawing(path="M15 6l-6 6 6 6", size=18, color="color.ink")
+          text section font-size=31 font-weight=600 role="heading" aria-level=1
+      if section == "Integrations":
+        column:
+          Group(name="Banks")
+          Card():
+            for b in page.banks key=b.name:
+              if !b.imported:
+                column:
+                  if b.index > 0:
+                    Rule(inset=66)
+                  row gap=14 align-items="center" min-height=68 padding="0 10px":
+                    Tile(icon=b.icon, size=42)
+                    Named(name=b.name, below=b.detail)
+                    if b.status != "":
+                      Status(name=b.status, tone=b.tone, wash=b.wash)
+                    if b.state == "new":
+                      button press=link(b.index) class=Quiet testId=`connect-${b.index}`:
+                        text "Connect"
+                    if b.state == "linked":
+                      More(label=`${b.name} options`, open=expand(b.index), id=`more-${b.index}`)
+                  column padding="0 10px" gap=10:
+                    if b.state == "waiting":
+                      Small(words="After you approve, Safari says it cannot open the page. That is expected: copy the whole address and paste it here.")
+                      if b.url != "":
+                        button press=reopen(b.url) class=Quiet:
+                          text "Open the bank’s page again"
+                      input type="url" value=pasted input=paste aria-label="Return address" placeholder="https://127.0.0.1:28787/otp?…" testId="return" class=Field
+                      button press=finish(b.index) disabled=(pasted == "") class=Primary:
+                        text "Finish"
+                      button press=cancel(b.index) class=Quiet:
+                        text "Cancel"
+                    if b.state == "choosing":
+                      for c in b.choices key=c.value:
+                        row gap=10 align-items="center" min-height=44:
+                          text c.label flex=1
+                          Switch(on=picked.includes(`,${c.value},`), label=c.label, id=`choose-${c.value}`, toggle=tickChoice(c.value, !picked.includes(`,${c.value},`)))
+                      button press=importPicked(b.index) disabled=(picked == "") class=Primary:
+                        text "Import accounts"
+                      button press=cancel(b.index) class=Quiet:
+                        text "Cancel"
+                    if b.state == "linked" && open == b.index:
+                      for a in b.accounts key=a.key:
+                        row gap=10 align-items="center" min-height=44:
+                          text a.label flex=1 font-size=14
+                          Switch(on=a.on, label=`Show ${a.label}`, id=`show-${a.key}`, toggle=show(b.index, a.key))
+                      row gap=8 flex-wrap="wrap" padding="0 0 10px 0":
+                        button press=link(b.index) class=Quiet:
+                          text (b.allow ? "Enable transactions" : "Renew access")
+                        button press=askRemove(b.index, b.name, b.removal) class=Danger testId=`remove-${b.index}`:
+                          text "Disconnect"
+          text "Some banks keep one approval at a time, so approving here can end the one on your Mac." font-size=13 color="color.muted" padding="10px 18px 0 18px"
+        column:
+          Group(name="Bank key")
+          Card():
+            column padding=10 gap=10:
+              Named(name="Enable Banking key", below=(page.key ? "Saved in this iPhone’s Keychain" : "Needed for Revolut and OTP banka"))
+              if page.key:
+                button press=forgetKey class=Danger align-self="flex-start":
+                  text "Remove key"
+              else:
+                Small(words="Use your own Enable Banking application, the one from your Mac or a new one. Its redirect address must be:")
+                text page.callback font-size=14 font-weight=600 user-select="text"
+                button press=openSetup class=Quiet align-self="flex-start":
+                  text "Open Enable Banking"
+                Small(words="Then choose the application’s .pem file, named after its ID. You can delete the file afterwards.")
+                // The system picker, under the Mac's pill.
+                column position="relative" align-self="flex-start":
+                  column padding="10px 18px" border-radius=999 background-color="color.ink":
+                    text "Choose key file" font-size=13 font-weight=600 color="color.paper"
+                  input type="file" change=pickKey aria-label="Choose key file" testId="key" position="absolute" top=0 left=0 width="100%" height="100%" opacity=0.020
+        column:
+          Group(name="Investments")
+          Card():
+            for b in page.banks key=b.name:
+              if b.imported:
+                column:
+                  row gap=14 align-items="center" min-height=68 padding="0 10px":
+                    Tile(icon=b.icon, size=42)
+                    Named(name=b.name, below=b.detail)
+                    if b.status != "":
+                      Status(name=b.status, tone=b.tone, wash=b.wash)
+                    if b.state == "linked":
+                      More(label=`${b.name} options`, open=expand(b.index), id=`more-${b.index}`)
+                  column padding="0 10px" gap=10:
+                    if b.state == "import":
+                      Small(words="In the Trade Republic app, open Profile → Statements → Transaction export, choose all transactions and save the CSV file to Files.")
+                    if b.state != "linked" || open == b.index:
+                      column position="relative" align-self="flex-start" margin-bottom=10:
+                        column padding="9px 16px" border-radius=999 background-color="tint.quiet":
+                          text "Choose CSV file" font-size=13 font-weight=600
+                        input type="file" accept=".csv,text/csv" change=pickExport aria-label="Choose CSV file" testId="export" position="absolute" top=0 left=0 width="100%" height="100%" opacity=0.020
+                    if b.state == "linked" && open == b.index:
+                      for a in b.accounts key=a.key:
+                        row gap=10 align-items="center" min-height=44:
+                          text a.label flex=1 font-size=14
+                          Switch(on=a.on, label=`Show ${a.label}`, id=`show-${a.key}`, toggle=show(b.index, a.key))
+                      button press=askRemove(b.index, b.name, b.removal) class=Danger align-self="flex-start" margin-bottom=10 testId=`remove-${b.index}`:
+                        text "Remove"
+            Rule(inset=66)
+            column:
+              row gap=14 align-items="center" min-height=68 padding="0 10px":
+                column width=42 height=42 border-radius=12 overflow="hidden" flex-shrink=0:
+                  image "assets/coins/binance.svg" width=42 height=42 alt=""
+                Named(name="Binance", below=page.binanceDetail)
+                if !page.binance && !adding:
+                  button press=startBinance class=Quiet testId="binance":
+                    text "Connect"
+                if page.binance:
+                  More(label="Binance options", open=expand(-2), id="more-binance")
+              column padding="0 10px" gap=10:
+                if page.binance && open == -2 && !adding:
+                  row gap=8 flex-wrap="wrap" padding="0 0 10px 0":
+                    button press=startBinance class=Quiet:
+                      text "Change key"
+                    button commandfor="binance" command="show-modal" class=Danger:
+                      text "Disconnect"
+                if adding:
+                  Small(words="In Binance, open API Management and choose Create API, then System generated. Leave only “Enable Reading” on: Momoni refuses a key that can do more than read. No IP restriction is needed. Binance shows the secret key once.")
+                  button press=openBinance class=Quiet align-self="flex-start":
+                    text "Open Binance"
+                  input type="password" value=apiKey input=typeKey aria-label="API key" placeholder="API key" class=Field
+                  input type="password" value=secret input=typeSecret aria-label="Secret key" placeholder="Secret key" class=Field
+                  button press=saveBinance disabled=(apiKey == "" || secret == "") class=Primary:
+                    text "Connect"
+                  button press=stopBinance class=Quiet margin-bottom=10:
+                    text "Cancel"
+        column:
+          Group(name="Prices")
+          Card():
+            row gap=14 align-items="center" min-height=68 padding="0 10px":
+              Named(name="Share and ETF prices", below=page.pricesDetail)
+              Switch(on=page.prices, label="Share and ETF prices", id="prices", toggle=switchPrices(!page.prices))
+      if section == "Appearance":
+        column:
+          Group(name="Theme")
+          Card():
+            row align-items="center" justify-content="center" min-height=56:
+              row padding=3 border-radius=999 background-color="tint.track":
+                ThemeChoice(value="system", name="System", chosen=appearance, choose=look("system"))
+                ThemeChoice(value="light", name="Light", chosen=appearance, choose=look("light"))
+                ThemeChoice(value="dark", name="Dark", chosen=appearance, choose=look("dark"))
+      if section == "Security":
+        column gap=16:
+          Card():
+            row gap=14 align-items="center" min-height=68 padding="0 10px":
+              Badge(path="M7 10V7a5 5 0 1 1 10 0v3 M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2 M12 14v3")
+              Named(name="App lock", below="When Momoni opens and after 5 minutes away")
+          if page.pin:
+            column:
+              Group(name="Unlock with")
+              Card():
+                row gap=14 align-items="center" min-height=56 padding="0 10px":
+                  Badge(path="M5 6h14q2 0 2 2v8q0 2-2 2H5q-2 0-2-2V8q0-2 2-2 M8 12h.1 M12 12h.1 M16 12h.1")
+                  text "PIN" flex=1 font-weight=600
+                  button press=toggleChanging class=Quiet testId="change-pin":
+                    text (changing ? "Cancel" : "Change PIN")
+                Rule(inset=54)
+                row gap=14 align-items="center" min-height=56 padding="0 10px":
+                  Badge(path="M6 19c1-2.200 1.400-4.500 1.400-7a4.600 4.600 0 0 1 9.200 0c0 2.600-.200 5-.900 7.400 M12 11.600c0 3.400-.400 6.200-1.600 9 M3.600 15.500c.4-1.300.600-2.300.600-3.500a7.800 7.800 0 0 1 13.300-5.500 M19.500 9.500c.4 2.200.400 4.600 0 7")
+                  text "Face ID" flex=1 font-weight=600
+                  Switch(on=page.face, label="Face ID", id="face-switch", toggle=face(!page.face))
+          if !page.pin || changing:
+            Card():
+              column padding=10 gap=10:
+                if page.pin:
+                  input type="password" inputmode="numeric" value=old input=typeOld aria-label="Current PIN" placeholder="Current PIN" maxlength=4 testId="old-pin" class=Field
+                input type="password" inputmode="numeric" value=next input=typeNext aria-label="New PIN" placeholder=(page.pin ? "New PIN, 4 digits" : "PIN, 4 digits") maxlength=4 testId="new-pin" class=Field
+                input type="password" inputmode="numeric" value=repeat input=typeRepeat aria-label="Repeat PIN" placeholder="Repeat PIN" maxlength=4 testId="repeat-pin" class=Field
+                button press=savePin disabled=(next.length != 4 || repeat.length != 4 || (page.pin && old.length != 4)) class=Primary testId="save-pin":
+                  text (page.pin ? "Change PIN" : "Set PIN")
+                if page.pin:
+                  Small(words="To turn the lock off, enter the current PIN.")
+                  button press=dropPin disabled=(old.length != 4) class=Danger:
+                    text "Turn off app lock"
+          if page.pin:
+            button press=lock class=Quiet align-self="center" testId="lock-now":
+              text "Lock now"
+
+      dialog id="said" role="alertdialog" aria-label="Momoni":
+        text said
+        button "OK" commandfor="said" command="close"
+      dialog id="remove" role="alertdialog" aria-label=`Remove ${removingName} from Momoni?`:
+        text removal
+        button "Remove" press=remove commandfor="remove" command="close" destructive=true
+        button "Cancel" commandfor="remove" command="close"
+      dialog id="binance" role="alertdialog" aria-label="Disconnect Binance from Momoni?":
+        text "This removes the key from Keychain and the saved coins and prices from this iPhone. Nothing changes at Binance."
+        button "Disconnect" press=dropBinance commandfor="binance" command="close" destructive=true
+        button "Cancel" commandfor="binance" command="close"
+      dialog id="prices" role="alertdialog" aria-label="Get prices from Lang & Schwarz?":
+        text "This is the exchange Trade Republic trades on. It is free and needs no key. While Momoni is open it asks every half hour and sends only the ISINs you hold, never units or amounts. The prices are for private use, and the service can change without notice."
+        button "Turn on" press=allowPrices commandfor="prices" command="close"
+        button "Cancel" commandfor="prices" command="close"

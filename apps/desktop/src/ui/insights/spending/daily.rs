@@ -2,47 +2,12 @@ use super::{Dashboard, Glow, Report, Selection, Theme, money, row};
 use chrono::Datelike;
 use gpui::{prelude::*, *};
 use momoni_core::insights::{pretty, ranked};
-use std::collections::BTreeMap;
 
 pub(super) const HEIGHT: f32 = 308.;
 /// Surface showing between the categories of a bar.
 const SEAM: f32 = 1.5;
 
-// Use whole cents so very small totals cannot produce duplicate tick labels.
-// Prefer 3–5 intervals with readable multiples, e.g. €100 for a €258 peak.
-pub(in crate::ui) fn scale_for(peak: i128) -> (i128, i128) {
-    let peak = peak.max(1);
-    let minimum = (peak + 4) / 5;
-    let base = 10_i128.pow(minimum.ilog10());
-    let step = [1, 2, 5, 10]
-        .into_iter()
-        .map(|n| n * base)
-        .find(|step| *step >= minimum)
-        .unwrap();
-    (step, (peak + step - 1) / step)
-}
-
-pub(in crate::ui) fn tick_label(cents: i128) -> String {
-    let label = money(cents);
-    label.strip_suffix(".00").unwrap_or(&label).to_owned()
-}
-
-fn label_day(day: u32, first: u32, end: u32) -> bool {
-    end - first < 8
-        || day == first
-        || day == end
-        || (day.is_multiple_of(5) && day - first >= 3 && end - day >= 3)
-}
-
-/// One day's categories in the order of the whole month, so a colour keeps its
-/// place from bar to bar.
-fn split(day: &BTreeMap<String, i128>, order: &[(&str, i128)]) -> Vec<(String, i128)> {
-    order
-        .iter()
-        .filter_map(|(name, _)| Some(((*name).to_owned(), *day.get(*name)?)))
-        .filter(|(_, cents)| *cents > 0)
-        .collect()
-}
+pub(in crate::ui) use momoni_services::view::{day_parts, label_day, scale_for, tick_label};
 
 /// The first part is at the bottom. Seams come out of the parts, so the bar
 /// keeps the exact height of its total.
@@ -170,7 +135,7 @@ pub(super) fn chart(t: Theme, data: &Report, progress: f32, cx: &mut Context<Das
         let parts = summary
             .daily
             .get(&day)
-            .map_or_else(Vec::new, |spent| split(spent, &order));
+            .map_or_else(Vec::new, |spent| day_parts(spent, &order));
         let amount = parts.iter().map(|(_, cents)| cents).sum::<i128>();
         let label = format!("{} {day}  ·  {}", first.format("%b"), money(amount));
         let fraction = amount as f32 / ceiling as f32;
@@ -238,59 +203,4 @@ pub(super) fn chart(t: Theme, data: &Report, progress: f32, cx: &mut Context<Das
         .pb(px(16.))
         .child(scale)
         .child(plot)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{label_day, scale_for, split, tick_label};
-
-    #[test]
-    fn scale_encloses_the_peak_and_uses_distinct_labels() {
-        for peak in [
-            1,
-            7,
-            45,
-            99,
-            123,
-            508,
-            2_500,
-            25_750,
-            600_000,
-            i128::from(i64::MAX),
-        ] {
-            let (step, ticks) = scale_for(peak);
-            assert!((1..=5).contains(&ticks));
-            assert!(step * ticks >= peak && step * (ticks - 1) < peak);
-            for tick in 1..=ticks {
-                assert_ne!(tick_label(step * tick), tick_label(step * (tick - 1)));
-            }
-        }
-        assert_eq!(scale_for(25_750), (10_000, 3));
-        assert_eq!(tick_label(100), "€1");
-        assert_eq!(tick_label(50), "€0.50");
-    }
-
-    #[test]
-    fn a_day_keeps_the_order_of_the_month() {
-        let day = [("Dining", 900), ("Groceries", 100), ("Travel", 0)]
-            .map(|(name, cents)| (name.to_owned(), cents))
-            .into();
-        let month = [
-            ("Groceries", 5_000),
-            ("People", 4_000),
-            ("Dining", 900),
-            ("Travel", 0),
-        ];
-        let parts = split(&day, &month);
-        assert_eq!(parts, [("Groceries".into(), 100), ("Dining".into(), 900)]);
-    }
-
-    #[test]
-    fn dates_keep_the_endpoints_of_a_partial_month() {
-        let labels = (12..=31)
-            .filter(|day| label_day(*day, 12, 31))
-            .collect::<Vec<_>>();
-        assert_eq!(labels, [12, 15, 20, 25, 31]);
-        assert!(label_day(1, 1, 1));
-    }
 }

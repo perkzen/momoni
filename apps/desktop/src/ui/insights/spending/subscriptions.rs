@@ -4,34 +4,10 @@ use chrono::NaiveDate;
 use gpui::{prelude::*, *};
 use momoni_core::{
     euro,
-    insights::{Kind, Recurring, pretty},
+    insights::{Kind, Recurring},
 };
 
-/// The bank statement names the company, not always the plan people know.
-pub(in crate::ui) fn plan(item: &Recurring) -> String {
-    match (item.kind, item.name.as_str()) {
-        (Kind::Bill, name) => pretty(name).into_owned(),
-        (_, "Wolt") => "Wolt+".into(),
-        (_, "OpenAI") => "ChatGPT".into(),
-        (_, name) => pretty(name).into_owned(),
-    }
-}
-
-fn cadence(months: u32) -> String {
-    match months {
-        1 => "Monthly".into(),
-        n => format!("Every {n} months"),
-    }
-}
-
-pub(in crate::ui) fn due(next: NaiveDate, today: NaiveDate) -> String {
-    match (next - today).num_days() {
-        0 => "Today".into(),
-        1 => "Tomorrow".into(),
-        n if n > 1 => format!("In {n} days"),
-        _ => "Expected".into(),
-    }
-}
+pub(in crate::ui) use momoni_services::view::{cadence, due, plan};
 
 impl Dashboard {
     pub(super) fn subscriptions(
@@ -200,26 +176,5 @@ impl Dashboard {
             .on_click(
                 cx.listener(move |this, _, _, cx| this.show_spending(None, scope.clone(), cx)),
             )
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{cadence, due};
-
-    #[test]
-    fn dates_and_cadence_read_naturally() {
-        let day = |s: &str| s.parse().unwrap();
-        let today = day("2026-03-21");
-        for (next, text) in [
-            ("2026-03-21", "Today"),
-            ("2026-03-22", "Tomorrow"),
-            ("2026-04-01", "In 11 days"),
-            ("2026-03-19", "Expected"),
-        ] {
-            assert_eq!(due(day(next), today), text);
-        }
-        assert_eq!(cadence(1), "Monthly");
-        assert_eq!(cadence(2), "Every 2 months");
     }
 }

@@ -15,69 +15,8 @@ use gpui::{prelude::*, *};
 /// The total at the end of each day, without gaps.
 type History = [(NaiveDate, i64)];
 
-const YEAR: usize = 365;
 const WIDTH: f32 = 46.;
-#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
-pub(in crate::ui) enum Period {
-    #[default]
-    Month,
-    Quarter,
-    Year,
-    All,
-    /// Both days are included, the earlier one first.
-    Between(NaiveDate, NaiveDate),
-}
-
-impl Period {
-    /// The choices that differ from each other with this many known days.
-    fn offered(known: usize) -> Vec<Self> {
-        let mut all = vec![Self::Month, Self::Quarter];
-        if known > YEAR {
-            all.push(Self::Year);
-        }
-        if known > 90 {
-            all.push(Self::All);
-        }
-        all
-    }
-
-    /// What the switch says, and what it means.
-    fn names(self) -> (&'static str, &'static str) {
-        match self {
-            Self::Month => ("1M", "30 days"),
-            Self::Quarter => ("3M", "90 days"),
-            Self::Year => ("1Y", "1 year"),
-            Self::All => ("All", "All time"),
-            Self::Between(..) => ("", "Custom range"),
-        }
-    }
-
-    /// The known days of it, and how many days wide the chart is.
-    pub(super) fn cut(self, history: &History) -> (&History, usize) {
-        let last = |span: usize| (&history[history.len().saturating_sub(span)..], span);
-        match self {
-            Self::Month => last(30),
-            Self::Quarter => last(90),
-            Self::Year => last(YEAR),
-            Self::All => last(history.len()),
-            Self::Between(from, to) => {
-                let start = history.partition_point(|(day, _)| *day < from);
-                let end = history.partition_point(|(day, _)| *day <= to);
-                let days = &history[start..end];
-                (days, days.len())
-            }
-        }
-    }
-
-    /// What to show once other days are known, such as after hiding an account.
-    pub(super) fn fit(self, history: &History) -> Self {
-        let fits = match self {
-            Self::Between(..) => self.cut(history).1 > 1,
-            _ => Self::offered(history.len()).contains(&self),
-        };
-        if fits { self } else { Self::default() }
-    }
-}
+pub(in crate::ui) use momoni_services::view::ChartPeriod as Period;
 
 impl Dashboard {
     pub(in crate::ui) fn show_period(
@@ -204,50 +143,5 @@ impl Dashboard {
             }));
         let control = div().relative().flex_shrink_0().child(trigger);
         control.children(self.calendar_panel(37., t, cx))
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::Period;
-    use chrono::{Days, NaiveDate};
-
-    fn day(s: &str) -> NaiveDate {
-        s.parse().unwrap()
-    }
-
-    fn known(days: u64) -> Vec<(NaiveDate, i64)> {
-        let first = day("2026-12-24") - Days::new(days - 1);
-        (0..days).map(|i| (first + Days::new(i), 0)).collect()
-    }
-
-    #[test]
-    fn choices_never_show_the_same_days_twice() {
-        use Period::*;
-        assert_eq!(Period::offered(60), [Month, Quarter]);
-        assert_eq!(Period::offered(269), [Month, Quarter, All]);
-        assert_eq!(Period::offered(365), [Month, Quarter, All]);
-        assert_eq!(Period::offered(731), [Month, Quarter, Year, All]);
-    }
-
-    #[test]
-    fn a_period_is_cut_from_the_known_days() {
-        let history = known(400);
-        let cut = |period: Period| {
-            let (days, span) = period.cut(&history);
-            (days.len(), span)
-        };
-        assert_eq!(cut(Period::Year), (365, 365));
-        assert_eq!(cut(Period::All), (400, 400));
-        assert_eq!(Period::Quarter.cut(&known(20)).1, 90);
-        let own = Period::Between(day("2026-03-01"), day("2026-03-31"));
-        let (days, span) = own.cut(&history);
-        assert_eq!((days[0].0, span), (day("2026-03-01"), 31));
-        assert_eq!(days[30].0, day("2026-03-31"));
-        // Other days can be known later on.
-        assert_eq!(own.fit(&history), own);
-        assert_eq!(own.fit(&known(100)), Period::Month);
-        assert_eq!(Period::Year.fit(&known(100)), Period::Month);
-        assert_eq!(own.fit(&[]), Period::Month);
     }
 }

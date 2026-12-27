@@ -8,6 +8,7 @@
 - [Transaction sync for OTP and Revolut](#transaction-sync-for-otp-and-revolut)
 - [Import Trade Republic](#import-trade-republic)
 - [Connect Binance](#connect-binance)
+- [iPhone app](#iphone-app)
 
 ## Build and run
 
@@ -75,3 +76,70 @@ Momoni reads the file on your Mac and does not keep a copy. The payments and tra
 ## Connect Binance
 
 Open **Settings → Integrations** and click **Connect** next to Binance. Momoni shows the steps for a key that can only read. Paste the key only into Momoni, never into a chat, an issue or a file in the repo. [How it works](guide.md#binance).
+
+## iPhone app
+
+The iPhone app has the Mac app's pages, laid out for a phone. It keeps its own data, so connect your banks and import your files again on the phone. So far it has run only in the iOS Simulator with made-up data. Signing in at a real bank and installing on a real iPhone have not been tried.
+
+It has no AI agent access and cannot start OTP INR tracking. You read a chart by tapping it, and the total cash chart has fixed periods only.
+
+### Run it in the Simulator
+
+It is built with [Exact](https://github.com/expo/exact), written against commit `6649fc9ed0`. You need a Mac with Apple silicon, Xcode with an iOS Simulator runtime, Rust via rustup and [Bun](https://bun.sh).
+
+Install Exact from a clone, and keep the clone because `exact` builds from it:
+
+```sh
+git clone https://github.com/expo/exact.git
+cd exact
+git checkout 6649fc9ed0
+bun install --frozen-lockfile
+cargo install --locked --path cli
+```
+
+Then, in this repository:
+
+```sh
+cd apps/ios
+rustup target add aarch64-apple-ios-sim
+sh assets.sh
+exact dev ios
+```
+
+`assets.sh` copies the icons and logos from the Mac app. Run it again when they change.
+
+To try the app with made-up accounts, create a file named `demo` in its data folder, then close and reopen the app. `exact dev ios` prints the bundle ID. Only Simulator builds read this file.
+
+```sh
+data=$(xcrun simctl get_app_container booted BUNDLE_ID data)
+mkdir -p "$data/Library/Application Support/modules/momoni"
+touch "$data/Library/Application Support/modules/momoni/demo"
+```
+
+### Install it on your iPhone
+
+These steps follow Exact's guide and have not been run for Momoni. You need an Apple Development certificate and a development provisioning profile that covers your phone and the bundle ID in `apps/ios/app.json`. Change that ID to one of your own.
+
+In the Exact clone, build the host app once:
+
+```sh
+rustup target add aarch64-apple-ios
+cargo run --locked --release -p exact-apple-tool -- pack-dev-device ../ios-host-device
+```
+
+In `apps/ios`, add the same Rust target, then build and sign. `security find-identity -v -p codesigning` lists your certificates, and `xcrun devicectl list devices` your phones.
+
+```sh
+rustup target add aarch64-apple-ios
+exact build ios --sdk device --host-pack /path/to/ios-host-device \
+  --sign-identity FINGERPRINT --provisioning-profile PATH
+xcrun devicectl device install app --device UDID .exact/build/ios/device-signed/Momoni.app
+```
+
+### Connect on the iPhone
+
+1. For Revolut or OTP banka, send your Enable Banking `.pem` file to the phone and save it in Files. It can be the key from your Mac. In Momoni, open **Settings → Integrations** and tap **Choose key file**. Then delete the file.
+2. Tap **Connect** next to the bank and approve. Safari then says it cannot open the page. That is expected: copy the whole address, paste it into Momoni and tap **Finish**. Some banks keep one approval at a time, so this can end the one on your Mac.
+3. For Trade Republic, save the transaction export to Files and tap **Choose CSV file**.
+4. Binance connects as on the Mac.
+

@@ -1,7 +1,8 @@
 //! One category picker for the transaction list and spending drill-downs.
 use super::super::merchants::Mark;
-use super::{CATEGORIES, Dashboard, Glow, PILL, Theme, Transaction, euro, row, veil};
+use super::{Dashboard, Glow, PILL, Theme, Transaction, euro, row, veil};
 use gpui::{prelude::*, *};
+use momoni_services::view::{category_options, pending_note};
 
 const COLUMNS: usize = 3;
 
@@ -10,18 +11,6 @@ pub(super) struct Editor {
     focus: Option<FocusHandle>,
     cursor: Option<usize>,
     error: Option<&'static str>,
-}
-
-fn options(debit: bool) -> Vec<&'static str> {
-    CATEGORIES
-        .iter()
-        .copied()
-        .filter(|name| match *name {
-            "Income" | "Refund" => !debit,
-            "People" | "Transfer" => true,
-            _ => debit,
-        })
-        .collect()
 }
 
 impl Dashboard {
@@ -73,7 +62,11 @@ impl Dashboard {
         let debit = e.cents < 0;
         // A category belongs to a name, and this one is shared by every shop.
         let named = e.mark != Mark::Card;
-        let choices = if named { options(debit) } else { vec![] };
+        let choices = if named {
+            category_options(debit)
+        } else {
+            vec![]
+        };
         let cursor = editor.cursor;
         let count = choices.len();
         let selected = choices
@@ -143,15 +136,7 @@ impl Dashboard {
                 )
             })
             .when(e.pending, |panel| {
-                let note = if !debit || e.category == "Transfer" {
-                    "Pending. It is not in your balance until your bank finishes the payment."
-                } else if named {
-                    "Pending. It counts as spending already. Your balance follows once your bank \
-                     finishes the payment."
-                } else {
-                    "Pending. It counts as spending already. Your balance and the name of the shop \
-                     follow once your bank finishes the payment."
-                };
+                let note = pending_note(debit, &e.category, named);
                 panel.child(
                     row()
                         .mt_4()
@@ -279,18 +264,5 @@ impl Dashboard {
                 .child(veil("category-backdrop", shown, open).on_click(cx.listener(close)))
                 .child(panel),
         )
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::options;
-    #[test]
-    fn picker_keeps_direction_specific_rules() {
-        let expenses = options(true);
-        assert!(expenses.contains(&"Groceries"));
-        assert!(!expenses.contains(&"Income"));
-        assert!(!expenses.contains(&"Refund"));
-        assert_eq!(options(false), ["People", "Transfer", "Income", "Refund"]);
     }
 }

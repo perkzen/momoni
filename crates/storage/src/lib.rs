@@ -1,7 +1,7 @@
 //! SQLite storage for balance observations. Credentials never enter the database.
 mod binance;
 mod investments;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 pub mod keychain;
 pub use binance::Binance;
 use momoni_core::{Activity, Balance, investments::ShareTrade};

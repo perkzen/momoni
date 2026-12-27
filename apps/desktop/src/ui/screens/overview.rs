@@ -10,9 +10,10 @@ use crate::ui::{
     theme::Theme,
 };
 use crate::{BANKS, Dashboard};
-use chrono::{DateTime, Datelike, Days, Local, NaiveDate, NaiveDateTime};
+use chrono::{Datelike, Days, Local, NaiveDate};
 use gpui::{prelude::*, *};
 use momoni_core::{euro, insights::pretty};
+use momoni_services::view::{account_kind, binance_note, day_name, net_worth, signed, split};
 pub(in crate::ui) use period::Period;
 use std::{cell::Cell, rc::Rc};
 
@@ -64,21 +65,6 @@ struct Asset {
     color: Rgba,
 }
 
-/// The sum, unless a part of it is unknown.
-fn net_worth(values: &[Option<i128>]) -> Option<i128> {
-    values.iter().copied().sum()
-}
-
-/// How much of the sum each part is. A debt has no share of a whole, so there
-/// are none when any part is below zero.
-fn split(values: &[Option<i128>]) -> Option<Vec<f32>> {
-    let total = net_worth(values).filter(|total| *total > 0)?;
-    values
-        .iter()
-        .map(|value| value.filter(|v| *v >= 0).map(|v| v as f32 / total as f32))
-        .collect()
-}
-
 /// How many categories fill the card next to this many accounts. The amount and
 /// the bar above them take a little more than one account.
 fn fitting(accounts: usize) -> usize {
@@ -95,69 +81,7 @@ struct Report {
     recent: Vec<Transaction>,
 }
 
-pub(in crate::ui) fn updated_at(timestamp: i64) -> Option<String> {
-    let time = DateTime::from_timestamp(timestamp, 0)?.with_timezone(&Local);
-    let format = if time.date_naive() == Local::now().date_naive() {
-        "%H:%M"
-    } else {
-        "%-d %b, %H:%M"
-    };
-    Some(time.format(format).to_string())
-}
-
-/// How fresh something is: the time today, then only the day.
-pub(in crate::ui) fn fresh_at(timestamp: i64) -> Option<String> {
-    let time = DateTime::from_timestamp(timestamp, 0)?.with_timezone(&Local);
-    Some(moment(time.naive_local(), Local::now().date_naive()))
-}
-
-fn moment(time: NaiveDateTime, today: NaiveDate) -> String {
-    let format = if time.date() == today {
-        "%H:%M"
-    } else {
-        "%-d %b"
-    };
-    time.format(format).to_string()
-}
-
-/// The account under the name of its bank.
-fn account_kind(label: &str) -> String {
-    match label {
-        // The Trade Republic export: its shares are in Investments.
-        "Cash" => "Uninvested cash".into(),
-        _ => label
-            .replace(" · EUR", "")
-            .replace(" · ", " ")
-            .replace("••••", "••"),
-    }
-}
-
-fn signed(cents: i64) -> String {
-    if cents > 0 {
-        format!("+{}", euro(cents))
-    } else {
-        euro(cents)
-    }
-}
-
-fn day_name(date: NaiveDate, today: NaiveDate) -> String {
-    match (today - date).num_days() {
-        0 => "Today".into(),
-        1 => "Yesterday".into(),
-        _ if date.year() != today.year() => short(date, today),
-        _ => date.format("%a, %-d %b").to_string(),
-    }
-}
-
-/// The year only when it is another one.
-pub(in crate::ui) fn short(date: NaiveDate, today: NaiveDate) -> String {
-    let format = if date.year() == today.year() {
-        "%-d %b"
-    } else {
-        "%-d %b %Y"
-    };
-    date.format(format).to_string()
-}
+pub(in crate::ui) use momoni_services::view::{fresh_at, short, updated_at};
 
 /// The name of a section above its card. What is added next goes to the right.
 pub(in crate::ui) fn section_head(name: &'static str) -> Div {
@@ -441,7 +365,7 @@ impl Dashboard {
                 )
                 .children(bar)
                 .children(
-                    self.binance_note()
+                    binance_note(self.finance.binance())
                         .map(|note| t.caption(note).text_size(px(13.)).mt_3()),
                 )
                 .child(
@@ -799,48 +723,10 @@ impl Dashboard {
 
 #[cfg(test)]
 mod tests {
-    use super::{account_kind, day_name, fitting, moment, net_worth, signed, split};
+    use super::fitting;
 
     #[test]
     fn categories_fill_the_height_of_the_accounts() {
         assert_eq!([1, 2, 3, 4, 5, 20].map(fitting), [3, 3, 3, 5, 6, 7]);
-    }
-
-    #[test]
-    fn net_worth_adds_cash_and_investments() {
-        let all = [Some(50_000), Some(30_000), Some(20_000)];
-        assert_eq!(net_worth(&all), Some(100_000));
-        assert_eq!(split(&all), Some(vec![0.5, 0.3, 0.2]));
-        // One missing balance makes the sum unknown, not smaller.
-        let waiting = [None, Some(30_000)];
-        assert_eq!((net_worth(&waiting), split(&waiting)), (None, None));
-        // An overdraft counts against the sum, and there is no whole to split.
-        let overdrawn = [Some(-10_000), Some(30_000)];
-        assert_eq!(net_worth(&overdrawn), Some(20_000));
-        assert_eq!(split(&overdrawn), None);
-        assert_eq!(split(&[Some(0), Some(0)]), None);
-    }
-
-    #[test]
-    fn accounts_read_without_the_currency() {
-        assert_eq!(account_kind("Cash"), "Uninvested cash");
-        let current = account_kind("Current · EUR · •••• 1111");
-        assert_eq!(current, "Current •• 1111");
-    }
-
-    #[test]
-    fn dates_and_changes_read_naturally() {
-        let day = |s: &str| s.parse().unwrap();
-        let today = day("2026-03-02");
-        assert_eq!(day_name(today, today), "Today");
-        assert_eq!(day_name(day("2026-03-01"), today), "Yesterday");
-        assert_eq!(day_name(day("2026-02-27"), today), "Fri, 27 Feb");
-        let at = |s: &str| moment(s.parse().unwrap(), today);
-        assert_eq!(at("2026-03-02T09:05:00"), "09:05");
-        assert_eq!(at("2026-03-01T23:59:00"), "1 Mar");
-        assert_eq!(at("2026-02-27T09:05:00"), "27 Feb");
-        assert_eq!(signed(1250), "+€12.50");
-        assert_eq!(signed(-1250), "−€12.50");
-        assert_eq!(signed(0), "€0.00");
     }
 }

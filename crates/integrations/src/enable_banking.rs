@@ -13,7 +13,10 @@ pub(crate) use transactions::{iban_bank, iban_hash};
 use uuid::Uuid;
 
 const CALLBACK: &str = "https://127.0.0.1:28787/otp";
+#[cfg(not(target_os = "ios"))]
 const AGENT: &str = concat!("Momoni/", env!("CARGO_PKG_VERSION"), " (Macintosh)");
+#[cfg(target_os = "ios")]
+const AGENT: &str = concat!("Momoni/", env!("CARGO_PKG_VERSION"), " (iPhone)");
 
 struct Api {
     client: Client,
@@ -24,6 +27,11 @@ struct Pending {
     api: Api,
     state: String,
     path: std::path::PathBuf,
+}
+#[derive(serde::Serialize, serde::Deserialize)]
+struct Waiting {
+    path: std::path::PathBuf,
+    state: String,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
 struct Account {
@@ -157,17 +165,41 @@ fn request_error(status: u16, code: Option<&str>) -> &'static str {
     }
 }
 
-fn client(path: &Path) -> Result<Api> {
-    let kid = path
-        .file_stem()
+/// The id of the application, which names its key file.
+fn key_id(path: &Path) -> Result<String> {
+    path.file_stem()
         .and_then(|s| s.to_str())
         .and_then(|s| Uuid::parse_str(s).ok())
-        .ok_or("Select the original UUID-named PEM file.")?;
-    let pem = std::fs::read(path).map_err(|_| "Cannot read the selected key.")?;
+        .map(|id| id.to_string())
+        .ok_or("Select the original UUID-named PEM file.")
+}
+
+fn signing_key(pem: &[u8]) -> Result<EncodingKey> {
+    EncodingKey::from_rsa_pem(pem).map_err(|_| "Select the Enable Banking RSA private key.")
+}
+
+/// The id of the application that a key file belongs to, if it is a usable key.
+pub fn check_key(name: &str, pem: &[u8]) -> Result<String> {
+    let id = key_id(Path::new(name))?;
+    signing_key(pem)?;
+    Ok(id)
+}
+
+#[cfg(not(target_os = "ios"))]
+fn read_key(path: &Path) -> Result<Vec<u8>> {
+    std::fs::read(path).map_err(|_| "Cannot read the selected key.")
+}
+
+/// An iPhone keeps the key in its Keychain, under the name of the file.
+#[cfg(target_os = "ios")]
+fn read_key(path: &Path) -> Result<Vec<u8>> {
+    momoni_storage::keychain::load_key(&key_id(path)?)
+}
+
+fn client(path: &Path) -> Result<Api> {
     let api = Api {
-        kid: kid.to_string(),
-        key: EncodingKey::from_rsa_pem(&pem)
-            .map_err(|_| "Select the Enable Banking RSA private key.")?,
+        kid: key_id(path)?,
+        key: signing_key(&read_key(path)?)?,
         client: Client::builder()
             .timeout(Duration::from_secs(25))
             .redirect(reqwest::redirect::Policy::none())
@@ -175,6 +207,16 @@ fn client(path: &Path) -> Result<Api> {
             .map_err(|_| "Could not start HTTPS client.")?,
     };
     Ok(api)
+}
+
+/// A sign-in that was waiting for the bank when the app was closed.
+pub fn resume(bytes: &[u8]) -> Result<Box<dyn Authorization>> {
+    let waiting: Waiting = serde_json::from_slice(bytes).map_err(|_| "Invalid saved sign-in.")?;
+    Ok(Box::new(Pending {
+        api: client(&waiting.path)?,
+        state: waiting.state,
+        path: waiting.path,
+    }))
 }
 
 pub fn restore(bytes: &[u8]) -> Result<Box<dyn CashAccount>> {
@@ -278,6 +320,13 @@ pub fn callback(raw: &str, state: &str) -> Result<String> {
     code.ok_or(bad)
 }
 impl Authorization for Pending {
+    fn saved(&self) -> Option<Vec<u8>> {
+        serde_json::to_vec(&Waiting {
+            path: self.path.clone(),
+            state: self.state.clone(),
+        })
+        .ok()
+    }
     fn code(&self, raw: &str) -> Result<String> {
         callback(raw, &self.state)
     }

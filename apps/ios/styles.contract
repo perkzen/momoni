@@ -1,0 +1,30 @@
+// The Mac app's shapes, from apps/desktop/src/ui/{theme,components}.rs. Colors
+// are the tokens of app.forma.
+
+style Primary:
+  appearance="none" padding="10px 18px" border-radius=999 background-color="color.ink" color="color.paper" font-size=13 font-weight=600 text-align="center"
+  :active:
+    opacity=0.74
+
+style Secondary = Primary with:
+  background-color="color.active" color="color.ink"
+
+// The quiet button at the end of a setting.
+style Quiet = Primary with:
+  padding="9px 16px" background-color="tint.quiet" color="color.ink"
+
+style Danger = Quiet with:
+  color="color.bad"
+
+style Field:
+  height=38 border-radius=19 padding="0 14px" background-color="tint.field" color="color.ink" font-size=15 box-sizing="border-box" width="100%"
+
+// A dropdown: the trigger is a pill, the menu is the system's.
+style Chip:
+  appearance="none" height=38 border-radius=19 padding="0 13px" background-color="tint.track" color="color.ink" font-size=13 font-weight=500
+
+// A whole row or card that opens something.
+style Tap:
+  appearance="none" width="100%" text-align="left" border-radius=11
+  :active:
+    opacity=0.8

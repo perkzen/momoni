@@ -1,0 +1,22 @@
+{
+  "name": "Momoni",
+  "app": {
+    "id": "com.domen.momoni.ios",
+    "name": "Momoni"
+  },
+  "apple": {
+    "permissions": {
+      "NSFaceIDUsageDescription": "Unlocks Momoni."
+    }
+  },
+  "icons": [{ "src": "assets/icon.png", "purpose": "any maskable" }],
+  "grants": ["fs.read app:/tmp", "local-auth"],
+  "host": {
+    "ios": {
+      "deviceFamily": ["iphone"],
+      "minimumOS": "17.0"
+    }
+  },
+  "packages": ["local/momoni", "local/faceid"],
+  "assets": ["assets/merchants", "assets/coins", "assets/banks", "assets/other"]
+}

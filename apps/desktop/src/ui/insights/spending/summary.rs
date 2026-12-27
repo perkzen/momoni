@@ -12,6 +12,11 @@ use std::{
     rc::Rc,
 };
 
+use momoni_services::view::{
+    MonthPart as Part, dial_lit as lit, dial_turn as turn, month_bars as bars,
+    savings_label as rate,
+};
+
 const GAP: f32 = 32.;
 
 #[derive(Default)]
@@ -71,36 +76,12 @@ impl Lead {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Part {
-    Income,
-    People,
-    Refunds,
-    Spent,
-    Kept,
+/// The Mac's colours for the parts of the month.
+trait Tint {
+    fn color(self, t: Theme) -> u32;
 }
 
-impl Part {
-    fn name(self) -> &'static str {
-        match self {
-            Self::Income => "Income",
-            Self::People => "Personal transfers",
-            Self::Refunds => "Refunds",
-            Self::Spent => "Spent",
-            Self::Kept => "Net cash flow",
-        }
-    }
-
-    fn cents(self, month: &Summary) -> i128 {
-        match self {
-            Self::Income => month.incoming,
-            Self::People => month.from_people,
-            Self::Refunds => month.refunds,
-            Self::Spent => month.spent,
-            Self::Kept => month.net(),
-        }
-    }
-
+impl Tint for Part {
     /// Income and what is left of it share a colour. Spent money is neutral.
     fn color(self, t: Theme) -> u32 {
         match self {
@@ -109,39 +90,6 @@ impl Part {
             Self::Refunds => t.accent(),
             Self::Spent => t.muted,
         }
-    }
-}
-
-/// Money in above money out, as shares of the longer one.
-fn bars(month: &Summary) -> [Vec<(Part, f32)>; 2] {
-    let came = month.incoming + month.from_people + month.refunds;
-    let scale = came.max(month.spent).max(1) as f32;
-    [
-        vec![Part::Income, Part::People, Part::Refunds],
-        vec![Part::Spent, Part::Kept],
-    ]
-    .map(|parts| {
-        parts
-            .into_iter()
-            .map(|part| (part, part.cents(month) as f32 / scale))
-            .filter(|(_, share)| *share > 0.)
-            .collect()
-    })
-}
-
-fn lit(month: &Summary) -> f32 {
-    month
-        .savings_rate()
-        .map_or(0., |rate| (rate as f32 / 100.).clamp(0., 1.))
-}
-
-fn rate(month: &Summary) -> String {
-    // With hardly any income the exact number says nothing and does not fit.
-    match month.savings_rate().map(|rate| rate.round() as i64) {
-        None => "—".into(),
-        Some(1000..) => ">999%".into(),
-        Some(..=-1000) => "<−999%".into(),
-        Some(rate) => format!("{rate}%").replace('-', "−"),
     }
 }
 
@@ -163,15 +111,6 @@ fn band(part: Part, t: Theme) -> Div {
             linear_color_stop(color.alpha(0.78), 0.),
             linear_color_stop(color, 1.),
         ))
-    }
-}
-
-/// How far the lit arc goes, in turns. Both arcs stay long enough to be seen.
-fn turn(value: f32) -> f32 {
-    if value <= 0. || value >= 1. {
-        value.clamp(0., 1.)
-    } else {
-        value.clamp(0.025, 0.975)
     }
 }
 
@@ -408,59 +347,7 @@ impl Dashboard {
 
 #[cfg(test)]
 mod tests {
-    use super::{Lead, Part, bars, lit, rate, turn};
-    use momoni_core::insights::Summary;
-
-    fn month(incoming: i128, from_people: i128, refunds: i128, spent: i128) -> Summary {
-        let mut month = Summary::default();
-        month.incoming = incoming;
-        month.from_people = from_people;
-        month.refunds = refunds;
-        month.spent = spent;
-        month
-    }
-
-    #[test]
-    fn both_bars_share_one_scale() {
-        let [came, went] = bars(&month(600, 150, 50, 200));
-        assert_eq!(
-            came,
-            [
-                (Part::Income, 0.75),
-                (Part::People, 0.1875),
-                (Part::Refunds, 0.0625)
-            ]
-        );
-        assert_eq!(went, [(Part::Spent, 0.25), (Part::Kept, 0.75)]);
-        // Spending more than came in fills the lower bar and keeps nothing.
-        let [came, went] = bars(&month(100, 0, 0, 400));
-        assert_eq!(came, [(Part::Income, 0.25)]);
-        assert_eq!(went, [(Part::Spent, 1.)]);
-        assert!(bars(&month(0, 0, 0, 0)).iter().all(Vec::is_empty));
-    }
-
-    #[test]
-    fn dial_stays_in_range_and_the_number_does_not() {
-        for (values, fill, text) in [
-            ((1000, 0, 0, 420), 0.58, "58%"),
-            ((1000, 500, 0, 100), 1., "140%"),
-            ((1000, 0, 0, 1500), 0., "−50%"),
-            ((1000, 0, 0, 1001), 0., "0%"),
-            ((0, 500, 0, 100), 0., "—"),
-            ((3, 0, 0, 90_000), 0., "<−999%"),
-            ((3, 90_000, 0, 0), 1., ">999%"),
-        ] {
-            let month = month(values.0, values.1, values.2, values.3);
-            assert!((lit(&month) - fill).abs() < 0.001, "{text}");
-            assert_eq!(rate(&month), text);
-        }
-    }
-
-    #[test]
-    fn both_arcs_stay_visible_until_one_is_everything() {
-        assert_eq!([0., 0.58, 1.].map(turn), [0., 0.58, 1.]);
-        assert!(turn(0.001) > 0.02 && turn(0.999) < 0.98);
-    }
+    use super::Lead;
 
     #[test]
     fn leaving_starts_from_what_is_still_on_screen() {

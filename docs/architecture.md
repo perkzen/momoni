@@ -1,11 +1,13 @@
 # Momoni architecture
 
-The Cargo workspace has two executables and four libraries. Only the desktop app depends on GPUI.
+The Cargo workspace has two executables and five libraries. Only the desktop app depends on GPUI. The iPhone app in `apps/ios` is built by Exact, outside the workspace.
 
 | Package | Owns |
 | --- | --- |
 | `apps/desktop` | Window, clipboard, key picker, browser launch and background scheduling |
 | `apps/mcp` | MCP server for AI agents. Reads the saved data, updates the OTP INR and imports Trade Republic exports |
+| `apps/ios` | iPhone screens in Exact's Contract language, and the module that calls `crates/mobile` |
+| `crates/mobile` | What each iPhone screen shows, as ready strings and chart paths, and the jobs the app runs |
 | `crates/services` | Session state, authorization workflow, refresh, clearing and checked cash totals |
 | `crates/integrations` | Bank registry, provider interfaces, Enable Banking, Lang & Schwarz and Binance HTTP requests and the Trade Republic export reader |
 | `crates/storage` | SQLite schema, migrations and balance history |
@@ -65,7 +67,7 @@ Like the INR, Binance is not in `BANKS`. `Finance::shared` loads the saved coins
 
 ## Add a bank
 
-For a personal EUR cash account supported by Enable Banking, add its SVG to `assets` and one entry to `BANKS` in `crates/integrations/src/lib.rs`. Use a unique stable ID, the provider's exact institution name, the country code, the SVG bytes and the shared provider. The picker, icons, overview and session slots follow registry order. The database uses the stable ID. Keep the ID unchanged if the display name changes.
+For a personal EUR cash account supported by Enable Banking, add its SVG to `crates/integrations/assets` and one entry to `BANKS` in `crates/integrations/src/lib.rs`. Use a unique stable ID, the provider's exact institution name, the country code, the SVG bytes and the shared provider. The picker, icons, overview and session slots follow registry order. The database uses the stable ID. Keep the ID unchanged if the display name changes.
 
 For another browser-based provider using a local key, define a `Provider` and implement `Authorization` and `CashAccount`. Validate the callback against the pending request before exchanging the code. Return one choice per accessible EUR account. A single choice connects directly. With multiple choices, the user selects which balances to read. A provider with a different credential flow will need an extension to key selection.
 
@@ -111,6 +113,20 @@ The app keeps investments and imported payments in memory, so it calls `sync_sha
 `answers.rs` and `investments.rs` build each reply from the same reports as the app. Leave out hidden accounts, account hashes, and references from banks, exports and Binance. `net_worth` has the parts that Overview shows. `crypto` also lists coins without a price, which the app leaves out. Amounts are decimal strings, because a float could change a cent. Names are untrusted text.
 
 Set `MOMONI_DATA_DIR` to run the server on test data. `rmcp` and `rmcp-macros` must have the same version in `Cargo.lock`.
+
+## iPhone
+
+The screens in `apps/ios` show what `crates/mobile` returns and send back what the owner does. They do no arithmetic on money. Amounts arrive formatted and charts arrive as paths. Logic that both apps need belongs in `crates/services`, so that they cannot drift apart.
+
+`apps/ios/modules/momoni` is the bridge. Its `module.contract` declares the types and calls, and `rust/lib.rs` maps them to `crates/mobile`, so a new field goes in all three. The module has its own `Cargo.lock`. After a dependency change in the workspace, refresh it with `cargo metadata --manifest-path apps/ios/modules/momoni/rust/Cargo.toml --format-version 1 > /dev/null`.
+
+Exact runs one call into the module at a time, so bank requests run on threads and the screens collect them with `status` about once a second.
+
+`apps/ios/modules/faceid` asks iOS to check the owner. An Exact `present` call must start from a tap, so the prompt that the lock screen opens by itself is `async`.
+
+The iPhone keeps the bank key in the Keychain instead of a file. All its Keychain items are for that device only.
+
+Check it with `cargo test -p momoni-mobile`, and with `sh assets.sh && exact check ios` in `apps/ios`. [Setup](setup.md#iphone-app) has the rest.
 
 ## Checks
 

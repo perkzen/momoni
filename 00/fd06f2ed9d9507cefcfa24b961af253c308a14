@@ -1,0 +1,53 @@
+apps/desktop/src/main.rs
+  s_50bed5df7f011c::t_77ea148b081c8d 38-39
+apps/ios/app.contract
+  s_50bed5df7f011c::t_017d70086295a5 30-31,133,136-137,411-413,437,460
+  s_50bed5df7f011c::t_bc3d01a7bd7bc6 131-132,134
+apps/desktop/src/ui/screens/investments.rs
+  s_50bed5df7f011c::t_77ea148b081c8d 199,211
+  s_50bed5df7f011c::t_fb82e9985c33d0 646-658
+apps/ios/parts.contract
+  s_50bed5df7f011c::t_0e3f4f350db50e 335
+  s_50bed5df7f011c::t_8158c557ca2e38 4,336,340,342,344
+  s_50bed5df7f011c::t_014966a4c36be6 228,230,337
+apps/ios/modules/switch/ios/Switch.swift
+  s_50bed5df7f011c::t_8158c557ca2e38 12-13,17-28,35,39
+  s_50bed5df7f011c::t_e3f3d72dcd51ce 1-11,14-16,31,33,36-38,40-45
+  s_50bed5df7f011c::t_9dd12e0a7398fe 29-30,32,34
+apps/desktop/src/ui/lock.rs
+  s_50bed5df7f011c::t_77ea148b081c8d 75-76,94,137-148,307,326,337,339,351,356,425,771-772
+  s_50bed5df7f011c::t_e641b62c83dad6 251
+apps/ios/app.forma
+  s_50bed5df7f011c::t_014966a4c36be6 24-25
+apps/ios/app.json
+  s_50bed5df7f011c::t_8158c557ca2e38 22
+apps/ios/settings.contract
+  s_50bed5df7f011c::t_017d70086295a5 76,126
+  s_50bed5df7f011c::t_debabab9453243 91,97,118
+  s_50bed5df7f011c::t_014966a4c36be6 83-87,92-94,99,102-103,115-117,120,124,133-134,210,215,228
+apps/desktop/src/ui/switch.rs
+  s_50bed5df7f011c::t_fb82e9985c33d0 15-16,88-95,110,141,161,213-214,237-238
+apps/desktop/src/ui/components.rs
+  s_50bed5df7f011c::t_77ea148b081c8d 320-327
+apps/ios/modules/switch/module.contract
+  s_50bed5df7f011c::t_8158c557ca2e38 2-3
+  s_50bed5df7f011c::t_e3f3d72dcd51ce 1,4-7
+docs/architecture.md
+  s_50bed5df7f011c::t_25e91f42e149a1 68,131-132
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "00fd06f2ed9d9507cefcfa24b961af253c308a14",
+  "prompts": {},
+  "sessions": {
+    "s_50bed5df7f011c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f074b63f-b370-45d1-9baa-663c16bc7de8",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

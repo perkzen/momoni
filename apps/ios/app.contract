@@ -111,6 +111,7 @@ component App:
       menu = false
       close("payment")
       close("pin-sheet")
+      close("binance-sheet")
       // A field behind the lock must not keep the keys.
       blur()
     if now.locked:
@@ -270,7 +271,7 @@ component App:
             column id="top-settings" padding-top=4 padding-left=16 padding-right=16 padding-bottom="calc(env(safe-area-inset-bottom) + 72px)" gap=16:
               if now.error != "":
                 text now.error color="color.bad"
-              SettingsScreen(page=setup, appearance=now.appearance, pattern=now.pattern, glass=now.glass, revision=now.revision, scheme=scheme, width=screen.width, section=section, go=showSection, changed=beat)
+              SettingsScreen(page=setup, appearance=now.appearance, pattern=now.pattern, glass=now.glass, revision=now.revision, scheme=scheme, width=screen.width, height=screen.height, covered=(now.locked || (now.locking && !page.hasFocus)), section=section, go=showSection, changed=beat)
       if screen.keyboardHeight < 120 && !now.locked:
         if menu:
           Menu(tab=tab, width=screen.width, pick=pick, close=closeMenu)

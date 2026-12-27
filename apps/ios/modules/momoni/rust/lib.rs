@@ -82,7 +82,7 @@ same!(Status { revision, busy, locked, locking, face, digits, wait, epoch, lock_
 same!(Reply { ok, message } parts {} lists {});
 same!(Toggle { key, label, on } parts {} lists {});
 same!(Bank { index, name, detail, status, tone, wash, state, imported, url, allow, removal } parts { icon } lists { accounts, choices });
-same!(Settings { key, callback, setup, binance, binance_busy, binance_detail, binance_setup, prices, prices_detail, pin, face, version } parts {} lists { banks });
+same!(Settings { key, callback, setup, binance, binance_busy, binance_detail, binance_setup, binance_answers, binance_error, prices, prices_detail, pin, face, version } parts {} lists { banks });
 same!(Transactions { account, month, category, first, last, more, notice, part } parts { blank, nothing } lists { accounts, months, categories, days });
 same!(Dated { key, name } parts {} lists { rows });
 same!(Detail { key, title, below, amount, sent, pending, category } parts { icon } lists { categories });

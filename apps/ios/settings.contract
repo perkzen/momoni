@@ -1,8 +1,9 @@
 // Settings: the banks, their keys, prices, the look and the lock.
 use Settings, Bank, Reply, Swatch from "local/momoni"
-use connect, finishConnect, cancelConnect, disconnect, choose, toggleHidden, importKey, removeKey, importExport, connectBinance, disconnectBinance, setPrices, setAppearance, patterns, setPattern, setGlass, setFace, lockNow from "local/momoni"
+use connect, finishConnect, cancelConnect, disconnect, choose, toggleHidden, importKey, removeKey, importExport, disconnectBinance, setPrices, setAppearance, patterns, setPattern, setGlass, setFace, lockNow from "local/momoni"
 use unlockWithFace from "local/faceid"
 use PinSheet from "./lock.contract"
+use BinanceSheet from "./binance.contract"
 use Card, Small, Tile, Drawing, Switch, Segments, Status, Group, Badge, Named, Rule, PageHead from "./parts.contract"
 use Primary, Quiet, Danger, Field, Tap from "./styles.contract"
 
@@ -53,16 +54,13 @@ component Option(name: string, on: bool, choose: action):
             children
         text name font-size=12.5 font-weight=600 color=(on ? "color.ink" : "color.muted") text-align="center" white-space="nowrap"
 
-component SettingsScreen(page: Settings, appearance: string, pattern: string, glass: bool, revision: number, scheme: string, width: number, section: string, go: action(string), changed: action):
+component SettingsScreen(page: Settings, appearance: string, pattern: string, glass: bool, revision: number, scheme: string, width: number, height: number, covered: bool, section: string, go: action(string), changed: action):
   state said = ""
   state pasted = ""
   state picked = ""
   state removing = -1
   state removal = ""
   state removingName = ""
-  state adding = false
-  state apiKey = ""
-  state secret = ""
   // What the sheet does to the PIN: "set", "change" or "off".
   state way = ""
   // As on the Mac: a list of sections, and one of them open.
@@ -130,23 +128,6 @@ component SettingsScreen(page: Settings, appearance: string, pattern: string, gl
     send act = removeKey()
   action openSetup:
     openURL(page.setup)
-  action openBinance:
-    openURL(page.binanceSetup)
-  action startBinance:
-    adding = true
-  action stopBinance:
-    adding = false
-    apiKey = ""
-    secret = ""
-  action typeKey(value: string):
-    apiKey = value
-  action typeSecret(value: string):
-    secret = value
-  action saveBinance:
-    send act = connectBinance(key=apiKey, secret=secret)
-    adding = false
-    apiKey = ""
-    secret = ""
   action dropBinance:
     send act = disconnectBinance()
   action switchPrices(on: bool):
@@ -293,28 +274,18 @@ component SettingsScreen(page: Settings, appearance: string, pattern: string, gl
                 column width=42 height=42 border-radius=12 overflow="hidden" flex-shrink=0:
                   image "assets/coins/binance.svg" width=42 height=42 alt=""
                 Named(name="Binance", below=page.binanceDetail)
-                if !page.binance && !adding:
-                  button press=startBinance class=Quiet testId="binance":
+                if !page.binance:
+                  button commandfor="binance-sheet" command="show-modal" class=Quiet testId="binance":
                     text "Connect"
                 if page.binance:
                   More(label="Binance options", open=expand(-2), id="more-binance")
               column padding="0 10px" gap=10:
-                if page.binance && open == -2 && !adding:
+                if page.binance && open == -2:
                   row gap=8 flex-wrap="wrap" padding="0 0 10px 0":
-                    button press=startBinance class=Quiet:
+                    button commandfor="binance-sheet" command="show-modal" class=Quiet testId="binance-change":
                       text "Change key"
                     button commandfor="binance" command="show-modal" class=Danger:
                       text "Disconnect"
-                if adding:
-                  Small(words="In Binance, open API Management and choose Create API, then System generated. Leave only “Enable Reading” on: Momoni refuses a key that can do more than read. No IP restriction is needed. Binance shows the secret key once.")
-                  button press=openBinance class=Quiet align-self="flex-start":
-                    text "Open Binance"
-                  input type="password" value=apiKey input=typeKey aria-label="API key" placeholder="API key" class=Field
-                  input type="password" value=secret input=typeSecret aria-label="Secret key" placeholder="Secret key" class=Field
-                  button press=saveBinance disabled=(apiKey == "" || secret == "") class=Primary:
-                    text "Connect"
-                  button press=stopBinance class=Quiet margin-bottom=10:
-                    text "Cancel"
         column:
           Group(name="Prices")
           Card():
@@ -376,6 +347,7 @@ component SettingsScreen(page: Settings, appearance: string, pattern: string, gl
             button press=lock class=Quiet align-self="center" testId="lock-now":
               text "Lock now"
 
+      BinanceSheet(page=page, width=width, height=height, covered=covered, changed=changed)
       PinSheet(way=way, width=width, changed=changed, closed=pinDone)
       dialog id="said" role="alertdialog" aria-label="Momoni":
         text said

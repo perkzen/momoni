@@ -151,8 +151,12 @@ impl Settings {
             binance_busy: binance.busy,
             binance_detail: if binance.connected {
                 binance_state(finance)
+            } else if binance.busy {
+                "Checking the key…".into()
             } else {
-                "Crypto, with a read-only key".into()
+                // Why a key was refused, also when nobody waited for it.
+                let words = binance.message.unwrap_or("Crypto, with a read-only key");
+                words.into()
             },
             binance_setup: momoni_services::binance::SETUP_URL.into(),
             prices: finance.investments().prices,

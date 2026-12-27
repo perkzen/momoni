@@ -287,6 +287,9 @@ pub struct Settings {
     pub binance_busy: bool,
     pub binance_detail: String,
     pub binance_setup: String,
+    /// How many pasted keys were answered, and why the last one was refused.
+    pub binance_answers: f64,
+    pub binance_error: String,
     pub prices: bool,
     pub prices_detail: String,
     pub pin: bool,

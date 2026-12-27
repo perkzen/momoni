@@ -64,6 +64,9 @@ pub struct App {
     /// The bank's sign-in page, by bank, while its answer is awaited.
     pages: Vec<String>,
     open_url: String,
+    /// How many pasted Binance keys were answered, and why the last was refused.
+    coin_answers: u32,
+    coin_error: String,
     lock_error: String,
     error: String,
     /// Made-up data does not ask anyone.
@@ -129,6 +132,8 @@ impl App {
             asked: now,
             pages: vec![String::new(); BANKS.len()],
             open_url: String::new(),
+            coin_answers: 0,
+            coin_error: String::new(),
             lock_error,
             error,
             offline: false,
@@ -246,7 +251,13 @@ impl App {
             }
             Done::Prices(done) => self.finance.finish_prices(done),
             Done::Coins(done) => {
-                self.finance.finish_binance(done);
+                let new = done.new_key();
+                let accepted = self.finance.finish_binance(done);
+                if new {
+                    let error = self.finance.binance().message.filter(|_| !accepted);
+                    self.coin_answers += 1;
+                    self.coin_error = error.unwrap_or_default().into();
+                }
                 if let Some(job) = self.finance.read_coin_history() {
                     self.jobs.run(move || Done::History(job.run()));
                 }
@@ -719,6 +730,8 @@ impl App {
         let mut page = Settings::new(&self.finance, self.today, &self.pages, key);
         page.pin = self.lock.enabled();
         page.face = self.lock.touch_id();
+        page.binance_answers = self.coin_answers.into();
+        page.binance_error = self.coin_error.clone();
         page
     }
 

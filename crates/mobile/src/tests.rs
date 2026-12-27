@@ -239,6 +239,11 @@ fn settings_show_each_bank_and_what_can_be_done_with_it() {
     let states: Vec<_> = page.banks.iter().map(|b| b.state.as_str()).collect();
     assert_eq!(states, ["new", "new", "import"]);
     assert!(!page.key && !page.binance && !page.prices && !page.pin);
+    // What cannot be a key is not sent, so no answer will come.
+    let mut app = app;
+    assert!(!app.connect_binance("short", "shorter").ok);
+    let page = app.settings();
+    assert!(page.binance_answers == 0. && !page.binance_busy);
 
     crate::demo::seed(&folder.0, today()).unwrap();
     let mut app = folder.app(Arc::default());

@@ -1,0 +1,35 @@
+apps/ios/app.contract
+  s_50bed5df7f011c::t_7be9d9c666867f 13,16,25-27,52,55,57,78-79,93-101,104,175,180-185,243-250,253,258-260,269-271,273-286
+apps/ios/overview.contract
+  s_50bed5df7f011c::t_a2353abde626d2 3,64-68,70-81,105-108,123
+apps/ios/app.forma
+  s_50bed5df7f011c::t_7be9d9c666867f 31-32
+apps/ios/parts.contract
+  s_50bed5df7f011c::t_a2353abde626d2 15,26,30-31,63-70
+  s_50bed5df7f011c::t_cf17402d2e2006 71
+apps/ios/settings.contract
+  s_50bed5df7f011c::t_a2353abde626d2 183,186
+apps/ios/spending.contract
+  s_50bed5df7f011c::t_a2353abde626d2 4,18,20,24-27,58-84
+apps/ios/nav.contract
+  s_50bed5df7f011c::t_0ce343d3f43f47 46,49
+  s_50bed5df7f011c::t_7be9d9c666867f 1-3,5-41,43-45,47-48,50-54
+apps/ios/investments.contract
+  s_50bed5df7f011c::t_a2353abde626d2 4,22-23,25-38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "455d30d6343330cd2f3a5d7d0e9126eb7afa1302",
+  "prompts": {},
+  "sessions": {
+    "s_50bed5df7f011c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f074b63f-b370-45d1-9baa-663c16bc7de8",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

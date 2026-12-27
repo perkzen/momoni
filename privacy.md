@@ -25,7 +25,7 @@ The iPhone app keeps its own data on the phone. All of it comes with a [copy fro
 - **Database and backups.** The database is an unencrypted SQLite file in the app's own storage. Backups of the iPhone, including iCloud Backup, include it.
 - **Bank approval.** You approve on the Mac, and the iPhone uses the same approval. It tells the bank that it runs on an iPhone. Because it asks only while you have it open, it tells the bank each time that you are present.
 - **App lock.** The lock takes a PIN and, if you turn it on, Face ID. **Forgot PIN?** asks iOS for Face ID or the iPhone's passcode, then turns the lock off. Momoni only learns whether the check succeeded.
-- **Removing.** **Remove all data** in Settings deletes the database, the bank sessions and the keys from the phone. Deleting the app removes its database, but iOS can keep Keychain items. Remove all data and turn off the app lock before you delete the app.
+- **Removing.** **Remove all data** in Settings → Mac app deletes the database, the bank sessions and the keys from the phone. Deleting the app removes its database, but iOS can keep Keychain items. Remove all data and turn off the app lock before you delete the app.
 - **No AI agents.** Agents cannot reach the iPhone app's data.
 
 ### Copy from the Mac

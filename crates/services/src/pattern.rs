@@ -287,3 +287,81 @@ pub fn grain(pixels: &mut [u8], coarse: bool, strip: usize) {
         }
     }
 }
+
+/// How far glass smooths the pattern behind it, in points.
+pub const BLUR: f32 = 2.5;
+
+/// Work on strips of a picture at the same time. `work` gets the number of the
+/// strip, its first row and its part of `data`, which has `row` items per row.
+pub fn strips<T: Send>(data: &mut [T], row: usize, work: impl Fn(usize, usize, &mut [T]) + Sync) {
+    const STRIPS: usize = 8;
+    let rows = (data.len() / row).div_ceil(STRIPS).max(1);
+    std::thread::scope(|scope| {
+        for (i, part) in data.chunks_mut(rows * row).enumerate() {
+            let work = &work;
+            scope.spawn(move || work(i, i * rows, part));
+        }
+    });
+}
+
+/// A softer picture, `step` times smaller. `sigma` is in its own pixels. The
+/// fourth part of each pixel is taken to be full.
+pub fn soften(pixels: &[u8], width: usize, step: usize, sigma: f32) -> Vec<u8> {
+    let (columns, rows) = (width / step, pixels.len() / 4 / width / step);
+    let reach = (sigma * 3.).ceil() as usize;
+    let mut weights: Vec<f32> = (0..=2 * reach)
+        .map(|i| (-(i as f32 - reach as f32).powi(2) / (2. * sigma * sigma)).exp())
+        .collect();
+    let sum: f32 = weights.iter().sum();
+    weights.iter_mut().for_each(|w| *w /= sum);
+    // The last pixel goes on past each edge.
+    let near = |at: usize, i: usize, count: usize| (at + i).saturating_sub(reach).min(count - 1);
+
+    let mut across = vec![[0_f32; 3]; columns * rows];
+    strips(&mut across, columns, |_, first, part| {
+        let mut small = vec![[0_f32; 3]; columns];
+        for (y, out) in part.chunks_mut(columns).enumerate() {
+            for (x, small) in small.iter_mut().enumerate() {
+                let mut sum = [0_u32; 3];
+                for row in 0..step {
+                    let at = (((first + y) * step + row) * width + x * step) * 4;
+                    for pixel in pixels[at..at + step * 4].as_chunks::<4>().0 {
+                        for (sum, part) in sum.iter_mut().zip(pixel) {
+                            *sum += u32::from(*part);
+                        }
+                    }
+                }
+                *small = sum.map(|sum| sum as f32 / (step * step) as f32);
+            }
+            for (x, out) in out.iter_mut().enumerate() {
+                for (i, weight) in weights.iter().enumerate() {
+                    let pixel = small[near(x, i, columns)];
+                    for (out, part) in out.iter_mut().zip(pixel) {
+                        *out += part * weight;
+                    }
+                }
+            }
+        }
+    });
+    let mut soft = vec![255; columns * rows * 4];
+    strips(&mut soft, columns * 4, |_, first, part| {
+        let mut line = vec![[0_f32; 3]; columns];
+        for (y, out) in part.chunks_mut(columns * 4).enumerate() {
+            line.fill([0.; 3]);
+            for (i, weight) in weights.iter().enumerate() {
+                let row = near(first + y, i, rows) * columns;
+                for (sum, pixel) in line.iter_mut().zip(&across[row..row + columns]) {
+                    for (sum, part) in sum.iter_mut().zip(pixel) {
+                        *sum += part * weight;
+                    }
+                }
+            }
+            for (out, pixel) in out.as_chunks_mut::<4>().0.iter_mut().zip(&line) {
+                for (out, part) in out.iter_mut().zip(pixel) {
+                    *out = part.round() as u8;
+                }
+            }
+        }
+    });
+    soft
+}

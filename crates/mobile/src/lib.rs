@@ -384,10 +384,10 @@ impl App {
         })
     }
 
-    /// The file with the pattern behind the pages of a screen this large, in
+    /// The files with the pattern behind the pages of a screen this large, in
     /// points. Empty without a pattern, and until it is drawn. It tells nothing
     /// about the owner, so it may show while the app is locked.
-    pub fn backdrop(&mut self, light: bool, width: f64, height: f64) -> String {
+    pub fn backdrop(&mut self, light: bool, width: f64, height: f64) -> Paper {
         let look = backdrop::Look {
             pattern: self.finance.pattern(),
             light,

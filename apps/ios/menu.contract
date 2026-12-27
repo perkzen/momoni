@@ -2,7 +2,7 @@
 // and calendar.rs, with rows high enough for a finger. The system's own menus
 // can show no logos.
 use Choice, Icon, Calendar, CalendarDay from "local/momoni"
-use Drawing, Tile from "./parts.contract"
+use Drawing, Tile, Raised from "./parts.contract"
 
 keyframes drop:
   from opacity=0 translate="0px -6px"
@@ -23,18 +23,18 @@ keyframes sink:
 // above the bar instead. Without room below the button it opens above it.
 component Panel(label: string, x: number, y: number, up: bool, wide: number, tall: number, width: number, height: number, close: action):
   slot
-  inject:
-    cards: string = "flat"
   view:
     column position="absolute" inset=0 z-index=40:
       button press=close appearance="none" position="absolute" inset=0 padding=0 background-color="transparent" aria-label="Close the menu" testId="menu-close":
         column
       if up:
-        column position="absolute" left=((width - wide) / 2) bottom="calc(max(calc(env(safe-area-inset-bottom) - 10px), 12px) + 62px)" width=wide box-sizing="border-box" padding=5 border-radius=17 border-width=1 border-style="solid" border-color=(cards == "glass" ? "tint.menuedge" : "color.rule") background-color=(cards == "glass" ? "tint.menu" : "color.raised") box-shadow="0px 10px 30px 0px light-dark(#00000029, #00000080)" animation="rise 165ms ease-out both" -exact-exit-animation="sink 95ms ease-in both" role="group" aria-label=label testId="menu":
-          children
+        column position="absolute" left=((width - wide) / 2) bottom="calc(max(calc(env(safe-area-inset-bottom) - 10px), 12px) + 62px)" width=wide animation="rise 165ms ease-out both" -exact-exit-animation="sink 95ms ease-in both" role="group" aria-label=label testId="menu":
+          Raised(round=17, pad=5):
+            children
       else:
-        column position="absolute" left=max(16, min(x, width - wide - 16)) top=(y < 1 ? 146 : y + 46 + tall > height - 30 ? max(60, y - tall - 6) : y + 46) width=wide box-sizing="border-box" padding=5 border-radius=17 border-width=1 border-style="solid" border-color=(cards == "glass" ? "tint.menuedge" : "color.rule") background-color=(cards == "glass" ? "tint.menu" : "color.raised") box-shadow="0px 10px 30px 0px light-dark(#00000029, #00000080)" animation="drop 165ms ease-out both" -exact-exit-animation="lift 95ms ease-in both" role="group" aria-label=label testId="menu":
-          children
+        column position="absolute" left=max(16, min(x, width - wide - 16)) top=(y < 1 ? 146 : y + 46 + tall > height - 30 ? max(60, y - tall - 6) : y + 46) width=wide animation="drop 165ms ease-out both" -exact-exit-animation="lift 95ms ease-in both" role="group" aria-label=label testId="menu":
+          Raised(round=17, pad=5):
+            children
 
 // What a choice shows before its name. Only a logo needs a tile.
 component Sign(icon: Icon, size: number):
@@ -50,9 +50,11 @@ component Sign(icon: Icon, size: number):
 component Dropdown(name: string, label: string, choices: Choice[], chosen: string, words: string, symbol: string, menu: string, bare: bool, fill: bool, show: action(string, number, number)):
   // A press with VoiceOver has no place, and then the menu opens near the top.
   action press(e: MouseEvent):
+    // One that is half out of sight comes in, and its menu lines up with it.
+    scrollIntoView(`filter-${name}`, block="nearest", inline="nearest")
     show(name, e.clientX - e.offsetX, e.clientY - e.offsetY)
   view:
-    button press=press appearance="none" height=40 box-sizing="border-box" flex-shrink=(fill ? 1 : 0) width=(fill ? "100%" : "auto") padding=(bare ? "0" : "0 13px") border-radius=20 background-color=(bare ? "transparent" : menu == name || (!fill && chosen != "") ? "tint.lit" : "tint.track") aria-label=label aria-expanded=(menu == name) testId=name:
+    button press=press id=`filter-${name}` appearance="none" height=40 box-sizing="border-box" flex-shrink=(fill ? 1 : 0) width=(fill ? "100%" : "auto") padding=(bare ? "0" : "0 13px") border-radius=20 background-color=(bare ? "transparent" : menu == name || (!fill && chosen != "") ? "tint.lit" : "tint.track") aria-label=label aria-expanded=(menu == name) testId=name:
       :active:
         opacity=0.78
       row height=40 gap=7 align-items="center" justify-content=(bare ? "center" : "space-between"):
@@ -74,8 +76,9 @@ component Menu(label: string, choices: Choice[], chosen: string, x: number, y: n
   action reveal:
     scrollIntoView(`choice-${chosen}`, block="nearest")
   view:
-    Panel(label=label, x=x, y=y, up=false, wide=wide, tall=min(choices.length * 44 + 12, 364), width=width, height=height, close=close):
-      scroll max-height=352:
+    Panel(label=label, x=x, y=y, up=false, wide=wide, tall=min(choices.length * 44 + 12, 386), width=width, height=height, close=close):
+      // Half a row shows that there are more.
+      scroll max-height=374:
         for c in choices key=c.value:
           button press=pick(c.value) id=`choice-${c.value}` appearance="none" width="100%" height=44 padding=0 border-radius=12 background-color=(c.value == chosen ? "tint.quiet" : "transparent") aria-current=(c.value == chosen ? "true" : "false") testId=`choice-${c.value}`:
             :active:

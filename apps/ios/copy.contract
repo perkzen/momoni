@@ -3,34 +3,9 @@
 use barcode-scanner, DetectedBarcode, ScannerRefusal from "@exact/barcode-scanner"
 use Settings, Reply from "local/momoni"
 use copyFromMac, cancelCopy from "local/momoni"
+use Devices from "./devices.contract"
 use Drawing, SheetEnd, Fresh from "./parts.contract"
 use Primary, Quiet, Tap, Field from "./styles.contract"
-
-keyframes pass:
-  0% opacity=0.25
-  35% opacity=1
-  70% opacity=0.25
-  100% opacity=0.25
-
-component Spot(turn: number, moving: bool):
-  view:
-    column width=5 height=5 border-radius=3 background-color="color.muted" opacity=0.45 animation=(!moving ? "none" : turn == 0 ? "pass 1200ms ease-in-out infinite" : turn == 1 ? "pass 1200ms ease-in-out 160ms infinite" : "pass 1200ms ease-in-out 320ms infinite")
-
-component Device(path: string):
-  view:
-    column width=56 height=56 border-radius=17 align-items="center" justify-content="center" background-color="tint.field":
-      Drawing(path=path, size=26, color="color.ink")
-
-// The Mac and this iPhone. The dots between them run while a copy is on its way.
-component Devices(moving: bool):
-  view:
-    row gap=14 align-items="center" justify-content="center" aria-hidden=true:
-      Device(path="M6 5h12a1.500 1.500 0 0 1 1.500 1.500V15h-15V6.500A1.500 1.500 0 0 1 6 5 M2.500 18.500h19")
-      row gap=6 align-items="center":
-        Spot(turn=0, moving=moving)
-        Spot(turn=1, moving=moving)
-        Spot(turn=2, moving=moving)
-      Device(path="M8.500 2.500h7a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2 M11 18.500h2")
 
 component CopySheet(page: Settings, width: number, height: number, covered: bool, changed: action):
   state scanning = false
@@ -119,6 +94,10 @@ component CopySheet(page: Settings, width: number, height: number, covered: bool
             text "Copy from your Mac" font-size=20 font-weight=600 role="heading" aria-level=2
             button commandfor="copy-sheet" command="close" class=Quiet padding=0 width=42 min-height=42 display="flex" align-items="center" justify-content="center" aria-label="Close" testId="copy-close":
               Drawing(path="M7 7l10 10 M17 7L7 17", size=18, color="color.ink")
+          // Not a part of what changes, so that the copy runs through one picture.
+          if step != "scan" && step != "paste":
+            column align-items="center" padding-top=8:
+              Devices(filled=(step == "done" || page.filled), moving=(step == "copying"), done=(step == "done"))
           Fresh(of=step, gap=12):
             if step == "scan":
               barcode-scanner active=(scanning && !covered) formats=["qr_code"] detect=found unavailable=refuse width="100%" height=280 border-radius=22
@@ -126,17 +105,10 @@ component CopySheet(page: Settings, width: number, height: number, covered: bool
             elif step == "paste":
               input type="text" value=pasted input=typeCode aria-label="Code from your Mac" placeholder="MOMONI1:…" testId="copy-code" class=Field height=42
             else:
-              column align-items="center" padding="6px 0 10px 0":
-                if step == "done":
-                  column width=56 height=56 border-radius=28 align-items="center" justify-content="center" background-color="color.ink":
-                    Drawing(path="M6 12.500l4 4L18 8", size=28, color="color.paper")
-                else:
-                  Devices(moving=(step == "copying"))
-                if step == "done":
-                  text "Copied" font-size=17 font-weight=600 margin-top=16
-                elif step == "copying":
-                  text "Copying…" font-size=17 font-weight=600 margin-top=16
-                text (step == "done" ? "This iPhone now updates by itself." : step == "copying" ? (page.filled ? "Keep Momoni open." : "Keep Momoni open. If iOS asks about your local network, allow it.") : "On your Mac, open Momoni → Settings → iPhone and choose Show code. Both need the same Wi-Fi.") font-size=14.5 color="color.muted" text-align="center" max-width=290 margin-top=(step == "start" ? 18 : 4)
+              column align-items="center" padding-bottom=10:
+                if step != "start":
+                  text (step == "done" ? "Copied" : "Copying…") font-size=17 font-weight=600
+                text (step == "done" ? "This iPhone now updates by itself." : step == "copying" ? (page.filled ? "Keep Momoni open." : "Keep Momoni open. If iOS asks about your local network, allow it.") : "On your Mac, open Momoni → Settings → iPhone and choose Show code. Both need the same Wi-Fi.") font-size=14.5 color="color.muted" text-align="center" max-width=290 margin-top=(step == "start" ? 0 : 4)
             if said != "":
               text said font-size=13 color="color.bad" text-align="center" testId="copy-said"
             if step == "start":

@@ -38,7 +38,6 @@ struct Dashboard {
     patterns: ui::Patterns,
     /// The glass setting, which only shows with a pattern.
     glass_row: ui::Motion,
-    glass_switch: ui::Motion,
     reduced: bool,
     /// The last press was a key, not the mouse.
     keys: bool,
@@ -256,7 +255,6 @@ fn main() {
                         assistants: ui::Assistants::new(finance.assistants()),
                         price_switch: ui::Motion::resting(finance.investments().prices),
                         glass_row: ui::Motion::resting(finance.pattern() != Pattern::Plain),
-                        glass_switch: ui::Motion::resting(finance.glass()),
                         finance,
                         guard,
                         startup_error,

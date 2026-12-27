@@ -225,10 +225,18 @@ impl Operations for Provider {
         Ok(self.app(context)?.set_appearance(&args.choice).into())
     }
 
-    fn backdrop(&mut self, context: &Context, args: api::BackdropArgs) -> Result<String, String> {
+    fn backdrop(
+        &mut self,
+        context: &Context,
+        args: api::BackdropArgs,
+    ) -> Result<api::Paper, String> {
         let light = args.scheme != "dark";
         let app = self.app(context)?;
-        Ok(named(app.backdrop(light, args.width, args.height)))
+        let paper = app.backdrop(light, args.width, args.height);
+        Ok(api::Paper {
+            page: named(paper.page),
+            glass: named(paper.glass),
+        })
     }
 
     fn patterns(

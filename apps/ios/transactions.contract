@@ -20,15 +20,17 @@ component TransactionsScreen(page: Transactions, typed: string, search: action(s
             input type="search" value=typed input=search aria-label="Search transactions" placeholder="Search transactions" enterkeyhint="search" testId="search" class=Field padding="0 14px 0 38px"
             column position="absolute" left=14 top=12 pointer-events="none":
               Drawing(path="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6", size=16, color="color.muted")
-          row gap=8 overflow-x="auto" align-items="center" margin="0 -16px" padding="0 16px":
-            if page.part != "":
-              row gap=8 padding="0 6px 0 14px" height=40 border-radius=20 background-color="tint.picked" align-items="center" flex-shrink=0:
-                text page.part font-size=13 font-weight=500 white-space="nowrap"
-                button press=wholeList appearance="none" width=28 height=28 border-radius=14 -exact-hit-slop="6px" display="flex" align-items="center" justify-content="center" aria-label="Show every payment" testId="clear-part":
-                  Drawing(path="M6 6l12 12 M18 6L6 18", size=13, color="color.ink")
-            Dropdown(name="account", label="Account", choices=page.accounts, chosen=page.account, words="", symbol="", menu=menu, bare=false, fill=false, show=show)
-            Dropdown(name="month", label="Period", choices=page.months, chosen=page.month, words=page.range, symbol="M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2 M3 10h18 M8 3v4 M16 3v4", menu=(menu == "calendar" ? "month" : menu), bare=false, fill=false, show=show)
-            Dropdown(name="category", label="Category", choices=page.categories, chosen=page.category, words=(page.category == "" ? "Category" : ""), symbol="", menu=menu, bare=false, fill=false, show=show)
+          // Only a scroll moves sideways here, a row with `overflow-x` does not.
+          scroll overflow-x="auto" overflow-y="hidden" scrollbar-width="none" height=40 margin="0 -16px" testId="filters":
+            row gap=8 height=40 align-items="center" padding="0 16px" width="max-content":
+              if page.part != "":
+                row gap=8 padding="0 6px 0 14px" height=40 border-radius=20 background-color="tint.picked" align-items="center" flex-shrink=0:
+                  text page.part font-size=13 font-weight=500 white-space="nowrap"
+                  button press=wholeList appearance="none" width=28 height=28 border-radius=14 -exact-hit-slop="6px" display="flex" align-items="center" justify-content="center" aria-label="Show every payment" testId="clear-part":
+                    Drawing(path="M6 6l12 12 M18 6L6 18", size=13, color="color.ink")
+              Dropdown(name="account", label="Account", choices=page.accounts, chosen=page.account, words="", symbol="", menu=menu, bare=false, fill=false, show=show)
+              Dropdown(name="month", label="Period", choices=page.months, chosen=page.month, words=page.range, symbol="M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2 M3 10h18 M8 3v4 M16 3v4", menu=(menu == "calendar" ? "month" : menu), bare=false, fill=false, show=show)
+              Dropdown(name="category", label="Category", choices=page.categories, chosen=page.category, words=(page.category == "" ? "Category" : ""), symbol="", menu=menu, bare=false, fill=false, show=show)
         if page.notice != "":
           Small(words=page.notice)
         if page.days.length == 0:

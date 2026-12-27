@@ -2,7 +2,7 @@
 use super::{
     Section,
     backdrop::{backdrop, surface},
-    components::{mark, pill, plain, row, section_card, setting, switch, veil},
+    components::{mark, pill, plain, row, section_card, setting, veil},
     motion::{Motion, Origin},
     screens::settings::{note, opening_group},
     theme::Theme,
@@ -79,7 +79,6 @@ pub(crate) struct Guard {
     dialog_shown: Motion,
     error: Option<&'static str>,
     pin_switch: Motion,
-    touch_switch: Motion,
 }
 
 impl Default for Guard {
@@ -96,7 +95,6 @@ impl Default for Guard {
             dialog_shown: Motion::default(),
             error: None,
             pin_switch: Motion::default(),
-            touch_switch: Motion::default(),
         }
     }
 }
@@ -121,7 +119,6 @@ impl Guard {
         self.entry.shake.running()
             || self.dialog_shown.running()
             || self.pin_switch.running()
-            || self.touch_switch.running()
             || self
                 .dialog
                 .as_ref()
@@ -134,15 +131,11 @@ impl Guard {
     pub(super) fn close_dialog(&mut self) -> bool {
         self.dialog.take().is_some()
     }
-    fn sync_switches(&mut self, animate: bool) {
+    fn sync_switch(&mut self, animate: bool) {
         let time = if animate { 0.16 } else { 0. };
-        for (switch, on) in [
-            (&mut self.pin_switch, self.lock.enabled()),
-            (&mut self.touch_switch, self.lock.touch_id()),
-        ] {
-            if switch.to != f32::from(on) {
-                switch.set(on, time);
-            }
+        let on = self.lock.enabled();
+        if self.pin_switch.to != f32::from(on) {
+            self.pin_switch.set(on, time);
         }
     }
 }
@@ -194,7 +187,7 @@ impl Dashboard {
                 let reply = this.guard.lock.finish(result);
                 done(this, reply, cx);
                 let animate = this.moves() && !this.guard.locked();
-                this.guard.sync_switches(animate);
+                this.guard.sync_switch(animate);
                 cx.notify();
             });
         })
@@ -206,7 +199,7 @@ impl Dashboard {
     pub(crate) fn start_guard(&mut self, job: LockJob, cx: &mut Context<Self>) {
         self.run_lock(Some(job), cx, |this, _, cx| {
             this.guard.used.set(Moment::now());
-            this.guard.sync_switches(false);
+            this.guard.sync_switch(false);
             this.count_down(cx);
             this.offer_touch_id(cx);
         });
@@ -761,17 +754,18 @@ impl Dashboard {
         let open = guard.pin_switch.value();
         let mut ways = Vec::new();
         if guard.biometrics || touch {
-            let position = guard.touch_switch.value();
             ways.push(
                 plain(marks.setting_icon("Fingerprint"), "Touch ID")
                     .when(!guard.biometrics, |d| {
                         d.child(t.caption("Not available right now").text_size(px(13.)))
                     })
-                    .child(switch(t, "touch-id", "Touch ID", touch, position).on_click(
-                        cx.listener(move |this, _, _, cx| {
-                            this.set_touch_id(!this.guard.lock.touch_id(), cx);
-                        }),
-                    )),
+                    .child(
+                        self.switch(t, "touch-id", "Touch ID", touch)
+                            .fade(open)
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.set_touch_id(!this.guard.lock.touch_id(), cx);
+                            })),
+                    ),
             );
         }
         ways.push(
@@ -804,8 +798,8 @@ impl Dashboard {
             )
         })
         .child(
-            switch(t, "app-lock", "App lock", on, open).on_click(cx.listener(
-                move |this, event: &ClickEvent, _, cx| {
+            self.switch(t, "app-lock", "App lock", on)
+                .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
                     if !this.guard.lock.busy() {
                         let step = if this.guard.lock.enabled() {
                             Step::Current { remove: true }
@@ -815,8 +809,7 @@ impl Dashboard {
                         this.open_pin(step, !event.is_keyboard());
                         cx.notify();
                     }
-                },
-            )),
+                })),
         );
         div()
             .child(section_card(t).child(lock))

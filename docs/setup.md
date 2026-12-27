@@ -81,9 +81,9 @@ Open **Settings → Integrations** and click **Connect** next to Binance. Momoni
 
 The iPhone app has the Mac app's pages, laid out for a phone. Its data comes [from your Mac](#copy-everything-from-your-mac). It has been installed and opened on a real iPhone. Everything else has been tried only in the iOS Simulator with made-up data, so scanning with the camera and using a real bank have not been tried.
 
-Tap the page's name in the bar at the bottom to go back to that page from Settings, or to the top of it. Press and hold it to choose another page.
+Tap the page's name in the bar at the bottom to go back to that page from Settings, or to the top of it. Press and hold it to choose another page. Swipe right on a page, but not on a chart, to go back to what you had open before.
 
-It has no AI agent access and cannot start OTP INR tracking. You read a chart by tapping it, and the total cash chart has fixed periods only.
+It has no AI agent access and cannot start OTP INR tracking. The total cash chart has fixed periods only. To read a chart, slide a finger across it.
 
 ### Run it in the Simulator
 
@@ -143,7 +143,7 @@ xcrun devicectl device install app --device UDID .exact/build/ios/device-signed/
 This brings your accounts, history, categories, bank access, Enable Banking key and Binance key to the phone, so you do not set anything up again. It replaces what Momoni has on the iPhone, except its PIN and, after the first time, its theme and background. Both devices need the same version of Momoni and the same Wi-Fi.
 
 1. On the Mac, open **Settings → iPhone** and click **Show code**. Confirm with Touch ID or your password.
-2. On the iPhone, open **Settings** and tap **Copy**. Tap **Scan code** and point the camera at the Mac.
+2. On the iPhone, open **Settings → Mac app** and tap **Copy**. Tap **Scan code** and point the camera at the Mac.
 3. If iOS asks whether Momoni may find devices on your local network, allow it. If macOS asks whether Momoni may accept incoming connections, allow that too.
 
 The code works once, for 5 minutes. It opens all your accounts, so do not share it. In the Simulator, which has no camera, choose **Copy code** on the Mac and **Paste code instead** in the app. [What is sent and how](../privacy.md#copy-from-the-mac).
@@ -154,6 +154,6 @@ Both devices use the same approval at the bank. When it ends, choose **Renew acc
 
 ### Settings on the iPhone
 
-Settings has the copy from your Mac, the theme and the background, and the app lock. Banks, keys, the Trade Republic export, share prices and which accounts to show are set on the Mac. Change them there and copy again. When a bank needs you, Settings says so below the copy.
+Settings is a short list. **Mac app** has the copy from your Mac and **Remove all data**, **Appearance** the theme and the background, and **App lock** the PIN and Face ID. Banks, keys, the Trade Republic export, share prices and which accounts to show are set on the Mac. Change them there and copy again. When a bank needs you, an amber dot marks **Mac app**, and what to do is inside.
 
 **Remove all data** deletes the accounts, history and keys from the iPhone and keeps the app lock and the look. Your Mac keeps everything. Do this and turn off the app lock before you delete the app, because iOS can keep Keychain items of an app that is gone.

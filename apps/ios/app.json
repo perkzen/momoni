@@ -19,6 +19,6 @@
       "minimumOS": "17.0"
     }
   },
-  "packages": ["local/momoni", "local/faceid", "@exact/barcode-scanner"],
+  "packages": ["local/momoni", "local/faceid", "local/glass", "@exact/barcode-scanner"],
   "assets": ["assets/merchants", "assets/coins", "assets/banks", "assets/other"]
 }

@@ -9,7 +9,7 @@ use crate::{
         Page, Section, Setup,
         components::{
             Glow, TILE, card, even_digits, feature_card, figure, heading, link, pill, row,
-            section_card, setting, switch, trend,
+            section_card, setting, trend,
         },
         empty::{Scene, empty_line},
         import::bank,
@@ -642,15 +642,14 @@ impl Dashboard {
                 )
             })
             .child(
-                switch(t, "prices", "Automatic prices", data.prices, shown).on_click(cx.listener(
-                    |this, _, window, cx| {
+                self.switch(t, "prices", "Automatic prices", data.prices)
+                    .on_click(cx.listener(|this, _, window, cx| {
                         if this.finance.investments().prices {
                             this.switch_prices(false, cx);
                         } else {
                             this.agree_to_prices(window, cx);
                         }
-                    },
-                )),
+                    })),
             )
     }
 

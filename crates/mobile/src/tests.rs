@@ -492,7 +492,7 @@ fn a_pattern_is_drawn_once_and_the_last_one_stays_meanwhile() {
     let mut app = folder.app(Arc::default());
     let status = app.status(1000, today());
     assert!(status.pattern == "Plain" && status.glass);
-    assert_eq!(app.backdrop(false, 40., 90.), "");
+    assert_eq!(app.backdrop(false, 40., 90.), Paper::default());
     assert!(!app.set_pattern("Tartan").ok);
     assert!(app.set_pattern("Rings").ok && app.set_glass(false).ok);
     let status = app.status(1000, today());
@@ -500,7 +500,9 @@ fn a_pattern_is_drawn_once_and_the_last_one_stays_meanwhile() {
 
     let wait = |app: &mut App, light: bool, last: &str| {
         for _ in 0..500 {
-            let file = app.backdrop(light, 40., 90.);
+            let paper = app.backdrop(light, 40., 90.);
+            assert_eq!(paper.page.is_empty(), paper.glass.is_empty());
+            let file = paper.page;
             if !file.is_empty() && file != last {
                 return file;
             }
@@ -511,19 +513,26 @@ fn a_pattern_is_drawn_once_and_the_last_one_stays_meanwhile() {
     };
     let rings = wait(&mut app, false, "");
     let file = |name: &str| folder.0.join("pictures").join(name);
-    assert!(std::fs::read(file(&rings)).unwrap().starts_with(b"\x89PNG"));
+    let size = |name: &str| {
+        let picture = std::fs::read(file(name)).unwrap();
+        assert!(picture.starts_with(b"\x89PNG"));
+        (picture[19], picture[23])
+    };
+    let soft = app.backdrop(false, 40., 90.).glass;
+    assert_eq!((size(&rings), size(&soft)), ((120, 14), (40, 90)));
     // A light page does not show a dark picture, not even for a moment.
-    assert_eq!(app.backdrop(true, 40., 90.), "");
+    assert_eq!(app.backdrop(true, 40., 90.), Paper::default());
     assert_ne!(wait(&mut app, true, ""), rings);
 
-    assert_eq!(app.backdrop(false, 40., 90.), rings);
+    assert_eq!(app.backdrop(false, 40., 90.).page, rings);
     assert!(app.set_pattern("Dots").ok);
-    assert_eq!(app.backdrop(false, 40., 90.), rings);
+    assert_eq!(app.backdrop(false, 40., 90.).page, rings);
     assert_ne!(wait(&mut app, false, &rings), rings);
-    assert!(!file(&rings).exists(), "old pictures do not pile up");
+    let gone = !file(&rings).exists() && !file(&soft).exists();
+    assert!(gone, "old pictures do not pile up");
 
     assert!(app.set_pattern("Plain").ok);
-    assert_eq!(app.backdrop(false, 40., 90.), "");
+    assert_eq!(app.backdrop(false, 40., 90.), Paper::default());
 }
 
 #[test]

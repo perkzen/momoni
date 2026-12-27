@@ -32,6 +32,3 @@ theme
   tint.solid = light-dark(#ffffff, #1b1c20)
   tint.edge = light-dark(#15151712, #f7f8fa12)
   tint.rim = light-dark(#f6f7f9, #222327)
-  // A menu over glass cards, which hides the words below it.
-  tint.menu = light-dark(#fafbfc, #3a3b40)
-  tint.menuedge = light-dark(#1515171a, #f7f8fa2b)

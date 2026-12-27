@@ -1,5 +1,6 @@
 // What the screens are made of: the Mac app's components, at phone width.
 use Icon, Figure, Line, Row, Pick from "local/momoni"
+use card-glass from "local/glass"
 
 keyframes appear:
   from opacity=0
@@ -15,12 +16,19 @@ keyframes arrive:
 // One of a few pages in the same place, which stay laid out side by side. The
 // new one comes from its side while the old one leaves, with the timing of the
 // Mac's pages. `left` is where this one is while another is `on`.
-component Turned(on: bool, left: bool):
+//
+// While the finger goes back, `back` is "drag" for the page that is open and for
+// the one before it, which is `beside` it on the left. Once the finger lifts,
+// `back` is "go" or "stay". By then the page that was left is the one `beside`.
+component Turned(on: bool, left: bool, beside: bool, back: string):
   inject:
     still: bool = false
+    pulled: number = 0
+    across: number = 0
   slot
+  derive held = back == "drag" && (on || beside)
   view:
-    column position="absolute" inset=0 inert=(!on) opacity=(on ? 1 : 0) translate=(on || still ? "0px 0px" : left ? "-26px 0px" : "26px 0px") transition=(on ? "opacity 280ms cubic-bezier(0.165, 0.84, 0.44, 1), translate 280ms cubic-bezier(0.165, 0.84, 0.44, 1)" : "opacity 90ms ease-out, translate 280ms cubic-bezier(0.165, 0.84, 0.44, 1)"):
+    column position="absolute" inset=0 inert=(!on) opacity=(on || held ? 1 : 0) translate=(held ? `${on ? pulled : pulled - across}px 0px` : on ? "0px 0px" : beside && back != "" ? `${back == "go" ? across : -across}px 0px` : still ? "0px 0px" : left ? "-26px 0px" : "26px 0px") transition=(held || (still && back != "") ? "none" : on || (beside && back != "") ? "opacity 280ms cubic-bezier(0.165, 0.84, 0.44, 1), translate 280ms cubic-bezier(0.165, 0.84, 0.44, 1)" : "opacity 90ms ease-out, translate 280ms cubic-bezier(0.165, 0.84, 0.44, 1)"):
       children
 
 // As the old content is gone at once, starting from nothing would blink.
@@ -34,30 +42,55 @@ keyframes brighten:
 
 // What changes as a whole, like a month: another `of` fades in from below.
 component Fresh(of: string, gap: number):
-  inject:
-    still: bool = false
   slot
   view:
     for one in [of] key=one:
-      column gap=gap animation=(still ? "brighten 200ms ease-out both" : "renew 240ms cubic-bezier(0.165, 0.84, 0.44, 1) both"):
+      Newly(gap=gap):
         children
+
+component Newly(gap: number):
+  inject:
+    still: bool = false
+    turning: string = ""
+  // A swipe back has already brought this in.
+  state calm = turning != ""
+  slot
+  view:
+    column gap=gap animation=(calm ? "none" : still ? "brighten 200ms ease-out both" : "renew 240ms cubic-bezier(0.165, 0.84, 0.44, 1) both"):
+      children
+
+// Glass as on the Mac, behind what follows it: brighter where it is `raised`
+// over cards.
+component Glass(raised: bool, round: number):
+  inject:
+    glass: string = ""
+    scheme: string = ""
+  view:
+    card-glass picture=glass light=(scheme != "dark") raised=raised round=round position="absolute" inset=0 pointer-events="none" aria-hidden=true
 
 // What cards are made of, as on the Mac: "flat" on a plain page, and over a
 // pattern "glass" or "edged".
 component Surface(pad: string):
   inject:
     cards: string = "flat"
-    painted: string = ""
   slot
   view:
-    if cards == "glass":
-      // Exact leaves buttons on glass in the colors of the theme before, so the
-      // glass is made anew once another theme shows.
-      for theme in [painted] key=theme:
-        column backgroundMaterial="glass" glassInteractive=false border-radius=20 padding=pad box-sizing="border-box" width="100%":
-          children
-    else:
-      column background-color=(cards == "edged" ? "tint.solid" : "color.card") border-radius=20 box-shadow=(cards == "edged" ? "0px 0px 0px 1px tint.edge" : "none") padding=pad box-sizing="border-box" width="100%":
+    column position="relative" background-color=(cards == "glass" ? "tint.rim" : cards == "edged" ? "tint.solid" : "color.card") border-radius=20 box-shadow=(cards == "glass" ? "0px 8px 30px 0px light-dark(#0000000f, #00000047)" : cards == "edged" ? "0px 0px 0px 1px tint.edge" : "none") width="100%":
+      if cards == "glass":
+        Glass(raised=false, round=20)
+      column position="relative" padding=pad box-sizing="border-box" width="100%":
+        children
+
+// What floats over cards, like a menu, as on the Mac.
+component Raised(round: number, pad: number):
+  inject:
+    cards: string = "flat"
+  slot
+  view:
+    column position="relative" border-radius=round background-color=(cards == "glass" ? "transparent" : "color.raised") box-shadow=(cards == "glass" ? "0px 8px 30px 0px light-dark(#00000029, #00000080)" : "0px 10px 30px 0px light-dark(#00000029, #00000080), 0px 0px 0px 1px color.rule") width="100%":
+      if cards == "glass":
+        Glass(raised=true, round=round)
+      column position="relative" padding=pad box-sizing="border-box" width="100%":
         children
 
 // A group of rows, which bring their own padding.
@@ -153,13 +186,39 @@ component Trend(way: number, words: string, color: string):
         text (way > 0 ? "▲" : "▼") font-size=9 color=color aria-hidden=true
       text words font-size=14 font-weight=500 color=color font-variant-numeric="tabular-nums"
 
-component Switch(on: bool, label: string, id: string, toggle: action):
-  inject:
-    still: bool = false
+// The place of the day nearest to `x`.
+fn nearest(x: number, first: number, step: number, count: number) -> number = min(max(round((x - first) / step), 0), count - 1)
+
+// Lies over a chart, whose `count` days begin at `first` and lie `step` apart,
+// and holds the one under the finger while that moves across. Up and down still
+// move the page. After the finger the day is let go, unless `keep`. A tap holds a
+// day until the next tap on it.
+component Reader(label: string, id: string, width: number, count: number, first: number, step: number, held: number, keep: bool, hold: action(number)):
+  state x = 0
+  state moving = false
+  // On iOS a drag says how far it went but not from where. Strips this thin
+  // tell that well enough.
+  action drag(strip: number, dx: number, dy: number):
+    let next = (moving ? x : (strip + 0.5) * width / 40) + dx
+    let day = nearest(next, first, step, count)
+    x = next
+    moving = true
+    if day != held:
+      haptic("selection")
+      hold(day)
+  action release(vx: number, vy: number):
+    moving = false
+    if !keep:
+      hold(-1)
+  action tap(e: MouseEvent):
+    let day = nearest(e.offsetX, first, step, count)
+    haptic("selection")
+    hold(day == held ? -1 : day)
   view:
-    button role="switch" aria-checked=on press=toggle appearance="none" width=46 height=28 padding=0 flex-shrink=0 border-radius=14 -exact-hit-slop="6px" aria-label=label testId=id:
-      column width=46 height=28 padding=3 box-sizing="border-box" border-radius=14 background-color=(on ? "color.ink" : "color.off") transition="background-color 180ms ease":
-        column width=22 height=22 border-radius=11 background-color=(on ? "color.paper" : "#ffffff") translate=(on ? "18px 0px" : "0px 0px") transition=(still ? "none" : "translate 220ms cubic-bezier(0.165, 0.84, 0.44, 1)")
+    button press=tap appearance="none" position="absolute" inset=0 width="100%" height="100%" padding=0 aria-label=label testId=id:
+      row position="absolute" inset=0 aria-hidden=true:
+        for strip in range(40) key=strip:
+          column flex=1 height="100%" pan=drag(strip) panrelease=release touch-action="pan-y"
 
 // The light part of a sliding choice, `at` choices from the left.
 component Thumb(at: number, width: number):
@@ -270,3 +329,16 @@ component Named(name: string, below: string):
       text name font-weight=600
       if below != "":
         text below font-size=13 color="color.muted"
+
+// A setting that is on or off, with the system's own switch in its own green. A
+// tap anywhere on the row flips it.
+component Toggle(path: string, on: bool, label: string, id: string, height: number, toggle: action):
+  slot
+  action flip(next: bool):
+    toggle()
+  view:
+    label display="flex" flex-direction="row" min-height=height gap=14 align-items="center" padding="0 10px" accent-color="-exact-system-green":
+      Badge(path=path)
+      column flex=1 min-width=0 gap=3:
+        children
+      input type="checkbox" switch checked=on change=flip flex-shrink=0 aria-label=label testId=id

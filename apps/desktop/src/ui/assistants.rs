@@ -1,7 +1,7 @@
 //! The Settings section that lets AI agents read Momoni through MCP.
 use super::{
     backdrop::menu,
-    components::{pill, row, section_card, setting, switch},
+    components::{pill, row, section_card, setting},
     motion::Motion,
     screens::settings::note,
     theme::Theme,
@@ -204,12 +204,11 @@ impl Dashboard {
                 )
             })
             .child(
-                switch(t, "assistants", "Agent access", on, shown).on_click(cx.listener(
-                    |this, _, _, cx| {
+                self.switch(t, "assistants", "Agent access", on)
+                    .on_click(cx.listener(|this, _, _, cx| {
                         this.toggle_assistants();
                         cx.notify();
-                    },
-                )),
+                    })),
             ),
         );
         div().child(card).children(

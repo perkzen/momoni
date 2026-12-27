@@ -78,6 +78,10 @@ impl Arrival {
     pub(super) fn from(&self) -> Origin {
         self.from
     }
+    /// How much of the page is there.
+    pub(super) fn shown(&self) -> f32 {
+        1. - self.left.value() * 0.8
+    }
     pub(super) fn apply(&self, page: Div) -> Div {
         let left = self.left.value();
         let (x, y) = match self.from {
@@ -88,7 +92,7 @@ impl Arrival {
         page.relative()
             .left(px(x * left))
             .top(px(y * left))
-            .opacity(1. - left * 0.8)
+            .opacity(self.shown())
     }
 }
 

@@ -24,7 +24,7 @@ icon = ["../../assets/Momoni.png"]
 [dependencies.objc2-app-kit]
 version = "0.3"
 default-features = false
-features = ["NSAlert", "NSTextField", "NSSecureTextField", "NSControl", "NSMenu", "NSMenuItem", "NSView", "NSButton", "NSApplication", "NSResponder", "NSWindow"]
+features = ["NSAlert", "NSTextField", "NSSecureTextField", "NSControl", "NSMenu", "NSMenuItem", "NSView", "NSButton", "NSApplication", "NSResponder", "NSWindow", "NSSwitch", "NSColor", "NSColorSpace", "NSGraphics", "NSImage", "NSImageCell", "NSImageRep", "NSBitmapImageRep", "NSImageView", "NSCell", "NSAnimation", "NSAccessibilityProtocols", "NSLayoutConstraint"]
 [dependencies.objc2-foundation]
 version = "0.3"
 [dependencies.objc2]

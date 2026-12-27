@@ -7,9 +7,9 @@ use gpui::{prelude::*, *};
 use image::{Frame, RgbaImage};
 use momoni_services::{
     Pattern,
-    pattern::{HEIGHT, View, WIDTH, grain, lines, svg, zoom},
+    pattern::{BLUR, HEIGHT, View, WIDTH, grain, lines, soften, strips, svg, zoom},
 };
-use std::sync::Arc;
+use std::{cell::Cell, sync::Arc};
 
 /// The page and the ink that a pattern is drawn with.
 fn colors(light: bool) -> (u32, u32) {
@@ -30,80 +30,6 @@ fn picture(bgra: Vec<u8>, width: usize, height: usize) -> Arc<RenderImage> {
     Arc::new(RenderImage::new([Frame::new(image)]))
 }
 
-/// Work on strips of a picture at the same time. `work` gets the number of the
-/// strip, its first row and its part of `data`, which has `row` items per row.
-fn strips<T: Send>(data: &mut [T], row: usize, work: impl Fn(usize, usize, &mut [T]) + Sync) {
-    const STRIPS: usize = 8;
-    let rows = (data.len() / row).div_ceil(STRIPS).max(1);
-    std::thread::scope(|scope| {
-        for (i, part) in data.chunks_mut(rows * row).enumerate() {
-            let work = &work;
-            scope.spawn(move || work(i, i * rows, part));
-        }
-    });
-}
-
-/// A softer picture, `step` times smaller. `sigma` is in its own pixels.
-fn soften(bgra: &[u8], width: usize, step: usize, sigma: f32) -> Vec<u8> {
-    let (columns, rows) = (width / step, bgra.len() / 4 / width / step);
-    let reach = (sigma * 3.).ceil() as usize;
-    let mut weights: Vec<f32> = (0..=2 * reach)
-        .map(|i| (-(i as f32 - reach as f32).powi(2) / (2. * sigma * sigma)).exp())
-        .collect();
-    let sum: f32 = weights.iter().sum();
-    weights.iter_mut().for_each(|w| *w /= sum);
-    // The last pixel goes on past each edge.
-    let near = |at: usize, i: usize, count: usize| (at + i).saturating_sub(reach).min(count - 1);
-
-    let mut across = vec![[0_f32; 3]; columns * rows];
-    strips(&mut across, columns, |_, first, part| {
-        let mut small = vec![[0_f32; 3]; columns];
-        for (y, out) in part.chunks_mut(columns).enumerate() {
-            for (x, small) in small.iter_mut().enumerate() {
-                let mut sum = [0_u32; 3];
-                for row in 0..step {
-                    let at = (((first + y) * step + row) * width + x * step) * 4;
-                    for pixel in bgra[at..at + step * 4].as_chunks::<4>().0 {
-                        for (sum, part) in sum.iter_mut().zip(pixel) {
-                            *sum += u32::from(*part);
-                        }
-                    }
-                }
-                *small = sum.map(|sum| sum as f32 / (step * step) as f32);
-            }
-            for (x, out) in out.iter_mut().enumerate() {
-                for (i, weight) in weights.iter().enumerate() {
-                    let pixel = small[near(x, i, columns)];
-                    for (out, part) in out.iter_mut().zip(pixel) {
-                        *out += part * weight;
-                    }
-                }
-            }
-        }
-    });
-    let mut soft = vec![255; columns * rows * 4];
-    strips(&mut soft, columns * 4, |_, first, part| {
-        let mut line = vec![[0_f32; 3]; columns];
-        for (y, out) in part.chunks_mut(columns * 4).enumerate() {
-            line.fill([0.; 3]);
-            for (i, weight) in weights.iter().enumerate() {
-                let row = near(first + y, i, rows) * columns;
-                for (sum, pixel) in line.iter_mut().zip(&across[row..row + columns]) {
-                    for (sum, part) in sum.iter_mut().zip(pixel) {
-                        *sum += part * weight;
-                    }
-                }
-            }
-            for (out, pixel) in out.as_chunks_mut::<4>().0.iter_mut().zip(&line) {
-                for (out, part) in out.iter_mut().zip(pixel) {
-                    *out = part.round() as u8;
-                }
-            }
-        }
-    });
-    soft
-}
-
 /// Sharp for the page, blurred for cards.
 type Pair = [Arc<RenderImage>; 2];
 
@@ -116,7 +42,6 @@ struct Look {
 
 impl Look {
     fn draw(self, renderer: &SvgRenderer) -> Pair {
-        const BLUR: f32 = 2.5;
         let (width, height) = (
             (WIDTH * self.scale) as usize,
             (HEIGHT * self.scale) as usize,
@@ -165,6 +90,8 @@ struct Backdrop {
     /// The one shown last comes first.
     drawn: Vec<(Look, Pair)>,
     drawing: Vec<Look>,
+    /// The glass card that was painted last.
+    card: Cell<Bounds<Pixels>>,
 }
 impl Global for Backdrop {}
 
@@ -324,6 +251,73 @@ fn pane(t: Theme, radius: f32, raised: bool) -> impl IntoElement {
     .size_full()
 }
 
+/// How white glass is at its top and at its bottom.
+fn whiteness(light: bool, raised: bool) -> (f32, f32) {
+    match (light, raised) {
+        (true, false) => (0.62, 0.5),
+        (true, true) => (0.78, 0.68),
+        (false, false) => (0.085, 0.05),
+        (false, true) => (0.15, 0.115),
+    }
+}
+
+/// The last painted card at `bounds`, for what does not let it show through: RGBA,
+/// a pixel for each point, and how many are in a row. `shown` says how much of the
+/// card is there while it fades in.
+pub(super) fn card_at(
+    bounds: Bounds<Pixels>,
+    t: Theme,
+    shown: f32,
+    window: &Window,
+    cx: &App,
+) -> (Vec<u8>, usize) {
+    let length = |length: Pixels| f32::from(length).round().max(1.) as usize;
+    let (width, height) = (length(bounds.size.width), length(bounds.size.height));
+    let backdrop = cx.try_global::<Backdrop>();
+    let images = backdrop.and_then(Backdrop::images);
+    let glass = backdrop.filter(|_| images.is_some() && t.cards == Cards::Glass);
+    let glass = glass.map(|backdrop| (backdrop.card.get(), whiteness(t.light(), false)));
+    let blurred = images.as_ref().and_then(|[_, blurred]| {
+        let all = place(window);
+        let (columns, bytes) = (blurred.size(0).width.0 as usize, blurred.as_bytes(0)?);
+        Some((
+            all,
+            columns,
+            bytes,
+            columns as f32 / f32::from(all.size.width),
+        ))
+    });
+    let mut pixels = Vec::with_capacity(width * height * 4);
+    for row in 0..height {
+        let y = bounds.top() + px(row as f32 + 0.5);
+        let (card, alpha) = match glass {
+            Some((card, (top, bottom))) => {
+                let down = (y - card.top()) / card.size.height.max(px(1.));
+                (0xffffff, top + (bottom - top) * down)
+            }
+            None => (t.rail, 1.),
+        };
+        let card = card.to_be_bytes();
+        for column in 0..width {
+            let x = bounds.left() + px(column as f32 + 0.5);
+            let under = blurred.and_then(|(all, columns, bytes, scale)| {
+                let place = |length: Pixels| (f32::from(length) * scale).max(0.) as usize;
+                let (x, y) = (place(x - all.left()), place(y - all.top()));
+                let pixel = bytes.get((y * columns + x.min(columns - 1)) * 4..)?;
+                Some([*pixel.get(2)?, *pixel.get(1)?, *pixel.first()?])
+            });
+            let [_, r, g, b] = t.page.to_be_bytes();
+            let under = under.unwrap_or([r, g, b]);
+            pixels.extend(under.iter().zip(&card[1..]).map(|(under, card)| {
+                let (under, card) = (f32::from(*under), f32::from(*card));
+                (under + (card - under) * alpha * shown).round() as u8
+            }));
+            pixels.push(255);
+        }
+    }
+    (pixels, width)
+}
+
 /// How far the edge of the glass bends what is behind it, and how wide it is.
 const BEND: f32 = 16.;
 const EDGE: f32 = 9.;
@@ -355,8 +349,11 @@ fn glass(
             inset: false,
         }],
     );
-    let images = cx.try_global::<Backdrop>().and_then(Backdrop::images);
-    let Some([_, blurred]) = images else {
+    let backdrop = cx.try_global::<Backdrop>();
+    if let Some(backdrop) = backdrop.filter(|_| !raised) {
+        backdrop.card.set(bounds);
+    }
+    let Some([_, blurred]) = backdrop.and_then(Backdrop::images) else {
         let color = if raised { t.raised } else { t.rail };
         window.paint_quad(fill(bounds, rgb(color)).corner_radii(px(radius)));
         return;
@@ -393,11 +390,12 @@ fn glass(
         };
         let _ = window.paint_image(part, image, corners, blurred.clone(), 0, false);
     }
-    let (top, bottom, edge, shine) = match (light, raised) {
-        (true, false) => (0.62, 0.5, 0.7, 1.),
-        (true, true) => (0.78, 0.68, 0.9, 1.),
-        (false, false) => (0.085, 0.05, 0.07, 0.26),
-        (false, true) => (0.15, 0.115, 0.13, 0.36),
+    let (top, bottom) = whiteness(light, raised);
+    let (edge, shine) = match (light, raised) {
+        (true, false) => (0.7, 1.),
+        (true, true) => (0.9, 1.),
+        (false, false) => (0.07, 0.26),
+        (false, true) => (0.13, 0.36),
     };
     let tint = linear_gradient(
         180.,

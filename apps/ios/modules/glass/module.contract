@@ -1,0 +1,8 @@
+module:
+  // The Mac's glass, for what lies over a pattern. `picture` is the blurred
+  // pattern as large as the screen, and `raised` is for what floats over cards.
+  view card-glass:
+    prop picture: string
+    prop light: boolean
+    prop raised: boolean
+    prop round: number

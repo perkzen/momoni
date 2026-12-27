@@ -48,6 +48,7 @@ pub(crate) use screens::{investments::Allocation, overview::Overview};
 mod setup;
 pub(crate) use setup::{Section, Setup};
 mod sidebar;
+mod switch;
 mod theme;
 
 use crate::Dashboard;
@@ -117,7 +118,6 @@ impl Render for Dashboard {
             || self.binance_hover.running()
             || self.price_switch.running()
             || self.glass_row.running()
-            || self.glass_switch.running()
         {
             window.request_animation_frame();
         }

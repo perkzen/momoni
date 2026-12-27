@@ -1,7 +1,7 @@
 //! The Settings section for the theme, the pattern behind pages and glass cards.
 use super::{
     backdrop,
-    components::{card, plain, switch},
+    components::{card, plain},
     screens::settings::{group, note, opening_group},
     theme::{Cards, Theme},
 };
@@ -219,8 +219,6 @@ impl Dashboard {
 
     fn switch_glass(&mut self, cx: &mut Context<Self>) {
         self.appearance_error = self.finance.set_glass(!self.finance.glass()).err();
-        let time = if self.moves() { 0.16 } else { 0. };
-        self.glass_switch.set(self.finance.glass(), time);
         cx.notify();
     }
 
@@ -281,9 +279,9 @@ impl Dashboard {
 
     /// Only a pattern can show through a card, so this comes and goes with one.
     fn glass_group(&self, shown: f32, t: Theme, cx: &mut Context<Self>) -> Div {
-        let (on, position) = (self.finance.glass(), self.glass_switch.value());
         let glass = plain(self.icons.marks.setting_icon("Glass"), "Glass").child(
-            switch(t, "glass", "Glass cards", on, position)
+            self.switch(t, "glass", "Glass cards", self.finance.glass())
+                .fade(shown)
                 .on_click(cx.listener(|this, _, _, cx| this.switch_glass(cx))),
         );
         opening_group("Cards", shown, vec![glass], t)

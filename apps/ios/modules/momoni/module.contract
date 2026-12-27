@@ -36,6 +36,7 @@ type Charge = { key: string, icon: Icon, name: string, change: string, way: numb
 type Charges = { key: string, title: string, summary: string, monthly: string, items: Charge[] }
 type Spending = { blank: Blank, notice: string, accounts: Choice[], account: string, months: Choice[], month: string, monthShort: string, previous: string, next: string, empty: Blank, path: string, crumbs: Pick[], back: string, leadShown: bool, lead: MonthLead, total: Figure, change: Change, nothing: string, quiet: Days, chart: string, daily: Daily, flow: Flow, categories: Share[], merchants: Share[], charges: Charges[], rows: Row[], count: string, more: number }
 type Status = { revision: number, busy: bool, locked: bool, locking: bool, face: bool, digits: number, wait: number, epoch: number, lockError: string, appearance: string, pattern: string, glass: bool, error: string, linked: bool, canRefresh: bool, asked: number }
+type Paper = { page: string, glass: string }
 type Swatch = { name: string, image: string }
 type Reply = { ok: bool, message: string }
 
@@ -55,7 +56,7 @@ module:
   async cancelCopy() -> Reply
   async erase() -> Reply
   async setAppearance(choice: string) -> Reply
-  read backdrop(revision: number, scheme: string, width: number, height: number) -> string
+  read backdrop(revision: number, scheme: string, width: number, height: number) -> Paper
   read patterns(revision: number, scheme: string, width: number, height: number) -> Swatch[]
   async setPattern(choice: string) -> Reply
   async setGlass(on: bool) -> Reply

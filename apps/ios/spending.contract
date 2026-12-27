@@ -1,12 +1,15 @@
 // Spending, in the order and shapes of the Mac app: the month in one card, what
 // was spent as a flow or by day, where it went, and what renews.
 use Spending, MonthLead, Daily, Flow, Share, Charges, Charge, Row, Part from "local/momoni"
-use Card, Feature, Caption, Small, Money, Trend, Either, Drawing, Tile, Payment, Rim, Fresh from "./parts.contract"
+use Card, Feature, Caption, Small, Money, Trend, Either, Drawing, Tile, Payment, Rim, Fresh, Reader from "./parts.contract"
 use Empty, Quiet from "./scenes.contract"
 use Dropdown from "./menu.contract"
 use Primary, Secondary, Tap from "./styles.contract"
 
-component SpendingScreen(page: Spending, daily: bool, merchants: bool, pickMonth: action(string), go: action(string), showDaily: action(bool), showMerchants: action(bool), more: action, open: action(string), inTransactions: action(string, string), copy: action, menu: string, show: action(string, number, number), width: number):
+component SpendingScreen(page: Spending, before: Spending, beforeTop: number, daily: bool, merchants: bool, pickMonth: action(string), go: action(string), showDaily: action(bool), showMerchants: action(bool), more: action, open: action(string), inTransactions: action(string, string), copy: action, menu: string, show: action(string, number, number), width: number):
+  inject:
+    aside: string = ""
+    across: number = 0
   view:
     column gap=16 id="spending-top":
       if page.blank.title != "":
@@ -22,28 +25,51 @@ component SpendingScreen(page: Spending, daily: bool, merchants: bool, pickMonth
             Step(forward=true, to=page.next, pick=pickMonth)
           column width=152 flex-shrink=0:
             Dropdown(name="spend-account", label="Account", choices=page.accounts, chosen=page.account, words="", symbol="", menu=menu, bare=false, fill=true, show=show)
-        Fresh(of=`${page.account} ${page.month} ${page.path}`, gap=16):
-          if page.notice != "":
-            Small(words=page.notice)
-          if page.empty.title != "":
-            Empty(page=page.empty)
-          else:
-            if page.leadShown:
-              Month(lead=page.lead)
-            Spent(page=page, daily=daily, go=go, showDaily=showDaily)
-            if page.crumbs.length > 0:
-              Purchases(rows=page.rows, count=page.count, more=page.more, path=page.path, month=page.month, showMore=more, open=open, inTransactions=inTransactions)
-            if page.categories.length > 0:
-              column margin-top=8 gap=10:
-                row align-items="center" justify-content="space-between" padding="0 0 0 4px" gap=8:
-                  text "Breakdown" font-size=16 font-weight=600 role="heading" aria-level=2
-                  Either(first="Categories", second="Merchants", on=merchants, width=88, choose=showMerchants, id="breakdown")
-                Card():
-                  Fresh(of=(merchants ? "shops" : "kinds"), gap=0):
-                    for s in (merchants ? page.merchants : page.categories) key=s.key:
-                      Line(share=s, shop=merchants, go=go)
-            for group in page.charges key=group.key:
-              Renewals(group=group, inTransactions=inTransactions)
+        Pulled(apart=(before.path != page.path)):
+          Opened(page=page, daily=daily, merchants=merchants, go=go, showDaily=showDaily, showMerchants=showMerchants, more=more, open=open, inTransactions=inTransactions)
+          if aside == "path" && before.path != page.path:
+            column position="absolute" top=beforeTop left=(-across) width="100%" inert=true aria-hidden=true:
+              Opened(page=before, daily=daily, merchants=merchants, go=go, showDaily=showDaily, showMerchants=showMerchants, more=more, open=open, inTransactions=inTransactions)
+
+// What is open in Spending: the month, a category, a shop or a day.
+component Opened(page: Spending, daily: bool, merchants: bool, go: action(string), showDaily: action(bool), showMerchants: action(bool), more: action, open: action(string), inTransactions: action(string, string)):
+  view:
+    Fresh(of=`${page.account} ${page.month} ${page.path}`, gap=16):
+      if page.notice != "":
+        Small(words=page.notice)
+      if page.empty.title != "":
+        Empty(page=page.empty)
+      else:
+        if page.leadShown:
+          Month(lead=page.lead)
+        Spent(page=page, daily=daily, go=go, showDaily=showDaily)
+        if page.crumbs.length > 0:
+          Purchases(rows=page.rows, count=page.count, more=page.more, path=page.path, month=page.month, showMore=more, open=open, inTransactions=inTransactions)
+        if page.categories.length > 0:
+          column margin-top=8 gap=10:
+            row align-items="center" justify-content="space-between" padding="0 0 0 4px" gap=8:
+              text "Breakdown" font-size=16 font-weight=600 role="heading" aria-level=2
+              Either(first="Categories", second="Merchants", on=merchants, width=88, choose=showMerchants, id="breakdown")
+            Card():
+              Fresh(of=(merchants ? "shops" : "kinds"), gap=0):
+                for s in (merchants ? page.merchants : page.categories) key=s.key:
+                  Line(share=s, shop=merchants, go=go)
+        for group in page.charges key=group.key:
+          Renewals(group=group, inTransactions=inTransactions)
+
+// Moves with a swipe back, and what was open before comes along on its left.
+component Pulled(apart: bool):
+  inject:
+    turning: string = ""
+    aside: string = ""
+    pulled: number = 0
+    across: number = 0
+    still: bool = false
+  slot
+  derive on = aside == "path" && apart
+  view:
+    column id="spending-open" position="relative" translate=(!on || turning == "stay" ? "0px 0px" : turning == "drag" ? `${pulled}px 0px` : `${across}px 0px`) transition=(still || !on || turning == "drag" ? "none" : "translate 280ms cubic-bezier(0.165, 0.84, 0.44, 1)"):
+      children
 
 component Step(forward: bool, to: string, pick: action(string)):
   view:
@@ -176,16 +202,11 @@ component Ribbons(flow: Flow, go: action(string)):
 
 // A column for every day, split by what it went to.
 component Days(daily: Daily, go: action(string)):
-  // The day a tap chose. A bar is too thin to open by touch, so a tap reads it
-  // and the line above opens it.
+  // The day that was read. A bar is too thin to open by touch, so the finger
+  // reads it, and the line above opens it and stays for that.
   state held = -1
-  action point(e: MouseEvent):
-    let last = daily.days.length - 1
-    if last >= 0:
-      let i = floor(e.offsetX / daily.slot)
-      let day = i < 0 ? 0 : (i > last ? last : i)
-      haptic("selection")
-      held = day == held ? -1 : day
+  action hold(day: number):
+    held = day
   view:
     column gap=6:
       row height=40 align-items="center" gap=10:
@@ -197,7 +218,7 @@ component Days(daily: Daily, go: action(string)):
                 button press=go(d.open) appearance="none" height=40 padding="0 16px" border-radius=20 background-color="tint.quiet" display="flex" align-items="center" testId="open-day":
                   text "Open day" font-size=13 font-weight=600
         else:
-          text "Tap a bar to read its day" font-size=12.5 color="color.muted"
+          text "Slide across to read each day" font-size=12.5 color="color.muted"
       row gap=4:
         column width=40 height=daily.height position="relative" flex-shrink=0:
           for tick in daily.ticks key=tick.key:
@@ -215,8 +236,7 @@ component Days(daily: Daily, go: action(string)):
                     column height=d.height border-radius=2 overflow="hidden":
                       for p in d.parts key=p.key:
                         column flex-grow=p.fraction flex-shrink=1 flex-basis=0 background-color=p.color
-          button press=point appearance="none" position="absolute" top=0 left=0 width="100%" height=daily.height padding=0 aria-label="Read a day from the chart" testId="daily-chart":
-            column
+          Reader(label="Read a day from the chart", id="daily-chart", width=(daily.slot * daily.days.length), count=daily.days.length, first=(daily.slot / 2), step=daily.slot, held=held, keep=true, hold=hold)
       row padding-left=44:
         for d in daily.days key=d.key:
           column flex=1 min-width=0 height=14 align-items="center" overflow="visible":

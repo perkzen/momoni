@@ -1,7 +1,7 @@
 // How to get around: a small bar that floats over the page. Its wide button
 // goes to the page it names, and held down it brings up the others. The gear
 // opens Settings.
-use Drawing, appear from "./parts.contract"
+use Drawing, Raised, appear from "./parts.contract"
 use Panel from "./menu.contract"
 
 fn called(page: string) -> string = page == "transactions" ? "Transactions" : page == "spending" ? "Spending" : page == "investments" ? "Investments" : page == "settings" ? "Settings" : "Overview"
@@ -17,24 +17,25 @@ component NavBar(tab: string, last: string, width: number, menu: bool, open: act
     still: bool = false
   derive away = tab == "settings"
   view:
-    column position="absolute" left=((width - 232) / 2) bottom="max(calc(env(safe-area-inset-bottom) - 10px), 12px)" width=232 z-index=30 border-radius=27 backgroundMaterial="glass" glassInteractive=false testId="bar":
-      column position="absolute" top=4 left=(away ? 174 : 4) width=(away ? 54 : 168) height=46 border-radius=23 background-color="tint.picked" -exact-layout-transition=(still ? "none" : "300ms cubic-bezier(0.165, 0.84, 0.44, 1)")
-      row padding=4 gap=2 align-items="center" position="relative":
-        button press=open gesture="long-press(duration=0.35)" longpress=hold appearance="none" flex=1 height=46 padding=0 border-radius=23 aria-label=`${called(last)}, hold for the other pages` aria-expanded=menu aria-current=(away ? "false" : "page") transition="scale 140ms ease-out" testId="pages":
-          :active:
-            scale=0.97
-          row height=46 gap=9 align-items="center" justify-content="center":
-            for page in [last] key=page:
-              row gap=9 align-items="center" animation="appear 240ms ease-out both":
-                Symbol(page=page, size=19, on=(!away))
-                text called(page) font-size=15 font-weight=600 color=(away ? "color.muted" : "color.ink") white-space="nowrap"
-            // Only a sign that there is more to choose from.
-            Drawing(path="M8 9.500l4-4 4 4 M8 14.500l4 4 4-4", size=14, color="color.muted")
-        button press=settings appearance="none" width=54 height=46 padding=0 border-radius=23 aria-label="Settings" aria-current=(away ? "page" : "false") transition="scale 140ms ease-out" testId="tab-settings":
-          :active:
-            scale=0.94
-          column height=46 align-items="center" justify-content="center":
-            Symbol(page="settings", size=20, on=away)
+    column position="absolute" left=((width - 232) / 2) bottom="max(calc(env(safe-area-inset-bottom) - 10px), 12px)" width=232 z-index=30 testId="bar":
+      Raised(round=27, pad=0):
+        column position="absolute" top=4 left=(away ? 174 : 4) width=(away ? 54 : 168) height=46 border-radius=23 background-color="tint.picked" -exact-layout-transition=(still ? "none" : "300ms cubic-bezier(0.165, 0.84, 0.44, 1)")
+        row padding=4 gap=2 align-items="center" position="relative":
+          button press=open gesture="long-press(duration=0.35)" longpress=hold appearance="none" flex=1 height=46 padding=0 border-radius=23 aria-label=`${called(last)}, hold for the other pages` aria-expanded=menu aria-current=(away ? "false" : "page") transition="scale 140ms ease-out" testId="pages":
+            :active:
+              scale=0.97
+            row height=46 gap=9 align-items="center" justify-content="center":
+              for page in [last] key=page:
+                row gap=9 align-items="center" animation="appear 240ms ease-out both":
+                  Symbol(page=page, size=19, on=(!away))
+                  text called(page) font-size=15 font-weight=600 color=(away ? "color.muted" : "color.ink") white-space="nowrap"
+              // Only a sign that there is more to choose from.
+              Drawing(path="M8 9.500l4-4 4 4 M8 14.500l4 4 4-4", size=14, color="color.muted")
+          button press=settings appearance="none" width=54 height=46 padding=0 border-radius=23 aria-label="Settings" aria-current=(away ? "page" : "false") transition="scale 140ms ease-out" testId="tab-settings":
+            :active:
+              scale=0.94
+            column height=46 align-items="center" justify-content="center":
+              Symbol(page="settings", size=20, on=away)
 
 // The pages, on the same panel as every other menu.
 component Pages(tab: string, width: number, height: number, pick: action(string), close: action):

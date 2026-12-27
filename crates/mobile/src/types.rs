@@ -564,6 +564,15 @@ pub struct Spending {
     pub more: f64,
 }
 
+/// The pattern behind the pages. Both are empty for the plain one, and until it
+/// is drawn.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Paper {
+    pub page: String,
+    /// Blurred, to be seen through glass cards.
+    pub glass: String,
+}
+
 /// A pattern to choose.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Swatch {

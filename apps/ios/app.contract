@@ -1,6 +1,6 @@
 // Momoni for iPhone. Every number and sentence comes from Rust in
 // `crates/mobile`; this shows them and sends back what the owner does.
-use Status, Overview, Transactions, Detail, Spending, Investments, Settings, Calendar, Reply from "local/momoni"
+use Status, Overview, Transactions, Detail, Spending, Investments, Settings, Calendar, Reply, Paper from "local/momoni"
 use status, backdrop, overview, spending, investments, settings, transactions, calendar, payment, categorize, refresh, unlock, faceUnlocked, forgotPin from "local/momoni"
 use unlockWithFace, confirmOwner from "local/faceid"
 use OverviewScreen from "./overview.contract"
@@ -16,6 +16,8 @@ use Menu, Dates from "./menu.contract"
 use PageHead, Drawing, Mark, Backdrop, Turned, appear, vanish from "./parts.contract"
 
 type Front = { visibilityState: string, hasFocus: bool }
+// A place to go back to: a page, and for Spending what was open in it.
+type Stop = { tab: string, path: string }
 type Viewport = { width: number, height: number, keyboardHeight: number, prefersColorScheme: string, prefersReducedMotion: bool }
 
 keyframes spin:
@@ -25,8 +27,6 @@ component App:
   state tick = 0
   // Back in front, nothing shows before the lock was asked again.
   state awaited = 0
-  // The theme that glass was last made in.
-  state painted = ""
   // Which page is open, as the sidebar on the Mac picks one.
   state tab = "overview"
   // The page that the bar names, also while Settings is open.
@@ -41,6 +41,18 @@ component App:
   state started = ""
   // The open part of Settings, kept here so that a reset lock can open the lock's.
   state section = ""
+  // Where swiping back leads, the last one first to go to.
+  state trail: Stop[] = []
+  // A swipe back: "drag" under the finger, then "go" or "stay" while the pages
+  // settle. `pulled` is how far they moved, and `aside` what lies beside the open
+  // page: "tab", or in Settings the name of the part, "list" for the list.
+  state turning = ""
+  state pulled = 0
+  state swipes = 0
+  state aside = ""
+  state asideTab = ""
+  // How far down in Spending the view before begins, to be seen while scrolled.
+  state asideTop = 0
   state period = "1M"
   state asked = 0
   // Transactions
@@ -74,7 +86,10 @@ component App:
   resource list = transactions(revision=now.revision, account=account, month=month, category=category, search=search, from=from, to=to, part=part, shown=rows) as shape Transactions else empty()
   resource dates = calendar(revision=now.revision, month=calendarMonth, from=(started == "" ? from : started), to=(started == "" ? to : started)) as shape Calendar else empty()
   resource spend = spending(revision=now.revision, account=spendAccount, month=spendMonth, path=spendPath, width=screen.width - 68, shown=spendRows) as shape Spending else empty()
-  resource behind = backdrop(revision=now.revision, scheme=scheme, width=screen.width, height=screen.height) as shape string else empty()
+  // What a swipe back in Spending brings in, read ahead.
+  derive spendBack = match trail.at(-1) { case some(s) => (tab == "spending" && s.tab == "spending" ? s.path : spendPath), case none => spendPath }
+  resource spendBefore = spending(revision=now.revision, account=spendAccount, month=spendMonth, path=spendBack, width=screen.width - 68, shown=(spendBack == spendPath ? spendRows : 30)) as shape Spending else empty()
+  resource behind = backdrop(revision=now.revision, scheme=scheme, width=screen.width, height=screen.height) as shape Paper else empty()
   resource setup = settings(revision=now.revision) as shape Settings else empty()
   resource invest = investments(revision=now.revision) as shape Investments else empty()
   resource detail = payment(revision=now.revision, key=selected) as shape Detail else empty()
@@ -87,8 +102,6 @@ component App:
     every(1000, beat)
   task themed when now.appearance != "" key=now.appearance:
     change(applyScheme)
-  task repaint key=scheme:
-    after(120, paint)
   // Every payment is read for a search, so wait until the typing stops.
   task debounce when typed != search key=typed:
     after(300, applySearch)
@@ -97,6 +110,12 @@ component App:
     change(refocus)
   task turned key=tab:
     change(arrive)
+  task settle when turning == "stay" || (turning == "go" && aside != "path") key=swipes:
+    after(300, settled)
+  task leave when turning == "go" && aside == "path" key=swipes:
+    after(290, leftPart)
+  task arrived when turning == "gone" && spend.path == spendPath key=swipes:
+    after(16, settled)
   task shut key=covered:
     change(closeSheets)
   task prompt when now.locked && now.face && page.visibilityState == "visible" key=now.epoch:
@@ -115,7 +134,9 @@ component App:
     if tab != "settings":
       last = tab
   action showMenu(name: string, x: number, y: number):
-    haptic("selection")
+    // Holding the bar can be felt already.
+    if name != "pages":
+      haptic("selection")
     blur()
     menuX = x
     menuY = y
@@ -123,6 +144,7 @@ component App:
   action closeMenu:
     menu = ""
   action choose(value: string):
+    haptic("selection")
     let which = menu
     menu = ""
     if which == "account":
@@ -148,14 +170,18 @@ component App:
       spendMonth = value
       spendRows = 30
   action turn(to: string):
+    haptic("selection")
     calendarMonth = to
   action showYear:
+    haptic("selection")
     calendarYear = !calendarYear
   action openMonth(value: string):
+    haptic("selection")
     calendarMonth = value
     calendarYear = false
   // The first tap starts the range and the second one ends it.
   action pickDay(day: string):
+    haptic("selection")
     if started == "":
       started = day
     else:
@@ -207,8 +233,6 @@ component App:
     tick = tick + 1
   action applyScheme:
     setScheme(now.appearance)
-  action paint:
-    painted = scheme
   action askFace:
     asked = now.epoch
     send face = unlockWithFace(reason="Unlock Momoni")
@@ -222,34 +246,108 @@ component App:
   action afterOwner(yes: bool):
     if yes:
       send entered = forgotPin(epoch=asked)
+      trail = [Stop(tab="settings", path="")]
       tab = "settings"
       section = "App lock"
   action afterEnter(reply: Reply):
     problem = reply.ok ? "" : reply.message
     tick = tick + 1
   action showSection(name: string):
+    let before = trail.slice(0, 32).filter(s => s.tab != "settings")
     if name != "":
       scrollIntoView(`top-${name}`)
+      trail = before.concat([Stop(tab="settings", path="")])
+    else:
+      trail = before
     section = name
+  // From a link, so that a swipe leads back to it.
+  action follow(name: string, path: string):
+    if name != tab:
+      trail = trail.slice(0, 32).filter(s => s.tab != name && s.tab != "settings").concat([Stop(tab=tab, path=path)])
+    tab = name
+  // From the bar. A page that was on the way here is gone back to.
+  action turnTo(name: string):
+    let stops = trail.slice(0, 32).filter(s => s.tab != "settings")
+    let at = stops.map(s => s.tab).indexOf(name)
+    let before = at >= 0 ? stops.slice(0, at) : tab == "settings" ? stops : stops.concat([Stop(tab=tab, path=spendPath)])
+    // What is open inside the page comes first.
+    let inside = name == "settings" ? section != "" : name == "spending" && spendPath != ""
+    trail = inside ? before.concat([Stop(tab=name, path="")]) : before
+    tab = name
+  action drag(dx: number, dy: number):
+    match trail.at(-1):
+      some(to):
+        if turning != "drag":
+          blur()
+          asideTab = to.tab
+          aside = to.tab != tab ? "tab" : tab == "settings" ? "list" : "path"
+          asideTop = tab == "spending" && to.tab == tab ? max(frame("pages").y - frame("spending-open").y, 0) : 0
+          turning = "drag"
+          pulled = max(dx, 0)
+        else:
+          pulled = max(pulled + dx, 0)
+      none:
+        pulled = 0
+  action release(vx: number, vy: number):
+    if turning == "drag":
+      swipes = swipes + 1
+      if vx > 500 || (vx > -200 && pulled > screen.width * 0.4):
+        turning = "go"
+        // Spending shows both in one page, which takes the other one over at the end.
+        if aside != "path":
+          goBack()
+      else:
+        turning = "stay"
+  action goBack:
+    match trail.at(-1):
+      some(to):
+        trail = trail.slice(0, 32).slice(0, trail.length - 1)
+        if to.tab != tab:
+          asideTab = tab
+        elif tab == "settings":
+          aside = section
+        if to.tab == "settings":
+          section = ""
+        tab = to.tab
+      none:
+        pulled = 0
+  action leftPart:
+    turning = "gone"
+    if asideTop > 0:
+      scrollIntoView("spending-open")
+    asideTop = 0
+    spendPath = spendBack
+    spendRows = 30
+  action settled:
+    if turning == "gone":
+      trail = trail.slice(0, 32).slice(0, trail.length - 1)
+    turning = ""
+    aside = ""
+    asideTab = ""
+    pulled = 0
   action enter(pin: string):
     problem = ""
     send entered = unlock(pin=pin)
   // Going to the page that is open already goes back to its top.
   action pick(name: string):
+    haptic("selection")
     menu = ""
     if name == tab:
       scrollIntoView(`top-${name}`)
     else:
-      tab = name
+      turnTo(name)
   // A second press on the gear goes back to the list of sections.
   action pickSettings:
+    haptic("selection")
     menu = ""
     if tab == "settings":
-      section = ""
-    tab = "settings"
+      showSection("")
+    else:
+      turnTo("settings")
   action reload:
     send done = refresh()
   action choosePeriod(value: string):
+    haptic("selection")
     period = value
   action openCopy:
     showModal("copy-sheet")
@@ -257,25 +355,31 @@ component App:
     spendPath = ""
     spendAccount = ""
     spendMonth = ""
-    tab = "spending"
+    follow("spending", "")
   action openCategory(name: string):
     spendPath = `c:${name}`
     spendAccount = ""
     spendMonth = ""
     spendRows = 30
-    tab = "spending"
+    follow("spending", "")
   action pickSpendMonth(value: string):
     if value != "":
+      haptic("selection")
       spendMonth = value
       spendRows = 30
   // Into a part of a chart or back out, from the top of the page.
   action goTo(path: string):
+    // Back out leaves nothing deeper to go back to.
+    let before = trail.slice(0, 32).filter(s => s.tab != "spending" || s.path.length < path.length)
+    trail = path.length > spendPath.length ? before.concat([Stop(tab="spending", path=spendPath)]) : before
     spendPath = path
     spendRows = 30
     scrollIntoView("spending-top")
   action showDaily(on: bool):
+    haptic("selection")
     spendDaily = on
   action showMerchants(on: bool):
+    haptic("selection")
     spendMerchants = on
   action moreSpending:
     spendRows = spendRows + 30
@@ -290,38 +394,41 @@ component App:
     from = ""
     to = ""
     rows = 60
-    tab = "transactions"
+    follow("transactions", spendPath)
   action wholeList:
     part = ""
     rows = 60
   action openTransactions:
-    tab = "transactions"
+    follow("transactions", "")
   action openInvestments:
-    tab = "investments"
+    follow("investments", "")
   derive covered = now.locked || (now.locking && !page.hasFocus)
   provide:
-    painted
+    scheme
     still = screen.prefersReducedMotion
+    turning
+    pulled
+    aside
+    across = screen.width
+    glass = behind.glass
     cards = now.pattern == "Plain" || now.pattern == "" ? "flat" : (now.glass ? "glass" : "edged")
   view:
     main width="100%" height="100%" display="flex" flex-direction="column" background-color="color.page" color="color.ink" font-size=15 position="relative" viewport-fit="cover":
-      Backdrop(picture=behind)
+      Backdrop(picture=behind.page)
       // Under the lock nothing takes a tap or is read aloud.
-      column flex=1 min-height=0 position="relative" overflow="hidden" margin-top="env(safe-area-inset-top)" inert=now.locked:
-        Page(name="overview", tab=tab, now=now, reload=reload):
+      column flex=1 min-height=0 position="relative" id="pages" overflow="hidden" margin-top="env(safe-area-inset-top)" inert=now.locked pan=drag panrelease=release touch-action="pan-y":
+        Page(name="overview", tab=tab, asideTab=asideTab, now=now, reload=reload):
           OverviewScreen(page=home, choose=choosePeriod, copy=openCopy, spending=openSpending, category=openCategory, transactions=openTransactions, investments=openInvestments)
-        Page(name="transactions", tab=tab, now=now, reload=reload):
+        Page(name="transactions", tab=tab, asideTab=asideTab, now=now, reload=reload):
           TransactionsScreen(page=list, typed=typed, search=typeSearch, menu=menu, show=showMenu, clear=clearFilters, more=moreRows, open=openPayment, copy=openCopy, wholeList=wholeList)
-        Page(name="spending", tab=tab, now=now, reload=reload):
-          SpendingScreen(page=spend, daily=spendDaily, merchants=spendMerchants, pickMonth=pickSpendMonth, go=goTo, showDaily=showDaily, showMerchants=showMerchants, more=moreSpending, open=openPayment, inTransactions=openInTransactions, copy=openCopy, menu=menu, show=showMenu, width=screen.width)
-        Page(name="investments", tab=tab, now=now, reload=reload):
+        Page(name="spending", tab=tab, asideTab=asideTab, now=now, reload=reload):
+          SpendingScreen(page=spend, before=spendBefore, beforeTop=asideTop, daily=spendDaily, merchants=spendMerchants, pickMonth=pickSpendMonth, go=goTo, showDaily=showDaily, showMerchants=showMerchants, more=moreSpending, open=openPayment, inTransactions=openInTransactions, copy=openCopy, menu=menu, show=showMenu, width=screen.width)
+        Page(name="investments", tab=tab, asideTab=asideTab, now=now, reload=reload):
           InvestmentsScreen(page=invest, copy=openCopy)
-        Turned(on=(tab == "settings"), left=false):
+        Turned(on=(tab == "settings"), left=false, beside=(asideTab == "settings"), back=(aside == "tab" ? turning : "")):
           SettingsScreen(page=setup, error=now.error, appearance=now.appearance, pattern=now.pattern, glass=now.glass, revision=now.revision, scheme=scheme, width=screen.width, section=section, go=showSection, copy=openCopy, changed=beat)
       if screen.keyboardHeight < 120 && !now.locked:
-        // Made anew for another theme, like the glass in parts.contract.
-        for theme in [painted] key=theme:
-          NavBar(tab=tab, last=last, width=screen.width, menu=(menu == "pages"), open=pick(last), hold=holdBar, settings=pickSettings)
+        NavBar(tab=tab, last=last, width=screen.width, menu=(menu == "pages"), open=pick(last), hold=holdBar, settings=pickSettings)
       if menu != "" && !now.locked:
         if menu == "account":
           Menu(label="Account", choices=list.accounts, chosen=list.account, x=menuX, y=menuY, wide=240, width=screen.width, height=screen.height, pick=choose, close=closeMenu)
@@ -341,10 +448,10 @@ component App:
       CopySheet(page=setup, width=screen.width, height=screen.height, covered=covered, changed=beat)
       // Until the pages have something to show, so that they do not fill in later.
       if now.locked || (now.locking && !setup.open):
-        LockScreen(state=now, picture=behind, problem=problem, enter=enter, face=askFace, forgot=askOwner)
+        LockScreen(state=now, picture=behind.page, problem=problem, enter=enter, face=askFace, forgot=askOwner)
       elif now.locking && (!page.hasFocus || now.asked < awaited):
         column position="absolute" inset=0 z-index=90 background-color="color.page" align-items="center" justify-content="center" -exact-exit-animation="vanish 180ms ease-out both":
-          Backdrop(picture=behind)
+          Backdrop(picture=behind.page)
           Mark()
       Drawings()
 
@@ -352,12 +459,14 @@ component App:
 fn place(page: string) -> number = page == "overview" ? 0 : page == "transactions" ? 1 : page == "spending" ? 2 : page == "investments" ? 3 : 4
 
 // One of the four pages: its name, what went wrong, and what it shows.
-component Page(name: string, tab: string, now: Status, reload: action):
+component Page(name: string, tab: string, asideTab: string, now: Status, reload: action):
   inject:
     still: bool = false
+    turning: string = ""
+    aside: string = ""
   slot
   view:
-    Turned(on=(name == tab), left=(place(name) < place(tab))):
+    Turned(on=(name == tab), left=(place(name) < place(tab)), beside=(asideTab == name), back=(aside == "tab" ? turning : "")):
       scroll flex=1 min-height=0 keyboardDismissMode="on-drag" refresh=reload refreshing=now.busy:
         column id=`top-${name}` padding-top=4 padding-left=16 padding-right=16 padding-bottom="calc(env(safe-area-inset-bottom) + 72px)" gap=14:
           PageHead(title=called(name)):

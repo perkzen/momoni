@@ -1,11 +1,11 @@
-// Settings: what came from the Mac, the look and the lock. Banks, keys and which
-// accounts to show are chosen on the Mac.
+// Settings: the Mac app, the look and the lock. Banks, keys and which accounts to
+// show are chosen on the Mac.
 use Settings, Reply, Swatch from "local/momoni"
 use setAppearance, patterns, setPattern, setGlass, setFace, lockNow, erase from "local/momoni"
 use unlockWithFace from "local/faceid"
 use PinSheet from "./lock.contract"
-use Devices from "./copy.contract"
-use Card, Feature, Tile, Drawing, Switch, Group, Badge, Named, Rule, PageHead, Turned, arrive from "./parts.contract"
+use Devices from "./devices.contract"
+use Card, Feature, Tile, Drawing, Toggle, Group, Badge, Named, Rule, PageHead, Turned, Mark, arrive from "./parts.contract"
 use Primary, Quiet, Tap from "./styles.contract"
 
 // Opens a part of Settings, and says how it is set.
@@ -18,11 +18,22 @@ component PartRow(path: string, name: string, value: string, open: action):
         text value font-size=14 color="color.muted" white-space="nowrap"
         Drawing(path="M9 6l6 6-6 6", size=17, color="color.muted")
 
+// The icon of the Mac app.
+component MacIcon:
+  view:
+    row width=40 height=40 box-sizing="border-box" border-radius=11 border-width=1 border-style="solid" border-color="#ffffff2b" background-image="linear-gradient(165deg, #34363c 0%, #0c0d0f 80%)" align-items="center" justify-content="center" gap=2 flex-shrink=0 aria-hidden=true:
+      column width=3.5 height=9 border-radius=2 background-image="linear-gradient(125deg, #eeeeef, #797980)"
+      column width=3.5 height=13.5 border-radius=2 background-image="linear-gradient(125deg, #eeeeef, #797980)"
+      column width=3.5 height=18 border-radius=2 background-image="linear-gradient(125deg, #eeeeef, #797980)"
+
 // A part of Settings, which slides in over the list from the right.
 component Part(name: string, section: string, back: action):
+  inject:
+    turning: string = ""
+    aside: string = ""
   slot
   view:
-    Turned(on=(section == name), left=false):
+    Turned(on=(section == name), left=false, beside=(aside == name), back=(aside == "tab" ? "" : turning)):
       scroll flex=1 min-height=0:
         column id=`top-${name}` padding-top=4 padding-left=16 padding-right=16 padding-bottom="calc(env(safe-area-inset-bottom) + 72px)" gap=16:
           row min-height=44 align-items="center" gap=12:
@@ -63,6 +74,9 @@ component Option(name: string, on: bool, choose: action):
         text name font-size=12.5 font-weight=600 color=(on ? "color.ink" : "color.muted") text-align="center" white-space="nowrap"
 
 component SettingsScreen(page: Settings, error: string, appearance: string, pattern: string, glass: bool, revision: number, scheme: string, width: number, section: string, go: action(string), copy: action, changed: action):
+  inject:
+    turning: string = ""
+    aside: string = ""
   state said = ""
   // What the sheet does to the PIN: "set", "change" or "off".
   state way = ""
@@ -80,6 +94,7 @@ component SettingsScreen(page: Settings, error: string, appearance: string, patt
   action pinDone:
     way = ""
   action look(value: string):
+    haptic("selection")
     send act = setAppearance(choice=value)
   action weave(name: string):
     haptic("selection")
@@ -101,34 +116,49 @@ component SettingsScreen(page: Settings, error: string, appearance: string, patt
     send act = erase()
   view:
     column flex=1 min-height=0 position="relative":
-      Turned(on=(section == ""), left=true):
+      Turned(on=(section == ""), left=true, beside=(aside == "list"), back=(aside == "tab" ? "" : turning)):
         scroll flex=1 min-height=0:
           column id="top-settings" padding-top=4 padding-left=16 padding-right=16 padding-bottom="calc(env(safe-area-inset-bottom) + 72px)" gap=16:
             PageHead(title="Settings")
             if error != "":
               text error color="color.bad"
-            Feature():
-              column align-items="center" padding-top=12:
-                Devices(moving=page.copying)
-                text (page.copied == "" ? "Copy from your Mac" : "From your Mac") font-size=18 font-weight=600 margin-top=18
-                text (page.copied == "" ? "Accounts, history and keys" : page.copied) font-size=14 color="color.muted" margin-top=3 testId="copied"
-                button press=copy class=(page.copied == "" ? Primary : Quiet) width="100%" box-sizing="border-box" min-height=44 margin-top=20 testId="copy":
-                  text (page.copied == "" ? "Copy" : "Copy again")
-            if page.troubles.length > 0:
-              Card():
-                for line in page.troubles key=line.key:
-                  row gap=14 align-items="center" min-height=64 padding="8px 10px" box-sizing="border-box":
-                    Tile(icon=line.icon, size=38)
-                    Named(name=line.name, below=line.below)
+            Card():
+              button press=go("Mac app") class=Tap testId="section-Mac app":
+                row gap=14 align-items="center" height=68 padding="0 10px" width="100%" box-sizing="border-box":
+                  MacIcon()
+                  Named(name="Mac app", below=(page.copied == "" ? "Copy your accounts" : page.copied))
+                  if page.troubles.length > 0:
+                    column width=8 height=8 border-radius=4 background-color="color.warn" aria-label="Needs a look"
+                  Drawing(path="M9 6l6 6-6 6", size=17, color="color.muted")
             Card():
               PartRow(path="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18v18 M12.900 7.500h4.400 M12.900 10.500h6.600 M12.900 13.500h6.600 M12.900 16.500h4.400", name="Appearance", value=`${appearance == "light" ? "Light" : appearance == "dark" ? "Dark" : "System"}${pattern == "" || pattern == "Plain" ? "" : `, ${pattern}`}`, open=go("Appearance"))
               Rule(inset=54)
               PartRow(path="M7 10V7a5 5 0 1 1 10 0v3 M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2 M12 14v3", name="App lock", value=(page.pin ? "On" : "Off"), open=go("App lock"))
-            column align-items="center" gap=2:
-              if page.filled:
-                button commandfor="erase" command="show-modal" class=Tap width="auto" min-height=44 padding="0 18px" testId="erase":
-                  text "Remove all data" font-size=14 font-weight=500 color="color.bad"
+            column align-items="center" gap=8 padding-top=12:
+              Mark()
               text `Momoni ${page.version}` font-size=12 color="color.muted"
+      Part(name="Mac app", section=section, back=go("")):
+        Feature():
+          column align-items="center" padding-top=14:
+            Devices(filled=page.filled, moving=page.copying, done=false)
+            text (page.copied == "" ? "Copy from your Mac" : "From your Mac") font-size=20 font-weight=600 margin-top=20
+            row gap=5 align-items="center" margin-top=4:
+              if page.copied != "":
+                Drawing(path="M6 12.500l4 4L18 8", size=15, color="color.good")
+              text (page.copied == "" ? "Accounts, history and keys" : page.copied) font-size=14.5 color="color.muted" testId="copied"
+            button press=copy class=(page.copied == "" ? Primary : Quiet) width="100%" box-sizing="border-box" min-height=44 margin-top=22 testId="copy":
+              text (page.copied == "" ? "Copy" : "Copy again")
+        if page.troubles.length > 0:
+          column:
+            Group(name="Needs a look")
+            Card():
+              for line in page.troubles key=line.key:
+                row gap=14 align-items="center" min-height=64 padding="8px 10px" box-sizing="border-box":
+                  Tile(icon=line.icon, size=38)
+                  Named(name=line.name, below=line.below)
+        if page.filled:
+          button commandfor="erase" command="show-modal" class=Tap width="auto" align-self="center" min-height=44 padding="0 18px" testId="erase":
+            text "Remove all data" font-size=14 font-weight=500 color="color.bad"
       Part(name="Appearance", section=section, back=go("")):
         column:
           Group(name="Theme")
@@ -155,16 +185,14 @@ component SettingsScreen(page: Settings, error: string, appearance: string, patt
           column animation="arrive 220ms ease-out both":
             Group(name="Cards")
             Card():
-              row gap=14 align-items="center" min-height=56 padding="0 10px":
-                Badge(path="M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3 M8 12l4-4 M8 16l8-8")
-                Named(name="Glass", below="Lets the background through")
-                Switch(on=glass, label="Glass cards", id="glass", toggle=glaze(!glass))
+              Toggle(path="M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3 M8 12l4-4 M8 16l8-8", on=glass, label="Glass cards", id="glass", height=56, toggle=glaze(!glass)):
+                text "Glass" font-weight=600
+                text "Lets the background through" font-size=13 color="color.muted"
       Part(name="App lock", section=section, back=go("")):
         Card():
-          row gap=14 align-items="center" min-height=68 padding="0 10px":
-            Badge(path="M7 10V7a5 5 0 1 1 10 0v3 M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2 M12 14v3")
-            Named(name="Ask for a PIN", below="On opening or after 5 min away")
-            Switch(on=page.pin, label="App lock", id="app-lock", toggle=askPin(page.pin ? "off" : "set"))
+          Toggle(path="M7 10V7a5 5 0 1 1 10 0v3 M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2 M12 14v3", on=page.pin, label="App lock", id="app-lock", height=68, toggle=askPin(page.pin ? "off" : "set")):
+            text "Ask for a PIN" font-weight=600
+            text "On opening or after 5 min away" font-size=13 color="color.muted"
         if page.pin:
           column animation="arrive 220ms ease-out both":
             Group(name="Unlock with")
@@ -175,10 +203,8 @@ component SettingsScreen(page: Settings, error: string, appearance: string, patt
                 button press=askPin("change") class=Quiet testId="change-pin":
                   text "Change"
               Rule(inset=54)
-              row gap=14 align-items="center" min-height=56 padding="0 10px":
-                Badge(path="M3 8V6a3 3 0 0 1 3-3h2 M16 3h2a3 3 0 0 1 3 3v2 M21 16v2a3 3 0 0 1-3 3h-2 M8 21H6a3 3 0 0 1-3-3v-2 M8.500 8.500v1.500 M15.500 8.500v1.500 M12.300 8.500v4h-1 M8.500 15.500a5 5 0 0 0 7 0")
-                text "Face ID" flex=1 font-weight=600
-                Switch(on=page.face, label="Face ID", id="face-switch", toggle=face(!page.face))
+              Toggle(path="M3 8V6a3 3 0 0 1 3-3h2 M16 3h2a3 3 0 0 1 3 3v2 M21 16v2a3 3 0 0 1-3 3h-2 M8 21H6a3 3 0 0 1-3-3v-2 M8.500 8.500v1.500 M15.500 8.500v1.500 M12.300 8.500v4h-1 M8.500 15.500a5 5 0 0 0 7 0", on=page.face, label="Face ID", id="face-switch", height=56, toggle=face(!page.face)):
+                text "Face ID" font-weight=600
           button press=lock class=Quiet align-self="center" testId="lock-now":
             text "Lock now"
       PinSheet(way=way, width=width, changed=changed, closed=pinDone)

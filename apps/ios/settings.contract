@@ -61,9 +61,11 @@ component SettingsScreen(page: Settings, appearance: string, pattern: string, gl
   state said = ""
   state pasted = ""
   state picked = ""
-  state removing = -1
+  // The bank a question is about, and what the owner is asked.
+  state about = -1
+  state aboutName = ""
   state removal = ""
-  state removingName = ""
+  state removeWord = "Remove"
   // What the sheet does to the PIN: "set", "change" or "off".
   state way = ""
   // As on the Mac: a list of sections, and one of them open.
@@ -112,13 +114,12 @@ component SettingsScreen(page: Settings, appearance: string, pattern: string, gl
         showModal("binance-sheet")
       elif order == "remove" && target == 99:
         showModal("binance")
-      elif order == "remove":
-        removing = target
-        removingName = match page.banks.at(target) { case some(b) => b.name, case none => "" }
+      elif order == "remove" || order == "renew":
+        about = target
+        aboutName = match page.banks.at(target) { case some(b) => b.name, case none => "" }
         removal = match page.banks.at(target) { case some(b) => b.removal, case none => "" }
-        showModal("remove")
-      elif order == "renew":
-        send act = connect(bank=target)
+        removeWord = match page.banks.at(target) { case some(b) => b.imported ? "Remove" : "Disconnect", case none => "Remove" }
+        showModal(order)
       else:
         open = target
         doing = order
@@ -135,7 +136,9 @@ component SettingsScreen(page: Settings, appearance: string, pattern: string, gl
   action show(bank: number, account: string):
     send act = toggleHidden(bank=bank, account=account)
   action remove:
-    send act = disconnect(bank=removing)
+    send act = disconnect(bank=about)
+  action renew:
+    send act = connect(bank=about)
   action pickKey(files: Picked[]):
     let path = match files.at(0) { case some(f) => f.path, case none => "" }
     let name = match files.at(0) { case some(f) => f.name, case none => "" }
@@ -375,10 +378,14 @@ component SettingsScreen(page: Settings, appearance: string, pattern: string, gl
       dialog id="said" role="alertdialog" aria-label="Momoni":
         text said
         button "OK" commandfor="said" command="close"
-      dialog id="remove" role="alertdialog" aria-label=`Remove ${removingName} from Momoni?`:
+      dialog id="remove" role="alertdialog" aria-label=`${removeWord} ${aboutName} from Momoni?`:
         text removal
-        button "Remove" press=remove commandfor="remove" command="close" destructive=true
+        button removeWord press=remove commandfor="remove" command="close" destructive=true
         button "Cancel" commandfor="remove" command="close"
+      dialog id="renew" role="alertdialog" aria-label=`Sync ${aboutName} transactions?`:
+        text "Approve the same accounts at your bank. Momoni will read balances and all EUR transactions your bank shares, including hidden accounts. History is saved on this iPhone without encryption. Your bank may replace the previous consent."
+        button "Continue" press=renew commandfor="renew" command="close"
+        button "Cancel" commandfor="renew" command="close"
       dialog id="binance" role="alertdialog" aria-label="Disconnect Binance from Momoni?":
         text "This removes the key from Keychain and the saved coins and prices from this iPhone. Nothing changes at Binance."
         button "Disconnect" press=dropBinance commandfor="binance" command="close" destructive=true

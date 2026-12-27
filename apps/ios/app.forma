@@ -21,7 +21,7 @@ theme
   color.inr = light-dark(#12917a, #4fd0b5)
   color.idle = light-dark(#c3c6cf, #565963)
   color.segment = light-dark(#ffffff, #34363c)
-  color.off = light-dark(#d5d7dd, #3a3c43)
+  color.off = light-dark(#1515172b, #f7f8fa33)
   tint.field = light-dark(#1515170e, #f7f8fa0e)
   tint.track = light-dark(#15151711, #f7f8fa11)
   tint.quiet = light-dark(#15151712, #f7f8fa12)

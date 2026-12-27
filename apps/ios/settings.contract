@@ -1,7 +1,8 @@
 // Settings: the banks, their keys, prices, the look and the lock.
 use Settings, Bank, Reply, Swatch from "local/momoni"
-use connect, finishConnect, cancelConnect, disconnect, choose, toggleHidden, importKey, removeKey, importExport, connectBinance, disconnectBinance, setPrices, setAppearance, patterns, setPattern, setGlass, setPin, removePin, setFace, lockNow from "local/momoni"
+use connect, finishConnect, cancelConnect, disconnect, choose, toggleHidden, importKey, removeKey, importExport, connectBinance, disconnectBinance, setPrices, setAppearance, patterns, setPattern, setGlass, setFace, lockNow from "local/momoni"
 use unlockWithFace from "local/faceid"
+use PinSheet from "./lock.contract"
 use Card, Small, Tile, Drawing, Switch, Segments, Status, Group, Badge, Named, Rule, PageHead from "./parts.contract"
 use Primary, Quiet, Danger, Field, Tap from "./styles.contract"
 
@@ -16,7 +17,7 @@ component SectionRow(path: string, name: string, open: action):
 // The three dots that open what else can be done.
 component More(label: string, open: action, id: string):
   view:
-    button press=open appearance="none" width=34 height=34 flex-shrink=0 border-radius=9 display="flex" align-items="center" justify-content="center" gap=3 aria-label=label testId=id:
+    button press=open appearance="none" width=40 height=40 flex-shrink=0 border-radius=11 display="flex" align-items="center" justify-content="center" gap=3 aria-label=label testId=id:
       column width=4 height=4 border-radius=2 background-color="color.muted"
       column width=4 height=4 border-radius=2 background-color="color.muted"
       column width=4 height=4 border-radius=2 background-color="color.muted"
@@ -62,12 +63,10 @@ component SettingsScreen(page: Settings, appearance: string, pattern: string, gl
   state adding = false
   state apiKey = ""
   state secret = ""
-  state old = ""
-  state next = ""
-  state repeat = ""
+  // What the sheet does to the PIN: "set", "change" or "off".
+  state way = ""
   // As on the Mac: a list of sections, and one of them open.
   state open = -1
-  state changing = false
   resource swatches = patterns(revision=revision, scheme=scheme, width=(width - 80) / 4, height=96) as shape Swatch[] else empty()
   mutation act as shape Reply then report
   mutation proof as shape bool then afterProof
@@ -97,17 +96,13 @@ component SettingsScreen(page: Settings, appearance: string, pattern: string, gl
   action leave:
     go("")
     open = -1
-    changing = false
-    old = ""
-    next = ""
-    repeat = ""
   action expand(bank: number):
     open = open == bank ? -1 : bank
-  action toggleChanging:
-    changing = !changing
-    old = ""
-    next = ""
-    repeat = ""
+  action askPin(what: string):
+    way = what
+    showModal("pin-sheet")
+  action pinDone:
+    way = ""
   action tickChoice(index: string, on: bool):
     picked = on ? `${picked},${index},` : picked.replaceAll(`,${index},`, "")
   action importPicked(bank: number):
@@ -168,23 +163,6 @@ component SettingsScreen(page: Settings, appearance: string, pattern: string, gl
     send act = setPattern(choice=name)
   action glaze(on: bool):
     send act = setGlass(on=on)
-  action typeOld(value: string):
-    old = value
-  action typeNext(value: string):
-    next = value
-  action typeRepeat(value: string):
-    repeat = value
-  action savePin:
-    if next != repeat:
-      say("The PINs didn’t match. Start again.")
-    else:
-      send act = setPin(old=old, next=next)
-    old = ""
-    next = ""
-    repeat = ""
-  action dropPin:
-    send act = removePin(pin=old)
-    old = ""
   // As on the Mac: prove that it works before relying on it.
   action face(on: bool):
     if on:
@@ -196,10 +174,6 @@ component SettingsScreen(page: Settings, appearance: string, pattern: string, gl
       send act = setFace(on=true)
   action lock:
     send act = lockNow()
-    changing = false
-    old = ""
-    next = ""
-    repeat = ""
   view:
     column gap=16:
       if section == "":
@@ -213,7 +187,7 @@ component SettingsScreen(page: Settings, appearance: string, pattern: string, gl
         text `Momoni ${page.version}` font-size=12 color="color.muted" text-align="center"
       else:
         row min-height=44 align-items="center" gap=12:
-          button press=leave appearance="none" width=36 height=36 border-radius=18 display="flex" align-items="center" justify-content="center" background-color="tint.track" aria-label="Back" testId="back":
+          button press=leave appearance="none" width=40 height=40 border-radius=20 display="flex" align-items="center" justify-content="center" background-color="tint.track" aria-label="Back" testId="back":
             Drawing(path="M15 6l-6 6 6 6", size=18, color="color.ink")
           text section font-size=22 font-weight=600 role="heading" aria-level=1
       if section == "Integrations":
@@ -282,7 +256,7 @@ component SettingsScreen(page: Settings, appearance: string, pattern: string, gl
                 Small(words="Then choose the application’s .pem file, named after its ID. You can delete the file afterwards.")
                 // The system picker, under the Mac's pill.
                 column position="relative" align-self="flex-start":
-                  column padding="10px 18px" border-radius=999 background-color="color.ink":
+                  column height=40 padding="0 18px" justify-content="center" border-radius=999 background-color="color.ink":
                     text "Choose key file" font-size=13 font-weight=600 color="color.paper"
                   input type="file" change=pickKey aria-label="Choose key file" testId="key" position="absolute" top=0 left=0 width="100%" height="100%" opacity=0.020
         column:
@@ -303,7 +277,7 @@ component SettingsScreen(page: Settings, appearance: string, pattern: string, gl
                       Small(words="In the Trade Republic app, open Profile → Statements → Transaction export, choose all transactions and save the CSV file to Files.")
                     if b.state != "linked" || open == b.index:
                       column position="relative" align-self="flex-start" margin-bottom=10:
-                        column padding="9px 16px" border-radius=999 background-color="tint.quiet":
+                        column height=40 padding="0 16px" justify-content="center" border-radius=999 background-color="tint.quiet":
                           text "Choose CSV file" font-size=13 font-weight=600
                         input type="file" accept=".csv,text/csv" change=pickExport aria-label="Choose CSV file" testId="export" position="absolute" top=0 left=0 width="100%" height="100%" opacity=0.020
                     if b.state == "linked" && open == b.index:
@@ -382,7 +356,8 @@ component SettingsScreen(page: Settings, appearance: string, pattern: string, gl
           Card():
             row gap=14 align-items="center" min-height=68 padding="0 10px":
               Badge(path="M7 10V7a5 5 0 1 1 10 0v3 M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2 M12 14v3")
-              Named(name="App lock", below="When Momoni opens and after 5 minutes away")
+              Named(name="App lock", below="On opening or after 5 min away")
+              Switch(on=page.pin, label="App lock", id="app-lock", toggle=askPin(page.pin ? "off" : "set"))
           if page.pin:
             column:
               Group(name="Unlock with")
@@ -390,30 +365,18 @@ component SettingsScreen(page: Settings, appearance: string, pattern: string, gl
                 row gap=14 align-items="center" min-height=56 padding="0 10px":
                   Badge(path="M5 6h14q2 0 2 2v8q0 2-2 2H5q-2 0-2-2V8q0-2 2-2 M8 12h.1 M12 12h.1 M16 12h.1")
                   text "PIN" flex=1 font-weight=600
-                  button press=toggleChanging class=Quiet testId="change-pin":
-                    text (changing ? "Cancel" : "Change PIN")
+                  button press=askPin("change") class=Quiet testId="change-pin":
+                    text "Change"
                 Rule(inset=54)
                 row gap=14 align-items="center" min-height=56 padding="0 10px":
-                  Badge(path="M6 19c1-2.200 1.400-4.500 1.400-7a4.600 4.600 0 0 1 9.200 0c0 2.600-.200 5-.900 7.400 M12 11.600c0 3.400-.400 6.200-1.600 9 M3.600 15.500c.4-1.300.600-2.300.600-3.500a7.800 7.800 0 0 1 13.300-5.500 M19.500 9.500c.4 2.200.400 4.600 0 7")
+                  Badge(path="M3 8V6a3 3 0 0 1 3-3h2 M16 3h2a3 3 0 0 1 3 3v2 M21 16v2a3 3 0 0 1-3 3h-2 M8 21H6a3 3 0 0 1-3-3v-2 M8.500 8.500v1.500 M15.500 8.500v1.500 M12.300 8.500v4h-1 M8.500 15.500a5 5 0 0 0 7 0")
                   text "Face ID" flex=1 font-weight=600
                   Switch(on=page.face, label="Face ID", id="face-switch", toggle=face(!page.face))
-          if !page.pin || changing:
-            Card():
-              column padding=10 gap=10:
-                if page.pin:
-                  input type="password" inputmode="numeric" value=old input=typeOld aria-label="Current PIN" placeholder="Current PIN" maxlength=4 testId="old-pin" class=Field
-                input type="password" inputmode="numeric" value=next input=typeNext aria-label="New PIN" placeholder=(page.pin ? "New PIN, 4 digits" : "PIN, 4 digits") maxlength=4 testId="new-pin" class=Field
-                input type="password" inputmode="numeric" value=repeat input=typeRepeat aria-label="Repeat PIN" placeholder="Repeat PIN" maxlength=4 testId="repeat-pin" class=Field
-                button press=savePin disabled=(next.length != 4 || repeat.length != 4 || (page.pin && old.length != 4)) class=Primary testId="save-pin":
-                  text (page.pin ? "Change PIN" : "Set PIN")
-                if page.pin:
-                  Small(words="To turn the lock off, enter the current PIN.")
-                  button press=dropPin disabled=(old.length != 4) class=Danger:
-                    text "Turn off app lock"
           if page.pin:
             button press=lock class=Quiet align-self="center" testId="lock-now":
               text "Lock now"
 
+      PinSheet(way=way, width=width, changed=changed, closed=pinDone)
       dialog id="said" role="alertdialog" aria-label="Momoni":
         text said
         button "OK" commandfor="said" command="close"

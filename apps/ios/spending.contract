@@ -15,9 +15,9 @@ component SpendingScreen(page: Spending, daily: bool, merchants: bool, pickAccou
               text page.blank.button
       else:
         row gap=8 align-items="center":
-          row flex=1 min-width=0 height=38 border-radius=19 background-color="tint.track" align-items="center" justify-content="space-between":
+          row flex=1 min-width=0 height=40 border-radius=20 background-color="tint.track" align-items="center" justify-content="space-between":
             Step(forward=false, to=page.previous, pick=pickMonth)
-            select value=page.month change=pickMonth aria-label="Month" testId="spend-month" appearance="none" height=38 padding="0 2px" background-color="transparent" color="color.ink" font-size=14 font-weight=600:
+            select value=page.month change=pickMonth aria-label="Month" testId="spend-month" appearance="none" height=40 padding="0 2px" background-color="transparent" color="color.ink" font-size=14 font-weight=600:
               for p in page.months key=p.value:
                 option p.label value=p.value
             Step(forward=true, to=page.next, pick=pickMonth)
@@ -49,7 +49,7 @@ component SpendingScreen(page: Spending, daily: bool, merchants: bool, pickAccou
 
 component Step(forward: bool, to: string, pick: action(string)):
   view:
-    button press=pick(to) disabled=(to == "") appearance="none" width=34 height=38 display="flex" align-items="center" justify-content="center" aria-label=(forward ? "Next month" : "Previous month") testId=(forward ? "month-next" : "month-previous") opacity=(to == "" ? 0.350 : 1):
+    button press=pick(to) disabled=(to == "") appearance="none" width=34 height=40 -exact-hit-slop="0 6px" display="flex" align-items="center" justify-content="center" aria-label=(forward ? "Next month" : "Previous month") testId=(forward ? "month-next" : "month-previous") opacity=(to == "" ? 0.350 : 1):
       Drawing(path=(forward ? "M9 5l7 7-7 7" : "M15 5l-7 7 7 7"), size=16, color="color.ink")
 
 // What came in, what went out and what is left.
@@ -110,17 +110,17 @@ component Spent(page: Spending, daily: bool, go: action(string), showDaily: acti
   view:
     column margin-top=8 gap=10:
       if page.crumbs.length > 0:
-        row gap=2 align-items="center" flex-wrap="wrap" min-height=36:
-          button press=go(page.back) appearance="none" width=30 height=30 border-radius=15 display="flex" align-items="center" justify-content="center" background-color="tint.track" aria-label="Back" testId="spend-back":
+        row gap=2 align-items="center" flex-wrap="wrap" min-height=40:
+          button press=go(page.back) appearance="none" width=40 height=40 border-radius=20 display="flex" align-items="center" justify-content="center" background-color="tint.track" aria-label="Back" testId="spend-back":
             Drawing(path="M15 5l-7 7 7 7", size=15, color="color.ink")
           for crumb in page.crumbs key=crumb.value:
             row gap=2 align-items="center":
               if crumb.value != "":
                 text "/" font-size=15 color="color.muted" opacity=0.5
-              button press=go(crumb.value) disabled=(crumb.value == page.path) appearance="none" padding="4px 5px":
+              button press=go(crumb.value) disabled=(crumb.value == page.path) appearance="none" height=40 padding="0 5px":
                 text crumb.label font-size=15 font-weight=600 color=(crumb.value == page.path ? "color.ink" : "color.muted")
       else:
-        row align-items="center" justify-content="space-between" padding="0 0 0 4px" min-height=36:
+        row align-items="center" justify-content="space-between" padding="0 0 0 4px" min-height=40:
           text "Spent" font-size=16 font-weight=600 role="heading" aria-level=2
           if page.chart == "both":
             Either(first="Flow", second="Daily", on=daily, width=64, choose=showDaily, id="chart")
@@ -151,7 +151,7 @@ component Ribbons(flow: Flow, go: action(string)):
       for rail in flow.rails key=rail.key:
         column position="absolute" left=rail.x top=rail.y width=4 height=rail.height border-radius=2 background-color=rail.color
       for tag in flow.categories key=tag.key:
-        button press=go(tag.open) disabled=(tag.open == "") appearance="none" position="absolute" left=flow.labelLeft top=tag.top height=tag.height padding=0 text-align="left" aria-label=`${tag.name}, ${tag.below}`:
+        button press=go(tag.open) disabled=(tag.open == "") appearance="none" position="absolute" left=flow.labelLeft top=tag.top height=tag.height padding=0 -exact-hit-slop="9px 0" text-align="left" aria-label=`${tag.name}, ${tag.below}`:
           column height=tag.height align-items="flex-start":
             row gap=6 align-items="baseline":
               text tag.name font-size=13 font-weight=600 white-space="nowrap"
@@ -188,13 +188,13 @@ component Days(daily: Daily, go: action(string)):
       held = day == held ? -1 : day
   view:
     column gap=6:
-      row height=34 align-items="center" gap=10:
+      row height=40 align-items="center" gap=10:
         if held >= 0 && held < daily.days.length:
           for d in daily.days.slice(0, 10000).slice(held, held + 1) key=d.key:
             row flex=1 align-items="center" gap=10:
               text d.told font-size=14 font-weight=600 flex=1 font-variant-numeric="tabular-nums"
               if d.open != "":
-                button press=go(d.open) appearance="none" height=34 padding="0 14px" border-radius=17 background-color="tint.quiet" display="flex" align-items="center" testId="open-day":
+                button press=go(d.open) appearance="none" height=40 padding="0 16px" border-radius=20 background-color="tint.quiet" display="flex" align-items="center" testId="open-day":
                   text "Open day" font-size=13 font-weight=600
         else:
           text "Tap a bar to read its day" font-size=12.5 color="color.muted"
@@ -229,7 +229,7 @@ component Purchases(rows: Row[], count: string, more: number, path: string, mont
       row align-items="center" gap=8 padding="0 4px":
         text "Transactions" font-size=16 font-weight=600 role="heading" aria-level=2
         text count font-size=13 color="color.muted" flex=1
-        button press=inTransactions(path, month) appearance="none" padding="4px 0" testId="open-in-transactions":
+        button press=inTransactions(path, month) appearance="none" padding="4px 0" -exact-hit-slop="9px 0" testId="open-in-transactions":
           text "Open in Transactions" font-size=13 color="color.muted"
       Card():
         for r in rows key=r.key:

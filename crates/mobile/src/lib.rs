@@ -651,6 +651,11 @@ impl App {
         })
     }
 
+    /// Whether `pin` is the one in use, before asking for another.
+    pub fn check_pin(&mut self, pin: &str, now: i64) -> Reply {
+        self.act(|app| app.pin(pin, now).map(|()| String::new()))
+    }
+
     pub fn remove_pin(&mut self, pin: &str, now: i64) -> Reply {
         self.act(|app| {
             app.pin(pin, now)?;

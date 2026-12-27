@@ -69,7 +69,7 @@ component PageHead(title: string):
 // Opens another page, which the arrow says.
 component Link(label: string, open: action):
   view:
-    button press=open appearance="none" padding="4px 0" aria-label=`${label}, open`:
+    button press=open appearance="none" padding="4px 0" -exact-hit-slop="9px 0" aria-label=`${label}, open`:
       row gap=5 align-items="center":
         text label font-size=13 color="color.muted"
         svg width=14 height=9 viewBox="0 0 14 9" aria-hidden=true:
@@ -113,7 +113,7 @@ component Trend(way: number, words: string, color: string):
 
 component Switch(on: bool, label: string, id: string, toggle: action):
   view:
-    button role="switch" aria-checked=on press=toggle appearance="none" width=46 height=28 flex-shrink=0 border-radius=14 position="relative" background-color=(on ? "color.ink" : "color.off") aria-label=label testId=id:
+    button role="switch" aria-checked=on press=toggle appearance="none" width=46 height=28 flex-shrink=0 border-radius=14 position="relative" -exact-hit-slop="6px" background-color=(on ? "color.ink" : "color.off") aria-label=label testId=id:
       column position="absolute" top=3 left=(on ? 21 : 3) width=22 height=22 border-radius=11 background-color=(on ? "color.paper" : "#ffffff")
 
 // A sliding choice between a few.
@@ -121,17 +121,23 @@ component Segments(items: Pick[], chosen: string, choose: action(string)):
   view:
     row padding=3 border-radius=999 background-color="tint.track" align-self="flex-start":
       for p in items key=p.value:
-        button press=choose(p.value) appearance="none" width=48 height=30 border-radius=15 background-color=(p.value == chosen ? "color.segment" : "transparent") aria-selected=(p.value == chosen) testId=`period-${p.value}`:
+        button press=choose(p.value) appearance="none" width=48 height=34 border-radius=17 -exact-hit-slop="3px 0" background-color=(p.value == chosen ? "color.segment" : "transparent") aria-selected=(p.value == chosen) testId=`period-${p.value}`:
           text p.label font-size=13 font-weight=600 color=(p.value == chosen ? "color.ink" : "color.muted") text-align="center"
 
 // One of two, like the Mac's sliding choices.
 component Either(first: string, second: string, on: bool, width: number, choose: action(bool), id: string):
   view:
     row padding=3 border-radius=999 background-color="tint.track" flex-shrink=0:
-      button press=choose(false) appearance="none" width=width height=30 border-radius=15 background-color=(on ? "transparent" : "color.segment") aria-selected=(!on) testId=`${id}-first`:
+      button press=choose(false) appearance="none" width=width height=34 border-radius=17 -exact-hit-slop="3px 0" background-color=(on ? "transparent" : "color.segment") aria-selected=(!on) testId=`${id}-first`:
         text first font-size=13 font-weight=600 color=(on ? "color.muted" : "color.ink") text-align="center"
-      button press=choose(true) appearance="none" width=width height=30 border-radius=15 background-color=(on ? "color.segment" : "transparent") aria-selected=on testId=`${id}-second`:
+      button press=choose(true) appearance="none" width=width height=34 border-radius=17 -exact-hit-slop="3px 0" background-color=(on ? "color.segment" : "transparent") aria-selected=on testId=`${id}-second`:
         text second font-size=13 font-weight=600 color=(on ? "color.ink" : "color.muted") text-align="center"
+
+// Colors the edge below a sheet, where the system would show its own.
+component SheetEnd(width: number):
+  view:
+    column height=0 position="relative":
+      column position="absolute" top=0 left=0 width=width height=80 background-color="color.raised"
 
 // The bars of Momoni.
 component Mark:

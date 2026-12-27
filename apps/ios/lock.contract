@@ -1,11 +1,88 @@
-// What covers the app until the owner is back, laid out like the Mac's.
+// The app lock: what covers the app until the owner is back, laid out like the
+// Mac's, and the sheet that sets the PIN.
 use Status, Reply from "local/momoni"
-use Mark, Drawing, Backdrop from "./parts.contract"
+use checkPin, setPin, removePin from "local/momoni"
+use Mark, Drawing, Backdrop, SheetEnd from "./parts.contract"
 use Primary, Secondary from "./styles.contract"
 
 component Dot(full: bool):
   view:
     column width=13 height=13 border-radius=7 box-sizing="border-box" border-width=1 border-style="solid" border-color=(full ? "color.ink" : "color.muted") background-color=(full ? "color.ink" : "transparent")
+
+// The dots are what shows; the field over them brings up the keypad.
+component Digits(pin: string, name: string, id: string, type: action(string)):
+  view:
+    column position="relative" margin-top=21 width=200 height=42 align-items="center" justify-content="center":
+      row gap=15:
+        Dot(full=(pin.length > 0))
+        Dot(full=(pin.length > 1))
+        Dot(full=(pin.length > 2))
+        Dot(full=(pin.length > 3))
+      input type="password" inputmode="numeric" autofocus=true value=pin input=type aria-label=name position="absolute" top=0 left=0 width=200 height=42 opacity=0.020 accent-color="#00000000" color="#00000000" id=id testId=id
+
+// Sets, changes or turns off the PIN, as `way` says, asking for one at a time.
+component PinSheet(way: string, width: number, changed: action, closed: action):
+  state pin = ""
+  state tried = ""
+  state old = ""
+  state next = ""
+  state said = ""
+  derive step = way != "set" && old == "" ? "old" : next == "" ? "next" : "repeat"
+  derive ask = step == "repeat" ? "Enter it again" : step == "next" ? "Enter a new PIN" : way == "off" ? "Enter your PIN" : "Enter your current PIN"
+  mutation known as shape Reply then goOn
+  mutation act as shape Reply then settle
+  action type(v: string):
+    pin = v
+    if v != "":
+      said = ""
+    if v.length == 4:
+      pin = ""
+      if step == "old":
+        if way == "off":
+          send act = removePin(pin=v)
+        else:
+          tried = v
+          send known = checkPin(pin=v)
+      elif step == "next":
+        next = v
+      elif v == next:
+        send act = setPin(old=old, next=v)
+      else:
+        next = ""
+        said = "The PINs didn’t match."
+  action goOn(reply: Reply):
+    if reply.ok:
+      old = tried
+    else:
+      said = reply.message
+    tried = ""
+  action settle(reply: Reply):
+    if reply.ok:
+      close("pin-sheet")
+    else:
+      old = ""
+      next = ""
+      said = reply.message
+    changed()
+  action forget:
+    pin = ""
+    tried = ""
+    old = ""
+    next = ""
+    said = ""
+    closed()
+  view:
+    dialog id="pin-sheet" closedby="any" close=forget aria-label="App lock":
+      column width=width padding=20 box-sizing="border-box" align-items="center" background-color="color.raised" color="color.ink":
+        if way != "":
+          text (way == "off" ? "Turn off app lock" : way == "change" ? "Change PIN" : "Set a PIN") font-size=20 font-weight=600 role="heading" aria-level=2 margin-top=8
+          text ask font-size=14 color="color.muted" margin-top=6
+          Digits(pin=pin, name=ask, id="new-pin", type=type)
+          column height=20 margin-top=8:
+            text said font-size=13 color="color.bad" testId="pin-said"
+          button commandfor="pin-sheet" command="close" class=Secondary min-height=42 width="100%" box-sizing="border-box" margin-top=12:
+            text "Cancel"
+      SheetEnd(width=width)
 
 component LockScreen(state: Status, picture: string, entered: option<Reply>, enter: action(string), face: action, forgot: action):
   state pin = ""
@@ -24,18 +101,11 @@ component LockScreen(state: Status, picture: string, entered: option<Reply>, ent
         text state.lockError font-size=14 color="color.muted" text-align="center" margin-top=8
         button press=enter("") class=Primary margin-top=24:
           text "Try again"
-        button press=forgot appearance="none" padding="10px 16px" margin-top=12 testId="reset-lock":
+        button press=forgot appearance="none" min-height=40 padding="0 16px" margin-top=10 testId="reset-lock":
           text "Reset with your iPhone passcode" font-size=13 color="color.muted"
       else:
         text "Enter your PIN" font-size=14 color="color.muted" margin-top=8
-        // The dots are what shows; the field over them brings up the keypad.
-        column position="relative" margin-top=24 width=200 height=36 align-items="center" justify-content="center":
-          row gap=15:
-            Dot(full=(pin.length > 0))
-            Dot(full=(pin.length > 1))
-            Dot(full=(pin.length > 2))
-            Dot(full=(pin.length > 3))
-          input type="password" inputmode="numeric" autofocus=true value=pin input=type aria-label="PIN" position="absolute" top=0 left=0 width=200 height=36 opacity=0.020 accent-color="#00000000" color="#00000000" id="pin" testId="pin"
+        Digits(pin=pin, name="PIN", id="pin", type=type)
         column height=20 margin-top=8:
           match entered:
             case some(r):
@@ -45,7 +115,7 @@ component LockScreen(state: Status, picture: string, entered: option<Reply>, ent
               text ""
         if state.face:
           button press=face class=Secondary display="flex" align-items="center" gap=8 margin-top=8 testId="face":
-            Drawing(path="M6 19c1-2.200 1.400-4.500 1.400-7a4.600 4.600 0 0 1 9.200 0c0 2.600-.200 5-.900 7.400 M12 11.600c0 3.400-.400 6.200-1.600 9 M3.600 15.500c.4-1.300.600-2.300.600-3.500a7.800 7.800 0 0 1 13.300-5.500 M19.500 9.500c.4 2.200.400 4.600 0 7", size=17, color="color.ink")
+            Drawing(path="M3 8V6a3 3 0 0 1 3-3h2 M16 3h2a3 3 0 0 1 3 3v2 M21 16v2a3 3 0 0 1-3 3h-2 M8 21H6a3 3 0 0 1-3-3v-2 M8.500 8.500v1.500 M15.500 8.500v1.500 M12.300 8.500v4h-1 M8.500 15.500a5 5 0 0 0 7 0", size=17, color="color.ink")
             text "Use Face ID"
-        button press=forgot appearance="none" padding="10px 16px" margin-top=12 testId="forgot-pin":
+        button press=forgot appearance="none" min-height=40 padding="0 16px" margin-top=10 testId="forgot-pin":
           text "Forgot PIN?" font-size=13 color="color.muted"

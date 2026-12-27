@@ -62,6 +62,7 @@ module:
   async setPattern(choice: string) -> Reply
   async setGlass(on: bool) -> Reply
   async setPin(old: string, next: string) -> Reply
+  async checkPin(pin: string) -> Reply
   async removePin(pin: string) -> Reply
   async setFace(on: bool) -> Reply
   async refresh() -> Reply

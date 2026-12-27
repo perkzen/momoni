@@ -84,6 +84,7 @@ fn a_pin_locks_the_app_after_it_was_away() {
     assert_eq!(app.unlock("0000", 2000).message, "Wrong PIN.");
     assert!(app.unlock("1234", 2000).ok);
     // Changing it takes the old one.
+    assert!(!app.check_pin("9999", 2000).ok && app.check_pin("1234", 2000).ok);
     assert!(!app.set_pin("9999", "5678", 2000).ok);
     assert!(app.set_pin("1234", "5678", 2000).ok);
     // A new start asks for it.

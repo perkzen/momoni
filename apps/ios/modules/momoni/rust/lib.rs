@@ -347,6 +347,14 @@ impl Operations for Provider {
             .into())
     }
 
+    fn check_pin(
+        &mut self,
+        context: &Context,
+        args: api::CheckPinArgs,
+    ) -> Result<api::Reply, String> {
+        Ok(self.app(context)?.check_pin(&args.pin, now()).into())
+    }
+
     fn remove_pin(
         &mut self,
         context: &Context,

@@ -142,7 +142,6 @@ component Cash(page: Overview, choose: action(string)):
             row justify-content="space-between" margin-left=52:
               for date in page.chart.dates key=date.value:
                 text date.label font-size=11 color="color.muted"
-          Small(words="Cash in connected accounts, without investments. Past days are estimated from booked transactions.")
 
 component Spent(page: Overview, category: action(string)):
   view:

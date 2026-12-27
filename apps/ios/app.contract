@@ -110,6 +110,7 @@ component App:
     if now.locked || (now.locking && !page.hasFocus):
       menu = false
       close("payment")
+      close("pin-sheet")
       // A field behind the lock must not keep the keys.
       blur()
     if now.locked:
@@ -252,7 +253,8 @@ component App:
   view:
     main width="100%" height="100%" display="flex" flex-direction="column" background-color="color.page" color="color.ink" font-size=15 position="relative" viewport-fit="cover":
       Backdrop(picture=behind)
-      column flex=1 min-height=0 position="relative" overflow="hidden" margin-top="env(safe-area-inset-top)":
+      // Under the lock nothing takes a tap or is read aloud.
+      column flex=1 min-height=0 position="relative" overflow="hidden" margin-top="env(safe-area-inset-top)" inert=now.locked:
         Page(name="overview", on=(tab == "overview"), now=now, reload=reload):
           OverviewScreen(page=home, choose=choosePeriod, accounts=openSettings, spending=openSpending, category=openCategory, transactions=openTransactions, investments=openInvestments)
         Page(name="transactions", on=(tab == "transactions"), now=now, reload=reload):
@@ -267,12 +269,13 @@ component App:
               if now.error != "":
                 text now.error color="color.bad"
               SettingsScreen(page=setup, appearance=now.appearance, pattern=now.pattern, glass=now.glass, revision=now.revision, scheme=scheme, width=screen.width, section=section, go=showSection, changed=beat)
-      if screen.keyboardHeight < 120:
+      if screen.keyboardHeight < 120 && !now.locked:
         if menu:
           Menu(tab=tab, width=screen.width, pick=pick, close=closeMenu)
+        // Made anew for another theme, like the glass in parts.contract.
         for theme in [painted] key=theme:
           NavBar(tab=tab, last=last, open=menu, width=screen.width, toggle=toggleMenu, settings=pickSettings)
-      PaymentSheet(detail=detail, failure=failure, width=screen.width, pick=categorizeAs)
+      PaymentSheet(detail=detail, failure=failure, width=screen.width, height=screen.height, pick=categorizeAs)
       if now.locked:
         LockScreen(state=now, picture=behind, entered=entered, enter=enter, face=askFace, forgot=askOwner)
       elif now.locking && (!page.hasFocus || now.asked < awaited):
@@ -292,7 +295,7 @@ component Page(name: string, on: bool, now: Status, reload: action):
             if now.busy:
               text "Updating…" font-size=13 color="color.muted"
             if now.canRefresh:
-              button press=reload disabled=now.busy aria-label="Refresh" appearance="none" width=36 height=36 border-radius=18 background-color="tint.track" display="flex" align-items="center" justify-content="center" testId=`refresh-${name}`:
+              button press=reload disabled=now.busy aria-label="Refresh" appearance="none" width=40 height=40 border-radius=20 background-color="tint.track" display="flex" align-items="center" justify-content="center" testId=`refresh-${name}`:
                 :active:
                   background-color="tint.lit"
                 Drawing(path="M3 12a9 9 0 0 1 9-9 9.750 9.750 0 0 1 6.740 2.740L21 8 M21 3v5h-5 M21 12a9 9 0 0 1-9 9 9.750 9.750 0 0 1-6.740-2.740L3 16 M8 16H3v5", size=17, color="color.muted")

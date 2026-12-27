@@ -237,6 +237,40 @@ fn payments_are_listed_narrowed_and_categorized() {
         momoni_core::insights::CATEGORIES.len() + 1
     );
 
+    let pictured = |choices: &[Choice]| {
+        let icons = choices.iter().map(|c| &c.icon);
+        icons.for_each(|i| assert!(!i.image.is_empty() || !i.drawing.is_empty(), "{choices:?}"));
+    };
+    pictured(&all.accounts);
+    pictured(&all.categories);
+    let logos = all
+        .accounts
+        .iter()
+        .skip(1)
+        .all(|a| !a.icon.image.is_empty());
+    assert!(logos, "each account has its bank's logo");
+
+    // Two days can be picked in either order.
+    let week = |from: &str, to: &str| {
+        let month = "range";
+        let page = app.transactions(
+            &Query {
+                month,
+                from,
+                to,
+                ..Query::default()
+            },
+            usize::MAX,
+        );
+        (page.range.clone(), rows(page).len())
+    };
+    let (last, first) = (day.to_string(), (day - chrono::Days::new(6)).to_string());
+    let (name, count) = week(&first, &last);
+    assert!(!name.is_empty() && count > 0 && count < every.len());
+    assert_eq!(week(&last, &first), (name, count));
+    // With one of them nothing is left out yet.
+    assert_eq!(week(&first, ""), (String::new(), every.len()));
+
     let groceries = Query {
         category: "Groceries",
         ..Query::default()
@@ -298,6 +332,15 @@ fn settings_show_each_bank_and_what_can_be_done_with_it() {
         "{:?}",
         page.banks
     );
+    let offers =
+        |options: &[Pick]| -> Vec<String> { options.iter().map(|o| o.value.clone()).collect() };
+    let linked = ["manage", "refresh", "renew", "remove"];
+    assert_eq!(offers(&page.banks[0].options), linked);
+    assert_eq!(
+        offers(&page.banks[2].options),
+        ["manage", "import", "remove"]
+    );
+    assert_eq!(offers(&page.binance_options), ["refresh", "key", "remove"]);
     let otp = &page.banks[1];
     assert_eq!(otp.accounts.len(), 2);
     assert!(app.toggle_hidden(1, 1).ok);

@@ -67,6 +67,7 @@ macro_rules! same {
 same!(Icon { image, ground, width, height, drawing, letters, tint } parts {} lists {});
 same!(Figure { whole, cents } parts {} lists {});
 same!(Pick { value, label } parts {} lists {});
+same!(Choice { value, label } parts { icon } lists {});
 same!(Part { key, name, value, percent, color, fraction, drawing } parts {} lists {});
 same!(Line { key, name, below, value, note, tone } parts { icon } lists {});
 same!(Row { key, moved, unbooked, title, note, amount, tone, account } parts { icon, origin } lists {});
@@ -82,10 +83,14 @@ same!(Overview { net_shown, net_note, binance_note, cash_shown, cash_name, diffe
 same!(Status { revision, busy, locked, locking, face, digits, wait, epoch, lock_error, appearance, pattern, glass, open_url, error, linked, can_refresh, asked } parts {} lists {});
 same!(Reply { ok, message } parts {} lists {});
 same!(Toggle { key, label, on } parts {} lists {});
-same!(Bank { index, name, detail, status, tone, wash, state, imported, url, allow, removal } parts { icon } lists { accounts, choices });
-same!(Settings { key, callback, setup, binance, binance_busy, binance_detail, binance_setup, binance_answers, binance_error, copying, copy_answers, copy_error, filled, prices, prices_detail, pin, face, version } parts {} lists { banks });
-same!(Transactions { account, month, category, first, last, more, notice, part } parts { blank, nothing } lists { accounts, months, categories, days });
+same!(Bank { index, name, detail, status, tone, wash, state, imported, url, removal } parts { icon } lists { options, accounts, choices });
+same!(Settings { key, callback, setup, binance, binance_busy, binance_detail, binance_setup, binance_answers, binance_error, copying, copy_answers, copy_error, filled, prices, prices_detail, pin, face, version } parts {} lists { banks, binance_options });
+same!(Transactions { account, month, category, range, more, notice, part } parts { blank, nothing } lists { accounts, months, categories, days });
 same!(Dated { key, name } parts {} lists { rows });
+same!(CalendarDay { key, label, name, able, end, before, after } parts {} lists {});
+same!(CalendarMonth { key, label, name, able } parts {} lists {});
+same!(Week { key } parts {} lists { days });
+same!(Calendar { title, year, month, previous, next, previous_year, next_year } parts {} lists { weeks, months });
 same!(Detail { key, title, below, amount, sent, pending, category } parts { icon } lists { categories });
 same!(Gain { amount, percent, way, tone } parts {} lists {});
 same!(MonthLead { positive, came_rest, went_rest, rate, dial_lit, dial_rest } parts { net } lists { came, went, legend });
@@ -98,7 +103,7 @@ same!(Flow { shown, width, height, label_left, merchant_left } parts {} lists { 
 same!(Share { key, name, percent, value, color, fraction, open } parts { icon } lists {});
 same!(Charge { key, name, change, way, tone, below, when, when_note, value, per, open } parts { icon } lists {});
 same!(Charges { key, title, summary, monthly } parts {} lists { items });
-same!(Spending { notice, account, month, previous, next, path, back, lead_shown, nothing, chart, count, more }
+same!(Spending { notice, account, month, month_short, previous, next, path, back, lead_shown, nothing, chart, count, more }
     parts { blank, empty, lead, total, change, quiet, daily, flow }
     lists { accounts, months, crumbs, categories, merchants, charges, rows });
 same!(Stake { key, name, below, value, share, color, fraction } parts { icon, gain } lists {});
@@ -140,6 +145,17 @@ impl Operations for Provider {
         Ok(self
             .app(context)?
             .transactions(&query, args.shown as usize)
+            .into())
+    }
+
+    fn calendar(
+        &mut self,
+        context: &Context,
+        args: api::CalendarArgs,
+    ) -> Result<api::Calendar, String> {
+        Ok(self
+            .app(context)?
+            .calendar(&args.month, &args.from, &args.to)
             .into())
     }
 
@@ -194,6 +210,14 @@ impl Operations for Provider {
 
     fn connect(&mut self, context: &Context, args: api::ConnectArgs) -> Result<api::Reply, String> {
         Ok(self.app(context)?.connect(args.bank as usize).into())
+    }
+
+    fn refresh_one(
+        &mut self,
+        context: &Context,
+        args: api::RefreshOneArgs,
+    ) -> Result<api::Reply, String> {
+        Ok(self.app(context)?.refresh_one(args.bank as usize).into())
     }
 
     fn finish_connect(

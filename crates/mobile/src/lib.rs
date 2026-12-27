@@ -1,6 +1,7 @@
 //! The iPhone app without its screens: one `App` that answers what to show and
 //! does what the owner asks. The screens are in `apps/ios`.
 mod backdrop;
+mod calendar;
 #[cfg(any(test, feature = "demo", target_abi = "sim"))]
 mod demo;
 mod draw;
@@ -399,6 +400,29 @@ impl App {
         })
     }
 
+    /// Ask one bank again, or Binance when it is none of them.
+    pub fn refresh_one(&mut self, bank: usize) -> Reply {
+        self.act(|app| {
+            if app.offline {
+                return Ok(String::new());
+            }
+            if bank >= BANKS.len() {
+                if let Some(job) = app.finance.refresh_binance() {
+                    app.jobs.run(move || Done::Coins(job.run()));
+                }
+                return Ok(String::new());
+            }
+            let link = &app.finance.connections()[bank];
+            if link.linked()
+                && !link.pending()
+                && let Some(job) = app.finance.prepare(bank, None)
+            {
+                app.run_bank(job);
+            }
+            Ok(String::new())
+        })
+    }
+
     /// `url` is the address the bank sent the browser back to.
     pub fn finish_connect(&mut self, bank: usize, url: &str) -> Reply {
         self.act(|app| {
@@ -778,6 +802,14 @@ impl App {
             return Transactions::default();
         }
         Transactions::new(&self.finance, self.today, query, shown)
+    }
+
+    /// A month to pick the days of a range from.
+    pub fn calendar(&self, month: &str, from: &str, to: &str) -> Calendar {
+        if self.lock.locked() {
+            return Calendar::default();
+        }
+        transactions::calendar(&self.finance, self.today, month, from, to)
     }
 
     /// The payment with the key of its row, to change what it was for.

@@ -3,9 +3,10 @@
 use Spending, MonthLead, Daily, Flow, Share, Charges, Charge, Row, Part from "local/momoni"
 use Card, Feature, Caption, Small, Money, Trend, Either, Drawing, Tile, Payment, Rim from "./parts.contract"
 use Empty, Quiet from "./scenes.contract"
-use Primary, Secondary, Chip, Tap from "./styles.contract"
+use Dropdown from "./menu.contract"
+use Primary, Secondary, Tap from "./styles.contract"
 
-component SpendingScreen(page: Spending, daily: bool, merchants: bool, pickAccount: action(string), pickMonth: action(string), go: action(string), showDaily: action(bool), showMerchants: action(bool), more: action, open: action(string), inTransactions: action(string, string), accounts: action):
+component SpendingScreen(page: Spending, daily: bool, merchants: bool, pickMonth: action(string), go: action(string), showDaily: action(bool), showMerchants: action(bool), more: action, open: action(string), inTransactions: action(string, string), accounts: action, menu: string, show: action(string, number, number), width: number):
   view:
     column gap=16 id="spending-top":
       if page.blank.title != "":
@@ -16,14 +17,11 @@ component SpendingScreen(page: Spending, daily: bool, merchants: bool, pickAccou
         row gap=8 align-items="center":
           row flex=1 min-width=0 height=40 border-radius=20 background-color="tint.track" align-items="center" justify-content="space-between":
             Step(forward=false, to=page.previous, pick=pickMonth)
-            select value=page.month change=pickMonth aria-label="Month" testId="spend-month" appearance="none" height=40 padding="0 2px" background-color="transparent" color="color.ink" font-size=14 font-weight=600:
-              for p in page.months key=p.value:
-                option p.label value=p.value
+            column flex=1 min-width=0:
+              Dropdown(name="spend-month", label="Month", choices=page.months, chosen=page.month, words=(width < 400 ? page.monthShort : ""), symbol="", menu=menu, bare=true, fill=true, show=show)
             Step(forward=true, to=page.next, pick=pickMonth)
-          column width=140 flex-shrink=0:
-            select value=page.account change=pickAccount aria-label="Account" testId="spend-account" class=Chip width="100%":
-              for p in page.accounts key=p.value:
-                option p.label value=p.value
+          column width=152 flex-shrink=0:
+            Dropdown(name="spend-account", label="Account", choices=page.accounts, chosen=page.account, words="", symbol="", menu=menu, bare=false, fill=true, show=show)
         if page.notice != "":
           Small(words=page.notice)
         if page.empty.title != "":

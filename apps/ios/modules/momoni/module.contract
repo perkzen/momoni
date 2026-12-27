@@ -4,6 +4,7 @@ type Pick = { value: string, label: string }
 type Part = { key: string, name: string, value: string, percent: string, color: string, fraction: number, drawing: string }
 type Line = { key: string, icon: Icon, name: string, below: string, value: string, note: string, tone: string }
 type Row = { key: string, icon: Icon, origin: Icon, moved: bool, unbooked: bool, title: string, note: string, amount: string, tone: string, account: string }
+type Choice = { value: string, label: string, icon: Icon }
 type Tick = { key: string, y: number, label: string }
 type Reading = { key: string, x: number, y: number, date: string, amount: Figure }
 type Chart = { shown: bool, width: number, height: number, line: string, area: string, dotX: number, dotY: number, grid: string, ticks: Tick[], dates: Pick[], first: number, step: number, readings: Reading[] }
@@ -11,12 +12,16 @@ type Change = { percent: string, way: number, tone: string, against: string }
 type Days = { width: number, height: number, past: string, today: string, ahead: string }
 type Blank = { title: string, detail: string, button: string, scene: string, days: Days }
 type Overview = { blank: Blank, netShown: bool, net: Figure, netNote: string, assets: Part[], binanceNote: string, cashShown: bool, cashName: string, cash: Figure, difference: string, since: string, period: string, periods: Pick[], chart: Chart, accounts: Line[], activity: bool, spent: Figure, spentChange: Change, categories: Part[], slices: Part[], nothingSpent: bool, quiet: Days, investments: Line[], upcoming: Line[], recent: Row[], recentNote: string, recentEmpty: Blank }
+type CalendarDay = { key: string, label: string, name: string, able: bool, end: bool, before: bool, after: bool }
+type CalendarMonth = { key: string, label: string, name: string, able: bool }
+type Week = { key: string, days: CalendarDay[] }
+type Calendar = { title: string, year: string, month: string, previous: string, next: string, previousYear: string, nextYear: string, weeks: Week[], months: CalendarMonth[] }
 type Dated = { key: string, name: string, rows: Row[] }
-type Transactions = { blank: Blank, accounts: Pick[], account: string, months: Pick[], month: string, categories: Pick[], category: string, first: string, last: string, days: Dated[], more: number, nothing: Blank, notice: string, part: string }
+type Transactions = { blank: Blank, accounts: Choice[], account: string, months: Choice[], month: string, categories: Choice[], category: string, range: string, days: Dated[], more: number, nothing: Blank, notice: string, part: string }
 type Detail = { key: string, icon: Icon, title: string, below: string, amount: string, sent: string, pending: string, category: string, categories: Line[] }
 type Toggle = { key: string, label: string, on: bool }
-type Bank = { index: number, icon: Icon, name: string, detail: string, status: string, tone: string, wash: string, state: string, imported: bool, url: string, allow: bool, accounts: Toggle[], choices: Pick[], removal: string }
-type Settings = { banks: Bank[], key: bool, callback: string, setup: string, binance: bool, binanceBusy: bool, binanceDetail: string, binanceSetup: string, binanceAnswers: number, binanceError: string, copying: bool, copyAnswers: number, copyError: string, filled: bool, prices: bool, pricesDetail: string, pin: bool, face: bool, version: string }
+type Bank = { index: number, icon: Icon, name: string, detail: string, status: string, tone: string, wash: string, state: string, imported: bool, url: string, options: Pick[], accounts: Toggle[], choices: Pick[], removal: string }
+type Settings = { banks: Bank[], key: bool, callback: string, setup: string, binance: bool, binanceOptions: Pick[], binanceBusy: bool, binanceDetail: string, binanceSetup: string, binanceAnswers: number, binanceError: string, copying: bool, copyAnswers: number, copyError: string, filled: bool, prices: bool, pricesDetail: string, pin: bool, face: bool, version: string }
 type Gain = { amount: string, percent: string, way: number, tone: string }
 type Stake = { key: string, icon: Icon, name: string, below: string, value: string, gain: Gain, share: string, color: string, fraction: number }
 type InvestAccount = { key: string, icon: Icon, name: string, below: string, value: Figure, share: string, bar: Part[], rest: number, lines: Stake[], note: string }
@@ -31,7 +36,7 @@ type Flow = { shown: bool, width: number, height: number, labelLeft: number, mer
 type Share = { key: string, name: string, icon: Icon, percent: string, value: string, color: string, fraction: number, open: string }
 type Charge = { key: string, icon: Icon, name: string, change: string, way: number, tone: string, below: string, when: string, whenNote: string, value: string, per: string, open: string }
 type Charges = { key: string, title: string, summary: string, monthly: string, items: Charge[] }
-type Spending = { blank: Blank, notice: string, accounts: Pick[], account: string, months: Pick[], month: string, previous: string, next: string, empty: Blank, path: string, crumbs: Pick[], back: string, leadShown: bool, lead: MonthLead, total: Figure, change: Change, nothing: string, quiet: Days, chart: string, daily: Daily, flow: Flow, categories: Share[], merchants: Share[], charges: Charges[], rows: Row[], count: string, more: number }
+type Spending = { blank: Blank, notice: string, accounts: Choice[], account: string, months: Choice[], month: string, monthShort: string, previous: string, next: string, empty: Blank, path: string, crumbs: Pick[], back: string, leadShown: bool, lead: MonthLead, total: Figure, change: Change, nothing: string, quiet: Days, chart: string, daily: Daily, flow: Flow, categories: Share[], merchants: Share[], charges: Charges[], rows: Row[], count: string, more: number }
 type Status = { revision: number, busy: bool, locked: bool, locking: bool, face: bool, digits: number, wait: number, epoch: number, lockError: string, appearance: string, pattern: string, glass: bool, openUrl: string, error: string, linked: bool, canRefresh: bool, asked: number }
 type Swatch = { name: string, image: string }
 type Reply = { ok: bool, message: string }
@@ -42,12 +47,14 @@ module:
   read status(tick: number) -> Status
   read overview(revision: number, period: string, width: number) -> Overview
   read transactions(revision: number, account: string, month: string, category: string, search: string, from: string, to: string, part: string, shown: number) -> Transactions
+  read calendar(revision: number, month: string, from: string, to: string) -> Calendar
   read payment(revision: number, key: string) -> Detail
   async categorize(key: string, category: string) -> Reply
   read spending(revision: number, account: string, month: string, path: string, width: number, shown: number) -> Spending
   read investments(revision: number) -> Investments
   read settings(revision: number) -> Settings
   async connect(bank: number) -> Reply
+  async refreshOne(bank: number) -> Reply
   async finishConnect(bank: number, url: string) -> Reply
   async cancelConnect(bank: number) -> Reply
   async disconnect(bank: number) -> Reply

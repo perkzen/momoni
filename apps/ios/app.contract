@@ -1,7 +1,7 @@
 // Momoni for iPhone. Every number and sentence comes from Rust in
 // `crates/mobile`; this shows them and sends back what the owner does.
-use Status, Overview, Transactions, Detail, Spending, Investments, Settings, Reply from "local/momoni"
-use status, backdrop, overview, spending, investments, settings, transactions, payment, categorize, refresh, opened, unlock, faceUnlocked, forgotPin from "local/momoni"
+use Status, Overview, Transactions, Detail, Spending, Investments, Settings, Calendar, Reply from "local/momoni"
+use status, backdrop, overview, spending, investments, settings, transactions, calendar, payment, categorize, refresh, opened, unlock, faceUnlocked, forgotPin from "local/momoni"
 use unlockWithFace, confirmOwner from "local/faceid"
 use OverviewScreen from "./overview.contract"
 use LockScreen from "./lock.contract"
@@ -11,6 +11,7 @@ use SettingsScreen from "./settings.contract"
 use InvestmentsScreen from "./investments.contract"
 use Drawings from "./drawings.contract"
 use NavBar, Pages, called from "./nav.contract"
+use Menu, Options, Dates from "./menu.contract"
 use PageHead, Drawing, Mark, Backdrop from "./parts.contract"
 
 type Front = { visibilityState: string, hasFocus: bool }
@@ -26,6 +27,19 @@ component App:
   state tab = "overview"
   // The page that the bar names, also while Settings is open.
   state last = "overview"
+  // The open menu, and the corner of the button that opened it.
+  state menu = ""
+  state menuX = 0
+  state menuY = 0
+  // The bank whose options are open, and what was chosen there. Settings acts on
+  // each new number of `orders`.
+  state target = 0
+  state order = ""
+  state orders = 0
+  // The calendar: the month on show, or its year, and the first day picked.
+  state calendarMonth = ""
+  state calendarYear = false
+  state started = ""
   // The open part of Settings, kept here so that a reset lock can open Security.
   state section = ""
   state period = "1M"
@@ -57,6 +71,7 @@ component App:
   derive scheme = now.appearance == "light" || now.appearance == "dark" ? now.appearance : screen.prefersColorScheme
   resource home = overview(revision=now.revision, period=period, width=screen.width - 68) as shape Overview else empty()
   resource list = transactions(revision=now.revision, account=account, month=month, category=category, search=search, from=from, to=to, part=part, shown=rows) as shape Transactions else empty()
+  resource dates = calendar(revision=now.revision, month=calendarMonth, from=(started == "" ? from : started), to=(started == "" ? to : started)) as shape Calendar else empty()
   resource spend = spending(revision=now.revision, account=spendAccount, month=spendMonth, path=spendPath, width=screen.width - 68, shown=spendRows) as shape Spending else empty()
   resource behind = backdrop(revision=now.revision, scheme=scheme, width=screen.width, height=screen.height) as shape string else empty()
   resource setup = settings(revision=now.revision) as shape Settings else empty()
@@ -97,10 +112,72 @@ component App:
     else:
       awaited = 1000000000
   action arrive:
+    menu = ""
     if tab != "settings":
       last = tab
+  action showMenu(name: string, x: number, y: number):
+    haptic("selection")
+    blur()
+    menuX = x
+    menuY = y
+    menu = menu == name ? "" : name
+  action closeMenu:
+    menu = ""
+  action choose(value: string):
+    let which = menu
+    menu = ""
+    if which == "account":
+      account = value
+      rows = 60
+    elif which == "category":
+      category = value
+      rows = 60
+    elif which == "month" && value == "range":
+      calendarMonth = ""
+      calendarYear = false
+      started = ""
+      menu = "calendar"
+    elif which == "month":
+      month = value
+      from = ""
+      to = ""
+      rows = 60
+    elif which == "spend-account":
+      spendAccount = value
+      spendRows = 30
+    elif which == "spend-month":
+      spendMonth = value
+      spendRows = 30
+  action turn(to: string):
+    calendarMonth = to
+  action showYear:
+    calendarYear = !calendarYear
+  action openMonth(value: string):
+    calendarMonth = value
+    calendarYear = false
+  // The first tap starts the range and the second one ends it.
+  action pickDay(day: string):
+    if started == "":
+      started = day
+    else:
+      from = started
+      to = day
+      month = "range"
+      rows = 60
+      started = ""
+      menu = ""
+  action showOptions(bank: number, x: number, y: number):
+    target = bank
+    showMenu("options", x, y)
+  action chooseOption(value: string):
+    menu = ""
+    order = value
+    orders = orders + 1
+  action holdBar:
+    showMenu("pages", 0, 0)
   action closeSheets:
     if now.locked || (now.locking && !page.hasFocus):
+      menu = ""
       close("payment")
       close("pin-sheet")
       close("binance-sheet")
@@ -114,19 +191,6 @@ component App:
   action applySearch:
     search = typed
     rows = 60
-  action pickAccount(value: string):
-    account = value
-    rows = 60
-  action pickMonth(value: string):
-    month = value
-    rows = 60
-  action pickCategory(value: string):
-    category = value
-    rows = 60
-  action pickFrom(value: string):
-    from = value
-  action pickTo(value: string):
-    to = value
   action clearFilters:
     typed = ""
     search = ""
@@ -177,12 +241,14 @@ component App:
     send entered = unlock(pin=pin)
   // Going to the page that is open already goes back to its top.
   action pick(name: string):
+    menu = ""
     if name == tab:
       scrollIntoView(`top-${name}`)
     else:
       tab = name
   // A second press on the gear goes back to the list of sections.
   action pickSettings:
+    menu = ""
     if tab == "settings":
       section = ""
     tab = "settings"
@@ -205,9 +271,6 @@ component App:
     spendMonth = ""
     spendRows = 30
     tab = "spending"
-  action pickSpendAccount(value: string):
-    spendAccount = value
-    spendRows = 30
   action pickSpendMonth(value: string):
     if value != "":
       spendMonth = value
@@ -253,9 +316,9 @@ component App:
         Page(name="overview", on=(tab == "overview"), now=now, reload=reload):
           OverviewScreen(page=home, choose=choosePeriod, accounts=openSettings, spending=openSpending, category=openCategory, transactions=openTransactions, investments=openInvestments)
         Page(name="transactions", on=(tab == "transactions"), now=now, reload=reload):
-          TransactionsScreen(page=list, month=month, typed=typed, from=from, to=to, search=typeSearch, pickAccount=pickAccount, pickMonth=pickMonth, pickCategory=pickCategory, pickFrom=pickFrom, pickTo=pickTo, clear=clearFilters, more=moreRows, open=openPayment, accounts=openSettings, wholeList=wholeList)
+          TransactionsScreen(page=list, typed=typed, search=typeSearch, menu=menu, show=showMenu, clear=clearFilters, more=moreRows, open=openPayment, accounts=openSettings, wholeList=wholeList)
         Page(name="spending", on=(tab == "spending"), now=now, reload=reload):
-          SpendingScreen(page=spend, daily=spendDaily, merchants=spendMerchants, pickAccount=pickSpendAccount, pickMonth=pickSpendMonth, go=goTo, showDaily=showDaily, showMerchants=showMerchants, more=moreSpending, open=openPayment, inTransactions=openInTransactions, accounts=openSettings)
+          SpendingScreen(page=spend, daily=spendDaily, merchants=spendMerchants, pickMonth=pickSpendMonth, go=goTo, showDaily=showDaily, showMerchants=showMerchants, more=moreSpending, open=openPayment, inTransactions=openInTransactions, accounts=openSettings, menu=menu, show=showMenu, width=screen.width)
         Page(name="investments", on=(tab == "investments"), now=now, reload=reload):
           InvestmentsScreen(page=invest, connect=openSettings)
         column display=(tab == "settings" ? "flex" : "none") flex-direction="column" position="absolute" inset=0:
@@ -263,12 +326,33 @@ component App:
             column id="top-settings" padding-top=4 padding-left=16 padding-right=16 padding-bottom="calc(env(safe-area-inset-bottom) + 72px)" gap=16:
               if now.error != "":
                 text now.error color="color.bad"
-              SettingsScreen(page=setup, appearance=now.appearance, pattern=now.pattern, glass=now.glass, revision=now.revision, scheme=scheme, width=screen.width, height=screen.height, covered=(now.locked || (now.locking && !page.hasFocus)), section=section, go=showSection, changed=beat)
+              SettingsScreen(page=setup, appearance=now.appearance, pattern=now.pattern, glass=now.glass, revision=now.revision, scheme=scheme, width=screen.width, height=screen.height, covered=(now.locked || (now.locking && !page.hasFocus)), section=section, go=showSection, changed=beat, options=showOptions, target=target, order=order, orders=orders)
       if screen.keyboardHeight < 120 && !now.locked:
         // Made anew for another theme, like the glass in parts.contract.
         for theme in [painted] key=theme:
-          NavBar(tab=tab, last=last, width=screen.width, open=pick(last), settings=pickSettings)
-      Pages(tab=tab, pick=pick)
+          NavBar(tab=tab, last=last, width=screen.width, menu=(menu == "pages"), open=pick(last), hold=holdBar, settings=pickSettings)
+      if menu != "" && !now.locked:
+        if menu == "account":
+          Menu(label="Account", choices=list.accounts, chosen=list.account, x=menuX, y=menuY, wide=240, width=screen.width, height=screen.height, pick=choose, close=closeMenu)
+        elif menu == "month":
+          Menu(label="Period", choices=list.months, chosen=list.month, x=menuX, y=menuY, wide=200, width=screen.width, height=screen.height, pick=choose, close=closeMenu)
+        elif menu == "category":
+          Menu(label="Category", choices=list.categories, chosen=list.category, x=menuX, y=menuY, wide=220, width=screen.width, height=screen.height, pick=choose, close=closeMenu)
+        elif menu == "spend-month":
+          Menu(label="Month", choices=spend.months, chosen=spend.month, x=menuX, y=menuY, wide=200, width=screen.width, height=screen.height, pick=choose, close=closeMenu)
+        elif menu == "spend-account":
+          Menu(label="Account", choices=spend.accounts, chosen=spend.account, x=menuX, y=menuY, wide=240, width=screen.width, height=screen.height, pick=choose, close=closeMenu)
+        elif menu == "calendar":
+          Dates(page=dates, started=(started != ""), year=calendarYear, x=menuX, y=menuY, width=screen.width, height=screen.height, turn=turn, years=showYear, open=openMonth, pick=pickDay, close=closeMenu)
+        elif menu == "pages":
+          Pages(tab=tab, width=screen.width, height=screen.height, pick=pick, close=closeMenu)
+        elif menu == "options":
+          if target == 99:
+            Options(label="Binance", options=setup.binanceOptions, x=menuX, y=menuY, width=screen.width, height=screen.height, pick=chooseOption, close=closeMenu)
+          else:
+            for b in setup.banks key=b.index:
+              if b.index == target:
+                Options(label=b.name, options=b.options, x=menuX, y=menuY, width=screen.width, height=screen.height, pick=chooseOption, close=closeMenu)
       PaymentSheet(detail=detail, failure=failure, width=screen.width, height=screen.height, pick=categorizeAs)
       if now.locked:
         LockScreen(state=now, picture=behind, entered=entered, enter=enter, face=askFace, forgot=askOwner)

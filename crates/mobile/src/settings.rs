@@ -42,6 +42,36 @@ fn detail(link: &Connection, imported: bool, from_mac: bool) -> String {
     }
 }
 
+fn picks(options: &[(&str, &str)]) -> Vec<Pick> {
+    let pick = |&(value, label): &(&str, &str)| Pick {
+        value: value.into(),
+        label: label.into(),
+    };
+    options.iter().map(pick).collect()
+}
+
+/// The Mac's menu of a linked bank.
+fn options(payments: bool, imported: bool) -> Vec<Pick> {
+    if imported {
+        return picks(&[
+            ("manage", "Manage accounts"),
+            ("import", "Import CSV"),
+            ("remove", "Remove"),
+        ]);
+    }
+    let access = if payments {
+        "Renew access"
+    } else {
+        "Enable transactions"
+    };
+    picks(&[
+        ("manage", "Manage accounts"),
+        ("refresh", "Refresh"),
+        ("renew", access),
+        ("remove", "Disconnect"),
+    ])
+}
+
 fn bank(finance: &Finance, index: usize, url: &str) -> Bank {
     let link = &finance.connections()[index];
     let info = &BANKS[index];
@@ -104,7 +134,7 @@ fn bank(finance: &Finance, index: usize, url: &str) -> Bank {
         state: state.into(),
         imported,
         url: url.into(),
-        allow: !imported && link.linked() && !link.transactions_enabled && !link.busy,
+        options: options(link.transactions_enabled, imported),
         accounts: accounts
             .map(|(slot, a)| Toggle {
                 key: slot.to_string(),
@@ -155,6 +185,11 @@ impl Settings {
                 || finance.investments().tracking
                 || finance.connections().iter().any(|link| link.linked()),
             binance: binance.connected,
+            binance_options: picks(&[
+                ("refresh", "Refresh"),
+                ("key", "Change key…"),
+                ("remove", "Disconnect"),
+            ]),
             binance_busy: binance.busy,
             binance_detail: if binance.connected {
                 binance_state(finance)

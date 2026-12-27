@@ -124,6 +124,8 @@ Exact runs one call into the module at a time, so bank requests run on threads a
 
 The patterns behind the pages are drawings in `crates/services`, in `pattern.rs`, which both apps turn into pixels. A screen in Exact can only name a picture, so `crates/mobile` draws the chosen pattern once into a file in the app's cache folder, on a thread of its own, and the screens show it as `app:/cache/patterns/…`. iOS may empty that folder, and then the pattern is drawn again. Cards over a pattern are the system's glass, or solid with an edge.
 
+The menus and the calendar in `menu.contract` are drawn by the app, because the system's menus cannot show bank logos. `app.contract` shows the open one above everything else, at the button that opened it, and never while the app is locked. `scenes.contract` has the Mac's pictures for empty pages. In `crates/mobile`, `empty.rs` draws a month without payments and `calendar.rs` lays out the calendar.
+
 `apps/ios/modules/faceid` asks iOS to check the owner. An Exact `present` call must start from a tap, so the prompt that the lock screen opens by itself is `async`.
 
 The iPhone keeps the bank key in the Keychain instead of a file. All its Keychain items are for that device only.

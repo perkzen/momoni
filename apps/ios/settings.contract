@@ -1,6 +1,6 @@
 // Settings: the banks, their keys, prices, the look and the lock.
 use Settings, Bank, Reply, Swatch from "local/momoni"
-use connect, finishConnect, cancelConnect, disconnect, choose, toggleHidden, importKey, removeKey, importExport, disconnectBinance, setPrices, setAppearance, patterns, setPattern, setGlass, setFace, lockNow from "local/momoni"
+use connect, finishConnect, cancelConnect, disconnect, choose, toggleHidden, importKey, removeKey, importExport, refreshOne, disconnectBinance, setPrices, setAppearance, patterns, setPattern, setGlass, setFace, lockNow from "local/momoni"
 use unlockWithFace from "local/faceid"
 use PinSheet from "./lock.contract"
 use BinanceSheet from "./binance.contract"
@@ -17,9 +17,11 @@ component SectionRow(path: string, name: string, open: action):
         Drawing(path="M9 6l6 6-6 6", size=17, color="color.muted")
 
 // The three dots that open what else can be done.
-component More(label: string, open: action, id: string):
+component More(label: string, bank: number, open: action(number, number, number), id: string):
+  action press(e: MouseEvent):
+    open(bank, e.clientX - e.offsetX, e.clientY - e.offsetY)
   view:
-    button press=open appearance="none" width=40 height=40 flex-shrink=0 border-radius=11 display="flex" align-items="center" justify-content="center" gap=3 aria-label=label testId=id:
+    button press=press appearance="none" width=40 height=40 flex-shrink=0 border-radius=11 display="flex" align-items="center" justify-content="center" gap=3 aria-label=label testId=id:
       column width=4 height=4 border-radius=2 background-color="color.muted"
       column width=4 height=4 border-radius=2 background-color="color.muted"
       column width=4 height=4 border-radius=2 background-color="color.muted"
@@ -55,7 +57,7 @@ component Option(name: string, on: bool, choose: action):
             children
         text name font-size=12.5 font-weight=600 color=(on ? "color.ink" : "color.muted") text-align="center" white-space="nowrap"
 
-component SettingsScreen(page: Settings, appearance: string, pattern: string, glass: bool, revision: number, scheme: string, width: number, height: number, covered: bool, section: string, go: action(string), changed: action):
+component SettingsScreen(page: Settings, appearance: string, pattern: string, glass: bool, revision: number, scheme: string, width: number, height: number, covered: bool, section: string, go: action(string), changed: action, options: action(number, number, number), target: number, order: string, orders: number):
   state said = ""
   state pasted = ""
   state picked = ""
@@ -66,6 +68,8 @@ component SettingsScreen(page: Settings, appearance: string, pattern: string, gl
   state way = ""
   // As on the Mac: a list of sections, and one of them open.
   state open = -1
+  // What is open of it: "manage" or "import".
+  state doing = ""
   resource swatches = patterns(revision=revision, scheme=scheme, width=(width - 80) / 4, height=96) as shape Swatch[] else empty()
   mutation act as shape Reply then report
   mutation proof as shape bool then afterProof
@@ -95,8 +99,29 @@ component SettingsScreen(page: Settings, appearance: string, pattern: string, gl
   action leave:
     go("")
     open = -1
-  action expand(bank: number):
-    open = open == bank ? -1 : bank
+  action fold:
+    open = -1
+  // What was chosen in the menu of a bank, or in that of Binance, which is 99.
+  task ordered key=orders:
+    change(obey)
+  action obey:
+    if orders > 0:
+      if order == "refresh":
+        send act = refreshOne(bank=target)
+      elif order == "key":
+        showModal("binance-sheet")
+      elif order == "remove" && target == 99:
+        showModal("binance")
+      elif order == "remove":
+        removing = target
+        removingName = match page.banks.at(target) { case some(b) => b.name, case none => "" }
+        removal = match page.banks.at(target) { case some(b) => b.removal, case none => "" }
+        showModal("remove")
+      elif order == "renew":
+        send act = connect(bank=target)
+      else:
+        open = target
+        doing = order
   action askPin(what: string):
     way = what
     showModal("pin-sheet")
@@ -109,11 +134,6 @@ component SettingsScreen(page: Settings, appearance: string, pattern: string, gl
     picked = ""
   action show(bank: number, account: string):
     send act = toggleHidden(bank=bank, account=account)
-  action askRemove(bank: number, name: string, words: string):
-    removing = bank
-    removingName = name
-    removal = words
-    showModal("remove")
   action remove:
     send act = disconnect(bank=removing)
   action pickKey(files: Picked[]):
@@ -125,6 +145,7 @@ component SettingsScreen(page: Settings, appearance: string, pattern: string, gl
     let path = match files.at(0) { case some(f) => f.path, case none => "" }
     if path != "":
       send act = importExport(path=path)
+      open = -1
   action forgetKey:
     send act = removeKey()
   action openSetup:
@@ -196,7 +217,7 @@ component SettingsScreen(page: Settings, appearance: string, pattern: string, gl
                       button press=link(b.index) class=Quiet testId=`connect-${b.index}`:
                         text "Connect"
                     if b.state == "linked":
-                      More(label=`${b.name} options`, open=expand(b.index), id=`more-${b.index}`)
+                      More(label=`${b.name} options`, bank=b.index, open=options, id=`more-${b.index}`)
                   column padding="0 10px" gap=10:
                     if b.state == "waiting":
                       Small(words="After you approve, Safari says it cannot open the page. That is expected: copy the whole address and paste it here.")
@@ -222,11 +243,8 @@ component SettingsScreen(page: Settings, appearance: string, pattern: string, gl
                         row gap=10 align-items="center" min-height=44:
                           text a.label flex=1 font-size=14
                           Switch(on=a.on, label=`Show ${a.label}`, id=`show-${a.key}`, toggle=show(b.index, a.key))
-                      row gap=8 flex-wrap="wrap" padding="0 0 10px 0":
-                        button press=link(b.index) class=Quiet:
-                          text (b.allow ? "Enable transactions" : "Renew access")
-                        button press=askRemove(b.index, b.name, b.removal) class=Danger testId=`remove-${b.index}`:
-                          text "Disconnect"
+                      button press=fold class=Quiet align-self="flex-start" margin-bottom=10 testId="fold":
+                        text "Done"
           text "Some banks keep one approval at a time, so approving here can end the one on your Mac. A copy from your Mac shares its approval." font-size=13 color="color.muted" padding="10px 18px 0 18px"
         column:
           Group(name="Bank key")
@@ -259,22 +277,26 @@ component SettingsScreen(page: Settings, appearance: string, pattern: string, gl
                     if b.status != "":
                       Status(name=b.status, tone=b.tone, wash=b.wash)
                     if b.state == "linked":
-                      More(label=`${b.name} options`, open=expand(b.index), id=`more-${b.index}`)
+                      More(label=`${b.name} options`, bank=b.index, open=options, id=`more-${b.index}`)
                   column padding="0 10px" gap=10:
                     if b.state == "import":
                       Small(words="In the Trade Republic app, open Profile → Statements → Transaction export, choose all transactions and save the CSV file to Files.")
-                    if b.state != "linked" || open == b.index:
-                      column position="relative" align-self="flex-start" margin-bottom=10:
-                        column height=40 padding="0 16px" justify-content="center" border-radius=999 background-color="tint.quiet":
-                          text "Choose CSV file" font-size=13 font-weight=600
-                        input type="file" accept=".csv,text/csv" change=pickExport aria-label="Choose CSV file" testId="export" position="absolute" top=0 left=0 width="100%" height="100%" opacity=0.020
-                    if b.state == "linked" && open == b.index:
+                    if b.state != "linked" || (open == b.index && doing == "import"):
+                      row gap=8 margin-bottom=10:
+                        column position="relative":
+                          column height=40 padding="0 16px" justify-content="center" border-radius=999 background-color="tint.quiet":
+                            text "Choose CSV file" font-size=13 font-weight=600
+                          input type="file" accept=".csv,text/csv" change=pickExport aria-label="Choose CSV file" testId="export" position="absolute" top=0 left=0 width="100%" height="100%" opacity=0.020
+                        if b.state == "linked":
+                          button press=fold class=Quiet testId="fold":
+                            text "Cancel"
+                    if b.state == "linked" && open == b.index && doing == "manage":
                       for a in b.accounts key=a.key:
                         row gap=10 align-items="center" min-height=44:
                           text a.label flex=1 font-size=14
                           Switch(on=a.on, label=`Show ${a.label}`, id=`show-${a.key}`, toggle=show(b.index, a.key))
-                      button press=askRemove(b.index, b.name, b.removal) class=Danger align-self="flex-start" margin-bottom=10 testId=`remove-${b.index}`:
-                        text "Remove"
+                      button press=fold class=Quiet align-self="flex-start" margin-bottom=10 testId="fold":
+                        text "Done"
             Rule(inset=66)
             column:
               row gap=14 align-items="center" min-height=68 padding="0 10px":
@@ -285,14 +307,7 @@ component SettingsScreen(page: Settings, appearance: string, pattern: string, gl
                   button commandfor="binance-sheet" command="show-modal" class=Quiet testId="binance":
                     text "Connect"
                 if page.binance:
-                  More(label="Binance options", open=expand(-2), id="more-binance")
-              column padding="0 10px" gap=10:
-                if page.binance && open == -2:
-                  row gap=8 flex-wrap="wrap" padding="0 0 10px 0":
-                    button commandfor="binance-sheet" command="show-modal" class=Quiet testId="binance-change":
-                      text "Change key"
-                    button commandfor="binance" command="show-modal" class=Danger:
-                      text "Disconnect"
+                  More(label="Binance options", bank=99, open=options, id="more-binance")
         column:
           Group(name="Prices")
           Card():

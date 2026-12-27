@@ -30,6 +30,14 @@ pub struct Pick {
     pub label: String,
 }
 
+/// One choice of a menu, as on the Mac. A month has no picture.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Choice {
+    pub value: String,
+    pub label: String,
+    pub icon: Icon,
+}
+
 /// A part of a bar, and its line in the legend.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Part {
@@ -212,16 +220,15 @@ pub struct Reply {
 pub struct Transactions {
     pub blank: Blank,
     /// Empty when there is nothing to choose between.
-    pub accounts: Vec<Pick>,
+    pub accounts: Vec<Choice>,
     pub account: String,
     /// "" for all time, "range" for own days, else the first day of a month.
-    pub months: Vec<Pick>,
+    pub months: Vec<Choice>,
     pub month: String,
-    pub categories: Vec<Pick>,
+    pub categories: Vec<Choice>,
     pub category: String,
-    /// The first and last day there are payments, for the date pickers.
-    pub first: String,
-    pub last: String,
+    /// The own days that are chosen, like "1 Dec – 12 Dec".
+    pub range: String,
     pub days: Vec<Dated>,
     /// Payments that match but are not listed yet.
     pub more: f64,
@@ -230,6 +237,50 @@ pub struct Transactions {
     pub notice: String,
     /// The part of Spending the list is narrowed to, in words.
     pub part: String,
+}
+
+/// A month to pick days from, and the months of its year.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Calendar {
+    pub title: String,
+    pub year: String,
+    pub month: String,
+    /// Where the arrows go, or empty.
+    pub previous: String,
+    pub next: String,
+    pub previous_year: String,
+    pub next_year: String,
+    pub weeks: Vec<Week>,
+    pub months: Vec<CalendarMonth>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Week {
+    pub key: String,
+    pub days: Vec<CalendarDay>,
+}
+
+/// Without a label it belongs to another month.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CalendarDay {
+    pub key: String,
+    pub label: String,
+    pub name: String,
+    pub able: bool,
+    /// The first or the last day of what is picked.
+    pub end: bool,
+    /// The band behind the picked days reaches it from the day before, and goes
+    /// on to the day after.
+    pub before: bool,
+    pub after: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CalendarMonth {
+    pub key: String,
+    pub label: String,
+    pub name: String,
+    pub able: bool,
 }
 
 /// The payments of one day.
@@ -282,8 +333,8 @@ pub struct Bank {
     pub imported: bool,
     /// The bank's sign-in page while its answer is awaited.
     pub url: String,
-    /// Linked, but its payments were not allowed yet.
-    pub allow: bool,
+    /// What its menu offers once it is linked.
+    pub options: Vec<Pick>,
     /// The accounts of a linked bank, shown or hidden.
     pub accounts: Vec<Toggle>,
     /// The accounts to pick from after signing in.
@@ -300,6 +351,8 @@ pub struct Settings {
     pub callback: String,
     pub setup: String,
     pub binance: bool,
+    /// The Mac's menu of a connected Binance.
+    pub binance_options: Vec<Pick>,
     pub binance_busy: bool,
     pub binance_detail: String,
     pub binance_setup: String,
@@ -523,10 +576,12 @@ pub struct Spending {
     /// Shown when no account has payments.
     pub blank: Blank,
     pub notice: String,
-    pub accounts: Vec<Pick>,
+    pub accounts: Vec<Choice>,
     pub account: String,
-    pub months: Vec<Pick>,
+    pub months: Vec<Choice>,
     pub month: String,
+    /// "Dec 2026", where the whole name has no room.
+    pub month_short: String,
     pub previous: String,
     pub next: String,
     /// Shown when the month has no payments.

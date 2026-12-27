@@ -23,10 +23,6 @@ style Danger = Quiet with:
 style Field:
   height=40 border-radius=20 padding="0 14px" background-color="tint.field" color="color.ink" font-size=15 box-sizing="border-box" width="100%"
 
-// A dropdown: the trigger is a pill, the menu is the system's.
-style Chip:
-  appearance="none" height=40 border-radius=20 padding="0 13px" background-color="tint.track" color="color.ink" font-size=13 font-weight=500
-
 // A whole row or card that opens something.
 style Tap:
   appearance="none" width="100%" text-align="left" border-radius=11

@@ -2,7 +2,7 @@
 //! the Mac, with the charts laid out in points for a phone.
 use crate::draw::{self, color, payee};
 use crate::overview::{account_name, change, figure};
-use crate::transactions::{account_picks, listed, no_accounts, notice};
+use crate::transactions::{account_choices, listed, no_accounts, notice};
 use crate::{empty, types::*};
 use chrono::{Datelike, Days, Months, NaiveDate};
 use momoni_core::{
@@ -547,17 +547,19 @@ impl Spending {
         let step = |found: Option<&NaiveDate>| found.map(ToString::to_string).unwrap_or_default();
         let mut page = Self {
             notice: notice(finance),
-            accounts: account_picks(finance, &banks),
+            accounts: account_choices(finance, &banks),
             account: account.map_or(String::new(), |(bank, slot)| format!("{bank}/{slot}")),
             months: months
                 .iter()
                 .rev()
-                .map(|m| Pick {
+                .map(|m| Choice {
                     value: m.to_string(),
                     label: m.format("%B %Y").to_string(),
+                    ..Choice::default()
                 })
                 .collect(),
             month: month.to_string(),
+            month_short: month.format("%b %Y").to_string(),
             previous: step(months.range(..month).next_back()),
             next: step(
                 months

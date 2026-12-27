@@ -79,7 +79,9 @@ Open **Settings → Integrations** and click **Connect** next to Binance. Momoni
 
 ## iPhone app
 
-The iPhone app has the Mac app's pages, laid out for a phone. It keeps its own data. [Copy everything from your Mac](#copy-everything-from-your-mac), or [connect on the iPhone](#connect-on-the-iphone). So far it has run only in the iOS Simulator with made-up data. Installing on a real iPhone, scanning with its camera and using a real bank have not been tried.
+The iPhone app has the Mac app's pages, laid out for a phone. It keeps its own data. [Copy everything from your Mac](#copy-everything-from-your-mac), or [connect on the iPhone](#connect-on-the-iphone). It has been installed and opened on a real iPhone. Everything else has been tried only in the iOS Simulator with made-up data, so scanning with the camera and using a real bank have not been tried.
+
+Tap the page's name in the bar at the bottom to go back to that page from Settings, or to the top of it. Press and hold it to choose another page.
 
 It has no AI agent access and cannot start OTP INR tracking. You read a chart by tapping it, and the total cash chart has fixed periods only.
 
@@ -118,7 +120,7 @@ touch "$data/Library/Application Support/modules/momoni/demo"
 
 ### Install it on your iPhone
 
-These steps follow Exact's guide and have not been run for Momoni. You need an Apple Development certificate and a development provisioning profile that covers your phone and the bundle ID in `apps/ios/app.json`. Change that ID to one of your own.
+You need an Apple Development certificate and a development provisioning profile that covers your phone and the bundle ID in `apps/ios/app.json`. Change that ID to one of your own. A free Apple account works, but its profile ends after 7 days. Then make a new one and install again over the app, which keeps its data.
 
 In the Exact clone, build the host app once:
 

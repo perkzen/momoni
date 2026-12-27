@@ -22,7 +22,8 @@ pub struct Query<'a> {
     pub month: &'a str,
     pub category: &'a str,
     pub search: &'a str,
-    /// The first and last day of a `range`, either of them empty.
+    /// The two picked days of a `range`, in either order. Without both of them
+    /// nothing is left out.
     pub from: &'a str,
     pub to: &'a str,
     /// The path to a part of Spending, or "".
@@ -44,14 +45,16 @@ pub fn listed(finance: &Finance) -> Vec<(usize, usize)> {
         .collect()
 }
 
-pub fn account_picks(finance: &Finance, accounts: &[(usize, usize)]) -> Vec<Pick> {
-    let all = Pick {
+pub fn account_choices(finance: &Finance, accounts: &[(usize, usize)]) -> Vec<Choice> {
+    let all = Choice {
         value: String::new(),
         label: "All accounts".into(),
+        icon: draw::symbol("Wallet"),
     };
     std::iter::once(all)
-        .chain(accounts.iter().map(|&(bank, slot)| Pick {
+        .chain(accounts.iter().map(|&(bank, slot)| Choice {
             value: format!("{bank}/{slot}"),
+            icon: draw::bank(BANKS[bank].name),
             label: account_name(
                 finance,
                 bank,
@@ -123,13 +126,36 @@ fn day(text: &str) -> Option<NaiveDate> {
     text.parse().ok()
 }
 
+/// The days between two picked ones, whichever was picked first.
+fn range(one: &str, other: &str) -> Option<(NaiveDate, NaiveDate)> {
+    let (one, other) = (day(one)?, day(other)?);
+    Some((one.min(other), one.max(other)))
+}
+
+/// The first day with a payment, and today.
+fn known(finance: &Finance, today: NaiveDate) -> (NaiveDate, NaiveDate) {
+    let entries = finance.entries();
+    let first = entries.iter().map(|e| e.date).filter(|d| *d <= today).min();
+    (first.unwrap_or(today), today)
+}
+
+/// `month` is the one to show, or empty for that of the last picked day.
+pub fn calendar(
+    finance: &Finance,
+    today: NaiveDate,
+    month: &str,
+    from: &str,
+    to: &str,
+) -> Calendar {
+    Calendar::new(known(finance, today), range(from, to), day(month))
+}
+
 fn matches(e: &Entry<'_>, query: &Query<'_>, search: &str) -> bool {
     let account = query.account.is_empty() || query.account == format!("{}/{}", e.bank, e.slot);
     let period = match query.month {
         "" => true,
         "range" => {
-            day(query.from).is_none_or(|from| e.date >= from)
-                && day(query.to).is_none_or(|to| e.date <= to)
+            range(query.from, query.to).is_none_or(|(from, to)| (from..=to).contains(&e.date))
         }
         month => day(month).is_some_and(|m| e.date.with_day(1) == Some(m)),
     };
@@ -139,13 +165,14 @@ fn matches(e: &Entry<'_>, query: &Query<'_>, search: &str) -> bool {
         && view::found(e, search)
 }
 
-pub fn picks(all: &str, names: &[&str]) -> Vec<Pick> {
-    let pick = |value: &str, label: &str| Pick {
+fn category_choices() -> Vec<Choice> {
+    let choice = |value: &str, label: &str, symbol: &str| Choice {
         value: value.into(),
         label: label.into(),
+        icon: draw::symbol(symbol),
     };
-    std::iter::once(pick("", all))
-        .chain(names.iter().map(|name| pick(name, name)))
+    std::iter::once(choice("", "All categories", "Tags"))
+        .chain(CATEGORIES.iter().map(|name| choice(name, name, name)))
         .collect()
 }
 
@@ -209,10 +236,10 @@ impl Transactions {
         let entries = finance.entries();
         let entries = || entries.iter().filter(|e| e.date <= today);
         let months: BTreeSet<NaiveDate> = entries().filter_map(|e| e.date.with_day(1)).collect();
-        let first = entries().map(|e| e.date).min().unwrap_or(today);
-        let pick = |value: &str, label: String| Pick {
+        let pick = |value: &str, label: String| Choice {
             value: value.into(),
             label,
+            ..Choice::default()
         };
         let mut periods = vec![
             pick("", "All time".into()),
@@ -225,9 +252,9 @@ impl Transactions {
                 .map(|m| pick(&m.to_string(), m.format("%B %Y").to_string())),
         );
         // A filter for what is gone would hide everything without saying why.
-        let known = |picks: &[Pick], value: &str| picks.iter().any(|p| p.value == value);
-        let accounts = account_picks(finance, &accounts);
-        let categories = picks("All categories", CATEGORIES);
+        let known = |choices: &[Choice], value: &str| choices.iter().any(|p| p.value == value);
+        let accounts = account_choices(finance, &accounts);
+        let categories = category_choices();
         let query = Query {
             account: if known(&accounts, query.account) {
                 query.account
@@ -277,8 +304,10 @@ impl Transactions {
             accounts,
             months: periods,
             categories,
-            first: first.to_string(),
-            last: today.to_string(),
+            range: match range(query.from, query.to) {
+                Some((from, to)) if query.month == "range" => view::span_name(from, to, today),
+                _ => String::new(),
+            },
             notice: notice(finance),
             part: part.map_or(String::new(), |part| part.label()),
             ..Self::default()

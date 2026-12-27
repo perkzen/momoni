@@ -1,0 +1,91 @@
+crates/mobile/src/backdrop.rs
+  s_50bed5df7f011c::t_b9a4f6d2dc6f10 1-52,58-79,81-83,85-90,105-179
+  s_50bed5df7f011c::t_b72ecae2de1179 84
+  s_50bed5df7f011c::t_6654d3f8476247 53-57,80,91-104
+apps/ios/parts.contract
+  s_50bed5df7f011c::t_56bdfdfca08a35 48
+  s_50bed5df7f011c::t_f66e12ef86471e 10
+  s_50bed5df7f011c::t_3ad556d47094ec 140-142
+  s_50bed5df7f011c::t_6654d3f8476247 5-9,11-13,19-22,27,33-42,45-47,49,186
+  s_50bed5df7f011c::t_2ab1f565944c10 50
+  s_50bed5df7f011c::t_7bf588d36e9c34 14-18
+  s_50bed5df7f011c::t_5785c7345ef22a 51
+crates/mobile/src/tests.rs
+  s_50bed5df7f011c::t_adead879cbf08e 171-184,200,208,218,465
+  s_50bed5df7f011c::t_b9a4f6d2dc6f10 406-464
+apps/ios/modules/momoni/rust/lib.rs
+  s_50bed5df7f011c::t_adead879cbf08e 72,86-87
+  s_50bed5df7f011c::t_b9a4f6d2dc6f10 5,17,23-38,81,303-341
+  s_50bed5df7f011c::t_21077cef877f83 342
+Cargo.lock
+  s_50bed5df7f011c::t_154a8f10fe175a 3242-3243
+crates/mobile/src/jobs.rs
+  s_50bed5df7f011c::t_b9a4f6d2dc6f10 3,16-17
+apps/ios/transactions.contract
+  s_50bed5df7f011c::t_6654d3f8476247 3,55-57,62-72
+crates/mobile/Cargo.toml
+  s_50bed5df7f011c::t_b9a4f6d2dc6f10 17-18
+  s_50bed5df7f011c::t_6654d3f8476247 16
+apps/ios/modules/momoni/module.contract
+  s_50bed5df7f011c::t_b9a4f6d2dc6f10 34-35,60-63
+  s_50bed5df7f011c::t_adead879cbf08e 6,13-14
+apps/ios/app.contract
+  s_50bed5df7f011c::t_bce252c2a711c6 75,160
+  s_50bed5df7f011c::t_f66e12ef86471e 23-24,76,159,250
+  s_50bed5df7f011c::t_6df1a2fefceffb 57-58,62,73,269
+  s_50bed5df7f011c::t_6654d3f8476247 4,14,17,249,251,254,277,280
+  s_50bed5df7f011c::t_7bf588d36e9c34 273-274
+apps/ios/overview.contract
+  s_50bed5df7f011c::t_ce1b142c891ba6 117-118
+crates/mobile/src/lib.rs
+  s_50bed5df7f011c::t_b9a4f6d2dc6f10 3,15,19,58,74-82,125,199-200,259-261,501-549
+crates/mobile/src/transactions.rs
+  s_50bed5df7f011c::t_adead879cbf08e 245,249-257,270
+apps/desktop/src/ui/backdrop.rs
+  s_50bed5df7f011c::t_bb633c589ce7f3 8-12,14-15,17,125,132-138,438,440-448,461-462,476-477
+apps/ios/lock.contract
+  s_50bed5df7f011c::t_b1c244e861f3bc 20
+  s_50bed5df7f011c::t_6654d3f8476247 3,10,19
+apps/desktop/src/ui/appearance.rs
+  s_50bed5df7f011c::t_bb633c589ce7f3 257
+apps/ios/modules/momoni/rust/Cargo.lock
+  s_50bed5df7f011c::t_c26fbc3a5b1887 5-10,20-31,89-94,162-170,241-246,356-364,383-391,414-430,817-822,870-881,939-958,1004-1005,1214-1219,1253-1274,1400-1414,1425-1433,1448-1456,1674-1679,1692-1706,1761-1769,1776-1785,1891-1916,2048-2066,2450-2455
+apps/ios/settings.contract
+  s_50bed5df7f011c::t_2ab1f565944c10 71
+  s_50bed5df7f011c::t_6df1a2fefceffb 24,27,30,32,36,38,40-42
+  s_50bed5df7f011c::t_6654d3f8476247 2-3,28,31,35,39,43-55,166-170,354-356,358,360,362,364-369,371-379
+  s_50bed5df7f011c::t_77e2a1f4ed0b85 25,33-34,357,359,361,363,370
+  s_50bed5df7f011c::t_56bdfdfca08a35 29
+apps/ios/app.forma
+  s_50bed5df7f011c::t_6654d3f8476247 31-34
+crates/mobile/src/types.rs
+  s_50bed5df7f011c::t_2b20f5a04ddb2f 225-226,538
+  s_50bed5df7f011c::t_b9a4f6d2dc6f10 175-178,531-537
+  s_50bed5df7f011c::t_adead879cbf08e 209-210,219-224
+crates/services/src/pattern.rs
+  s_50bed5df7f011c::t_bb633c589ce7f3 1-289
+crates/services/src/lib.rs
+  s_50bed5df7f011c::t_a2cc1650647e84 78
+  s_50bed5df7f011c::t_bb633c589ce7f3 9,66-77
+apps/ios/spending.contract
+  s_50bed5df7f011c::t_0932b5b21b383b 4,59-65
+  s_50bed5df7f011c::t_6654d3f8476247 166
+docs/architecture.md
+  s_50bed5df7f011c::t_8dc6ef36f2e00b 125-126
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d17f9b58d9534294c21854fa0ae3193693e19729",
+  "prompts": {},
+  "sessions": {
+    "s_50bed5df7f011c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f074b63f-b370-45d1-9baa-663c16bc7de8",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": null
+    }
+  }
+}

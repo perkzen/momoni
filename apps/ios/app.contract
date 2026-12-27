@@ -197,7 +197,9 @@ component App:
     send done = refresh()
   action choosePeriod(value: string):
     period = value
+  // To the accounts, whatever part of Settings was open before.
   action openSettings:
+    section = "Integrations"
     tab = "settings"
   action openSpending:
     spendPath = ""

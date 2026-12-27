@@ -10,7 +10,7 @@ component Dot(full: bool):
     column width=13 height=13 border-radius=7 box-sizing="border-box" border-width=1 border-style="solid" border-color=(full ? "color.ink" : "color.muted") background-color=(full ? "color.ink" : "transparent")
 
 // The dots are what shows; the field over them brings up the keypad.
-component Digits(pin: string, name: string, id: string, type: action(string)):
+component Digits(pin: string, typed: string, most: number, name: string, id: string, type: action(string)):
   view:
     column position="relative" margin-top=21 width=200 height=42 align-items="center" justify-content="center":
       row gap=15:
@@ -18,58 +18,59 @@ component Digits(pin: string, name: string, id: string, type: action(string)):
         Dot(full=(pin.length > 1))
         Dot(full=(pin.length > 2))
         Dot(full=(pin.length > 3))
-      input type="password" inputmode="numeric" autofocus=true value=pin input=type aria-label=name position="absolute" top=0 left=0 width=200 height=42 opacity=0.020 accent-color="#00000000" color="#00000000" id=id testId=id
+      input type="password" inputmode="numeric" autofocus=true value=typed maxlength=most input=type aria-label=name position="absolute" top=0 left=0 width=200 height=42 opacity=0.020 accent-color="#00000000" color="#00000000" id=id testId=id
 
 // Sets, changes or turns off the PIN, as `way` says, asking for one at a time.
+// The field keeps all that was typed and its length says which one it is at:
+// clearing it in between would lose the keys of a fast typist.
 component PinSheet(way: string, width: number, changed: action, closed: action):
-  state pin = ""
+  state typed = ""
+  // The current PIN that was last sent to be checked.
   state tried = ""
-  state old = ""
-  state next = ""
   state said = ""
-  derive step = way != "set" && old == "" ? "old" : next == "" ? "next" : "repeat"
-  derive ask = step == "repeat" ? "Enter it again" : step == "next" ? "Enter a new PIN" : way == "off" ? "Enter your PIN" : "Enter your current PIN"
+  state saving = false
+  derive total = way == "off" ? 4 : way == "set" ? 8 : 12
+  derive before = typed.length < 4 || total == 4 ? 0 : typed.length < 8 || total == 8 ? 4 : 8
+  derive ask = way == "off" ? "Enter your PIN" : before == total - 4 ? "Enter it again" : before == total - 8 ? "Enter a new PIN" : "Enter your current PIN"
   mutation known as shape Reply then goOn
   mutation act as shape Reply then settle
   action type(v: string):
-    pin = v
+    typed = v
     if v != "":
       said = ""
-    if v.length == 4:
-      pin = ""
-      if step == "old":
-        if way == "off":
-          send act = removePin(pin=v)
-        else:
-          tried = v
-          send known = checkPin(pin=v)
-      elif step == "next":
-        next = v
-      elif v == next:
-        send act = setPin(old=old, next=v)
+    if total == 12 && v.length >= 4 && v.slice(0, 4) != tried:
+      tried = v.slice(0, 4)
+      send known = checkPin(pin=v.slice(0, 4))
+    if v.length == total && !saving:
+      if way == "off":
+        saving = true
+        send act = removePin(pin=v)
+      elif v.slice(total - 8, total - 4) == v.slice(total - 4, total):
+        saving = true
+        send act = setPin(old=v.slice(0, total - 8), next=v.slice(total - 4, total))
       else:
-        next = ""
+        typed = v.slice(0, total - 8)
         said = "The PINs didn’t match."
+  // Not the current PIN. While saving, that answer says so.
   action goOn(reply: Reply):
-    if reply.ok:
-      old = tried
-    else:
+    if !reply.ok && !saving:
+      typed = ""
+      tried = ""
       said = reply.message
-    tried = ""
   action settle(reply: Reply):
+    saving = false
     if reply.ok:
       close("pin-sheet")
     else:
-      old = ""
-      next = ""
+      typed = ""
+      tried = ""
       said = reply.message
     changed()
   action forget:
-    pin = ""
+    typed = ""
     tried = ""
-    old = ""
-    next = ""
     said = ""
+    saving = false
     closed()
   view:
     dialog id="pin-sheet" closedby="any" close=forget aria-label="App lock":
@@ -77,7 +78,7 @@ component PinSheet(way: string, width: number, changed: action, closed: action):
         if way != "":
           text (way == "off" ? "Turn off app lock" : way == "change" ? "Change PIN" : "Set a PIN") font-size=20 font-weight=600 role="heading" aria-level=2 margin-top=8
           text ask font-size=14 color="color.muted" margin-top=6
-          Digits(pin=pin, name=ask, id="new-pin", type=type)
+          Digits(pin=typed.slice(before), typed=typed, most=total, name=ask, id="new-pin", type=type)
           column height=20 margin-top=8:
             text said font-size=13 color="color.bad" testId="pin-said"
           button commandfor="pin-sheet" command="close" class=Secondary min-height=42 width="100%" box-sizing="border-box" margin-top=12:
@@ -105,7 +106,7 @@ component LockScreen(state: Status, picture: string, entered: option<Reply>, ent
           text "Reset with your iPhone passcode" font-size=13 color="color.muted"
       else:
         text "Enter your PIN" font-size=14 color="color.muted" margin-top=8
-        Digits(pin=pin, name="PIN", id="pin", type=type)
+        Digits(pin=pin, typed=pin, most=state.digits, name="PIN", id="pin", type=type)
         column height=20 margin-top=8:
           match entered:
             case some(r):

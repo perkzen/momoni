@@ -12,7 +12,7 @@
     }
   },
   "icons": [{ "src": "assets/icon.png", "purpose": "any maskable" }],
-  "grants": ["fs.read app:/tmp", "local-auth", "media.camera", "device.local-network"],
+  "grants": ["local-auth", "media.camera", "device.local-network"],
   "host": {
     "ios": {
       "deviceFamily": ["iphone"],

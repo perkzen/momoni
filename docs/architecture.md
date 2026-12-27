@@ -128,11 +128,13 @@ The menus and the calendar in `menu.contract` are drawn by the app, because the 
 
 `apps/ios/modules/faceid` asks iOS to check the owner. An Exact `present` call must start from a tap, so the prompt that the lock screen opens by itself is `async`.
 
-The iPhone keeps the bank key in the Keychain instead of a file. All its Keychain items are for that device only.
+All data comes with a copy from the Mac, and the iPhone has no other way to connect a bank or Binance. With what it got it asks the banks, Binance and Lang & Schwarz itself. It keeps the bank key in the Keychain instead of a file. All its Keychain items are for that device only.
+
+Pages that take each other's place stay laid out, one over the other. `Turned` in `parts.contract` slides the new one in, and the others are `inert`. `Fresh` fades in what changes as a whole, such as a month. Both take their timing from the Mac app. With Reduce Motion on, nothing slides, and the inherited `still` says so. After unlocking, the lock stays until the pages have something to show.
 
 ### Copy from the Mac
 
-`crates/services/src/transfer.rs` builds and installs the copy. `Finance::copy_job` takes the database with SQLite's `serialize`, and its worker adds the keys and sessions from Keychain. The path to the `.pem` in a session is replaced by the key itself. On the phone, `Copy::check` opens the copy in a folder of its own and refuses it before anything is touched. `Ready::install` then writes the Keychain items and moves the database in place. If a step fails, it puts the old items back.
+`crates/services/src/transfer.rs` builds and installs the copy. `Finance::copy_job` takes the database with SQLite's `serialize`, and its worker adds the keys and sessions from Keychain. The path to the `.pem` in a session is replaced by the key itself. On the phone, `Copy::check` opens the copy in a folder of its own and refuses it before anything is touched. `Ready::install` then writes the Keychain items and moves the database in place. If a step fails, it puts the old items back. `transfer::erase` uses the same step to put an empty database in place and to remove every key and session.
 
 `transfer/link.rs` carries it. The QR code holds a random 32-byte secret, a port and the Mac's addresses. HKDF makes one key that proves the phone has the code and another that encrypts the copy with ChaCha20-Poly1305. The secret is used once, and the `Offer` ends when it is dropped, taken or 5 minutes old. The phone retries for 45 seconds, because iOS can refuse the first connections while it asks about the local network.
 

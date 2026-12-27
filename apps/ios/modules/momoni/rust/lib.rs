@@ -36,15 +36,6 @@ fn named(file: String) -> String {
     }
 }
 
-/// A file the owner picked is in the app's temporary folder, named `app:/tmp/…`.
-fn picked(path: &str) -> Result<PathBuf, String> {
-    let rest = path
-        .strip_prefix("app:/tmp/")
-        .filter(|rest| !rest.split('/').any(|part| part == ".."))
-        .ok_or("Cannot read the selected file.")?;
-    Ok(std::env::temp_dir().join(rest))
-}
-
 fn now() -> i64 {
     chrono::Utc::now().timestamp()
 }
@@ -80,11 +71,9 @@ same!(Blank { title, detail, button, scene } parts { days } lists {});
 same!(Overview { net_shown, net_note, binance_note, cash_shown, cash_name, difference, since, period, activity, nothing_spent, recent_note }
     parts { blank, net, cash, chart, spent, spent_change, quiet, recent_empty }
     lists { assets, periods, accounts, categories, slices, investments, upcoming, recent });
-same!(Status { revision, busy, locked, locking, face, digits, wait, epoch, lock_error, appearance, pattern, glass, open_url, error, linked, can_refresh, asked } parts {} lists {});
+same!(Status { revision, busy, locked, locking, face, digits, wait, epoch, lock_error, appearance, pattern, glass, error, linked, can_refresh, asked } parts {} lists {});
 same!(Reply { ok, message } parts {} lists {});
-same!(Toggle { key, label, on } parts {} lists {});
-same!(Bank { index, name, detail, status, tone, wash, state, imported, url, removal } parts { icon } lists { options, accounts, choices });
-same!(Settings { key, callback, setup, binance, binance_busy, binance_detail, binance_setup, binance_answers, binance_error, copying, copy_answers, copy_error, filled, prices, prices_detail, pin, face, version } parts {} lists { banks, binance_options });
+same!(Settings { open, filled, copied, copying, copy_answers, copy_error, pin, face, version } parts {} lists { troubles });
 same!(Transactions { account, month, category, range, more, notice, part } parts { blank, nothing } lists { accounts, months, categories, days });
 same!(Dated { key, name } parts {} lists { rows });
 same!(CalendarDay { key, label, name, able, end, before, after } parts {} lists {});
@@ -208,107 +197,6 @@ impl Operations for Provider {
         Ok(self.app(context)?.settings().into())
     }
 
-    fn connect(&mut self, context: &Context, args: api::ConnectArgs) -> Result<api::Reply, String> {
-        Ok(self.app(context)?.connect(args.bank as usize).into())
-    }
-
-    fn refresh_one(
-        &mut self,
-        context: &Context,
-        args: api::RefreshOneArgs,
-    ) -> Result<api::Reply, String> {
-        Ok(self.app(context)?.refresh_one(args.bank as usize).into())
-    }
-
-    fn finish_connect(
-        &mut self,
-        context: &Context,
-        args: api::FinishConnectArgs,
-    ) -> Result<api::Reply, String> {
-        Ok(self
-            .app(context)?
-            .finish_connect(args.bank as usize, args.url.trim())
-            .into())
-    }
-
-    fn cancel_connect(
-        &mut self,
-        context: &Context,
-        args: api::CancelConnectArgs,
-    ) -> Result<api::Reply, String> {
-        Ok(self.app(context)?.cancel_connect(args.bank as usize).into())
-    }
-
-    fn disconnect(
-        &mut self,
-        context: &Context,
-        args: api::DisconnectArgs,
-    ) -> Result<api::Reply, String> {
-        Ok(self.app(context)?.disconnect(args.bank as usize).into())
-    }
-
-    fn choose(&mut self, context: &Context, args: api::ChooseArgs) -> Result<api::Reply, String> {
-        Ok(self
-            .app(context)?
-            .choose(args.bank as usize, &args.picked)
-            .into())
-    }
-
-    fn toggle_hidden(
-        &mut self,
-        context: &Context,
-        args: api::ToggleHiddenArgs,
-    ) -> Result<api::Reply, String> {
-        let account = args.account.parse().unwrap_or(usize::MAX);
-        let app = self.app(context)?;
-        Ok(app.toggle_hidden(args.bank as usize, account).into())
-    }
-
-    fn import_key(
-        &mut self,
-        context: &Context,
-        args: api::ImportKeyArgs,
-    ) -> Result<api::Reply, String> {
-        let path = picked(&args.path)?;
-        Ok(self.app(context)?.import_key(&path, &args.name).into())
-    }
-
-    fn remove_key(
-        &mut self,
-        context: &Context,
-        _: api::RemoveKeyArgs,
-    ) -> Result<api::Reply, String> {
-        Ok(self.app(context)?.remove_key().into())
-    }
-
-    fn import_export(
-        &mut self,
-        context: &Context,
-        args: api::ImportExportArgs,
-    ) -> Result<api::Reply, String> {
-        let path = picked(&args.path)?;
-        Ok(self.app(context)?.import_export(&path).into())
-    }
-
-    fn connect_binance(
-        &mut self,
-        context: &Context,
-        args: api::ConnectBinanceArgs,
-    ) -> Result<api::Reply, String> {
-        Ok(self
-            .app(context)?
-            .connect_binance(&args.key, &args.secret)
-            .into())
-    }
-
-    fn disconnect_binance(
-        &mut self,
-        context: &Context,
-        _: api::DisconnectBinanceArgs,
-    ) -> Result<api::Reply, String> {
-        Ok(self.app(context)?.disconnect_binance().into())
-    }
-
     fn copy_from_mac(
         &mut self,
         context: &Context,
@@ -325,12 +213,8 @@ impl Operations for Provider {
         Ok(self.app(context)?.cancel_copy().into())
     }
 
-    fn set_prices(
-        &mut self,
-        context: &Context,
-        args: api::SetPricesArgs,
-    ) -> Result<api::Reply, String> {
-        Ok(self.app(context)?.set_prices(args.on).into())
+    fn erase(&mut self, context: &Context, _: api::EraseArgs) -> Result<api::Reply, String> {
+        Ok(self.app(context)?.erase().into())
     }
 
     fn set_appearance(
@@ -414,10 +298,6 @@ impl Operations for Provider {
 
     fn refresh(&mut self, context: &Context, _: api::RefreshArgs) -> Result<api::Reply, String> {
         Ok(self.app(context)?.refresh().into())
-    }
-
-    fn opened(&mut self, context: &Context, _: api::OpenedArgs) -> Result<api::Reply, String> {
-        Ok(self.app(context)?.opened().into())
     }
 
     fn unlock(&mut self, context: &Context, args: api::UnlockArgs) -> Result<api::Reply, String> {

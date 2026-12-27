@@ -139,27 +139,21 @@ pub fn write(item: &Item, data: Option<&[u8]>) -> Result<(), &'static str> {
 
 /// The private key of the owner's Enable Banking application, by its id. The Mac
 /// reads it from a file. An iPhone has no folder for it, so it keeps it here.
-pub fn save_key(id: &str, pem: &[u8]) -> Result<(), &'static str> {
-    set(KEY_SERVICE, id, pem)
-        .and_then(|()| set(KEY_SERVICE, CURRENT_KEY, id.as_bytes()))
-        .map_err(|_| "Could not save the key to Keychain.")
-}
-
 pub fn load_key(id: &str) -> Result<Vec<u8>, &'static str> {
     get_generic_password(KEY_SERVICE, id).map_err(|_| "Cannot read the selected key.")
 }
 
-/// The id of the key that was added last.
-pub fn current_key() -> Option<String> {
-    String::from_utf8(get_generic_password(KEY_SERVICE, CURRENT_KEY).ok()?).ok()
-}
-
 /// Every key, also one that only some bank still used.
-pub fn remove_keys() {
-    let _ = ItemSearchOptions::new()
+pub fn remove_keys() -> Result<(), &'static str> {
+    let keys = ItemSearchOptions::new()
         .class(ItemClass::generic_password())
         .service(KEY_SERVICE)
         .delete();
+    match keys {
+        Ok(()) => Ok(()),
+        Err(e) if e.code() == ITEM_NOT_FOUND => Ok(()),
+        Err(_) => Err("Could not remove the bank key from Keychain."),
+    }
 }
 
 /// The read-only key for Binance and its secret, in one item.

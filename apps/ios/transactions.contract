@@ -1,17 +1,17 @@
 // Transactions: every payment, narrowed as on the Mac, and what each was for.
 use Transactions, Detail from "local/momoni"
-use SheetEnd, Caption, Small, Card, Feature, Tile, Drawing, Payment from "./parts.contract"
+use SheetEnd, Caption, Small, Card, Tile, Drawing, Payment from "./parts.contract"
 use Empty from "./scenes.contract"
 use Dropdown from "./menu.contract"
 use Primary, Secondary, Field, Tap from "./styles.contract"
 
 // The filters and the reads live in the root, which is where Exact keeps them.
-component TransactionsScreen(page: Transactions, typed: string, search: action(string), menu: string, show: action(string, number, number), clear: action, more: action, open: action(string), accounts: action, wholeList: action):
+component TransactionsScreen(page: Transactions, typed: string, search: action(string), menu: string, show: action(string, number, number), clear: action, more: action, open: action(string), copy: action, wholeList: action):
   view:
     column gap=12:
       if page.blank.title != "":
         Empty(page=page.blank):
-          button press=accounts class=Primary margin-top=18:
+          button press=copy class=Primary margin-top=18:
             text page.blank.button
       else:
         // The search, and one row of filters that runs to the edges of the screen.

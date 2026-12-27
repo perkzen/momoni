@@ -1,21 +1,25 @@
 // Momoni for iPhone. Every number and sentence comes from Rust in
 // `crates/mobile`; this shows them and sends back what the owner does.
 use Status, Overview, Transactions, Detail, Spending, Investments, Settings, Calendar, Reply from "local/momoni"
-use status, backdrop, overview, spending, investments, settings, transactions, calendar, payment, categorize, refresh, opened, unlock, faceUnlocked, forgotPin from "local/momoni"
+use status, backdrop, overview, spending, investments, settings, transactions, calendar, payment, categorize, refresh, unlock, faceUnlocked, forgotPin from "local/momoni"
 use unlockWithFace, confirmOwner from "local/faceid"
 use OverviewScreen from "./overview.contract"
 use LockScreen from "./lock.contract"
 use TransactionsScreen, PaymentSheet from "./transactions.contract"
 use SpendingScreen from "./spending.contract"
 use SettingsScreen from "./settings.contract"
+use CopySheet from "./copy.contract"
 use InvestmentsScreen from "./investments.contract"
 use Drawings from "./drawings.contract"
 use NavBar, Pages, called from "./nav.contract"
-use Menu, Options, Dates from "./menu.contract"
-use PageHead, Drawing, Mark, Backdrop from "./parts.contract"
+use Menu, Dates from "./menu.contract"
+use PageHead, Drawing, Mark, Backdrop, Turned, appear, vanish from "./parts.contract"
 
 type Front = { visibilityState: string, hasFocus: bool }
-type Viewport = { width: number, height: number, keyboardHeight: number, prefersColorScheme: string }
+type Viewport = { width: number, height: number, keyboardHeight: number, prefersColorScheme: string, prefersReducedMotion: bool }
+
+keyframes spin:
+  to rotate="360deg"
 
 component App:
   state tick = 0
@@ -31,16 +35,11 @@ component App:
   state menu = ""
   state menuX = 0
   state menuY = 0
-  // The bank whose options are open, and what was chosen there. Settings acts on
-  // each new number of `orders`.
-  state target = 0
-  state order = ""
-  state orders = 0
   // The calendar: the month on show, or its year, and the first day picked.
   state calendarMonth = ""
   state calendarYear = false
   state started = ""
-  // The open part of Settings, kept here so that a reset lock can open Security.
+  // The open part of Settings, kept here so that a reset lock can open the lock's.
   state section = ""
   state period = "1M"
   state asked = 0
@@ -64,6 +63,8 @@ component App:
   state part = ""
   state selected = ""
   state failure = ""
+  // Why the lock did not open.
+  state problem = ""
   resource page = exactPage() as shape Front
   resource screen = exactViewport() as shape Viewport
   resource now = status(tick=tick) as shape Status else empty()
@@ -79,7 +80,7 @@ component App:
   resource detail = payment(revision=now.revision, key=selected) as shape Detail else empty()
   mutation chose as shape Reply then afterChoice
   mutation done as shape Reply refreshes now
-  mutation entered as shape Reply refreshes now
+  mutation entered as shape Reply then afterEnter
   mutation face as shape bool then afterFace
   mutation owner as shape bool then afterOwner
   task clock when page.visibilityState == "visible":
@@ -88,8 +89,6 @@ component App:
     change(applyScheme)
   task repaint key=scheme:
     after(120, paint)
-  task browser when now.openUrl != "" key=now.openUrl:
-    after(100, openBank)
   // Every payment is read for a search, so wait until the typing stops.
   task debounce when typed != search key=typed:
     after(300, applySearch)
@@ -98,7 +97,7 @@ component App:
     change(refocus)
   task turned key=tab:
     change(arrive)
-  task shut key=now.locked || (now.locking && !page.hasFocus):
+  task shut key=covered:
     change(closeSheets)
   task prompt when now.locked && now.face && page.visibilityState == "visible" key=now.epoch:
     after(400, askFace)
@@ -166,21 +165,14 @@ component App:
       rows = 60
       started = ""
       menu = ""
-  action showOptions(bank: number, x: number, y: number):
-    target = bank
-    showMenu("options", x, y)
-  action chooseOption(value: string):
-    menu = ""
-    order = value
-    orders = orders + 1
   action holdBar:
     showMenu("pages", 0, 0)
   action closeSheets:
-    if now.locked || (now.locking && !page.hasFocus):
+    if covered:
       menu = ""
       close("payment")
       close("pin-sheet")
-      close("binance-sheet")
+      close("erase")
       close("copy-sheet")
       // A field behind the lock must not keep the keys.
       blur()
@@ -217,9 +209,6 @@ component App:
     setScheme(now.appearance)
   action paint:
     painted = scheme
-  action openBank:
-    openURL(now.openUrl)
-    send done = opened()
   action askFace:
     asked = now.epoch
     send face = unlockWithFace(reason="Unlock Momoni")
@@ -234,10 +223,16 @@ component App:
     if yes:
       send entered = forgotPin(epoch=asked)
       tab = "settings"
-      section = "Security"
+      section = "App lock"
+  action afterEnter(reply: Reply):
+    problem = reply.ok ? "" : reply.message
+    tick = tick + 1
   action showSection(name: string):
+    if name != "":
+      scrollIntoView(`top-${name}`)
     section = name
   action enter(pin: string):
+    problem = ""
     send entered = unlock(pin=pin)
   // Going to the page that is open already goes back to its top.
   action pick(name: string):
@@ -256,10 +251,8 @@ component App:
     send done = refresh()
   action choosePeriod(value: string):
     period = value
-  // To the accounts, whatever part of Settings was open before.
-  action openSettings:
-    section = "Integrations"
-    tab = "settings"
+  action openCopy:
+    showModal("copy-sheet")
   action openSpending:
     spendPath = ""
     spendAccount = ""
@@ -305,28 +298,26 @@ component App:
     tab = "transactions"
   action openInvestments:
     tab = "investments"
+  derive covered = now.locked || (now.locking && !page.hasFocus)
   provide:
     painted
+    still = screen.prefersReducedMotion
     cards = now.pattern == "Plain" || now.pattern == "" ? "flat" : (now.glass ? "glass" : "edged")
   view:
     main width="100%" height="100%" display="flex" flex-direction="column" background-color="color.page" color="color.ink" font-size=15 position="relative" viewport-fit="cover":
       Backdrop(picture=behind)
       // Under the lock nothing takes a tap or is read aloud.
       column flex=1 min-height=0 position="relative" overflow="hidden" margin-top="env(safe-area-inset-top)" inert=now.locked:
-        Page(name="overview", on=(tab == "overview"), now=now, reload=reload):
-          OverviewScreen(page=home, choose=choosePeriod, accounts=openSettings, spending=openSpending, category=openCategory, transactions=openTransactions, investments=openInvestments)
-        Page(name="transactions", on=(tab == "transactions"), now=now, reload=reload):
-          TransactionsScreen(page=list, typed=typed, search=typeSearch, menu=menu, show=showMenu, clear=clearFilters, more=moreRows, open=openPayment, accounts=openSettings, wholeList=wholeList)
-        Page(name="spending", on=(tab == "spending"), now=now, reload=reload):
-          SpendingScreen(page=spend, daily=spendDaily, merchants=spendMerchants, pickMonth=pickSpendMonth, go=goTo, showDaily=showDaily, showMerchants=showMerchants, more=moreSpending, open=openPayment, inTransactions=openInTransactions, accounts=openSettings, menu=menu, show=showMenu, width=screen.width)
-        Page(name="investments", on=(tab == "investments"), now=now, reload=reload):
-          InvestmentsScreen(page=invest, connect=openSettings)
-        column display=(tab == "settings" ? "flex" : "none") flex-direction="column" position="absolute" inset=0:
-          scroll flex=1 min-height=0 keyboardDismissMode="on-drag":
-            column id="top-settings" padding-top=4 padding-left=16 padding-right=16 padding-bottom="calc(env(safe-area-inset-bottom) + 72px)" gap=16:
-              if now.error != "":
-                text now.error color="color.bad"
-              SettingsScreen(page=setup, appearance=now.appearance, pattern=now.pattern, glass=now.glass, revision=now.revision, scheme=scheme, width=screen.width, height=screen.height, covered=(now.locked || (now.locking && !page.hasFocus)), section=section, go=showSection, changed=beat, options=showOptions, target=target, order=order, orders=orders)
+        Page(name="overview", tab=tab, now=now, reload=reload):
+          OverviewScreen(page=home, choose=choosePeriod, copy=openCopy, spending=openSpending, category=openCategory, transactions=openTransactions, investments=openInvestments)
+        Page(name="transactions", tab=tab, now=now, reload=reload):
+          TransactionsScreen(page=list, typed=typed, search=typeSearch, menu=menu, show=showMenu, clear=clearFilters, more=moreRows, open=openPayment, copy=openCopy, wholeList=wholeList)
+        Page(name="spending", tab=tab, now=now, reload=reload):
+          SpendingScreen(page=spend, daily=spendDaily, merchants=spendMerchants, pickMonth=pickSpendMonth, go=goTo, showDaily=showDaily, showMerchants=showMerchants, more=moreSpending, open=openPayment, inTransactions=openInTransactions, copy=openCopy, menu=menu, show=showMenu, width=screen.width)
+        Page(name="investments", tab=tab, now=now, reload=reload):
+          InvestmentsScreen(page=invest, copy=openCopy)
+        Turned(on=(tab == "settings"), left=false):
+          SettingsScreen(page=setup, error=now.error, appearance=now.appearance, pattern=now.pattern, glass=now.glass, revision=now.revision, scheme=scheme, width=screen.width, section=section, go=showSection, copy=openCopy, changed=beat)
       if screen.keyboardHeight < 120 && !now.locked:
         // Made anew for another theme, like the glass in parts.contract.
         for theme in [painted] key=theme:
@@ -346,37 +337,38 @@ component App:
           Dates(page=dates, started=(started != ""), year=calendarYear, x=menuX, y=menuY, width=screen.width, height=screen.height, turn=turn, years=showYear, open=openMonth, pick=pickDay, close=closeMenu)
         elif menu == "pages":
           Pages(tab=tab, width=screen.width, height=screen.height, pick=pick, close=closeMenu)
-        elif menu == "options":
-          if target == 99:
-            Options(label="Binance", options=setup.binanceOptions, x=menuX, y=menuY, width=screen.width, height=screen.height, pick=chooseOption, close=closeMenu)
-          else:
-            for b in setup.banks key=b.index:
-              if b.index == target:
-                Options(label=b.name, options=b.options, x=menuX, y=menuY, width=screen.width, height=screen.height, pick=chooseOption, close=closeMenu)
       PaymentSheet(detail=detail, failure=failure, width=screen.width, height=screen.height, pick=categorizeAs)
-      if now.locked:
-        LockScreen(state=now, picture=behind, entered=entered, enter=enter, face=askFace, forgot=askOwner)
+      CopySheet(page=setup, width=screen.width, height=screen.height, covered=covered, changed=beat)
+      // Until the pages have something to show, so that they do not fill in later.
+      if now.locked || (now.locking && !setup.open):
+        LockScreen(state=now, picture=behind, problem=problem, enter=enter, face=askFace, forgot=askOwner)
       elif now.locking && (!page.hasFocus || now.asked < awaited):
-        column position="absolute" inset=0 z-index=90 background-color="color.page" align-items="center" justify-content="center":
+        column position="absolute" inset=0 z-index=90 background-color="color.page" align-items="center" justify-content="center" -exact-exit-animation="vanish 180ms ease-out both":
           Backdrop(picture=behind)
           Mark()
       Drawings()
 
+// The pages lie side by side in the order of the menu, and Settings after them.
+fn place(page: string) -> number = page == "overview" ? 0 : page == "transactions" ? 1 : page == "spending" ? 2 : page == "investments" ? 3 : 4
+
 // One of the four pages: its name, what went wrong, and what it shows.
-component Page(name: string, on: bool, now: Status, reload: action):
+component Page(name: string, tab: string, now: Status, reload: action):
+  inject:
+    still: bool = false
   slot
   view:
-    column display=(on ? "flex" : "none") flex-direction="column" position="absolute" inset=0:
+    Turned(on=(name == tab), left=(place(name) < place(tab))):
       scroll flex=1 min-height=0 keyboardDismissMode="on-drag" refresh=reload refreshing=now.busy:
         column id=`top-${name}` padding-top=4 padding-left=16 padding-right=16 padding-bottom="calc(env(safe-area-inset-bottom) + 72px)" gap=14:
           PageHead(title=called(name)):
             if now.busy:
-              text "Updating…" font-size=13 color="color.muted"
+              text "Updating…" font-size=13 color="color.muted" animation="appear 200ms ease-out both" -exact-exit-animation="vanish 200ms ease-out both"
             if now.canRefresh:
-              button press=reload disabled=now.busy aria-label="Refresh" appearance="none" width=40 height=40 border-radius=20 background-color="tint.track" display="flex" align-items="center" justify-content="center" testId=`refresh-${name}`:
+              button press=reload disabled=now.busy aria-label="Refresh" appearance="none" width=40 height=40 border-radius=20 background-color="tint.track" display="flex" align-items="center" justify-content="center" transition="scale 140ms ease-out" testId=`refresh-${name}`:
                 :active:
-                  background-color="tint.lit"
-                Drawing(path="M3 12a9 9 0 0 1 9-9 9.750 9.750 0 0 1 6.740 2.740L21 8 M21 3v5h-5 M21 12a9 9 0 0 1-9 9 9.750 9.750 0 0 1-6.740-2.740L3 16 M8 16H3v5", size=17, color="color.muted")
+                  scale=0.92
+                column animation=(now.busy && !still ? "spin 900ms linear infinite" : "none"):
+                  Drawing(path="M3 12a9 9 0 0 1 9-9 9.750 9.750 0 0 1 6.740 2.740L21 8 M21 3v5h-5 M21 12a9 9 0 0 1-9 9 9.750 9.750 0 0 1-6.740-2.740L3 16 M8 16H3v5", size=17, color="color.muted")
           if now.error != "":
             text now.error color="color.bad"
           children

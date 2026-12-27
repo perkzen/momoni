@@ -200,8 +200,6 @@ pub struct Status {
     pub pattern: String,
     /// Whether cards let the pattern through.
     pub glass: bool,
-    /// The bank's page, until it has been opened.
-    pub open_url: String,
     pub error: String,
     pub linked: bool,
     pub can_refresh: bool,
@@ -307,66 +305,21 @@ pub struct Detail {
     pub categories: Vec<Line>,
 }
 
-/// A switch and what it is for.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Toggle {
-    pub key: String,
-    pub label: String,
-    pub on: bool,
-}
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Bank {
-    /// Its place among the banks, for what the owner does with it.
-    pub index: f64,
-    pub icon: Icon,
-    pub name: String,
-    pub detail: String,
-    /// A problem in a word, and its color.
-    pub status: String,
-    pub tone: String,
-    /// The ground of the word's chip.
-    pub wash: String,
-    /// "new", "import", "waiting", "choosing", "busy" or "linked".
-    pub state: String,
-    /// Read from an export, not asked over the network.
-    pub imported: bool,
-    /// The bank's sign-in page while its answer is awaited.
-    pub url: String,
-    /// What its menu offers once it is linked.
-    pub options: Vec<Pick>,
-    /// The accounts of a linked bank, shown or hidden.
-    pub accounts: Vec<Toggle>,
-    /// The accounts to pick from after signing in.
-    pub choices: Vec<Pick>,
-    /// What removing it takes away.
-    pub removal: String,
-}
-
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Settings {
-    pub banks: Vec<Bank>,
-    pub key: bool,
-    /// The address to register at Enable Banking, and where to do it.
-    pub callback: String,
-    pub setup: String,
-    pub binance: bool,
-    /// The Mac's menu of a connected Binance.
-    pub binance_options: Vec<Pick>,
-    pub binance_busy: bool,
-    pub binance_detail: String,
-    pub binance_setup: String,
-    /// How many pasted keys were answered, and why the last one was refused.
-    pub binance_answers: f64,
-    pub binance_error: String,
-    /// A copy from the Mac is being fetched. Then as for Binance.
+    /// The lock is open. The screens read this page after the others, so that
+    /// they can stay covered until all have something to show.
+    pub open: bool,
+    /// There is something that a copy from the Mac would replace.
+    pub filled: bool,
+    /// When the last copy came, as "Copied today at 14:05".
+    pub copied: String,
+    /// Each bank that stopped answering, and what to do about it.
+    pub troubles: Vec<Line>,
+    /// A copy is being fetched. How many were tried, and why the last one failed.
     pub copying: bool,
     pub copy_answers: f64,
     pub copy_error: String,
-    /// There is something that a copy would replace.
-    pub filled: bool,
-    pub prices: bool,
-    pub prices_detail: String,
     pub pin: bool,
     pub face: bool,
     pub version: String,

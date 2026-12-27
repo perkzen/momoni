@@ -5,7 +5,7 @@ mod investments;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub mod keychain;
 pub use binance::Binance;
-pub use incoming::Incoming;
+pub use incoming::{Incoming, arrived};
 use momoni_core::{Activity, Balance, investments::ShareTrade};
 pub use rusqlite::Error;
 use rusqlite::{Connection, OpenFlags, OptionalExtension, Result, Row, params, types::Type};

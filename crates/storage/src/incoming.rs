@@ -68,6 +68,13 @@ impl Incoming {
     }
 }
 
+/// When the database in this folder was put there, in seconds.
+pub fn arrived(dir: &Path) -> Option<i64> {
+    let made = fs::metadata(dir.join(FILE)).ok()?.created().ok()?;
+    let since = made.duration_since(std::time::UNIX_EPOCH).ok()?;
+    i64::try_from(since.as_secs()).ok()
+}
+
 impl Drop for Incoming {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.folder);

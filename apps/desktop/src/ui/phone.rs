@@ -196,7 +196,7 @@ impl Dashboard {
                     .child(title("Scan this with your iPhone"))
                     .child(
                         t.caption(
-                            "In Momoni on your iPhone, open Settings → Integrations and tap Copy from your Mac.",
+                            "In Momoni on your iPhone, open Settings and tap Copy.",
                         )
                         .mt_2()
                         .max_w(px(350.))

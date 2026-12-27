@@ -1,17 +1,17 @@
 // Spending, in the order and shapes of the Mac app: the month in one card, what
 // was spent as a flow or by day, where it went, and what renews.
 use Spending, MonthLead, Daily, Flow, Share, Charges, Charge, Row, Part from "local/momoni"
-use Card, Feature, Caption, Small, Money, Trend, Either, Drawing, Tile, Payment, Rim from "./parts.contract"
+use Card, Feature, Caption, Small, Money, Trend, Either, Drawing, Tile, Payment, Rim, Fresh from "./parts.contract"
 use Empty, Quiet from "./scenes.contract"
 use Dropdown from "./menu.contract"
 use Primary, Secondary, Tap from "./styles.contract"
 
-component SpendingScreen(page: Spending, daily: bool, merchants: bool, pickMonth: action(string), go: action(string), showDaily: action(bool), showMerchants: action(bool), more: action, open: action(string), inTransactions: action(string, string), accounts: action, menu: string, show: action(string, number, number), width: number):
+component SpendingScreen(page: Spending, daily: bool, merchants: bool, pickMonth: action(string), go: action(string), showDaily: action(bool), showMerchants: action(bool), more: action, open: action(string), inTransactions: action(string, string), copy: action, menu: string, show: action(string, number, number), width: number):
   view:
     column gap=16 id="spending-top":
       if page.blank.title != "":
         Empty(page=page.blank):
-          button press=accounts class=Primary margin-top=18:
+          button press=copy class=Primary margin-top=18:
             text page.blank.button
       else:
         row gap=8 align-items="center":
@@ -22,26 +22,28 @@ component SpendingScreen(page: Spending, daily: bool, merchants: bool, pickMonth
             Step(forward=true, to=page.next, pick=pickMonth)
           column width=152 flex-shrink=0:
             Dropdown(name="spend-account", label="Account", choices=page.accounts, chosen=page.account, words="", symbol="", menu=menu, bare=false, fill=true, show=show)
-        if page.notice != "":
-          Small(words=page.notice)
-        if page.empty.title != "":
-          Empty(page=page.empty)
-        else:
-          if page.leadShown:
-            Month(lead=page.lead)
-          Spent(page=page, daily=daily, go=go, showDaily=showDaily)
-          if page.crumbs.length > 0:
-            Purchases(rows=page.rows, count=page.count, more=page.more, path=page.path, month=page.month, showMore=more, open=open, inTransactions=inTransactions)
-          if page.categories.length > 0:
-            column margin-top=8 gap=10:
-              row align-items="center" justify-content="space-between" padding="0 0 0 4px" gap=8:
-                text "Breakdown" font-size=16 font-weight=600 role="heading" aria-level=2
-                Either(first="Categories", second="Merchants", on=merchants, width=88, choose=showMerchants, id="breakdown")
-              Card():
-                for s in (merchants ? page.merchants : page.categories) key=s.key:
-                  Line(share=s, shop=merchants, go=go)
-          for group in page.charges key=group.key:
-            Renewals(group=group, inTransactions=inTransactions)
+        Fresh(of=`${page.account} ${page.month} ${page.path}`, gap=16):
+          if page.notice != "":
+            Small(words=page.notice)
+          if page.empty.title != "":
+            Empty(page=page.empty)
+          else:
+            if page.leadShown:
+              Month(lead=page.lead)
+            Spent(page=page, daily=daily, go=go, showDaily=showDaily)
+            if page.crumbs.length > 0:
+              Purchases(rows=page.rows, count=page.count, more=page.more, path=page.path, month=page.month, showMore=more, open=open, inTransactions=inTransactions)
+            if page.categories.length > 0:
+              column margin-top=8 gap=10:
+                row align-items="center" justify-content="space-between" padding="0 0 0 4px" gap=8:
+                  text "Breakdown" font-size=16 font-weight=600 role="heading" aria-level=2
+                  Either(first="Categories", second="Merchants", on=merchants, width=88, choose=showMerchants, id="breakdown")
+                Card():
+                  Fresh(of=(merchants ? "shops" : "kinds"), gap=0):
+                    for s in (merchants ? page.merchants : page.categories) key=s.key:
+                      Line(share=s, shop=merchants, go=go)
+            for group in page.charges key=group.key:
+              Renewals(group=group, inTransactions=inTransactions)
 
 component Step(forward: bool, to: string, pick: action(string)):
   view:
@@ -131,10 +133,12 @@ component Spent(page: Spending, daily: bool, go: action(string), showDaily: acti
             Quiet(days=page.quiet, words=page.nothing)
         elif page.chart == "flow" || (page.chart == "both" && !daily):
           column margin-top=12:
-            Ribbons(flow=page.flow, go=go)
+            Fresh(of="flow", gap=0):
+              Ribbons(flow=page.flow, go=go)
         elif page.chart != "":
           column margin-top=18:
-            Days(daily=page.daily, go=go)
+            Fresh(of="days", gap=0):
+              Days(daily=page.daily, go=go)
 
 // The flow from the total to its categories and on to the shops. Rust lays it
 // out, and each ribbon is its own picture so that it can take its own color.

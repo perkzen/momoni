@@ -1052,22 +1052,6 @@ impl Finance {
         }
     }
 
-    /// The sign-in that waits for the bank, to be saved by a client that can be
-    /// closed meanwhile.
-    pub fn saved_sign_in(&self, index: usize) -> Option<Vec<u8>> {
-        self.links.get(index)?.pending.as_ref()?.saved()
-    }
-
-    pub fn resume_sign_in(&mut self, index: usize, saved: &[u8]) -> Result<()> {
-        let bank = self.banks.get(index).ok_or(NO_CONNECTION)?;
-        let provider = bank.provider.ok_or(NO_CONNECTION)?;
-        let link = &mut self.links[index];
-        if !link.busy && link.pending.is_none() {
-            link.pending = Some((provider.resume)(saved)?);
-        }
-        Ok(())
-    }
-
     pub fn prepare(&mut self, index: usize, callback: Option<&str>) -> Option<Job> {
         let link = self.links.get_mut(index)?;
         if link.busy || !link.choices.is_empty() || self.banks[index].provider.is_none() {
@@ -1861,7 +1845,6 @@ mod tests {
                 name: "Test",
                 setup_url: "https://example.invalid",
                 restore: |_| Ok(Box::new(Fake)),
-                resume: |_| Ok(Box::new(Fake)),
                 pack: |_| Err("Not in this test."),
                 start: |_, _| Ok((Box::new(Fake), "https://example.invalid/auth".into())),
             }),
@@ -2117,7 +2100,6 @@ mod tests {
                 setup_url: "https://example.invalid",
                 start: |_, _| panic!("unexpected bank authorization"),
                 restore: |data| Ok(Box::new(Fake(data[0]))),
-                resume: |_| panic!("unexpected bank authorization"),
                 pack: |_| Err("Not in this test."),
             }),
         }];

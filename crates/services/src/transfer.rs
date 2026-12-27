@@ -5,7 +5,7 @@ mod link;
 use crate::{ASSISTANTS, BANKS, Finance, Result, session};
 pub use link::{OPEN, Offer, Progress, fetch};
 use momoni_storage::{
-    Incoming, ReadError,
+    Incoming, ReadError, Store,
     keychain::{self, Item},
 };
 use serde_json::{Map, Value, json};
@@ -24,6 +24,8 @@ const MOVED: &str =
 pub trait Vault: Send + Sync {
     fn read(&self, item: &Item) -> Result<Option<Vec<u8>>>;
     fn write(&self, item: &Item, data: Option<&[u8]>) -> Result<()>;
+    /// Removes every key of Enable Banking, also one that nothing names any more.
+    fn forget_keys(&self) -> Result<()>;
 }
 
 pub struct Keychain;
@@ -33,6 +35,9 @@ impl Vault for Keychain {
     }
     fn write(&self, item: &Item, data: Option<&[u8]>) -> Result<()> {
         keychain::write(item, data)
+    }
+    fn forget_keys(&self) -> Result<()> {
+        keychain::remove_keys()
     }
 }
 
@@ -197,7 +202,7 @@ impl Ready {
         let done = written.and_then(|()| {
             self.data
                 .install()
-                .map_err(|_| "Could not save the copy on this iPhone.")
+                .map_err(|_| "Could not change what is saved on this iPhone.")
         });
         if done.is_err() {
             for (item, data) in before {
@@ -206,6 +211,25 @@ impl Ready {
         }
         done
     }
+}
+
+/// Removes everything that a copy brings, and leaves an empty database. When
+/// something fails, this device still has what it had. The database must not be
+/// open.
+pub fn erase(dir: &Path, vault: &dyn Vault) -> Result<()> {
+    const FAILED: &str = "Could not remove the saved data.";
+    let empty = Store::session().and_then(|mut store| store.copy());
+    let banks = BANKS.iter().filter(|bank| bank.provider.is_some());
+    let items = banks.map(|bank| Item::Session(bank.id));
+    let ready = Ready {
+        data: Incoming::new(dir, &empty.map_err(|_| FAILED)?).map_err(|_| FAILED)?,
+        items: items
+            .chain([Item::Binance, Item::CurrentKey])
+            .map(|item| (item, None))
+            .collect(),
+    };
+    ready.install(vault)?;
+    vault.forget_keys()
 }
 
 #[cfg(test)]

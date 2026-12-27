@@ -19,9 +19,7 @@ type Calendar = { title: string, year: string, month: string, previous: string, 
 type Dated = { key: string, name: string, rows: Row[] }
 type Transactions = { blank: Blank, accounts: Choice[], account: string, months: Choice[], month: string, categories: Choice[], category: string, range: string, days: Dated[], more: number, nothing: Blank, notice: string, part: string }
 type Detail = { key: string, icon: Icon, title: string, below: string, amount: string, sent: string, pending: string, category: string, categories: Line[] }
-type Toggle = { key: string, label: string, on: bool }
-type Bank = { index: number, icon: Icon, name: string, detail: string, status: string, tone: string, wash: string, state: string, imported: bool, url: string, options: Pick[], accounts: Toggle[], choices: Pick[], removal: string }
-type Settings = { banks: Bank[], key: bool, callback: string, setup: string, binance: bool, binanceOptions: Pick[], binanceBusy: bool, binanceDetail: string, binanceSetup: string, binanceAnswers: number, binanceError: string, copying: bool, copyAnswers: number, copyError: string, filled: bool, prices: bool, pricesDetail: string, pin: bool, face: bool, version: string }
+type Settings = { open: bool, filled: bool, copied: string, troubles: Line[], copying: bool, copyAnswers: number, copyError: string, pin: bool, face: bool, version: string }
 type Gain = { amount: string, percent: string, way: number, tone: string }
 type Stake = { key: string, icon: Icon, name: string, below: string, value: string, gain: Gain, share: string, color: string, fraction: number }
 type InvestAccount = { key: string, icon: Icon, name: string, below: string, value: Figure, share: string, bar: Part[], rest: number, lines: Stake[], note: string }
@@ -37,7 +35,7 @@ type Share = { key: string, name: string, icon: Icon, percent: string, value: st
 type Charge = { key: string, icon: Icon, name: string, change: string, way: number, tone: string, below: string, when: string, whenNote: string, value: string, per: string, open: string }
 type Charges = { key: string, title: string, summary: string, monthly: string, items: Charge[] }
 type Spending = { blank: Blank, notice: string, accounts: Choice[], account: string, months: Choice[], month: string, monthShort: string, previous: string, next: string, empty: Blank, path: string, crumbs: Pick[], back: string, leadShown: bool, lead: MonthLead, total: Figure, change: Change, nothing: string, quiet: Days, chart: string, daily: Daily, flow: Flow, categories: Share[], merchants: Share[], charges: Charges[], rows: Row[], count: string, more: number }
-type Status = { revision: number, busy: bool, locked: bool, locking: bool, face: bool, digits: number, wait: number, epoch: number, lockError: string, appearance: string, pattern: string, glass: bool, openUrl: string, error: string, linked: bool, canRefresh: bool, asked: number }
+type Status = { revision: number, busy: bool, locked: bool, locking: bool, face: bool, digits: number, wait: number, epoch: number, lockError: string, appearance: string, pattern: string, glass: bool, error: string, linked: bool, canRefresh: bool, asked: number }
 type Swatch = { name: string, image: string }
 type Reply = { ok: bool, message: string }
 
@@ -53,21 +51,9 @@ module:
   read spending(revision: number, account: string, month: string, path: string, width: number, shown: number) -> Spending
   read investments(revision: number) -> Investments
   read settings(revision: number) -> Settings
-  async connect(bank: number) -> Reply
-  async refreshOne(bank: number) -> Reply
-  async finishConnect(bank: number, url: string) -> Reply
-  async cancelConnect(bank: number) -> Reply
-  async disconnect(bank: number) -> Reply
-  async choose(bank: number, picked: string) -> Reply
-  async toggleHidden(bank: number, account: string) -> Reply
-  async importKey(path: string, name: string) -> Reply
-  async removeKey() -> Reply
-  async importExport(path: string) -> Reply
-  async connectBinance(key: string, secret: string) -> Reply
-  async disconnectBinance() -> Reply
   async copyFromMac(code: string) -> Reply
   async cancelCopy() -> Reply
-  async setPrices(on: bool) -> Reply
+  async erase() -> Reply
   async setAppearance(choice: string) -> Reply
   read backdrop(revision: number, scheme: string, width: number, height: number) -> string
   read patterns(revision: number, scheme: string, width: number, height: number) -> Swatch[]
@@ -78,7 +64,6 @@ module:
   async removePin(pin: string) -> Reply
   async setFace(on: bool) -> Reply
   async refresh() -> Reply
-  async opened() -> Reply
   async unlock(pin: string) -> Reply
   async faceUnlocked(epoch: number) -> Reply
   async forgotPin(epoch: number) -> Reply

@@ -37,6 +37,11 @@ impl Vault for Memory {
         };
         Ok(())
     }
+    fn forget_keys(&self) -> Result<()> {
+        let mut items = self.items.lock().unwrap();
+        items.retain(|item, _| !matches!(item, Item::Key(_) | Item::CurrentKey));
+        Ok(())
+    }
 }
 
 const REVOLUT: &str = "Current · EUR · •••• 1111";
@@ -280,6 +285,34 @@ fn what_is_missing_on_the_mac() {
     assert_eq!(left.len(), 2, "{left:?}");
     assert!(!left.contains(&Item::Session("otp")));
     for dir in [at_mac, at_phone, empty, again] {
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+}
+
+#[test]
+fn nothing_is_left_after_removing_everything() {
+    let dir = folder("erase");
+    let mut saved = phone(&dir);
+    // One that nothing names any more goes too.
+    let old = Item::Key("older".into());
+    saved.write(&old, Some(b"older key")).unwrap();
+    erase(&dir, &saved).unwrap();
+    assert!(saved.all().is_empty());
+    let finance = Finance::open(&dir).unwrap();
+    assert!(finance.connections().iter().all(|link| !link.linked()));
+    assert!(!finance.from_mac() && !dir.join("incoming").exists());
+    drop(finance);
+
+    // Without room for the empty database nothing changes.
+    let again = folder("erase-2");
+    saved = phone(&again);
+    let before = saved.all();
+    std::fs::write(again.join("incoming"), "in the way").unwrap();
+    assert!(erase(&again, &saved).is_err());
+    assert_eq!(saved.all(), before);
+    let store = Store::open(&again).unwrap();
+    assert_eq!(store.selections("otp").unwrap()[0].0, "Old account");
+    for dir in [dir, again] {
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

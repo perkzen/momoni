@@ -18,22 +18,21 @@ Agent access is off unless the owner turns it on in Settings. While it is on, AI
 
 ## iPhone app
 
-The iPhone app keeps its own data on the phone. The owner can [copy everything from the Mac](#copy-from-the-mac) to it. Nothing else is sent between the two, and they do not sync. It asks Enable Banking, your banks, Binance and Lang & Schwarz from the phone, only while it is open, and saves the same kinds of data as described above. These are the differences.
+The iPhone app keeps its own data on the phone. All of it comes with a [copy from the Mac](#copy-from-the-mac). Nothing else is sent between the two, and they do not sync. It asks Enable Banking, your banks, Binance and Lang & Schwarz from the phone, only while it is open, and saves the same kinds of data as described above. These are the differences.
 
-- **Bank key.** It comes with a copy from your Mac, or you choose the Enable Banking key file once. Momoni copies the key into the iPhone's Keychain and deletes the temporary copy it was given. The file you chose stays where it is until you delete it.
+- **Bank key.** It comes with the copy, and Momoni keeps it in the iPhone's Keychain.
 - **Keychain.** Momoni creates its Keychain items for this device only, so a backup cannot move them to another phone.
 - **Database and backups.** The database is an unencrypted SQLite file in the app's own storage. Backups of the iPhone, including iCloud Backup, include it.
-- **Sign-in.** You approve in Safari and paste the return address yourself. Momoni does not read or clear the clipboard on iPhone. Until you finish, it keeps the address of the bank's page and what it needs to check the answer in a small file, without keys or passwords, so that closing the app does not lose the sign-in. It tells the bank that it runs on an iPhone. Because it asks only while you have it open, it tells the bank each time that you are present.
-- **Files and pasted keys.** Momoni deletes its copy of a transaction export after reading it. The file you saved stays. It does not clear the clipboard after you paste a Binance key, so clear it yourself.
+- **Bank approval.** You approve on the Mac, and the iPhone uses the same approval. It tells the bank that it runs on an iPhone. Because it asks only while you have it open, it tells the bank each time that you are present.
 - **App lock.** The lock takes a PIN and, if you turn it on, Face ID. **Forgot PIN?** asks iOS for Face ID or the iPhone's passcode, then turns the lock off. Momoni only learns whether the check succeeded.
-- **Removing.** Disconnecting removes that bank's session and history from the phone. Deleting the app removes its database, but iOS can keep Keychain items. Disconnect your banks and Binance, remove the bank key and turn off the app lock before you delete the app.
+- **Removing.** **Remove all data** in Settings deletes the database, the bank sessions and the keys from the phone. Deleting the app removes its database, but iOS can keep Keychain items. Remove all data and turn off the app lock before you delete the app.
 - **No AI agents.** Agents cannot reach the iPhone app's data.
 
 ### Copy from the Mac
 
 The copy starts only when the owner chooses **Show code** in Settings → iPhone on the Mac and agrees with Touch ID or the Mac password. It contains Momoni's whole database, the Enable Banking key, the bank sessions and the Binance key. The PIN and the setting for agent access are not copied.
 
-The Mac shows a QR code with a random one-time key and its addresses on the local network. The iPhone reads it with the camera, or the owner pastes it. The phone then connects directly to the Mac, and the copy is encrypted with a key made from the code. No server is involved. The Mac offers the copy until one phone has taken it, for at most 5 minutes, and stops when the owner leaves the page or Momoni locks. Whoever has the code and can reach the Mac in that time gets everything, so do not share it. **Copy code** puts it on the clipboard, which can sync to the owner's other Apple devices. Momoni does not clear it.
+The Mac shows a QR code with a random one-time key and its addresses on the local network. The iPhone reads it with the camera, or the owner pastes it. Momoni does not read or clear the iPhone's clipboard. The phone then connects directly to the Mac, and the copy is encrypted with a key made from the code. No server is involved. The Mac offers the copy until one phone has taken it, for at most 5 minutes, and stops when the owner leaves the page or Momoni locks. Whoever has the code and can reach the Mac in that time gets everything, so do not share it. **Copy code** puts it on the clipboard, which can sync to the owner's other Apple devices. Momoni does not clear it.
 
 The copy replaces what Momoni has on the iPhone, except the PIN. It is made once and does not follow later changes. Both devices then use the same bank access and ask the bank separately. Disconnecting on one does not remove anything from the other.
 

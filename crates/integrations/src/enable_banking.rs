@@ -29,11 +29,6 @@ struct Pending {
     path: PathBuf,
 }
 #[derive(serde::Serialize, serde::Deserialize)]
-struct Waiting {
-    path: PathBuf,
-    state: String,
-}
-#[derive(serde::Serialize, serde::Deserialize)]
 struct Account {
     path: PathBuf,
     session_id: Uuid,
@@ -209,16 +204,6 @@ fn client(path: &Path) -> Result<Api> {
     Ok(api)
 }
 
-/// A sign-in that was waiting for the bank when the app was closed.
-pub fn resume(bytes: &[u8]) -> Result<Box<dyn Authorization>> {
-    let waiting: Waiting = serde_json::from_slice(bytes).map_err(|_| "Invalid saved sign-in.")?;
-    Ok(Box::new(Pending {
-        api: client(&waiting.path)?,
-        state: waiting.state,
-        path: waiting.path,
-    }))
-}
-
 pub fn restore(bytes: &[u8]) -> Result<Box<dyn CashAccount>> {
     let account: Account = serde_json::from_slice(bytes).map_err(|_| "Invalid saved session.")?;
     Ok(Box::new(account))
@@ -330,13 +315,6 @@ pub fn callback(raw: &str, state: &str) -> Result<String> {
     code.ok_or(bad)
 }
 impl Authorization for Pending {
-    fn saved(&self) -> Option<Vec<u8>> {
-        serde_json::to_vec(&Waiting {
-            path: self.path.clone(),
-            state: self.state.clone(),
-        })
-        .ok()
-    }
     fn code(&self, raw: &str) -> Result<String> {
         callback(raw, &self.state)
     }

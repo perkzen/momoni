@@ -348,6 +348,17 @@ pub fn fresh_at(timestamp: i64) -> Option<String> {
     Some(moment(time.naive_local(), Local::now().date_naive()))
 }
 
+/// When everything came from the Mac.
+pub fn copied_at(timestamp: i64) -> Option<String> {
+    let time = DateTime::from_timestamp(timestamp, 0)?.with_timezone(&Local);
+    let day = match (Local::now().date_naive() - time.date_naive()).num_days() {
+        0 => "today".into(),
+        1 => "yesterday".into(),
+        _ => time.format("%-d %b").to_string(),
+    };
+    Some(format!("Copied {day} at {}", time.format("%H:%M")))
+}
+
 fn moment(time: NaiveDateTime, today: NaiveDate) -> String {
     let format = if time.date() == today {
         "%H:%M"

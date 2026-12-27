@@ -79,7 +79,7 @@ Open **Settings → Integrations** and click **Connect** next to Binance. Momoni
 
 ## iPhone app
 
-The iPhone app has the Mac app's pages, laid out for a phone. It keeps its own data. [Copy everything from your Mac](#copy-everything-from-your-mac), or [connect on the iPhone](#connect-on-the-iphone). It has been installed and opened on a real iPhone. Everything else has been tried only in the iOS Simulator with made-up data, so scanning with the camera and using a real bank have not been tried.
+The iPhone app has the Mac app's pages, laid out for a phone. Its data comes [from your Mac](#copy-everything-from-your-mac). It has been installed and opened on a real iPhone. Everything else has been tried only in the iOS Simulator with made-up data, so scanning with the camera and using a real bank have not been tried.
 
 Tap the page's name in the bar at the bottom to go back to that page from Settings, or to the top of it. Press and hold it to choose another page.
 
@@ -140,25 +140,20 @@ xcrun devicectl device install app --device UDID .exact/build/ios/device-signed/
 
 ### Copy everything from your Mac
 
-This brings your accounts, history, categories, bank access, Enable Banking key and Binance key to the phone, so you do not set anything up again. It replaces what Momoni has on the iPhone, except its PIN. Both devices need the same version of Momoni and the same Wi-Fi.
+This brings your accounts, history, categories, bank access, Enable Banking key and Binance key to the phone, so you do not set anything up again. It replaces what Momoni has on the iPhone, except its PIN and, after the first time, its theme and background. Both devices need the same version of Momoni and the same Wi-Fi.
 
 1. On the Mac, open **Settings → iPhone** and click **Show code**. Confirm with Touch ID or your password.
-2. On the iPhone, open **Settings → Integrations** and tap **Copy** next to **Copy from your Mac**. Tap **Scan the code** and point the camera at the Mac.
+2. On the iPhone, open **Settings** and tap **Copy**. Tap **Scan code** and point the camera at the Mac.
 3. If iOS asks whether Momoni may find devices on your local network, allow it. If macOS asks whether Momoni may accept incoming connections, allow that too.
 
-The code works once, for 5 minutes. It opens all your accounts, so do not share it. In the Simulator, which has no camera, choose **Copy code** on the Mac and **Paste the code instead** in the app. [What is sent and how](../privacy.md#copy-from-the-mac).
+The code works once, for 5 minutes. It opens all your accounts, so do not share it. In the Simulator, which has no camera, choose **Copy code** on the Mac and **Paste code instead** in the app. [What is sent and how](../privacy.md#copy-from-the-mac).
 
 It is a copy, not a sync. Later changes on one device do not reach the other. To update the phone, copy again.
 
 Both devices use the same approval at the bank. When it ends, choose **Renew access** on the Mac and copy again. Enable Banking ties an approval to your key, so the same key should work on both, but this has not been tried with a real bank. Both devices ask the bank separately. The iPhone app asks only while you have it open and tells the bank so, so that its requests do not use up the few automatic ones that many banks allow per day.
 
-### Connect on the iPhone
+### Settings on the iPhone
 
-Skip this if you copied from your Mac.
+Settings has the copy from your Mac, the theme and the background, and the app lock. Banks, keys, the Trade Republic export, share prices and which accounts to show are set on the Mac. Change them there and copy again. When a bank needs you, Settings says so below the copy.
 
-
-1. For Revolut or OTP banka, send your Enable Banking `.pem` file to the phone and save it in Files. It can be the key from your Mac. In Momoni, open **Settings → Integrations** and tap **Choose key file**. Then delete the file.
-2. Tap **Connect** next to the bank and approve. Safari then says it cannot open the page. That is expected: copy the whole address, paste it into Momoni and tap **Finish**. Some banks keep one approval at a time, so this can end the one on your Mac.
-3. For Trade Republic, save the transaction export to Files and tap **Choose CSV file**.
-4. Binance connects as on the Mac.
-
+**Remove all data** deletes the accounts, history and keys from the iPhone and keeps the app lock and the look. Your Mac keeps everything. Do this and turn off the app lock before you delete the app, because iOS can keep Keychain items of an app that is gone.

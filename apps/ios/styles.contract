@@ -7,8 +7,9 @@
 
 style Primary:
   appearance="none" min-height=40 padding="0 18px" border-radius=999 background-color="color.ink" color="color.paper" font-size=13 font-weight=600 text-align="center"
+  transition="scale 140ms ease-out, opacity 140ms ease-out"
   :active:
-    opacity=0.74
+    opacity=0.8 scale=0.97
 
 style Secondary = Primary with:
   background-color="color.active" color="color.ink"
@@ -17,14 +18,11 @@ style Secondary = Primary with:
 style Quiet = Primary with:
   padding="0 16px" background-color="tint.quiet" color="color.ink"
 
-style Danger = Quiet with:
-  color="color.bad"
-
 style Field:
   height=40 border-radius=20 padding="0 14px" background-color="tint.field" color="color.ink" font-size=15 box-sizing="border-box" width="100%"
 
 // A whole row or card that opens something.
 style Tap:
-  appearance="none" width="100%" text-align="left" border-radius=11
+  appearance="none" width="100%" text-align="left" border-radius=11 transition="opacity 140ms ease-out"
   :active:
-    opacity=0.8
+    opacity=0.6

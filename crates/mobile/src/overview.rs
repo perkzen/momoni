@@ -83,16 +83,17 @@ impl Overview {
             page.blank = if accounts.is_empty() {
                 Blank {
                     title: "All your money in one place".into(),
-                    detail: "Copy everything from your Mac, or connect a bank here. Momoni can only read, never pay.".into(),
-                    button: "Get started".into(),
+                    detail: "Copy everything from your Mac. Momoni can only read, never pay."
+                        .into(),
+                    button: "Copy from your Mac".into(),
                     scene: scene.into(),
                     ..Blank::default()
                 }
             } else {
                 Blank {
                     title: "All accounts are hidden".into(),
-                    detail: "Choose which ones to show and count.".into(),
-                    button: "Manage accounts".into(),
+                    detail: "Show them on your Mac, then copy again.".into(),
+                    button: "Copy again".into(),
                     scene: scene.into(),
                     ..Blank::default()
                 }

@@ -1,7 +1,7 @@
 // The Mac's menus, from apps/desktop/src/ui/insights/select.rs, management.rs
 // and calendar.rs, with rows high enough for a finger. The system's own menus
 // can show no logos.
-use Choice, Pick, Icon, Calendar, CalendarDay from "local/momoni"
+use Choice, Icon, Calendar, CalendarDay from "local/momoni"
 use Drawing, Tile from "./parts.contract"
 
 keyframes drop:
@@ -86,16 +86,6 @@ component Menu(label: string, choices: Choice[], chosen: string, x: number, y: n
               text c.label font-size=15 font-weight=(c.value == chosen ? 500 : 400) color="color.ink" flex=1 min-width=0 text-align="left" white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
               if c.value == chosen:
                 Drawing(path="M4 12l5 5L20 6", size=17, color="#929298")
-
-// What can be done with a bank. The last one takes it away.
-component Options(label: string, options: Pick[], x: number, y: number, width: number, height: number, pick: action(string), close: action):
-  view:
-    Panel(label=label, x=x, y=y, up=false, wide=216, tall=(options.length * 44 + 12), width=width, height=height, close=close):
-      for o in options key=o.value:
-        button press=pick(o.value) appearance="none" width="100%" height=44 box-sizing="border-box" padding="0 12px" border-radius=12 text-align="left" testId=`option-${o.value}`:
-          :active:
-            background-color="tint.lit"
-          text o.label font-size=15 color=(o.value == "remove" ? "color.bad" : "color.ink")
 
 component Turn(label: string, path: string, to: string, turn: action(string)):
   view:

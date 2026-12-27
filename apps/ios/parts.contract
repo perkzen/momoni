@@ -1,6 +1,46 @@
 // What the screens are made of: the Mac app's components, at phone width.
 use Icon, Figure, Line, Row, Pick from "local/momoni"
-use Primary, Quiet, Tap from "./styles.contract"
+
+keyframes appear:
+  from opacity=0
+  to opacity=1
+
+keyframes vanish:
+  to opacity=0
+
+keyframes arrive:
+  from opacity=0 translate="0px 8px"
+  to opacity=1 translate="0px 0px"
+
+// One of a few pages in the same place, which stay laid out side by side. The
+// new one comes from its side while the old one leaves, with the timing of the
+// Mac's pages. `left` is where this one is while another is `on`.
+component Turned(on: bool, left: bool):
+  inject:
+    still: bool = false
+  slot
+  view:
+    column position="absolute" inset=0 inert=(!on) opacity=(on ? 1 : 0) translate=(on || still ? "0px 0px" : left ? "-26px 0px" : "26px 0px") transition=(on ? "opacity 280ms cubic-bezier(0.165, 0.84, 0.44, 1), translate 280ms cubic-bezier(0.165, 0.84, 0.44, 1)" : "opacity 90ms ease-out, translate 280ms cubic-bezier(0.165, 0.84, 0.44, 1)"):
+      children
+
+// As the old content is gone at once, starting from nothing would blink.
+keyframes renew:
+  from opacity=0.35 translate="0px 6px"
+  to opacity=1 translate="0px 0px"
+
+keyframes brighten:
+  from opacity=0.35
+  to opacity=1
+
+// What changes as a whole, like a month: another `of` fades in from below.
+component Fresh(of: string, gap: number):
+  inject:
+    still: bool = false
+  slot
+  view:
+    for one in [of] key=one:
+      column gap=gap animation=(still ? "brighten 200ms ease-out both" : "renew 240ms cubic-bezier(0.165, 0.84, 0.44, 1) both"):
+        children
 
 // What cards are made of, as on the Mac: "flat" on a plain page, and over a
 // pattern "glass" or "edged".
@@ -47,7 +87,9 @@ component Backdrop(picture: string):
   view:
     column position="absolute" inset=0 z-index=-1 pointer-events="none":
       if picture != "":
-        image picture position="absolute" inset=0 width="100%" height="100%" object-fit="fill" alt=""
+        // Another pattern fades in over the one before.
+        for one in [picture] key=one:
+          image one position="absolute" inset=0 width="100%" height="100%" object-fit="fill" alt="" animation="appear 260ms ease-out both" -exact-exit-animation="vanish 260ms ease-out both"
 
 component Caption(words: string):
   view:
@@ -112,25 +154,37 @@ component Trend(way: number, words: string, color: string):
       text words font-size=14 font-weight=500 color=color font-variant-numeric="tabular-nums"
 
 component Switch(on: bool, label: string, id: string, toggle: action):
+  inject:
+    still: bool = false
   view:
-    button role="switch" aria-checked=on press=toggle appearance="none" width=46 height=28 flex-shrink=0 border-radius=14 position="relative" -exact-hit-slop="6px" background-color=(on ? "color.ink" : "color.off") aria-label=label testId=id:
-      column position="absolute" top=3 left=(on ? 21 : 3) width=22 height=22 border-radius=11 background-color=(on ? "color.paper" : "#ffffff")
+    button role="switch" aria-checked=on press=toggle appearance="none" width=46 height=28 padding=0 flex-shrink=0 border-radius=14 -exact-hit-slop="6px" aria-label=label testId=id:
+      column width=46 height=28 padding=3 box-sizing="border-box" border-radius=14 background-color=(on ? "color.ink" : "color.off") transition="background-color 180ms ease":
+        column width=22 height=22 border-radius=11 background-color=(on ? "color.paper" : "#ffffff") translate=(on ? "18px 0px" : "0px 0px") transition=(still ? "none" : "translate 220ms cubic-bezier(0.165, 0.84, 0.44, 1)")
+
+// The light part of a sliding choice, `at` choices from the left.
+component Thumb(at: number, width: number):
+  inject:
+    still: bool = false
+  view:
+    column position="absolute" left=3 top=3 width=width height=34 border-radius=17 background-color="color.segment" translate=`${at * width}px 0px` transition=(still ? "none" : "translate 220ms cubic-bezier(0.165, 0.84, 0.44, 1)")
 
 // A sliding choice between a few.
 component Segments(items: Pick[], chosen: string, choose: action(string)):
   view:
-    row padding=3 border-radius=999 background-color="tint.track" align-self="flex-start":
+    row padding=3 border-radius=999 background-color="tint.track" align-self="flex-start" position="relative":
+      Thumb(at=max(items.map(p => p.value).indexOf(chosen), 0), width=48)
       for p in items key=p.value:
-        button press=choose(p.value) appearance="none" width=48 height=34 border-radius=17 -exact-hit-slop="3px 0" background-color=(p.value == chosen ? "color.segment" : "transparent") aria-selected=(p.value == chosen) testId=`period-${p.value}`:
+        button press=choose(p.value) appearance="none" width=48 height=34 border-radius=17 position="relative" -exact-hit-slop="3px 0" aria-selected=(p.value == chosen) testId=`period-${p.value}`:
           text p.label font-size=13 font-weight=600 color=(p.value == chosen ? "color.ink" : "color.muted") text-align="center"
 
 // One of two, like the Mac's sliding choices.
 component Either(first: string, second: string, on: bool, width: number, choose: action(bool), id: string):
   view:
-    row padding=3 border-radius=999 background-color="tint.track" flex-shrink=0:
-      button press=choose(false) appearance="none" width=width height=34 border-radius=17 -exact-hit-slop="3px 0" background-color=(on ? "transparent" : "color.segment") aria-selected=(!on) testId=`${id}-first`:
+    row padding=3 border-radius=999 background-color="tint.track" flex-shrink=0 position="relative":
+      Thumb(at=(on ? 1 : 0), width=width)
+      button press=choose(false) appearance="none" width=width height=34 border-radius=17 position="relative" -exact-hit-slop="3px 0" aria-selected=(!on) testId=`${id}-first`:
         text first font-size=13 font-weight=600 color=(on ? "color.muted" : "color.ink") text-align="center"
-      button press=choose(true) appearance="none" width=width height=34 border-radius=17 -exact-hit-slop="3px 0" background-color=(on ? "color.segment" : "transparent") aria-selected=on testId=`${id}-second`:
+      button press=choose(true) appearance="none" width=width height=34 border-radius=17 position="relative" -exact-hit-slop="3px 0" aria-selected=on testId=`${id}-second`:
         text second font-size=13 font-weight=600 color=(on ? "color.ink" : "color.muted") text-align="center"
 
 // Colors the edge below a sheet, where the system would show its own.
@@ -198,12 +252,6 @@ component Payment(payment: Row):
             Drawing(path="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 7v5l3.500 2", size=12, color="#929298")
       Words(name=payment.title, below=payment.note)
       Amounts(value=payment.amount, note=payment.account, color=payment.tone, tone="light-dark(#60636d, #9da0a9)")
-
-// Only for something out of the ordinary.
-component Status(name: string, tone: string, wash: string):
-  view:
-    row padding="4px 10px" border-radius=999 background-color=wash flex-shrink=0:
-      text name font-size=12 font-weight=500 color=tone
 
 // The name of a group, above its card.
 component Group(name: string):

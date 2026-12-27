@@ -162,10 +162,22 @@ impl Investments {
         let crypto = binance.connected;
         let message = data.message.unwrap_or_default().into();
         if !exported && !crypto && portfolio.is_none() {
+            let linked = finance.connections().iter().any(|link| link.linked());
             return Self {
                 blank: Blank {
                     title: "Watch your investments grow".into(),
-                    detail: "Shares and coins in one total. Start with what you have.".into(),
+                    detail: if linked {
+                        "Add shares or coins on your Mac, then copy again."
+                    } else {
+                        "Copy from your Mac to see shares and coins in one total."
+                    }
+                    .into(),
+                    button: if linked {
+                        "Copy again"
+                    } else {
+                        "Copy from your Mac"
+                    }
+                    .into(),
                     scene: "investments".into(),
                     ..Blank::default()
                 },

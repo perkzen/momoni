@@ -16,10 +16,6 @@ pub const OFFLINE: &str = "Enable Banking could not be reached.";
 pub type Result<T> = std::result::Result<T, &'static str>;
 
 pub trait Authorization: Send {
-    /// What to keep so that the sign-in survives the app being closed.
-    fn saved(&self) -> Option<Vec<u8>> {
-        None
-    }
     fn code(&self, callback: &str) -> Result<String>;
     fn exchange(self: Box<Self>, code: String) -> Result<Vec<Choice>>;
 }
@@ -64,7 +60,6 @@ pub struct Provider {
     pub name: &'static str,
     pub setup_url: &'static str,
     pub restore: fn(&[u8]) -> Result<Box<dyn CashAccount>>,
-    pub resume: fn(&[u8]) -> Result<Box<dyn Authorization>>,
     pub start: Start,
     pub pack: Pack,
 }
@@ -74,7 +69,6 @@ const ENABLE_BANKING: Provider = Provider {
     setup_url: "https://enablebanking.com/cp/applications",
     start: enable_banking::start,
     restore: enable_banking::restore,
-    resume: enable_banking::resume,
     pack: enable_banking::pack,
 };
 

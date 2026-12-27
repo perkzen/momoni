@@ -505,7 +505,7 @@ impl Spending {
                     finance,
                     "spending",
                     "See where your money goes",
-                    "Connect a bank to see your month by category and shop.",
+                    "Copy from your Mac to see your month by category and shop.",
                 ),
                 ..Self::default()
             };

@@ -14,7 +14,7 @@ use std::sync::{
 };
 
 pub enum Done {
-    Bank(usize, Completion),
+    Bank(Completion),
     Prices(PriceCompletion),
     Coins(CoinCompletion),
     History(HistoryCompletion),

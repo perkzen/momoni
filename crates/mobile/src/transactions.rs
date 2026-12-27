@@ -65,7 +65,7 @@ pub fn account_choices(finance: &Finance, accounts: &[(usize, usize)]) -> Vec<Ch
 }
 
 /// Why there is nothing to list, when no account has payments.
-pub fn no_accounts(finance: &Finance, scene: &str, title: &str, connect: &str) -> Blank {
+pub fn no_accounts(finance: &Finance, scene: &str, title: &str, copy: &str) -> Blank {
     let links = finance.connections();
     let linked = links.iter().any(|l| l.linked());
     let waiting = links.iter().enumerate().any(|(i, l)| {
@@ -74,17 +74,17 @@ pub fn no_accounts(finance: &Finance, scene: &str, title: &str, connect: &str) -
     Blank {
         title: title.into(),
         detail: if waiting {
-            "Momoni needs your permission to read your payments."
+            "Enable transactions on your Mac, then copy again."
         } else if linked {
             "No payments from the accounts you show."
         } else {
-            connect
+            copy
         }
         .into(),
         button: if linked {
-            "Manage banks"
+            "Copy again"
         } else {
-            "Connect a bank"
+            "Copy from your Mac"
         }
         .into(),
         scene: scene.into(),
@@ -112,11 +112,11 @@ pub fn notice(finance: &Finance) -> String {
     }
     if !ask.is_empty() {
         format!(
-            "Allow {} payments in Settings to see them here.",
+            "Enable {} transactions on your Mac, then copy again.",
             ask.join(" and ")
         )
     } else if stale {
-        "Showing saved activity. Check bank permissions.".into()
+        "Showing saved activity.".into()
     } else {
         String::new()
     }
@@ -228,7 +228,7 @@ impl Transactions {
                     finance,
                     "payments",
                     "Every payment in one list",
-                    "Connect a bank to see and search your payments.",
+                    "Copy from your Mac to see and search your payments.",
                 ),
                 ..Self::default()
             };

@@ -42,6 +42,11 @@ impl transfer::Vault for Safe {
         };
         Ok(())
     }
+    fn forget_keys(&self) -> std::result::Result<(), &'static str> {
+        let mut items = self.0.lock().unwrap();
+        items.retain(|item, _| !matches!(item, Item::Key(_) | Item::CurrentKey));
+        Ok(())
+    }
 }
 
 struct Nothing;
@@ -52,14 +57,10 @@ impl transfer::Vault for Nothing {
     fn write(&self, _: &Item, _: Option<&[u8]>) -> std::result::Result<(), &'static str> {
         Ok(())
     }
+    fn forget_keys(&self) -> std::result::Result<(), &'static str> {
+        Ok(())
+    }
 }
-
-const NO_KEYS: Keys = Keys {
-    vault: &Nothing,
-    current: || None,
-    save: |_, _| Ok(()),
-    remove: || {},
-};
 
 struct Folder(PathBuf);
 impl Folder {
@@ -70,7 +71,7 @@ impl Folder {
     }
     fn app(&self, vault: Arc<Memory>) -> App {
         let (lock, job) = AppLock::with_vault(vault);
-        App::open(&self.0, lock, Some(job), NO_KEYS, 1000)
+        App::open(&self.0, lock, Some(job), &Nothing, 1000)
     }
 }
 impl Drop for Folder {
@@ -92,13 +93,13 @@ fn the_app_can_move_between_threads() {
 }
 
 #[test]
-fn a_new_app_says_to_connect_a_bank() {
+fn a_new_app_says_to_copy_from_the_mac() {
     let folder = Folder::new("new");
     let mut app = folder.app(Arc::default());
     let status = app.status(1001, today());
     assert!(!status.locked && !status.busy && !status.linked && !status.can_refresh);
     let page = app.overview("1M", 340.);
-    assert_eq!(page.blank.button, "Get started");
+    assert_eq!(page.blank.button, "Copy from your Mac");
     // Each page has a picture of its own.
     assert_eq!(page.blank.scene, "accounts");
     let list = app.transactions(&Query::default(), 20);
@@ -107,9 +108,8 @@ fn a_new_app_says_to_connect_a_bank() {
     assert_eq!(month.blank.scene, "spending");
     assert_eq!(app.investments().blank.scene, "investments");
     assert!(!page.net_shown && page.accounts.is_empty());
-    assert_eq!(app.connect(0).message, "Add your Enable Banking key first.");
-    assert!(!app.finish_connect(0, "https://example.com").ok);
-    assert!(!app.connect(99).ok);
+    let page = app.settings();
+    assert!(!page.filled && page.copied.is_empty() && page.troubles.is_empty() && !page.pin);
 }
 
 #[test]
@@ -123,7 +123,7 @@ fn a_pin_locks_the_app_after_it_was_away() {
     assert!(!status.locked && status.locking);
     let status = app.status(status_time(IDLE), today());
     assert!(status.locked);
-    assert!(app.overview("1M", 340.).blank.title.is_empty());
+    assert!(app.overview("1M", 340.).blank.title.is_empty() && !app.settings().open);
     assert!(!app.set_appearance("dark").ok);
     assert_eq!(app.unlock("0000", 2000).message, "Wrong PIN.");
     assert!(app.unlock("1234", 2000).ok);
@@ -311,42 +311,30 @@ fn payments_are_listed_narrowed_and_categorized() {
 }
 
 #[test]
-fn settings_show_each_bank_and_what_can_be_done_with_it() {
+fn settings_say_what_a_bank_needs_from_the_mac() {
     let folder = Folder::new("settings");
-    let app = folder.app(Arc::default());
-    let page = app.settings();
-    let states: Vec<_> = page.banks.iter().map(|b| b.state.as_str()).collect();
-    assert_eq!(states, ["new", "new", "import"]);
-    assert!(!page.key && !page.binance && !page.prices && !page.pin);
-    // What cannot be a key is not sent, so no answer will come.
-    let mut app = app;
-    assert!(!app.connect_binance("short", "shorter").ok);
-    let page = app.settings();
-    assert!(page.binance_answers == 0. && !page.binance_busy);
-
     crate::demo::seed(&folder.0, today()).unwrap();
-    let mut app = folder.app(Arc::default());
-    let page = app.settings();
-    assert!(
-        page.banks.iter().all(|b| b.state == "linked"),
-        "{:?}",
-        page.banks
-    );
-    let offers =
-        |options: &[Pick]| -> Vec<String> { options.iter().map(|o| o.value.clone()).collect() };
-    let linked = ["manage", "refresh", "renew", "remove"];
-    assert_eq!(offers(&page.banks[0].options), linked);
-    assert_eq!(
-        offers(&page.banks[2].options),
-        ["manage", "import", "remove"]
-    );
-    assert_eq!(offers(&page.binance_options), ["refresh", "key", "remove"]);
-    let otp = &page.banks[1];
-    assert_eq!(otp.accounts.len(), 2);
-    assert!(app.toggle_hidden(1, 1).ok);
-    assert!(!app.settings().banks[1].accounts[1].on);
-    // Never `disconnect` or `choose` here: a real `Finance` writes the login
-    // Keychain of whoever runs the tests, where the Mac app keeps its sessions.
+    let page = folder.app(Arc::default()).settings();
+    assert!(page.open && page.filled && !page.pin && !page.face);
+    // Not from a Mac, so there is no time of a copy to tell.
+    assert_eq!(page.copied, "");
+    assert!(page.troubles.is_empty(), "{:?}", page.troubles);
+
+    // A bank without the right to read its payments.
+    let folder = Folder::new("settings-2");
+    let mut store = momoni_storage::Store::open(&folder.0).unwrap();
+    store
+        .select("revolut", &["Current · EUR · •••• 1111".into()])
+        .unwrap();
+    drop(store);
+    let page = folder.app(Arc::default()).settings();
+    let said: Vec<_> = page
+        .troubles
+        .iter()
+        .map(|line| (line.name.as_str(), line.below.as_str()))
+        .collect();
+    let wanted = "Enable transactions on your Mac, then copy.";
+    assert_eq!(said, [("Revolut", wanted)]);
 }
 
 #[test]
@@ -619,14 +607,9 @@ fn everything_comes_over_from_the_mac() {
     );
     let safe: &'static Safe = Box::leak(Box::default());
     let (lock, job) = AppLock::with_vault(Arc::<Memory>::default());
-    let keys = Keys {
-        vault: safe,
-        ..NO_KEYS
-    };
-    let mut app = App::open(&at_phone.0, lock, Some(job), keys, 1000);
+    let mut app = App::open(&at_phone.0, lock, Some(job), safe, 1000);
     app.offline = true;
     assert!(app.set_pin("", "1234", 1000).ok);
-    std::fs::write(app.sign_in_file(0), "https://example.com\n{}").unwrap();
 
     // A wrong code changes nothing, and says why.
     assert!(app.copy_from_mac("hello").ok);
@@ -639,16 +622,45 @@ fn everything_comes_over_from_the_mac() {
     assert!(app.copy_from_mac(offer.code()).ok);
     let page = copied(&mut app);
     assert_eq!(page.copy_error, "");
+    assert!(page.filled && page.copied.starts_with("Copied today at "));
     assert_eq!(offer.progress(), Progress::Sent);
     let mac = at_mac.app(Arc::default());
     assert!(app.status(1001, today()).linked);
     assert!(app.overview("1M", 340.) == mac.overview("1M", 340.));
     assert!(app.investments() == mac.investments());
-    // Its own lock stays, and an old sign-in is over.
+    // Its own lock stays.
     assert!(app.status(1001, today()).locking);
-    assert!(!app.sign_in_file(0).exists());
-    let items = safe.0.lock().unwrap();
-    assert!(items.contains_key(&Item::CurrentKey) && items.contains_key(&Item::Session("otp")));
+    let has = |item| safe.0.lock().unwrap().contains_key(&item);
+    assert!(has(Item::CurrentKey) && has(Item::Session("otp")));
+
+    // Another copy keeps the look that was chosen here, and so does removing it.
+    assert!(
+        app.set_appearance("light").ok && app.set_pattern("Waves").ok && app.set_glass(false).ok
+    );
+    let look = |app: &mut App| {
+        let now = app.status(1001, today());
+        (now.appearance, now.pattern, now.glass)
+    };
+    let chosen = look(&mut app);
+    let offer = made_up_mac(
+        &at_mac,
+        today(),
+        Duration::from_secs(60),
+        &[Ipv4Addr::LOCALHOST],
+    );
+    assert!(app.copy_from_mac(offer.code()).ok);
+    assert_eq!(copied(&mut app).copy_error, "");
+    assert_eq!(look(&mut app), chosen);
+
+    // And all of it goes away again, except the lock.
+    assert!(app.lock_now().ok && !app.erase().ok && app.unlock("1234", 1001).ok);
+    assert!(app.erase().ok);
+    assert!(safe.0.lock().unwrap().is_empty());
+    let page = app.settings();
+    assert!(!page.filled && page.copied.is_empty() && page.pin);
+    assert_eq!(look(&mut app), chosen);
+    assert!(!app.status(1001, today()).linked);
+    assert_eq!(app.overview("1M", 340.).blank.button, "Copy from your Mac");
 }
 
 #[test]

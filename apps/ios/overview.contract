@@ -1,10 +1,10 @@
 // Overview, in the order and shapes of the Mac app.
 use Overview, Part, Line from "local/momoni"
-use Card, Feature, Hero, Caption, Small, SectionHead, Money, Trend, Segments, Drawing, Entry, Payment from "./parts.contract"
+use Card, Feature, Hero, Caption, Small, SectionHead, Money, Trend, Segments, Fresh, Drawing, Entry, Payment from "./parts.contract"
 use Empty, EmptyRow, Quiet from "./scenes.contract"
 use Primary, Tap from "./styles.contract"
 
-component OverviewScreen(page: Overview, choose: action(string), accounts: action, spending: action, category: action(string), transactions: action, investments: action):
+component OverviewScreen(page: Overview, choose: action(string), copy: action, spending: action, category: action(string), transactions: action, investments: action):
   view:
     column gap=16:
       if page.netShown:
@@ -12,11 +12,11 @@ component OverviewScreen(page: Overview, choose: action(string), accounts: actio
       if page.blank.title != "":
         if page.blank.scene != "":
           Empty(page=page.blank):
-            button press=accounts class=Primary margin-top=18 testId="connect":
+            button press=copy class=Primary margin-top=18 testId="copy":
               text page.blank.button
         else:
           EmptyRow(page=page.blank, symbol="M2 9l10-6 10 6H2 M5 12v6 M12 12v6 M19 12v6 M2 21h20"):
-            button press=accounts class=Primary margin-top=14 align-self="flex-start" testId="connect":
+            button press=copy class=Primary margin-top=14 align-self="flex-start" testId="copy":
               text page.blank.button
         if page.investments.length > 0:
           Investments(lines=page.investments, open=investments)
@@ -24,7 +24,7 @@ component OverviewScreen(page: Overview, choose: action(string), accounts: actio
         if page.cashShown:
           Cash(page=page, choose=choose)
         column margin-top=8:
-          SectionHead(title="Accounts", label="Manage", open=accounts)
+          SectionHead(title="Accounts", label="", open=copy)
           Card():
             for line in page.accounts key=line.key:
               Entry(line=line)
@@ -125,28 +125,29 @@ component Cash(page: Overview, choose: action(string)):
               text page.difference font-size=14 font-weight=500 font-variant-numeric="tabular-nums"
             Caption(words=page.since)
       if page.chart.shown:
-        column margin-top=14 gap=12:
-          column gap=6:
-            row:
-              column width=52 height=page.chart.height position="relative" flex-shrink=0:
-                for tick in page.chart.ticks key=tick.key:
-                  text tick.label position="absolute" left=0 top=(tick.y - 8) font-size=11 color="color.muted"
-              column width=page.chart.width height=page.chart.height position="relative":
-                svg width=page.chart.width height=page.chart.height aria-label="Total cash over time":
-                  path d=page.chart.grid fill="none" stroke="tint.track" stroke-width=1
-                  path d=page.chart.area fill="light-dark(#4a62c9, #99aefb)" fill-opacity=0.16 stroke="none"
-                  path d=page.chart.line fill="none" stroke="color.accent" stroke-width=2 stroke-linejoin="round" stroke-linecap="round"
-                  circle cx=page.chart.dotX cy=page.chart.dotY r=4 fill="color.accent"
-                if held >= 0:
-                  for r in page.chart.readings.slice(0, 10000).slice(held, held + 1) key=r.key:
-                    column position="absolute" top=0 left=0 width=page.chart.width height=page.chart.height:
-                      column position="absolute" left=(r.x - 0.5) top=0 width=1 height=page.chart.height background-color="color.muted"
-                      column position="absolute" left=(r.x - 5) top=(r.y - 5) width=10 height=10 border-radius=5 background-color="color.accent"
-                button press=point appearance="none" position="absolute" top=0 left=0 width=page.chart.width height=page.chart.height padding=0 aria-label="Read a day from the chart" testId="balance-chart":
-                  column
-            row justify-content="space-between" margin-left=52:
-              for date in page.chart.dates key=date.value:
-                text date.label font-size=11 color="color.muted"
+        column margin-top=14:
+          Fresh(of=page.period, gap=12):
+            column gap=6:
+              row:
+                column width=52 height=page.chart.height position="relative" flex-shrink=0:
+                  for tick in page.chart.ticks key=tick.key:
+                    text tick.label position="absolute" left=0 top=(tick.y - 8) font-size=11 color="color.muted"
+                column width=page.chart.width height=page.chart.height position="relative":
+                  svg width=page.chart.width height=page.chart.height aria-label="Total cash over time":
+                    path d=page.chart.grid fill="none" stroke="tint.track" stroke-width=1
+                    path d=page.chart.area fill="light-dark(#4a62c9, #99aefb)" fill-opacity=0.16 stroke="none"
+                    path d=page.chart.line fill="none" stroke="color.accent" stroke-width=2 stroke-linejoin="round" stroke-linecap="round"
+                    circle cx=page.chart.dotX cy=page.chart.dotY r=4 fill="color.accent"
+                  if held >= 0:
+                    for r in page.chart.readings.slice(0, 10000).slice(held, held + 1) key=r.key:
+                      column position="absolute" top=0 left=0 width=page.chart.width height=page.chart.height:
+                        column position="absolute" left=(r.x - 0.5) top=0 width=1 height=page.chart.height background-color="color.muted"
+                        column position="absolute" left=(r.x - 5) top=(r.y - 5) width=10 height=10 border-radius=5 background-color="color.accent"
+                  button press=point appearance="none" position="absolute" top=0 left=0 width=page.chart.width height=page.chart.height padding=0 aria-label="Read a day from the chart" testId="balance-chart":
+                    column
+              row justify-content="space-between" margin-left=52:
+                for date in page.chart.dates key=date.value:
+                  text date.label font-size=11 color="color.muted"
 
 component Spent(page: Overview, category: action(string)):
   view:

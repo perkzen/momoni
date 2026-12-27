@@ -18,14 +18,12 @@ use backdrop::Pictures;
 use chrono::{Local, NaiveDate, Utc};
 use jobs::{Done, Jobs};
 use momoni_services::{
-    Appearance, BANKS, ConnectionStatus, Effect, Finance, Job, Pattern,
+    Appearance, Finance, Job, Pattern,
     lock::{AppLock, LockJob, Reply as LockReply},
     transfer::{self, Vault},
 };
-use momoni_storage::keychain;
 pub use spending::Look;
 use std::{
-    collections::BTreeSet,
     path::{Path, PathBuf},
     sync::{
         Arc,
@@ -41,29 +39,14 @@ const IDLE: i64 = 300;
 /// How often banks and price services are asked on their own.
 const EVERY: i64 = 1800;
 
-/// Where the key of the Enable Banking application is kept, and the rest of
-/// what a copy from the Mac brings.
-pub struct Keys {
-    pub vault: &'static dyn Vault,
-    pub current: fn() -> Option<String>,
-    pub save: fn(&str, &[u8]) -> Result<(), &'static str>,
-    pub remove: fn(),
-}
-
-impl Keys {
-    pub const KEYCHAIN: Self = Self {
-        vault: &transfer::Keychain,
-        current: keychain::current_key,
-        save: keychain::save_key,
-        remove: keychain::remove_keys,
-    };
-}
+/// Where the keys and sessions of a copy from the Mac are kept.
+type Safe = &'static dyn Vault;
 
 pub struct App {
     dir: PathBuf,
     finance: Finance,
     lock: AppLock,
-    keys: Keys,
+    safe: Safe,
     jobs: Jobs,
     pictures: Pictures,
     revision: u64,
@@ -71,12 +54,6 @@ pub struct App {
     /// When the screen last asked, and when the services were last asked.
     seen: i64,
     asked: i64,
-    /// The bank's sign-in page, by bank, while its answer is awaited.
-    pages: Vec<String>,
-    open_url: String,
-    /// How many pasted Binance keys were answered, and why the last was refused.
-    coin_answers: u32,
-    coin_error: String,
     /// Set to give up on the copy from the Mac that is being fetched.
     copying: Option<Arc<AtomicBool>>,
     /// How many copies were tried, and why the last one failed.
@@ -104,9 +81,9 @@ impl App {
         if dir.join("demo").exists() {
             let dir = dir.join("demo-data");
             let mut app = match demo::seed(&dir, Local::now().date_naive()) {
-                Ok(()) => Self::open(&dir, lock, Some(job), Keys::KEYCHAIN, now),
+                Ok(()) => Self::open(&dir, lock, Some(job), &transfer::Keychain, now),
                 Err(error) => {
-                    let mut app = Self::open(&dir, lock, Some(job), Keys::KEYCHAIN, now);
+                    let mut app = Self::open(&dir, lock, Some(job), &transfer::Keychain, now);
                     app.error = format!("Demo data: {error}");
                     app
                 }
@@ -114,7 +91,7 @@ impl App {
             app.offline = true;
             return app;
         }
-        let mut app = Self::open(dir, lock, Some(job), Keys::KEYCHAIN, now);
+        let mut app = Self::open(dir, lock, Some(job), &transfer::Keychain, now);
         app.start();
         app
     }
@@ -123,7 +100,7 @@ impl App {
         dir: &Path,
         mut lock: AppLock,
         load: Option<LockJob>,
-        keys: Keys,
+        safe: Safe,
         now: i64,
     ) -> Self {
         let lock_error = match load.map(|job| lock.finish(job.run())) {
@@ -134,30 +111,24 @@ impl App {
             Ok(finance) => (finance, String::new()),
             Err(error) => (Finance::default(), error.into()),
         };
-        let mut app = Self {
+        Self {
             dir: dir.into(),
             finance,
             lock,
-            keys,
+            safe,
             jobs: Jobs::default(),
             pictures: Pictures::new(dir.join("pictures")),
             revision: 1,
             today: Local::now().date_naive(),
             seen: now,
             asked: now,
-            pages: vec![String::new(); BANKS.len()],
-            open_url: String::new(),
-            coin_answers: 0,
-            coin_error: String::new(),
             copying: None,
             copy_answers: 0,
             copy_error: String::new(),
             lock_error,
             error,
             offline: false,
-        };
-        app.resume_sign_ins();
-        app
+        }
     }
 
     /// Ask banks and price services for what is old. The app only runs while
@@ -222,22 +193,11 @@ impl App {
             .into(),
             pattern: self.finance.pattern().name().into(),
             glass: self.finance.glass(),
-            open_url: if locked {
-                String::new()
-            } else {
-                self.open_url.clone()
-            },
             error: self.error.clone(),
             linked: self.finance.connections().iter().any(|c| c.linked()),
             can_refresh: self.finance.can_refresh(),
             asked: 0.,
         }
-    }
-
-    /// The screens went to the bank's page.
-    pub fn opened(&mut self) -> Reply {
-        self.open_url.clear();
-        done()
     }
 
     fn ask_services(&mut self) {
@@ -250,33 +210,18 @@ impl App {
     }
 
     fn run_bank(&mut self, job: Job) {
-        let key = job
-            .needs_key()
-            .then(|| (self.keys.current)())
-            .flatten()
-            .map(|id| PathBuf::from(format!("{id}.pem")));
-        let bank = job.index();
-        self.jobs.run(move || Done::Bank(bank, job.run(key)));
+        // Only a new approval needs the key itself, and that is for the Mac.
+        self.jobs.run(move || Done::Bank(job.run(None)));
     }
 
     fn finish(&mut self, done: Done) {
         match done {
-            Done::Bank(bank, completion) => {
-                if let Effect::OpenBrowser(url) = self.finance.finish(completion) {
-                    self.pages[bank] = url.clone();
-                    self.open_url = url;
-                }
-                self.keep_sign_in(bank);
+            Done::Bank(done) => {
+                self.finance.finish(done);
             }
             Done::Prices(done) => self.finance.finish_prices(done),
             Done::Coins(done) => {
-                let new = done.new_key();
-                let accepted = self.finance.finish_binance(done);
-                if new {
-                    let error = self.finance.binance().message.filter(|_| !accepted);
-                    self.coin_answers += 1;
-                    self.coin_error = error.unwrap_or_default().into();
-                }
+                self.finance.finish_binance(done);
                 if let Some(job) = self.finance.read_coin_history() {
                     self.jobs.run(move || Done::History(job.run()));
                 }
@@ -303,44 +248,6 @@ impl App {
             }
             Done::Picture(look, drawn) => {
                 self.pictures.finish(look, drawn, self.finance.pattern());
-            }
-        }
-    }
-
-    fn sign_in_file(&self, bank: usize) -> PathBuf {
-        self.dir.join(format!("sign-in-{}", BANKS[bank].id))
-    }
-
-    /// iOS can close the app while the owner is at the bank, so what waits for
-    /// the answer is kept on disk. It holds no secret.
-    fn keep_sign_in(&mut self, bank: usize) {
-        let file = self.sign_in_file(bank);
-        match self.finance.saved_sign_in(bank) {
-            Some(saved) => {
-                let mut data = format!("{}\n", self.pages[bank]).into_bytes();
-                data.extend(saved);
-                if std::fs::write(file, data).is_err() {
-                    self.error = "Could not keep this sign-in. Do not close Momoni.".into();
-                }
-            }
-            None if !self.finance.connections()[bank].busy => {
-                self.pages[bank].clear();
-                let _ = std::fs::remove_file(file);
-            }
-            None => {}
-        }
-    }
-
-    fn resume_sign_ins(&mut self) {
-        for bank in 0..BANKS.len() {
-            let Ok(data) = std::fs::read(self.sign_in_file(bank)) else {
-                continue;
-            };
-            let Some(line) = data.iter().position(|b| *b == b'\n') else {
-                continue;
-            };
-            if self.finance.resume_sign_in(bank, &data[line + 1..]).is_ok() {
-                self.pages[bank] = String::from_utf8_lossy(&data[..line]).into_owned();
             }
         }
     }
@@ -375,144 +282,6 @@ impl App {
         }
     }
 
-    fn bank(bank: usize) -> Result<usize, String> {
-        (bank < BANKS.len())
-            .then_some(bank)
-            .ok_or_else(|| "Bank unavailable.".into())
-    }
-
-    /// Start a sign-in, or renew one.
-    pub fn connect(&mut self, bank: usize) -> Reply {
-        self.act(|app| {
-            let bank = Self::bank(bank)?;
-            if (app.keys.current)().is_none() {
-                return Err("Add your Enable Banking key first.".into());
-            }
-            let job = if app.finance.connections()[bank].linked() {
-                app.finance.upgrade_transactions(bank)
-            } else {
-                app.finance.prepare(bank, None)
-            };
-            if let Some(job) = job {
-                app.run_bank(job);
-            }
-            Ok(String::new())
-        })
-    }
-
-    /// Ask one bank again, or Binance when it is none of them.
-    pub fn refresh_one(&mut self, bank: usize) -> Reply {
-        self.act(|app| {
-            if app.offline {
-                return Ok(String::new());
-            }
-            if bank >= BANKS.len() {
-                if let Some(job) = app.finance.refresh_binance() {
-                    app.jobs.run(move || Done::Coins(job.run()));
-                }
-                return Ok(String::new());
-            }
-            let link = &app.finance.connections()[bank];
-            if link.linked()
-                && !link.pending()
-                && let Some(job) = app.finance.prepare(bank, None)
-            {
-                app.run_bank(job);
-            }
-            Ok(String::new())
-        })
-    }
-
-    /// `url` is the address the bank sent the browser back to.
-    pub fn finish_connect(&mut self, bank: usize, url: &str) -> Reply {
-        self.act(|app| {
-            let bank = Self::bank(bank)?;
-            if !app.finance.connections()[bank].pending() {
-                return Err("Start the sign-in again.".into());
-            }
-            match app.finance.prepare(bank, Some(url)) {
-                Some(job) => {
-                    app.run_bank(job);
-                    app.keep_sign_in(bank);
-                    Ok(String::new())
-                }
-                None => Err(app.finance.connections()[bank]
-                    .message
-                    .unwrap_or("Try again.")
-                    .into()),
-            }
-        })
-    }
-
-    pub fn cancel_connect(&mut self, bank: usize) -> Reply {
-        self.act(|app| {
-            let bank = Self::bank(bank)?;
-            app.finance.cancel_authorization(bank);
-            app.open_url.clear();
-            app.keep_sign_in(bank);
-            Ok(String::new())
-        })
-    }
-
-    pub fn disconnect(&mut self, bank: usize) -> Reply {
-        self.act(|app| {
-            let bank = Self::bank(bank)?;
-            app.finance.clear(bank);
-            app.keep_sign_in(bank);
-            match app.finance.connections()[bank].message {
-                Some(message) => Err(message.into()),
-                None => Ok(String::new()),
-            }
-        })
-    }
-
-    /// The accounts to show of those the bank shared, as "0,2".
-    pub fn choose(&mut self, bank: usize, picked: &str) -> Reply {
-        self.act(|app| {
-            let bank = Self::bank(bank)?;
-            let picked: BTreeSet<usize> =
-                picked.split(',').filter_map(|n| n.parse().ok()).collect();
-            match app.finance.choose(bank, &picked) {
-                Some(job) => app.run_bank(job),
-                None => return Err("Choose at least one account.".into()),
-            }
-            Ok(String::new())
-        })
-    }
-
-    pub fn toggle_hidden(&mut self, bank: usize, account: usize) -> Reply {
-        self.act(|app| {
-            let bank = Self::bank(bank)?;
-            let accounts = &app.finance.connections()[bank].accounts;
-            let mut hidden: Vec<bool> = accounts.iter().map(|a| a.hidden).collect();
-            let value = hidden.get_mut(account).ok_or("Account unavailable.")?;
-            *value = !*value;
-            app.finance.set_hidden(bank, &hidden)?;
-            Ok(String::new())
-        })
-    }
-
-    /// The private key file of the owner's Enable Banking application. `name`
-    /// is what the file was called, which is the id of the application.
-    pub fn import_key(&mut self, path: &Path, name: &str) -> Reply {
-        let pem = std::fs::read(path);
-        // The copy of the file must not stay around.
-        let _ = std::fs::remove_file(path);
-        self.act(|app| {
-            let pem = pem.map_err(|_| "Cannot read the selected key.")?;
-            let id = momoni_integrations::check_key(name, &pem)?;
-            (app.keys.save)(&id, &pem)?;
-            Ok("Key saved in Keychain. You can delete the file.".into())
-        })
-    }
-
-    pub fn remove_key(&mut self) -> Reply {
-        self.act(|app| {
-            (app.keys.remove)();
-            Ok(String::new())
-        })
-    }
-
     /// Fetch everything that the Mac has. `code` is what the Mac shows.
     pub fn copy_from_mac(&mut self, code: &str) -> Reply {
         self.act(|app| {
@@ -542,63 +311,47 @@ impl App {
     /// Everything is replaced, except the lock.
     fn install(&mut self, copy: transfer::Copy) -> Result<(), &'static str> {
         let ready = copy.check(&self.dir)?;
-        // Work that still runs is about the old accounts, so nobody waits for it.
-        self.jobs = Jobs::default();
-        self.pictures.again();
-        // Close the old database first.
-        self.finance = Finance::default();
-        let installed = ready.install(self.keys.vault);
-        self.finance = Finance::open(&self.dir)?;
-        self.pages = vec![String::new(); BANKS.len()];
-        installed?;
-        for bank in 0..BANKS.len() {
-            let _ = std::fs::remove_file(self.sign_in_file(bank));
-        }
+        // Only the first copy brings the look of the Mac: the owner may have
+        // chosen another one here since.
+        let again = self.finance.from_mac();
+        self.replace(again, |_, safe| ready.install(safe))?;
         if !self.offline {
             self.start();
         }
         Ok(())
     }
 
-    pub fn import_export(&mut self, path: &Path) -> Reply {
-        let export = momoni_services::import::read(path);
-        let _ = std::fs::remove_file(path);
+    /// Runs `work` while the database is closed, and opens what it left.
+    /// `same` keeps how the app looks.
+    fn replace(
+        &mut self,
+        same: bool,
+        work: impl FnOnce(&Path, Safe) -> Result<(), &'static str>,
+    ) -> Result<(), &'static str> {
+        // Work that still runs is about the old accounts, so nobody waits for it.
+        self.jobs = Jobs::default();
+        self.pictures.again();
+        let old = std::mem::take(&mut self.finance);
+        let look = (old.appearance(), old.pattern(), old.glass());
+        drop(old);
+        let done = work(&self.dir, self.safe);
+        self.finance = Finance::open(&self.dir)?;
+        if same {
+            let _ = self.finance.set_appearance(look.0);
+            let _ = self.finance.set_pattern(look.1);
+            let _ = self.finance.set_glass(look.2);
+        }
+        done
+    }
+
+    /// Removes everything but the lock and the look.
+    pub fn erase(&mut self) -> Reply {
         self.act(|app| {
-            let imported = app.finance.import(export?)?;
-            if imported.shares
-                && let Some(job) = app.finance.refresh_prices()
-            {
-                app.jobs.run(move || Done::Prices(job.run()));
+            // An answer that is on its way would save its session again.
+            if app.busy() || app.copying.is_some() {
+                return Err("Momoni is still updating. Try again in a moment.".into());
             }
-            Ok(match imported.new {
-                0 => "Nothing new in this export.".into(),
-                1 => "1 new payment.".into(),
-                n => format!("{n} new payments."),
-            })
-        })
-    }
-
-    pub fn connect_binance(&mut self, key: &str, secret: &str) -> Reply {
-        self.act(|app| {
-            let job = app.finance.connect_binance(key.trim(), secret.trim())?;
-            app.jobs.run(move || Done::Coins(job.run()));
-            Ok(String::new())
-        })
-    }
-
-    pub fn disconnect_binance(&mut self) -> Reply {
-        self.act(|app| {
-            app.finance.disconnect_binance()?;
-            Ok(String::new())
-        })
-    }
-
-    pub fn set_prices(&mut self, on: bool) -> Reply {
-        self.act(|app| {
-            app.finance.switch_prices(on)?;
-            if let Some(job) = app.finance.scheduled_prices() {
-                app.jobs.run(move || Done::Prices(job.run()));
-            }
+            app.replace(true, transfer::erase)?;
             Ok(String::new())
         })
     }
@@ -838,24 +591,13 @@ impl App {
         if self.lock.locked() {
             return Settings::default();
         }
-        let key = (self.keys.current)().is_some();
-        let mut page = Settings::new(&self.finance, self.today, &self.pages, key);
+        let mut page = Settings::new(&self.finance, momoni_storage::arrived(&self.dir));
         page.pin = self.lock.enabled();
         page.face = self.lock.touch_id();
-        page.binance_answers = self.coin_answers.into();
-        page.binance_error = self.coin_error.clone();
         page.copying = self.copying.is_some();
         page.copy_answers = self.copy_answers.into();
         page.copy_error = self.copy_error.clone();
         page
-    }
-
-    /// Whether a bank needs the owner to approve it again.
-    pub fn needs_attention(&self) -> bool {
-        let links = self.finance.connections().iter();
-        links
-            .filter(|link| link.linked())
-            .any(|link| link.status() == ConnectionStatus::Reconnect)
     }
 }
 

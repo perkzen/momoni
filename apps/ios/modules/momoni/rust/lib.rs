@@ -74,9 +74,10 @@ same!(Tick { key, y, label } parts {} lists {});
 same!(Reading { key, x, y, date } parts { amount } lists {});
 same!(Chart { shown, width, height, line, area, dot_x, dot_y, grid, first, step } parts {} lists { ticks, dates, readings });
 same!(Change { percent, way, tone, against } parts {} lists {});
-same!(Blank { title, detail, button } parts {} lists {});
+same!(Days { width, height, past, today, ahead } parts {} lists {});
+same!(Blank { title, detail, button, scene } parts { days } lists {});
 same!(Overview { net_shown, net_note, binance_note, cash_shown, cash_name, difference, since, period, activity, nothing_spent, recent_note }
-    parts { blank, net, cash, chart, spent, spent_change, recent_empty }
+    parts { blank, net, cash, chart, spent, spent_change, quiet, recent_empty }
     lists { assets, periods, accounts, categories, slices, investments, upcoming, recent });
 same!(Status { revision, busy, locked, locking, face, digits, wait, epoch, lock_error, appearance, pattern, glass, open_url, error, linked, can_refresh, asked } parts {} lists {});
 same!(Reply { ok, message } parts {} lists {});
@@ -98,7 +99,7 @@ same!(Share { key, name, percent, value, color, fraction, open } parts { icon } 
 same!(Charge { key, name, change, way, tone, below, when, when_note, value, per, open } parts { icon } lists {});
 same!(Charges { key, title, summary, monthly } parts {} lists { items });
 same!(Spending { notice, account, month, previous, next, path, back, lead_shown, nothing, chart, count, more }
-    parts { blank, empty, lead, total, change, daily, flow }
+    parts { blank, empty, lead, total, change, quiet, daily, flow }
     lists { accounts, months, crumbs, categories, merchants, charges, rows });
 same!(Stake { key, name, below, value, share, color, fraction } parts { icon, gain } lists {});
 same!(InvestAccount { key, name, below, share, rest, note } parts { icon, value } lists { bar, lines });

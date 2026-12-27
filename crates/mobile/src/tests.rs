@@ -99,6 +99,13 @@ fn a_new_app_says_to_connect_a_bank() {
     assert!(!status.locked && !status.busy && !status.linked && !status.can_refresh);
     let page = app.overview("1M", 340.);
     assert_eq!(page.blank.button, "Get started");
+    // Each page has a picture of its own.
+    assert_eq!(page.blank.scene, "accounts");
+    let list = app.transactions(&Query::default(), 20);
+    assert_eq!(list.blank.scene, "payments");
+    let month = app.spending(&Look::default(), 314., 30);
+    assert_eq!(month.blank.scene, "spending");
+    assert_eq!(app.investments().blank.scene, "investments");
     assert!(!page.net_shown && page.accounts.is_empty());
     assert_eq!(app.connect(0).message, "Add your Enable Banking key first.");
     assert!(!app.finish_connect(0, "https://example.com").ok);
@@ -245,6 +252,7 @@ fn payments_are_listed_narrowed_and_categorized() {
     let page = app.transactions(&none, 100);
     assert!(page.days.is_empty());
     assert_eq!(page.nothing.button, "Clear search");
+    assert_eq!(page.nothing.scene, "search");
 
     // An account that is gone does not hide everything.
     let gone = Query {

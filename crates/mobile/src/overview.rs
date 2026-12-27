@@ -1,6 +1,6 @@
 //! Overview: the same cards as on the Mac, in one column.
 use crate::draw::{self, balance_chart, bank, color, payee};
-use crate::types::*;
+use crate::{empty, types::*};
 use chrono::{Days, NaiveDate};
 use momoni_core::{euro, insights::pretty, investments::INR_NAME};
 use momoni_services::{
@@ -74,17 +74,27 @@ impl Overview {
         };
         if accounts.iter().all(|a| a.hidden) {
             page.net_worth(finance, false);
+            // With investments below, the page is not empty.
+            let scene = if page.investments.is_empty() {
+                "accounts"
+            } else {
+                ""
+            };
             page.blank = if accounts.is_empty() {
                 Blank {
                     title: "All your money in one place".into(),
                     detail: "Copy everything from your Mac, or connect a bank here. Momoni can only read, never pay.".into(),
                     button: "Get started".into(),
+                    scene: scene.into(),
+                    ..Blank::default()
                 }
             } else {
                 Blank {
                     title: "All accounts are hidden".into(),
                     detail: "Choose which ones to show and count.".into(),
                     button: "Manage accounts".into(),
+                    scene: scene.into(),
+                    ..Blank::default()
                 }
             };
             return page;
@@ -110,7 +120,7 @@ impl Overview {
         let start = today - Days::new(LONG - 1);
         rows.retain(|e| e.date >= start && e.date <= today);
         let glance = Glance::new(&rows, today);
-        page.this_month(&glance);
+        page.this_month(&glance, today);
         page.upcoming = glance
             .upcoming
             .iter()
@@ -154,7 +164,7 @@ impl Overview {
             page.recent_empty = Blank {
                 title: title.into(),
                 detail: detail.into(),
-                button: String::new(),
+                ..Blank::default()
             };
         }
         page
@@ -279,7 +289,7 @@ impl Overview {
         }
     }
 
-    fn this_month(&mut self, data: &Glance) {
+    fn this_month(&mut self, data: &Glance, today: NaiveDate) {
         let top = &data.categories[..data.categories.len().min(CATEGORIES)];
         let rest = data.spent - top.iter().map(|(_, cents)| cents).sum::<i128>();
         let share = |cents: i128| cents as f32 / data.spent.max(1) as f32;
@@ -295,6 +305,9 @@ impl Overview {
         self.spent = figure(money(data.spent));
         self.spent_change = change(data.change, data.period.clone());
         self.nothing_spent = data.spent == 0;
+        if self.nothing_spent {
+            self.quiet = empty::row(today, today);
+        }
         self.categories = top
             .iter()
             .map(|(name, cents)| part(name, *cents, color(view::category_shades(name))))

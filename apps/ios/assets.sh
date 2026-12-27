@@ -9,7 +9,7 @@ cp ../../assets/merchants/*.svg ../../assets/merchants/*.png assets/merchants/
 cp ../../assets/coins/*.svg assets/coins/
 cp ../../crates/integrations/assets/*.svg assets/banks/
 cp ../../assets/lang-schwarz.svg assets/other/
-cp ../../assets/Momoni.png assets/icon.png
+cp ../../assets/Momoni-iPhone.png assets/icon.png
 
 # Exact draws the picture of an SVG while it builds, and only for files that a
 # contract shows as an image. Rust picks logos while the app runs, so name each

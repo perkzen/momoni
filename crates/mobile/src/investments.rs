@@ -166,7 +166,8 @@ impl Investments {
                 blank: Blank {
                     title: "Watch your investments grow".into(),
                     detail: "Shares and coins in one total. Start with what you have.".into(),
-                    button: String::new(),
+                    scene: "investments".into(),
+                    ..Blank::default()
                 },
                 message,
                 ..Self::default()

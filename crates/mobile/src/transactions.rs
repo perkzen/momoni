@@ -62,7 +62,7 @@ pub fn account_picks(finance: &Finance, accounts: &[(usize, usize)]) -> Vec<Pick
 }
 
 /// Why there is nothing to list, when no account has payments.
-pub fn no_accounts(finance: &Finance, title: &str, connect: &str) -> Blank {
+pub fn no_accounts(finance: &Finance, scene: &str, title: &str, connect: &str) -> Blank {
     let links = finance.connections();
     let linked = links.iter().any(|l| l.linked());
     let waiting = links.iter().enumerate().any(|(i, l)| {
@@ -84,6 +84,8 @@ pub fn no_accounts(finance: &Finance, title: &str, connect: &str) -> Blank {
             "Connect a bank"
         }
         .into(),
+        scene: scene.into(),
+        ..Blank::default()
     }
 }
 
@@ -179,10 +181,13 @@ fn nothing(query: &Query<'_>, search: &str) -> Blank {
         (true, false) => "Clear search",
         _ => "",
     };
+    let filled = !search.is_empty() || filtered;
     Blank {
         title,
         detail: detail.into(),
         button: button.into(),
+        scene: if filled { "search" } else { "payments" }.into(),
+        ..Blank::default()
     }
 }
 
@@ -194,6 +199,7 @@ impl Transactions {
             return Self {
                 blank: no_accounts(
                     finance,
+                    "payments",
                     "Every payment in one list",
                     "Connect a bank to see and search your payments.",
                 ),

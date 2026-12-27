@@ -125,6 +125,20 @@ pub struct Blank {
     pub detail: String,
     /// What the button says, or empty for none.
     pub button: String,
+    /// The picture above the words. Without one it is a row between other cards.
+    pub scene: String,
+    /// The month, for the scene of a month.
+    pub days: Days,
+}
+
+/// The days of a month as SVG paths, each brighter or fainter than the others.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Days {
+    pub width: f64,
+    pub height: f64,
+    pub past: String,
+    pub today: String,
+    pub ahead: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -150,6 +164,8 @@ pub struct Overview {
     pub categories: Vec<Part>,
     pub slices: Vec<Part>,
     pub nothing_spent: bool,
+    /// This month in a row, for when nothing was spent.
+    pub quiet: Days,
     pub investments: Vec<Line>,
     pub upcoming: Vec<Line>,
     pub recent: Vec<Row>,
@@ -525,6 +541,8 @@ pub struct Spending {
     pub change: Change,
     /// "Nothing spent in June".
     pub nothing: String,
+    /// The month in a row, for the same.
+    pub quiet: Days,
     /// "both", "daily", "flow" or "" for no chart.
     pub chart: String,
     pub daily: Daily,

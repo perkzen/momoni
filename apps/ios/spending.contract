@@ -1,18 +1,17 @@
 // Spending, in the order and shapes of the Mac app: the month in one card, what
 // was spent as a flow or by day, where it went, and what renews.
 use Spending, MonthLead, Daily, Flow, Share, Charges, Charge, Row, Part from "local/momoni"
-use Card, Feature, Caption, Small, Money, Trend, Either, Drawing, Tile, Payment, Nothing, Rim from "./parts.contract"
+use Card, Feature, Caption, Small, Money, Trend, Either, Drawing, Tile, Payment, Rim from "./parts.contract"
+use Empty, Quiet from "./scenes.contract"
 use Primary, Secondary, Chip, Tap from "./styles.contract"
 
 component SpendingScreen(page: Spending, daily: bool, merchants: bool, pickAccount: action(string), pickMonth: action(string), go: action(string), showDaily: action(bool), showMerchants: action(bool), more: action, open: action(string), inTransactions: action(string, string), accounts: action):
   view:
     column gap=16 id="spending-top":
       if page.blank.title != "":
-        Feature():
-          column gap=10 align-items="center":
-            Nothing(title=page.blank.title, detail=page.blank.detail)
-            button press=accounts class=Primary:
-              text page.blank.button
+        Empty(page=page.blank):
+          button press=accounts class=Primary margin-top=18:
+            text page.blank.button
       else:
         row gap=8 align-items="center":
           row flex=1 min-width=0 height=40 border-radius=20 background-color="tint.track" align-items="center" justify-content="space-between":
@@ -28,8 +27,7 @@ component SpendingScreen(page: Spending, daily: bool, merchants: bool, pickAccou
         if page.notice != "":
           Small(words=page.notice)
         if page.empty.title != "":
-          Feature():
-            Nothing(title=page.empty.title, detail=page.empty.detail)
+          Empty(page=page.empty)
         else:
           if page.leadShown:
             Month(lead=page.lead)
@@ -131,8 +129,8 @@ component Spent(page: Spending, daily: bool, go: action(string), showDaily: acti
             Trend(way=page.change.way, words=page.change.percent, color=page.change.tone)
           Caption(words=page.change.against)
         if page.nothing != "":
-          column padding="40px 0":
-            Nothing(title=page.nothing, detail="")
+          column padding="34px 0 26px 0":
+            Quiet(days=page.quiet, words=page.nothing)
         elif page.chart == "flow" || (page.chart == "both" && !daily):
           column margin-top=12:
             Ribbons(flow=page.flow, go=go)

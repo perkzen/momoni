@@ -3,7 +3,7 @@
 use crate::draw::{self, color, payee};
 use crate::overview::{account_name, change, figure};
 use crate::transactions::{account_picks, listed, no_accounts, notice};
-use crate::types::*;
+use crate::{empty, types::*};
 use chrono::{Datelike, Days, Months, NaiveDate};
 use momoni_core::{
     euro,
@@ -503,6 +503,7 @@ impl Spending {
             return Self {
                 blank: no_accounts(
                     finance,
+                    "spending",
                     "See where your money goes",
                     "Connect a bank to see your month by category and shop.",
                 ),
@@ -570,7 +571,9 @@ impl Spending {
             page.empty = Blank {
                 title: format!("No payments in {name}"),
                 detail: "Choose another month or account at the top.".into(),
-                button: String::new(),
+                scene: "month".into(),
+                days: empty::calendar(month, today),
+                ..Blank::default()
             };
             return page;
         }
@@ -602,6 +605,7 @@ impl Spending {
         page.change = change(delta, against);
         if spent == 0 {
             page.nothing = format!("Nothing spent in {name}");
+            page.quiet = empty::row(month, today);
             return page;
         }
         let forced = report.chart();

@@ -199,13 +199,6 @@ component Payment(payment: Row):
       Words(name=payment.title, below=payment.note)
       Amounts(value=payment.amount, note=payment.account, color=payment.tone, tone="light-dark(#60636d, #9da0a9)")
 
-// An icon with a name and what to expect, and what to do about it.
-component Nothing(title: string, detail: string):
-  view:
-    column align-items="center" gap=4 padding="14px 8px":
-      text title font-weight=600 text-align="center"
-      text detail font-size=14 color="color.muted" text-align="center"
-
 // Only for something out of the ordinary.
 component Status(name: string, tone: string, wash: string):
   view:

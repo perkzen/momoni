@@ -1,14 +1,15 @@
 // Investments, in the order and shapes of the Mac app: the total with its ring,
 // then one card for each account.
 use Investments, InvestAccount, Stake, Gain, Part from "local/momoni"
-use Card, Feature, Hero, Small, Money, Tile, Nothing from "./parts.contract"
+use Card, Feature, Hero, Small, Money, Tile from "./parts.contract"
+use Empty from "./scenes.contract"
 use Tap from "./styles.contract"
 
 component InvestmentsScreen(page: Investments, connect: action):
   view:
     column gap=16:
       if page.blank.title != "":
-        Choices(title=page.blank.title, detail=page.blank.detail, connect=connect)
+        Choices(page=page, connect=connect)
       if page.totalShown:
         Total(page=page)
       if page.message != "":
@@ -126,14 +127,13 @@ component Bar(line: Stake):
       text line.share width=44 text-align="right" font-size=12.5 color="color.muted" font-variant-numeric="tabular-nums"
 
 // The ways to get investments into Momoni, while there are none.
-component Choices(title: string, detail: string, connect: action):
+component Choices(page: Investments, connect: action):
   view:
-    Feature():
-      column gap=10:
-        Nothing(title=title, detail=detail)
+    Empty(page=page.blank):
+      column gap=10 margin-top=20 width="100%":
         button press=connect class=Tap testId="add-shares":
           row gap=12 align-items="center" padding=12 border-radius=16 background-color="tint.field":
-            column width=38 height=38 border-radius=11 align-items="center" justify-content="center" background-color="#ffffff" border-width=1 border-style="solid" border-color="#00000014":
+            column width=38 height=38 box-sizing="border-box" border-radius=11 align-items="center" justify-content="center" background-color="#ffffff" border-width=1 border-style="solid" border-color="#00000014":
               image "assets/banks/trade-republic.svg" width=24 height=24 object-fit="contain" alt=""
             column:
               text "Trade Republic" font-weight=600

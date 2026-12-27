@@ -4,6 +4,7 @@ mod backdrop;
 #[cfg(any(test, feature = "demo", target_abi = "sim"))]
 mod demo;
 mod draw;
+mod empty;
 mod investments;
 mod jobs;
 mod overview;

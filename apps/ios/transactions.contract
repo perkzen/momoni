@@ -1,6 +1,7 @@
 // Transactions: every payment, narrowed as on the Mac, and what each was for.
 use Transactions, Detail from "local/momoni"
-use SheetEnd, Caption, Small, Card, Feature, Tile, Drawing, Payment, Nothing from "./parts.contract"
+use SheetEnd, Caption, Small, Card, Feature, Tile, Drawing, Payment from "./parts.contract"
+use Empty from "./scenes.contract"
 use Primary, Secondary, Field, Chip, Tap from "./styles.contract"
 
 // The filters and the reads live in the root, which is where Exact keeps them.
@@ -8,11 +9,9 @@ component TransactionsScreen(page: Transactions, month: string, typed: string, f
   view:
     column gap=12:
       if page.blank.title != "":
-        Feature():
-          column gap=10 align-items="center":
-            Nothing(title=page.blank.title, detail=page.blank.detail)
-            button press=accounts class=Primary:
-              text page.blank.button
+        Empty(page=page.blank):
+          button press=accounts class=Primary margin-top=18:
+            text page.blank.button
       else:
         // The search, and one row of filters that runs to the edges of the screen.
         column gap=8:
@@ -53,12 +52,10 @@ component TransactionsScreen(page: Transactions, month: string, typed: string, f
         if page.notice != "":
           Small(words=page.notice)
         if page.days.length == 0:
-          Feature():
-            column gap=10 align-items="center":
-              Nothing(title=page.nothing.title, detail=page.nothing.detail)
-              if page.nothing.button != "":
-                button press=clear class=Secondary:
-                  text page.nothing.button
+          Empty(page=page.nothing):
+            if page.nothing.button != "":
+              button press=clear class=Secondary margin-top=18:
+                text page.nothing.button
         else:
           for day in page.days key=day.key:
             column gap=8 margin-top=6:

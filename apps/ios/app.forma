@@ -32,5 +32,3 @@ theme
   tint.solid = light-dark(#ffffff, #1b1c20)
   tint.edge = light-dark(#15151712, #f7f8fa12)
   tint.rim = light-dark(#f6f7f9, #222327)
-  // Over the page while the menu is open.
-  tint.veil = light-dark(#15151726, #00000080)

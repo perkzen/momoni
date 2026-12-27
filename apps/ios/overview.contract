@@ -1,6 +1,7 @@
 // Overview, in the order and shapes of the Mac app.
 use Overview, Part, Line from "local/momoni"
-use Card, Feature, Hero, Caption, Small, SectionHead, Money, Trend, Segments, Drawing, Entry, Payment, Nothing from "./parts.contract"
+use Card, Feature, Hero, Caption, Small, SectionHead, Money, Trend, Segments, Drawing, Entry, Payment from "./parts.contract"
+use Empty, EmptyRow, Quiet from "./scenes.contract"
 use Primary, Tap from "./styles.contract"
 
 component OverviewScreen(page: Overview, choose: action(string), accounts: action, spending: action, category: action(string), transactions: action, investments: action):
@@ -9,10 +10,13 @@ component OverviewScreen(page: Overview, choose: action(string), accounts: actio
       if page.netShown:
         NetWorth(page=page)
       if page.blank.title != "":
-        Feature():
-          column gap=10 align-items="center":
-            Nothing(title=page.blank.title, detail=page.blank.detail)
-            button press=accounts class=Primary testId="connect":
+        if page.blank.scene != "":
+          Empty(page=page.blank):
+            button press=accounts class=Primary margin-top=18 testId="connect":
+              text page.blank.button
+        else:
+          EmptyRow(page=page.blank, symbol="M2 9l10-6 10 6H2 M5 12v6 M12 12v6 M19 12v6 M2 21h20"):
+            button press=accounts class=Primary margin-top=14 align-self="flex-start" testId="connect":
               text page.blank.button
         if page.investments.length > 0:
           Investments(lines=page.investments, open=investments)
@@ -40,15 +44,16 @@ component OverviewScreen(page: Overview, choose: action(string), accounts: actio
                     Entry(line=line)
           column margin-top=8:
             SectionHead(title="Recent transactions", label="See all", open=transactions)
-            Card():
-              if page.recentNote != "":
-                column padding="6px 10px":
-                  Small(words=page.recentNote)
-              if page.recent.length == 0:
-                Nothing(title=page.recentEmpty.title, detail=page.recentEmpty.detail)
-              for payment in page.recent key=payment.key:
-                button press=transactions class=Tap:
-                  Payment(payment=payment)
+            if page.recent.length == 0:
+              EmptyRow(page=page.recentEmpty, symbol="M3 3h9l9 9-9 9-9-9Z M8 7a1 1 0 1 0 0 2 1 1 0 0 0 0-2")
+            else:
+              Card():
+                if page.recentNote != "":
+                  column padding="6px 10px":
+                    Small(words=page.recentNote)
+                for payment in page.recent key=payment.key:
+                  button press=transactions class=Tap:
+                    Payment(payment=payment)
 
 component Investments(lines: Line[], open: action):
   view:
@@ -153,7 +158,8 @@ component Spent(page: Overview, category: action(string)):
             Trend(way=page.spentChange.way, words=page.spentChange.percent, color=page.spentChange.tone)
           Caption(words=page.spentChange.against)
       if page.nothingSpent:
-        Nothing(title="Nothing spent yet this month", detail="")
+        column padding="22px 10px 18px 10px":
+          Quiet(days=page.quiet, words="Nothing spent yet this month")
       else:
         column padding="10px 10px 6px 10px":
           Bar(parts=page.slices, height=6, round=2, space=2)

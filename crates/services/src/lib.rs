@@ -6,6 +6,7 @@ pub mod icons;
 pub mod import;
 pub mod investments;
 pub mod lock;
+pub mod pattern;
 mod session;
 pub mod view;
 use chrono::{Days, NaiveDate};
@@ -61,6 +62,19 @@ impl Pattern {
         Self::Banknote,
         Self::Dots,
     ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Plain => "Plain",
+            Self::Graphite => "Graphite",
+            Self::Waves => "Waves",
+            Self::Silk => "Silk",
+            Self::Contours => "Contours",
+            Self::Rings => "Rings",
+            Self::Banknote => "Banknote",
+            Self::Dots => "Dots",
+        }
+    }
 
     fn setting(self) -> Option<&'static str> {
         match self {

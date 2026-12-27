@@ -1,5 +1,6 @@
 //! The iPhone app without its screens: one `App` that answers what to show and
 //! does what the owner asks. The screens are in `apps/ios`.
+mod backdrop;
 #[cfg(any(test, feature = "demo", target_abi = "sim"))]
 mod demo;
 mod draw;
@@ -11,10 +12,11 @@ mod spending;
 mod transactions;
 pub mod types;
 
+use backdrop::Pictures;
 use chrono::{Local, NaiveDate, Utc};
 use jobs::{Done, Jobs};
 use momoni_services::{
-    Appearance, BANKS, ConnectionStatus, Effect, Finance, Job,
+    Appearance, BANKS, ConnectionStatus, Effect, Finance, Job, Pattern,
     lock::{AppLock, LockJob, Reply as LockReply},
 };
 use momoni_storage::keychain;
@@ -53,6 +55,7 @@ pub struct App {
     lock: AppLock,
     keys: Keys,
     jobs: Jobs,
+    pictures: Pictures,
     revision: u64,
     today: NaiveDate,
     /// When the screen last asked, and when the services were last asked.
@@ -68,8 +71,15 @@ pub struct App {
 }
 
 impl App {
-    /// The saved lock is read before anything can be shown.
-    pub fn saved(dir: &Path) -> Self {
+    /// The saved lock is read before anything can be shown. `pictures` is where
+    /// the screens can find the ones that are drawn here.
+    pub fn saved(dir: &Path, pictures: PathBuf) -> Self {
+        let mut app = Self::read(dir);
+        app.pictures = Pictures::new(pictures);
+        app
+    }
+
+    fn read(dir: &Path) -> Self {
         let (lock, job) = AppLock::saved();
         let now = Utc::now().timestamp();
         #[cfg(any(feature = "demo", target_abi = "sim"))]
@@ -112,6 +122,7 @@ impl App {
             lock,
             keys,
             jobs: Jobs::default(),
+            pictures: Pictures::new(dir.join("pictures")),
             revision: 1,
             today: Local::now().date_naive(),
             seen: now,
@@ -185,6 +196,8 @@ impl App {
                 Appearance::Dark => "dark",
             }
             .into(),
+            pattern: self.finance.pattern().name().into(),
+            glass: self.finance.glass(),
             open_url: if locked {
                 String::new()
             } else {
@@ -242,6 +255,9 @@ impl App {
                 if let Some(job) = self.finance.finish_coin_history(done) {
                     self.jobs.run(move || Done::History(job.run()));
                 }
+            }
+            Done::Picture(look, drawn) => {
+                self.pictures.finish(look, drawn, self.finance.pattern());
             }
         }
     }
@@ -481,6 +497,55 @@ impl App {
             })?;
             Ok(String::new())
         })
+    }
+
+    /// `choice` is the name of a pattern.
+    pub fn set_pattern(&mut self, choice: &str) -> Reply {
+        self.act(|app| {
+            let pattern = Pattern::ALL.into_iter().find(|p| p.name() == choice);
+            app.finance
+                .set_pattern(pattern.ok_or("Unknown pattern.")?)?;
+            Ok(String::new())
+        })
+    }
+
+    pub fn set_glass(&mut self, on: bool) -> Reply {
+        self.act(|app| {
+            app.finance.set_glass(on)?;
+            Ok(String::new())
+        })
+    }
+
+    /// The file with the pattern behind the pages of a screen this large, in
+    /// points. Empty without a pattern, and until it is drawn. It tells nothing
+    /// about the owner, so it may show while the app is locked.
+    pub fn backdrop(&mut self, light: bool, width: f64, height: f64) -> String {
+        let look = backdrop::Look {
+            pattern: self.finance.pattern(),
+            light,
+            width: width as f32,
+            height: height as f32,
+            small: false,
+        };
+        self.pictures.behind(look, &self.jobs)
+    }
+
+    /// Every pattern with a small picture of it, `width` by `height` points.
+    pub fn patterns(&mut self, light: bool, width: f64, height: f64) -> Vec<Swatch> {
+        let swatch = |pattern: Pattern| Swatch {
+            name: pattern.name().into(),
+            image: self.pictures.find(
+                backdrop::Look {
+                    pattern,
+                    light,
+                    width: width as f32,
+                    height: height as f32,
+                    small: true,
+                },
+                &self.jobs,
+            ),
+        };
+        Pattern::ALL.map(swatch).into()
     }
 
     /// An empty `category` goes back to the automatic one.

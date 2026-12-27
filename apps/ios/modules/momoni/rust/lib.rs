@@ -2,7 +2,7 @@
 //! it answers into the types of `module.contract`.
 use super::api::{self, Context, Operations};
 use momoni_mobile::{App, Look, types as t};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// Made on the first call, which says where the app may keep its files.
 #[derive(Default)]
@@ -14,9 +14,25 @@ impl Provider {
     fn app(&mut self, context: &Context) -> Result<&mut App, String> {
         let app = match self.app.take() {
             Some(app) => app,
-            None => App::saved(context.data_dir()?),
+            None => App::saved(context.data_dir()?, pictures(context.data_dir()?)?),
         };
         Ok(self.app.insert(app))
+    }
+}
+
+/// What the screens name `app:/cache/patterns/…`. The system may empty this
+/// folder, and then the patterns are drawn again. The module's own folder is in
+/// `Library/Application Support/modules`.
+fn pictures(dir: &Path) -> Result<PathBuf, String> {
+    let library = dir.ancestors().nth(3).ok_or("No folder for pictures.")?;
+    Ok(library.join("Caches/cache/patterns"))
+}
+
+fn named(file: String) -> String {
+    if file.is_empty() {
+        file
+    } else {
+        format!("app:/cache/patterns/{file}")
     }
 }
 
@@ -53,7 +69,7 @@ same!(Figure { whole, cents } parts {} lists {});
 same!(Pick { value, label } parts {} lists {});
 same!(Part { key, name, value, percent, color, fraction, drawing } parts {} lists {});
 same!(Line { key, name, below, value, note, tone } parts { icon } lists {});
-same!(Row { key, moved, unbooked, title, note, amount, tone, account, heading } parts { icon, origin } lists {});
+same!(Row { key, moved, unbooked, title, note, amount, tone, account } parts { icon, origin } lists {});
 same!(Tick { key, y, label } parts {} lists {});
 same!(Reading { key, x, y, date } parts { amount } lists {});
 same!(Chart { shown, width, height, line, area, dot_x, dot_y, grid, first, step } parts {} lists { ticks, dates, readings });
@@ -62,12 +78,13 @@ same!(Blank { title, detail, button } parts {} lists {});
 same!(Overview { net_shown, net_note, binance_note, cash_shown, cash_name, difference, since, period, activity, nothing_spent, recent_note }
     parts { blank, net, cash, chart, spent, spent_change, recent_empty }
     lists { assets, periods, accounts, categories, slices, investments, upcoming, recent });
-same!(Status { revision, busy, locked, locking, face, digits, wait, epoch, lock_error, appearance, open_url, error, linked, can_refresh, asked } parts {} lists {});
+same!(Status { revision, busy, locked, locking, face, digits, wait, epoch, lock_error, appearance, pattern, glass, open_url, error, linked, can_refresh, asked } parts {} lists {});
 same!(Reply { ok, message } parts {} lists {});
 same!(Toggle { key, label, on } parts {} lists {});
 same!(Bank { index, name, detail, status, tone, wash, state, imported, url, allow, removal } parts { icon } lists { accounts, choices });
 same!(Settings { key, callback, setup, binance, binance_busy, binance_detail, binance_setup, prices, prices_detail, pin, face, version } parts {} lists { banks });
-same!(Transactions { account, month, category, first, last, more, notice, part } parts { blank, nothing } lists { accounts, months, categories, rows });
+same!(Transactions { account, month, category, first, last, more, notice, part } parts { blank, nothing } lists { accounts, months, categories, days });
+same!(Dated { key, name } parts {} lists { rows });
 same!(Detail { key, title, below, amount, sent, pending, category } parts { icon } lists { categories });
 same!(Gain { amount, percent, way, tone } parts {} lists {});
 same!(MonthLead { positive, came_rest, went_rest, rate, dial_lit, dial_rest } parts { net } lists { came, went, legend });
@@ -281,6 +298,46 @@ impl Operations for Provider {
         args: api::SetAppearanceArgs,
     ) -> Result<api::Reply, String> {
         Ok(self.app(context)?.set_appearance(&args.choice).into())
+    }
+
+    fn backdrop(&mut self, context: &Context, args: api::BackdropArgs) -> Result<String, String> {
+        let light = args.scheme != "dark";
+        let app = self.app(context)?;
+        Ok(named(app.backdrop(light, args.width, args.height)))
+    }
+
+    fn patterns(
+        &mut self,
+        context: &Context,
+        args: api::PatternsArgs,
+    ) -> Result<Vec<api::Swatch>, String> {
+        let light = args.scheme != "dark";
+        let swatches = self
+            .app(context)?
+            .patterns(light, args.width, args.height)
+            .into_iter();
+        Ok(swatches
+            .map(|swatch| api::Swatch {
+                name: swatch.name,
+                image: named(swatch.image),
+            })
+            .collect())
+    }
+
+    fn set_pattern(
+        &mut self,
+        context: &Context,
+        args: api::SetPatternArgs,
+    ) -> Result<api::Reply, String> {
+        Ok(self.app(context)?.set_pattern(&args.choice).into())
+    }
+
+    fn set_glass(
+        &mut self,
+        context: &Context,
+        args: api::SetGlassArgs,
+    ) -> Result<api::Reply, String> {
+        Ok(self.app(context)?.set_glass(args.on).into())
     }
 
     fn set_pin(&mut self, context: &Context, args: api::SetPinArgs) -> Result<api::Reply, String> {

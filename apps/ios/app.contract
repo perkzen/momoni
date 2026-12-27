@@ -1,7 +1,7 @@
 // Momoni for iPhone. Every number and sentence comes from Rust in
 // `crates/mobile`; this shows them and sends back what the owner does.
 use Status, Overview, Transactions, Detail, Spending, Investments, Settings, Reply from "local/momoni"
-use status, overview, spending, investments, settings, transactions, payment, categorize, refresh, opened, unlock, faceUnlocked, forgotPin from "local/momoni"
+use status, backdrop, overview, spending, investments, settings, transactions, payment, categorize, refresh, opened, unlock, faceUnlocked, forgotPin from "local/momoni"
 use unlockWithFace, confirmOwner from "local/faceid"
 use OverviewScreen from "./overview.contract"
 use LockScreen from "./lock.contract"
@@ -11,15 +11,17 @@ use SettingsScreen from "./settings.contract"
 use InvestmentsScreen from "./investments.contract"
 use Drawings from "./drawings.contract"
 use NavBar, Menu, called from "./nav.contract"
-use PageHead, Drawing, Mark from "./parts.contract"
+use PageHead, Drawing, Mark, Backdrop from "./parts.contract"
 
 type Front = { visibilityState: string, hasFocus: bool }
-type Viewport = { width: number, keyboardHeight: number }
+type Viewport = { width: number, height: number, keyboardHeight: number, prefersColorScheme: string }
 
 component App:
   state tick = 0
   // Back in front, nothing shows before the lock was asked again.
   state awaited = 0
+  // The theme that glass was last made in.
+  state painted = ""
   // Which page is open, as the sidebar on the Mac picks one.
   state tab = "overview"
   // The page that the bar names, also while Settings is open.
@@ -52,9 +54,12 @@ component App:
   resource page = exactPage() as shape Front
   resource screen = exactViewport() as shape Viewport
   resource now = status(tick=tick) as shape Status else empty()
+  // The owner's choice comes before the iPhone's.
+  derive scheme = now.appearance == "light" || now.appearance == "dark" ? now.appearance : screen.prefersColorScheme
   resource home = overview(revision=now.revision, period=period, width=screen.width - 68) as shape Overview else empty()
   resource list = transactions(revision=now.revision, account=account, month=month, category=category, search=search, from=from, to=to, part=part, shown=rows) as shape Transactions else empty()
   resource spend = spending(revision=now.revision, account=spendAccount, month=spendMonth, path=spendPath, width=screen.width - 68, shown=spendRows) as shape Spending else empty()
+  resource behind = backdrop(revision=now.revision, scheme=scheme, width=screen.width, height=screen.height) as shape string else empty()
   resource setup = settings(revision=now.revision) as shape Settings else empty()
   resource invest = investments(revision=now.revision) as shape Investments else empty()
   resource detail = payment(revision=now.revision, key=selected) as shape Detail else empty()
@@ -65,8 +70,10 @@ component App:
   mutation owner as shape bool then afterOwner
   task clock when page.visibilityState == "visible":
     every(1000, beat)
-  task scheme when now.appearance != "" key=now.appearance:
+  task themed when now.appearance != "" key=now.appearance:
     change(applyScheme)
+  task repaint key=scheme:
+    after(120, paint)
   task browser when now.openUrl != "" key=now.openUrl:
     after(100, openBank)
   // Every payment is read for a search, so wait until the typing stops.
@@ -149,6 +156,8 @@ component App:
     tick = tick + 1
   action applyScheme:
     setScheme(now.appearance)
+  action paint:
+    painted = scheme
   action openBank:
     openURL(now.openUrl)
     send done = opened()
@@ -237,8 +246,12 @@ component App:
     tab = "transactions"
   action openInvestments:
     tab = "investments"
+  provide:
+    painted
+    cards = now.pattern == "Plain" || now.pattern == "" ? "flat" : (now.glass ? "glass" : "edged")
   view:
     main width="100%" height="100%" display="flex" flex-direction="column" background-color="color.page" color="color.ink" font-size=15 position="relative" viewport-fit="cover":
+      Backdrop(picture=behind)
       column flex=1 min-height=0 position="relative" overflow="hidden" margin-top="env(safe-area-inset-top)":
         Page(name="overview", on=(tab == "overview"), now=now, reload=reload):
           OverviewScreen(page=home, choose=choosePeriod, accounts=openSettings, spending=openSpending, category=openCategory, transactions=openTransactions, investments=openInvestments)
@@ -253,16 +266,18 @@ component App:
             column id="top-settings" padding-top=4 padding-left=16 padding-right=16 padding-bottom="calc(env(safe-area-inset-bottom) + 72px)" gap=16:
               if now.error != "":
                 text now.error color="color.bad"
-              SettingsScreen(page=setup, appearance=now.appearance, section=section, go=showSection, changed=beat)
+              SettingsScreen(page=setup, appearance=now.appearance, pattern=now.pattern, glass=now.glass, revision=now.revision, scheme=scheme, width=screen.width, section=section, go=showSection, changed=beat)
       if screen.keyboardHeight < 120:
         if menu:
           Menu(tab=tab, width=screen.width, pick=pick, close=closeMenu)
-        NavBar(tab=tab, last=last, open=menu, width=screen.width, toggle=toggleMenu, settings=pickSettings)
+        for theme in [painted] key=theme:
+          NavBar(tab=tab, last=last, open=menu, width=screen.width, toggle=toggleMenu, settings=pickSettings)
       PaymentSheet(detail=detail, failure=failure, width=screen.width, pick=categorizeAs)
       if now.locked:
-        LockScreen(state=now, entered=entered, enter=enter, face=askFace, forgot=askOwner)
+        LockScreen(state=now, picture=behind, entered=entered, enter=enter, face=askFace, forgot=askOwner)
       elif now.locking && (!page.hasFocus || now.asked < awaited):
         column position="absolute" inset=0 z-index=90 background-color="color.page" align-items="center" justify-content="center":
+          Backdrop(picture=behind)
           Mark()
       Drawings()
 

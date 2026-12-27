@@ -114,8 +114,8 @@ component Cash(page: Overview, choose: action(string)):
               Money(amount=r.amount, size=(page.netShown ? 28 : 38))
               Caption(words=r.date)
         else:
-          row column-gap=12 align-items="baseline" flex-wrap="wrap":
-            Money(amount=page.cash, size=(page.netShown ? 28 : 38))
+          Money(amount=page.cash, size=(page.netShown ? 28 : 38))
+          row gap=6 align-items="baseline":
             if page.difference != "":
               text page.difference font-size=14 font-weight=500 font-variant-numeric="tabular-nums"
             Caption(words=page.since)

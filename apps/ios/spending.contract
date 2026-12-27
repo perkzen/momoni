@@ -1,7 +1,7 @@
 // Spending, in the order and shapes of the Mac app: the month in one card, what
 // was spent as a flow or by day, where it went, and what renews.
 use Spending, MonthLead, Daily, Flow, Share, Charges, Charge, Row, Part from "local/momoni"
-use Card, Feature, Hero, Caption, Small, Money, Trend, Either, Drawing, Tile, Payment, Nothing, Link from "./parts.contract"
+use Card, Feature, Caption, Small, Money, Trend, Either, Drawing, Tile, Payment, Nothing, Rim from "./parts.contract"
 use Primary, Secondary, Chip, Tap from "./styles.contract"
 
 component SpendingScreen(page: Spending, daily: bool, merchants: bool, pickAccount: action(string), pickMonth: action(string), go: action(string), showDaily: action(bool), showMerchants: action(bool), more: action, open: action(string), inTransactions: action(string, string), accounts: action):
@@ -56,7 +56,13 @@ component Step(forward: bool, to: string, pick: action(string)):
 component Month(lead: MonthLead):
   view:
     column gap=6:
-      Hero(name="Net cash flow", amount=lead.net)
+      column align-items="center" gap=2 padding="14px 0 12px 0":
+        row gap=8 align-items="center":
+          if lead.positive:
+            column width=20:
+              Stripes()
+          text "Net cash flow" font-size=14 font-weight=500 color="color.muted"
+        Money(amount=lead.net, size=(lead.net.whole.length > 8 ? 42 : 52))
       Feature():
         column gap=2:
           Bands(parts=lead.came, rest=lead.cameRest)
@@ -64,11 +70,6 @@ component Month(lead: MonthLead):
         // The figures beside the dial, as the Mac sets them.
         row gap=16 align-items="center" margin-top=10:
           column flex=1 min-width=0:
-            if lead.positive:
-              row gap=8 align-items="center" padding="6px 0":
-                column width=20:
-                  Stripes()
-                text "Left over" font-size=13 color="color.muted"
             for part in lead.legend key=part.key:
               column gap=3 padding="6px 0" min-width=0:
                 row gap=8 align-items="center":
@@ -162,7 +163,7 @@ component Ribbons(flow: Flow, go: action(string)):
               column width=26 height=26 position="relative" flex-shrink=0:
                 column position="absolute" top=0 left=0:
                   Tile(icon=tag.second, size=18)
-                column position="absolute" right=-2 bottom=-2 padding=2 border-radius=7 background-color="color.card":
+                Rim(round=7):
                   Tile(icon=tag.icon, size=18)
             else:
               Tile(icon=tag.icon, size=26)

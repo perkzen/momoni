@@ -1,13 +1,13 @@
 // What covers the app until the owner is back, laid out like the Mac's.
 use Status, Reply from "local/momoni"
-use Mark, Drawing from "./parts.contract"
+use Mark, Drawing, Backdrop from "./parts.contract"
 use Primary, Secondary from "./styles.contract"
 
 component Dot(full: bool):
   view:
     column width=13 height=13 border-radius=7 box-sizing="border-box" border-width=1 border-style="solid" border-color=(full ? "color.ink" : "color.muted") background-color=(full ? "color.ink" : "transparent")
 
-component LockScreen(state: Status, entered: option<Reply>, enter: action(string), face: action, forgot: action):
+component LockScreen(state: Status, picture: string, entered: option<Reply>, enter: action(string), face: action, forgot: action):
   state pin = ""
   action type(v: string):
     pin = v
@@ -16,7 +16,8 @@ component LockScreen(state: Status, entered: option<Reply>, enter: action(string
       pin = ""
   view:
     column position="absolute" inset=0 z-index=100 padding=40 align-items="center" justify-content="center" background-color="color.page":
-      column width=68 height=68 border-radius=20 background-color="color.card" align-items="center" justify-content="center":
+      Backdrop(picture=picture)
+      column width=68 height=68 border-radius=20 background-color="tint.track" align-items="center" justify-content="center":
         Mark()
       text "Momoni is locked" font-size=23 font-weight=600 role="heading" aria-level=1 margin-top=24
       if state.lockError != "":

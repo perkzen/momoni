@@ -122,6 +122,8 @@ The screens in `apps/ios` show what `crates/mobile` returns and send back what t
 
 Exact runs one call into the module at a time, so bank requests run on threads and the screens collect them with `status` about once a second.
 
+The patterns behind the pages are drawings in `crates/services`, in `pattern.rs`, which both apps turn into pixels. A screen in Exact can only name a picture, so `crates/mobile` draws the chosen pattern once into a file in the app's cache folder, on a thread of its own, and the screens show it as `app:/cache/patterns/…`. iOS may empty that folder, and then the pattern is drawn again. Cards over a pattern are the system's glass, or solid with an edge.
+
 `apps/ios/modules/faceid` asks iOS to check the owner. An Exact `present` call must start from a tap, so the prompt that the lock screen opens by itself is `async`.
 
 The iPhone keeps the bank key in the Keychain instead of a file. All its Keychain items are for that device only.

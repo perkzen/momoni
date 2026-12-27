@@ -1,6 +1,6 @@
 // Transactions: every payment, narrowed as on the Mac, and what each was for.
 use Transactions, Detail from "local/momoni"
-use Caption, Small, Feature, Tile, Drawing, Payment, Nothing from "./parts.contract"
+use Caption, Small, Card, Feature, Tile, Drawing, Payment, Nothing from "./parts.contract"
 use Primary, Secondary, Field, Chip, Tap from "./styles.contract"
 
 // The filters and the reads live in the root, which is where Exact keeps them.
@@ -52,23 +52,24 @@ component TransactionsScreen(page: Transactions, month: string, typed: string, f
             input type="date" value=to change=pickTo min=page.first max=page.last aria-label="To"
         if page.notice != "":
           Small(words=page.notice)
-        column border-radius=20 background-color="color.card" padding="2px 0 6px 0":
-          if page.rows.length == 0:
-            column padding=16 gap=10 align-items="center":
+        if page.days.length == 0:
+          Feature():
+            column gap=10 align-items="center":
               Nothing(title=page.nothing.title, detail=page.nothing.detail)
               if page.nothing.button != "":
                 button press=clear class=Secondary:
                   text page.nothing.button
-          else:
-            for r in page.rows key=r.key:
-              column padding="0 6px":
-                if r.heading != "":
-                  text r.heading font-size=14 color="color.muted" padding="14px 10px 4px 10px" role="heading" aria-level=2
-                button press=open(r.key) class=Tap:
-                  Payment(payment=r)
-            if page.more > 0:
-              button press=more class=Secondary align-self="center" margin="10px 0 4px 0" testId="more":
-                text "Show more"
+        else:
+          for day in page.days key=day.key:
+            column gap=8 margin-top=6:
+              text day.name font-size=14 font-weight=500 color="color.muted" padding="0 6px" role="heading" aria-level=2
+              Card():
+                for r in day.rows key=r.key:
+                  button press=open(r.key) class=Tap:
+                    Payment(payment=r)
+          if page.more > 0:
+            button press=more class=Secondary align-self="center" margin="6px 0" testId="more":
+              text "Show more"
 
 // One payment, to say what it was for. It opens from Transactions and Spending.
 component PaymentSheet(detail: Detail, failure: string, width: number, pick: action(string)):

@@ -124,7 +124,6 @@ pub fn row(e: &Transaction, note: String, account: String) -> Row {
         amount: view::signed(e.cents),
         tone,
         account,
-        heading: String::new(),
     }
 }
 

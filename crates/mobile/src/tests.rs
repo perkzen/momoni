@@ -168,15 +168,20 @@ fn payments_are_listed_narrowed_and_categorized() {
     let mut app = folder.app(Arc::default());
     let all = app.transactions(&Query::default(), 20);
     assert!(all.blank.title.is_empty() && all.nothing.title.is_empty());
-    assert_eq!(all.rows.len(), 20);
-    assert!(!all.rows[0].heading.is_empty());
-    let every = app.transactions(&Query::default(), usize::MAX);
-    let keys: std::collections::HashSet<_> = every.rows.iter().map(|r| &r.key).collect();
-    assert_eq!(
-        keys.len(),
-        every.rows.len(),
-        "each row is told apart by its key"
-    );
+    let rows = |page: Transactions| -> Vec<Row> {
+        let days = page.days.into_iter();
+        days.flat_map(|day| {
+            assert!(!day.name.is_empty() && !day.rows.is_empty());
+            day.rows
+        })
+        .collect()
+    };
+    let days: std::collections::HashSet<_> = all.days.iter().map(|day| &day.key).collect();
+    assert_eq!(days.len(), all.days.len(), "a day has one card");
+    assert_eq!(rows(all.clone()).len(), 20);
+    let every = rows(app.transactions(&Query::default(), usize::MAX));
+    let keys: std::collections::HashSet<_> = every.iter().map(|r| &r.key).collect();
+    assert_eq!(keys.len(), every.len(), "each row is told apart by its key");
     assert!(
         all.more > 0. && all.accounts.len() > 2,
         "{:?}",
@@ -192,7 +197,7 @@ fn payments_are_listed_narrowed_and_categorized() {
         ..Query::default()
     };
     let page = app.transactions(&groceries, 1000);
-    let rows = page.rows;
+    let rows = rows(page);
     assert!(!rows.is_empty() && rows.iter().all(|r| r.note.starts_with("Groceries")));
 
     let none = Query {
@@ -200,7 +205,7 @@ fn payments_are_listed_narrowed_and_categorized() {
         ..Query::default()
     };
     let page = app.transactions(&none, 100);
-    assert!(page.rows.is_empty());
+    assert!(page.days.is_empty());
     assert_eq!(page.nothing.button, "Clear search");
 
     // An account that is gone does not hide everything.
@@ -210,7 +215,7 @@ fn payments_are_listed_narrowed_and_categorized() {
         ..Query::default()
     };
     let page = app.transactions(&gone, 5);
-    assert!(page.account.is_empty() && page.month.is_empty() && !page.rows.is_empty());
+    assert!(page.account.is_empty() && page.month.is_empty() && !page.days.is_empty());
 
     let row = &rows[0];
     let payment = app.payment(&row.key);
@@ -397,4 +402,64 @@ fn the_charts_stay_inside_the_card_on_any_iphone() {
         }
         assert!(flow.ribbons.iter().all(|r| !r.path.contains('-')));
     }
+}
+
+#[test]
+fn a_pattern_is_drawn_once_and_the_last_one_stays_meanwhile() {
+    let folder = Folder::new("patterns");
+    let mut app = folder.app(Arc::default());
+    let status = app.status(1000, today());
+    assert!(status.pattern == "Plain" && status.glass);
+    assert_eq!(app.backdrop(false, 40., 90.), "");
+    assert!(!app.set_pattern("Tartan").ok);
+    assert!(app.set_pattern("Rings").ok && app.set_glass(false).ok);
+    let status = app.status(1000, today());
+    assert!(status.pattern == "Rings" && !status.glass);
+
+    let wait = |app: &mut App, light: bool, last: &str| {
+        for _ in 0..500 {
+            let file = app.backdrop(light, 40., 90.);
+            if !file.is_empty() && file != last {
+                return file;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            app.status(1000, today());
+        }
+        panic!("nothing was drawn");
+    };
+    let rings = wait(&mut app, false, "");
+    let file = |name: &str| folder.0.join("pictures").join(name);
+    assert!(std::fs::read(file(&rings)).unwrap().starts_with(b"\x89PNG"));
+    // A light page does not show a dark picture, not even for a moment.
+    assert_eq!(app.backdrop(true, 40., 90.), "");
+    assert_ne!(wait(&mut app, true, ""), rings);
+
+    assert_eq!(app.backdrop(false, 40., 90.), rings);
+    assert!(app.set_pattern("Dots").ok);
+    assert_eq!(app.backdrop(false, 40., 90.), rings);
+    assert_ne!(wait(&mut app, false, &rings), rings);
+    assert!(!file(&rings).exists(), "old pictures do not pile up");
+
+    assert!(app.set_pattern("Plain").ok);
+    assert_eq!(app.backdrop(false, 40., 90.), "");
+}
+
+#[test]
+fn every_pattern_has_a_small_picture() {
+    let folder = Folder::new("swatches");
+    let mut app = folder.app(Arc::default());
+    let mut swatches = vec![];
+    for _ in 0..500 {
+        app.status(1000, today());
+        swatches = app.patterns(true, 40., 50.);
+        if swatches.iter().skip(1).all(|s| !s.image.is_empty()) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert_eq!(swatches.len(), 8);
+    assert!(swatches[0].name == "Plain" && swatches[0].image.is_empty());
+    let read = |s: &Swatch| std::fs::read(folder.0.join("pictures").join(&s.image)).unwrap();
+    let pictures: std::collections::HashSet<_> = swatches[1..].iter().map(read).collect();
+    assert_eq!(pictures.len(), 7, "each one is different");
 }

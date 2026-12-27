@@ -3239,6 +3239,8 @@ dependencies = [
  "momoni-integrations",
  "momoni-services",
  "momoni-storage",
+ "png",
+ "resvg",
 ]
 
 [[package]]

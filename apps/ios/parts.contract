@@ -2,18 +2,52 @@
 use Icon, Figure, Line, Row, Pick from "local/momoni"
 use Primary, Quiet, Tap from "./styles.contract"
 
+// What cards are made of, as on the Mac: "flat" on a plain page, and over a
+// pattern "glass" or "edged".
+component Surface(pad: string):
+  inject:
+    cards: string = "flat"
+    painted: string = ""
+  slot
+  view:
+    if cards == "glass":
+      // Exact leaves buttons on glass in the colors of the theme before, so the
+      // glass is made anew once another theme shows.
+      for theme in [painted] key=theme:
+        column backgroundMaterial="glass" glassInteractive=false border-radius=20 padding=pad box-sizing="border-box" width="100%":
+          children
+    else:
+      column background-color=(cards == "edged" ? "tint.solid" : "color.card") border-radius=20 box-shadow=(cards == "edged" ? "0px 0px 0px 1px tint.edge" : "none") padding=pad box-sizing="border-box" width="100%":
+        children
+
 // A group of rows, which bring their own padding.
 component Card:
   slot
   view:
-    column background-color="color.card" border-radius=20 padding=6 box-sizing="border-box" width="100%":
+    Surface(pad="6px"):
       children
 
 component Feature:
   slot
   view:
-    column background-color="color.card" border-radius=20 padding="18px 18px 16px 18px" box-sizing="border-box" width="100%":
+    Surface(pad="18px 18px 16px 18px"):
       children
+
+// Between two icons where one lies on the other, the color of the card.
+component Rim(round: number):
+  inject:
+    cards: string = "flat"
+  slot
+  view:
+    column position="absolute" right=-2 bottom=-2 padding=2 border-radius=round background-color=(cards == "glass" ? "tint.rim" : cards == "edged" ? "tint.solid" : "color.card"):
+      children
+
+// The pattern behind a page. It stays where it is while the page moves.
+component Backdrop(picture: string):
+  view:
+    column position="absolute" inset=0 z-index=-1 pointer-events="none":
+      if picture != "":
+        image picture position="absolute" inset=0 width="100%" height="100%" object-fit="fill" alt=""
 
 component Caption(words: string):
   view:
@@ -103,9 +137,9 @@ component Either(first: string, second: string, on: bool, width: number, choose:
 component Mark:
   view:
     row gap=3 align-items="center":
-      column width=5 height=13 border-radius=3 background-image="linear-gradient(125deg, #eeeeef, #797980)"
-      column width=5 height=20 border-radius=3 background-image="linear-gradient(125deg, #eeeeef, #797980)"
-      column width=5 height=27 border-radius=3 background-image="linear-gradient(125deg, #eeeeef, #797980)"
+      column width=5 height=13 border-radius=3 background-image="linear-gradient(125deg, light-dark(#a3a5ad, #eeeeef), light-dark(#3a3c43, #797980))"
+      column width=5 height=20 border-radius=3 background-image="linear-gradient(125deg, light-dark(#a3a5ad, #eeeeef), light-dark(#3a3c43, #797980))"
+      column width=5 height=27 border-radius=3 background-image="linear-gradient(125deg, light-dark(#a3a5ad, #eeeeef), light-dark(#3a3c43, #797980))"
 
 component Drawing(path: string, size: number, color: string):
   view:
@@ -149,7 +183,7 @@ component Payment(payment: Row):
         if payment.moved:
           column position="absolute" top=0 left=0:
             Tile(icon=payment.origin, size=27)
-          column position="absolute" right=-2 bottom=-2 padding=2 border-radius=11 background-color="color.card":
+          Rim(round=11):
             Tile(icon=payment.icon, size=25)
         else:
           Tile(icon=payment.icon, size=40)

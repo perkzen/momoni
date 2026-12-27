@@ -71,8 +71,6 @@ pub struct Row {
     pub amount: String,
     pub tone: String,
     pub account: String,
-    /// The day, on the first row of each day in a long list.
-    pub heading: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -174,6 +172,10 @@ pub struct Status {
     pub epoch: f64,
     pub lock_error: String,
     pub appearance: String,
+    /// The name of the pattern behind the pages.
+    pub pattern: String,
+    /// Whether cards let the pattern through.
+    pub glass: bool,
     /// The bank's page, until it has been opened.
     pub open_url: String,
     pub error: String,
@@ -204,14 +206,22 @@ pub struct Transactions {
     /// The first and last day there are payments, for the date pickers.
     pub first: String,
     pub last: String,
-    pub rows: Vec<Row>,
-    /// Rows that match but are not listed yet.
+    pub days: Vec<Dated>,
+    /// Payments that match but are not listed yet.
     pub more: f64,
     pub nothing: Blank,
     /// Something a bank wants the owner to do.
     pub notice: String,
     /// The part of Spending the list is narrowed to, in words.
     pub part: String,
+}
+
+/// The payments of one day.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Dated {
+    pub key: String,
+    pub name: String,
+    pub rows: Vec<Row>,
 }
 
 /// One payment, opened to change its category.
@@ -517,4 +527,12 @@ pub struct Spending {
     pub rows: Vec<Row>,
     pub count: String,
     pub more: f64,
+}
+
+/// A pattern to choose.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Swatch {
+    pub name: String,
+    /// Empty for the plain one, and until it is drawn.
+    pub image: String,
 }

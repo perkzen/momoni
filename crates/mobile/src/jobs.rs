@@ -1,5 +1,6 @@
 //! Work for banks and price services runs on its own threads. The app's module
 //! answers one call at a time, so results wait here until the next one.
+use crate::backdrop::Look;
 use momoni_services::{
     Completion,
     binance::{CoinCompletion, HistoryCompletion},
@@ -12,6 +13,8 @@ pub enum Done {
     Prices(PriceCompletion),
     Coins(CoinCompletion),
     History(HistoryCompletion),
+    /// Whether the picture could be drawn and saved.
+    Picture(Look, bool),
 }
 
 pub struct Jobs {

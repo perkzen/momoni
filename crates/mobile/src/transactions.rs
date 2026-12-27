@@ -242,16 +242,20 @@ impl Transactions {
             .filter(|e| matches(e, &query, &search))
             .filter(|e| part.as_ref().is_none_or(|part| part.matches(e)))
             .collect();
-        let mut rows = vec![];
-        let mut day = None;
+        let mut days: Vec<Dated> = vec![];
         for e in found.iter().take(shown) {
             let payment = Transaction::from(*e);
             let name = account_name(finance, e.bank, e.label);
-            let mut row = draw::row(&payment, payment.kind(), name);
-            if day.replace(e.date) != Some(e.date) {
-                row.heading = view::day_heading(e.date, today);
+            let row = draw::row(&payment, payment.kind(), name);
+            let key = e.date.to_string();
+            match days.last_mut().filter(|day| day.key == key) {
+                Some(day) => day.rows.push(row),
+                None => days.push(Dated {
+                    key,
+                    name: view::day_heading(e.date, today),
+                    rows: vec![row],
+                }),
             }
-            rows.push(row);
         }
         Self {
             account: query.account.into(),
@@ -263,7 +267,7 @@ impl Transactions {
                 Blank::default()
             },
             more: found.len().saturating_sub(shown) as f64,
-            rows,
+            days,
             accounts,
             months: periods,
             categories,

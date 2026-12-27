@@ -1,7 +1,7 @@
 // Investments, in the order and shapes of the Mac app: the total with its ring,
 // then one card for each account.
 use Investments, InvestAccount, Stake, Gain, Part from "local/momoni"
-use Card, Feature, Caption, Small, Money, Tile, Nothing from "./parts.contract"
+use Card, Feature, Hero, Small, Money, Tile, Nothing from "./parts.contract"
 use Tap from "./styles.contract"
 
 component InvestmentsScreen(page: Investments, connect: action):
@@ -19,24 +19,23 @@ component InvestmentsScreen(page: Investments, connect: action):
 
 component Total(page: Investments):
   view:
-    Feature():
-      Caption(words="Total investments")
-      Money(amount=page.total, size=42)
-      if page.known:
-        row column-gap=8 margin-top=4 align-items="baseline" flex-wrap="wrap":
-          Delta(gain=page.gain, size=14)
-          if page.without != "":
-            text page.without font-size=12.5 color="color.muted"
-      if page.binanceNote != "":
-        column margin-top=8:
-          Small(words=page.binanceNote)
-      row gap=24 align-items="center" justify-content=(page.known ? "flex-start" : "center") margin-top=16:
-        Ring(page=page)
+    column gap=6:
+      Hero(name="Total investments", amount=page.total):
         if page.known:
-          column gap=14 flex=1 min-width=0:
-            Stat(name="Put in", value=page.putIn)
-            if page.cash != "":
-              Stat(name="Uninvested cash", value=page.cash)
+          row column-gap=8 margin-top=2 align-items="baseline" justify-content="center" flex-wrap="wrap":
+            Delta(gain=page.gain, size=14)
+            if page.without != "":
+              text page.without font-size=12.5 color="color.muted"
+        if page.binanceNote != "":
+          Small(words=page.binanceNote)
+      Feature():
+        row gap=24 align-items="center" justify-content=(page.known ? "flex-start" : "center"):
+          Ring(page=page)
+          if page.known:
+            column gap=14 flex=1 min-width=0:
+              Stat(name="Put in", value=page.putIn)
+              if page.cash != "":
+                Stat(name="Uninvested cash", value=page.cash)
 
 component Stat(name: string, value: string):
   view:

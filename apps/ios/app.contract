@@ -10,10 +10,10 @@ use SpendingScreen from "./spending.contract"
 use SettingsScreen from "./settings.contract"
 use InvestmentsScreen from "./investments.contract"
 use Drawings from "./drawings.contract"
-use Tab from "./nav.contract"
+use NavBar, Menu, called from "./nav.contract"
 use PageHead, Drawing, Mark from "./parts.contract"
 
-type Page = { visibilityState: string, hasFocus: bool }
+type Front = { visibilityState: string, hasFocus: bool }
 type Viewport = { width: number, keyboardHeight: number }
 
 component App:
@@ -22,6 +22,9 @@ component App:
   state awaited = 0
   // Which page is open, as the sidebar on the Mac picks one.
   state tab = "overview"
+  // The page that the bar names, also while Settings is open.
+  state last = "overview"
+  state menu = false
   // The open part of Settings, kept here so that a reset lock can open Security.
   state section = ""
   state period = "1M"
@@ -46,12 +49,12 @@ component App:
   state part = ""
   state selected = ""
   state failure = ""
-  resource page = exactPage() as shape Page
+  resource page = exactPage() as shape Front
   resource screen = exactViewport() as shape Viewport
   resource now = status(tick=tick) as shape Status else empty()
-  resource home = overview(revision=now.revision, period=period, width=screen.width - 64) as shape Overview else empty()
+  resource home = overview(revision=now.revision, period=period, width=screen.width - 68) as shape Overview else empty()
   resource list = transactions(revision=now.revision, account=account, month=month, category=category, search=search, from=from, to=to, part=part, shown=rows) as shape Transactions else empty()
-  resource spend = spending(revision=now.revision, account=spendAccount, month=spendMonth, path=spendPath, width=screen.width - 76, shown=spendRows) as shape Spending else empty()
+  resource spend = spending(revision=now.revision, account=spendAccount, month=spendMonth, path=spendPath, width=screen.width - 68, shown=spendRows) as shape Spending else empty()
   resource setup = settings(revision=now.revision) as shape Settings else empty()
   resource invest = investments(revision=now.revision) as shape Investments else empty()
   resource detail = payment(revision=now.revision, key=selected) as shape Detail else empty()
@@ -72,6 +75,8 @@ component App:
   // A sheet lies above the lock, so it must not stay open under one.
   task focus key=page.hasFocus:
     change(refocus)
+  task turned key=tab:
+    change(arrive)
   task shut key=now.locked || (now.locking && !page.hasFocus):
     change(closeSheets)
   task prompt when now.locked && now.face && page.visibilityState == "visible" key=now.epoch:
@@ -85,8 +90,18 @@ component App:
       awaited = next
     else:
       awaited = 1000000000
+  action arrive:
+    menu = false
+    if tab != "settings":
+      last = tab
+  action toggleMenu:
+    haptic("selection")
+    menu = !menu
+  action closeMenu:
+    menu = false
   action closeSheets:
     if now.locked || (now.locking && !page.hasFocus):
+      menu = false
       close("payment")
       // A field behind the lock must not keep the keys.
       blur()
@@ -157,10 +172,17 @@ component App:
   action enter(pin: string):
     send entered = unlock(pin=pin)
   action pick(name: string):
+    menu = false
     if name == tab:
       scrollIntoView(`top-${name}`)
     else:
       tab = name
+  // A second press on the gear goes back to the list of sections.
+  action pickSettings:
+    menu = false
+    if tab == "settings":
+      section = ""
+    tab = "settings"
   action reload:
     send done = refresh()
   action choosePeriod(value: string):
@@ -218,52 +240,24 @@ component App:
   view:
     main width="100%" height="100%" display="flex" flex-direction="column" background-color="color.page" color="color.ink" font-size=15 position="relative" viewport-fit="cover":
       column flex=1 min-height=0 position="relative" overflow="hidden" margin-top="env(safe-area-inset-top)":
-        column display=(tab == "overview" ? "flex" : "none") flex-direction="column" position="absolute" inset=0:
-          scroll flex=1 min-height=0 keyboardDismissMode="on-drag" refresh=reload refreshing=now.busy:
-            column padding-top=4 padding-left=16 padding-right=16 padding-bottom="calc(env(safe-area-inset-bottom) + 76px)" gap=16:
-              Head(name="overview", busy=now.busy, canRefresh=now.canRefresh, reload=reload)
-              if now.error != "":
-                text now.error color="color.bad"
-              OverviewScreen(page=home, choose=choosePeriod, accounts=openSettings, spending=openSpending, category=openCategory, transactions=openTransactions, investments=openInvestments)
-        column display=(tab == "transactions" ? "flex" : "none") flex-direction="column" position="absolute" inset=0:
-          scroll flex=1 min-height=0 keyboardDismissMode="on-drag" refresh=reload refreshing=now.busy:
-            column padding-top=4 padding-left=16 padding-right=16 padding-bottom="calc(env(safe-area-inset-bottom) + 76px)" gap=16:
-              Head(name="transactions", busy=now.busy, canRefresh=now.canRefresh, reload=reload)
-              if now.error != "":
-                text now.error color="color.bad"
-              TransactionsScreen(page=list, month=month, typed=typed, from=from, to=to, search=typeSearch, pickAccount=pickAccount, pickMonth=pickMonth, pickCategory=pickCategory, pickFrom=pickFrom, pickTo=pickTo, clear=clearFilters, more=moreRows, open=openPayment, accounts=openSettings, wholeList=wholeList)
-        column display=(tab == "spending" ? "flex" : "none") flex-direction="column" position="absolute" inset=0:
-          scroll flex=1 min-height=0 keyboardDismissMode="on-drag" refresh=reload refreshing=now.busy:
-            column padding-top=4 padding-left=16 padding-right=16 padding-bottom="calc(env(safe-area-inset-bottom) + 76px)" gap=16:
-              Head(name="spending", busy=now.busy, canRefresh=now.canRefresh, reload=reload)
-              if now.error != "":
-                text now.error color="color.bad"
-              SpendingScreen(page=spend, daily=spendDaily, merchants=spendMerchants, pickAccount=pickSpendAccount, pickMonth=pickSpendMonth, go=goTo, showDaily=showDaily, showMerchants=showMerchants, more=moreSpending, open=openPayment, inTransactions=openInTransactions, accounts=openSettings)
-        column display=(tab == "investments" ? "flex" : "none") flex-direction="column" position="absolute" inset=0:
-          scroll flex=1 min-height=0 keyboardDismissMode="on-drag" refresh=reload refreshing=now.busy:
-            column padding-top=4 padding-left=16 padding-right=16 padding-bottom="calc(env(safe-area-inset-bottom) + 76px)" gap=16:
-              Head(name="investments", busy=now.busy, canRefresh=now.canRefresh, reload=reload)
-              if now.error != "":
-                text now.error color="color.bad"
-              InvestmentsScreen(page=invest, connect=openSettings)
+        Page(name="overview", on=(tab == "overview"), now=now, reload=reload):
+          OverviewScreen(page=home, choose=choosePeriod, accounts=openSettings, spending=openSpending, category=openCategory, transactions=openTransactions, investments=openInvestments)
+        Page(name="transactions", on=(tab == "transactions"), now=now, reload=reload):
+          TransactionsScreen(page=list, month=month, typed=typed, from=from, to=to, search=typeSearch, pickAccount=pickAccount, pickMonth=pickMonth, pickCategory=pickCategory, pickFrom=pickFrom, pickTo=pickTo, clear=clearFilters, more=moreRows, open=openPayment, accounts=openSettings, wholeList=wholeList)
+        Page(name="spending", on=(tab == "spending"), now=now, reload=reload):
+          SpendingScreen(page=spend, daily=spendDaily, merchants=spendMerchants, pickAccount=pickSpendAccount, pickMonth=pickSpendMonth, go=goTo, showDaily=showDaily, showMerchants=showMerchants, more=moreSpending, open=openPayment, inTransactions=openInTransactions, accounts=openSettings)
+        Page(name="investments", on=(tab == "investments"), now=now, reload=reload):
+          InvestmentsScreen(page=invest, connect=openSettings)
         column display=(tab == "settings" ? "flex" : "none") flex-direction="column" position="absolute" inset=0:
           scroll flex=1 min-height=0 keyboardDismissMode="on-drag":
-            column padding-top=4 padding-left=16 padding-right=16 padding-bottom="calc(env(safe-area-inset-bottom) + 76px)" gap=16:
+            column id="top-settings" padding-top=4 padding-left=16 padding-right=16 padding-bottom="calc(env(safe-area-inset-bottom) + 72px)" gap=16:
               if now.error != "":
                 text now.error color="color.bad"
               SettingsScreen(page=setup, appearance=now.appearance, section=section, go=showSection, changed=beat)
       if screen.keyboardHeight < 120:
-        row position="absolute" left=16 right=16 bottom="max(calc(env(safe-area-inset-bottom) - 8px), 12px)" z-index=10 padding=4 border-radius=31 background-color="tint.bar" border-width=1 border-style="solid" border-color="tint.line" box-shadow="0px 6px 20px tint.shade" testId="tabs":
-          button press=pick("overview") testId="tab-overview" aria-label="Overview" aria-current=(tab == "overview" ? "page" : "false") appearance="none" flex=1 padding=0:
-            Tab(page="overview", name="Overview", on=(tab == "overview"))
-          button press=pick("transactions") testId="tab-transactions" aria-label="Transactions" aria-current=(tab == "transactions" ? "page" : "false") appearance="none" flex=1 padding=0:
-            Tab(page="transactions", name="Transactions", on=(tab == "transactions"))
-          button press=pick("spending") testId="tab-spending" aria-label="Spending" aria-current=(tab == "spending" ? "page" : "false") appearance="none" flex=1 padding=0:
-            Tab(page="spending", name="Spending", on=(tab == "spending"))
-          button press=pick("investments") testId="tab-investments" aria-label="Investments" aria-current=(tab == "investments" ? "page" : "false") appearance="none" flex=1 padding=0:
-            Tab(page="investments", name="Investments", on=(tab == "investments"))
-          button press=pick("settings") testId="tab-settings" aria-label="Settings" aria-current=(tab == "settings" ? "page" : "false") appearance="none" flex=1 padding=0:
-            Tab(page="settings", name="Settings", on=(tab == "settings"))
+        if menu:
+          Menu(tab=tab, width=screen.width, pick=pick, close=closeMenu)
+        NavBar(tab=tab, last=last, open=menu, width=screen.width, toggle=toggleMenu, settings=pickSettings)
       PaymentSheet(detail=detail, failure=failure, width=screen.width, pick=categorizeAs)
       if now.locked:
         LockScreen(state=now, entered=entered, enter=enter, face=askFace, forgot=askOwner)
@@ -272,14 +266,21 @@ component App:
           Mark()
       Drawings()
 
-component Head(name: string, busy: bool, canRefresh: bool, reload: action):
+// One of the four pages: its name, what went wrong, and what it shows.
+component Page(name: string, on: bool, now: Status, reload: action):
+  slot
   view:
-    column id=`top-${name}`:
-      PageHead(title=(name == "overview" ? "Overview" : name == "transactions" ? "Transactions" : name == "spending" ? "Spending" : name == "investments" ? "Investments" : "Settings")):
-        if busy:
-          text "Updating…" font-size=13 color="color.muted"
-        if canRefresh && name != "settings":
-          button press=reload disabled=busy aria-label="Refresh" appearance="none" width=36 height=36 border-radius=10 display="flex" align-items="center" justify-content="center" testId=`refresh-${name}`:
-            :active:
-              background-color="tint.picked"
-            Drawing(path="M3 12a9 9 0 0 1 9-9 9.750 9.750 0 0 1 6.740 2.740L21 8 M21 3v5h-5 M21 12a9 9 0 0 1-9 9 9.750 9.750 0 0 1-6.740-2.740L3 16 M8 16H3v5", size=20, color="color.muted")
+    column display=(on ? "flex" : "none") flex-direction="column" position="absolute" inset=0:
+      scroll flex=1 min-height=0 keyboardDismissMode="on-drag" refresh=reload refreshing=now.busy:
+        column id=`top-${name}` padding-top=4 padding-left=16 padding-right=16 padding-bottom="calc(env(safe-area-inset-bottom) + 72px)" gap=14:
+          PageHead(title=called(name)):
+            if now.busy:
+              text "Updating…" font-size=13 color="color.muted"
+            if now.canRefresh:
+              button press=reload disabled=now.busy aria-label="Refresh" appearance="none" width=36 height=36 border-radius=18 background-color="tint.track" display="flex" align-items="center" justify-content="center" testId=`refresh-${name}`:
+                :active:
+                  background-color="tint.lit"
+                Drawing(path="M3 12a9 9 0 0 1 9-9 9.750 9.750 0 0 1 6.740 2.740L21 8 M21 3v5h-5 M21 12a9 9 0 0 1-9 9 9.750 9.750 0 0 1-6.740-2.740L3 16 M8 16H3v5", size=17, color="color.muted")
+          if now.error != "":
+            text now.error color="color.bad"
+          children

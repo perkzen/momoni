@@ -28,6 +28,5 @@ theme
   tint.picked = light-dark(#15151716, #f7f8fa16)
   tint.line = light-dark(#15151717, #f7f8fa17)
   tint.lit = light-dark(#15151721, #f7f8fa21)
-  // The bar of pages floats over cards, so in the dark it is lighter than one.
-  tint.bar = light-dark(#ffffff, #232529)
-  tint.shade = light-dark(#15151724, #00000080)
+  // Over the page while the menu is open.
+  tint.veil = light-dark(#15151726, #00000080)

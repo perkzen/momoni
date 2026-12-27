@@ -12,7 +12,7 @@ component Card:
 component Feature:
   slot
   view:
-    column background-color="color.card" border-radius=20 padding="20px 22px 18px 22px" box-sizing="border-box" width="100%":
+    column background-color="color.card" border-radius=20 padding="18px 18px 16px 18px" box-sizing="border-box" width="100%":
       children
 
 component Caption(words: string):
@@ -23,12 +23,12 @@ component Small(words: string):
   view:
     text words font-size=13 color="color.muted"
 
-// Every page starts on the same baseline.
+// Small, because the bar names the page too and the figures matter more.
 component PageHead(title: string):
   slot
   view:
-    row min-height=48 align-items="center" justify-content="space-between" gap=8:
-      text title font-size=31 font-weight=600 role="heading" aria-level=1
+    row min-height=44 align-items="center" justify-content="space-between" gap=8 padding="0 4px":
+      text title font-size=22 font-weight=600 role="heading" aria-level=1
       row gap=8 align-items="center":
         children
 
@@ -59,6 +59,15 @@ component Money(amount: Figure, size: number):
     row align-items="baseline":
       text amount.whole font-size=size font-weight=600 font-variant-numeric="tabular-nums"
       text amount.cents font-size=size font-weight=600 color="color.muted" font-variant-numeric="tabular-nums"
+
+// What a page is about, large on the page itself and not in a card.
+component Hero(name: string, amount: Figure):
+  slot
+  view:
+    column align-items="center" gap=2 padding="14px 0 12px 0":
+      text name font-size=14 font-weight=500 color="color.muted" text-align="center"
+      Money(amount=amount, size=(amount.whole.length > 8 ? 42 : 52))
+      children
 
 // How far something moved, with a triangle for the way it went.
 component Trend(way: number, words: string, color: string):

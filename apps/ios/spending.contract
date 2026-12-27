@@ -1,7 +1,7 @@
 // Spending, in the order and shapes of the Mac app: the month in one card, what
 // was spent as a flow or by day, where it went, and what renews.
 use Spending, MonthLead, Daily, Flow, Share, Charges, Charge, Row, Part from "local/momoni"
-use Card, Feature, Caption, Small, Money, Trend, Either, Drawing, Tile, Payment, Nothing, Link from "./parts.contract"
+use Card, Feature, Hero, Caption, Small, Money, Trend, Either, Drawing, Tile, Payment, Nothing, Link from "./parts.contract"
 use Primary, Secondary, Chip, Tap from "./styles.contract"
 
 component SpendingScreen(page: Spending, daily: bool, merchants: bool, pickAccount: action(string), pickMonth: action(string), go: action(string), showDaily: action(bool), showMerchants: action(bool), more: action, open: action(string), inTransactions: action(string, string), accounts: action):
@@ -15,16 +15,16 @@ component SpendingScreen(page: Spending, daily: bool, merchants: bool, pickAccou
               text page.blank.button
       else:
         row gap=8 align-items="center":
-          column flex=1 min-width=0:
-            select value=page.account change=pickAccount aria-label="Account" testId="spend-account" class=Chip width="100%":
-              for p in page.accounts key=p.value:
-                option p.label value=p.value
-          row height=38 border-radius=19 background-color="tint.track" align-items="center" flex-shrink=0:
+          row flex=1 min-width=0 height=38 border-radius=19 background-color="tint.track" align-items="center" justify-content="space-between":
             Step(forward=false, to=page.previous, pick=pickMonth)
-            select value=page.month change=pickMonth aria-label="Month" testId="spend-month" appearance="none" height=38 padding="0 2px" background-color="transparent" color="color.ink" font-size=13 font-weight=500:
+            select value=page.month change=pickMonth aria-label="Month" testId="spend-month" appearance="none" height=38 padding="0 2px" background-color="transparent" color="color.ink" font-size=14 font-weight=600:
               for p in page.months key=p.value:
                 option p.label value=p.value
             Step(forward=true, to=page.next, pick=pickMonth)
+          column width=140 flex-shrink=0:
+            select value=page.account change=pickAccount aria-label="Account" testId="spend-account" class=Chip width="100%":
+              for p in page.accounts key=p.value:
+                option p.label value=p.value
         if page.notice != "":
           Small(words=page.notice)
         if page.empty.title != "":
@@ -55,32 +55,33 @@ component Step(forward: bool, to: string, pick: action(string)):
 // What came in, what went out and what is left.
 component Month(lead: MonthLead):
   view:
-    Feature():
-      row gap=8 align-items="center":
-        if lead.positive:
-          column width=20:
-            Stripes()
-        Caption(words="Net cash flow")
-      Money(amount=lead.net, size=42)
-      column gap=2 margin-top=10:
-        Bands(parts=lead.came, rest=lead.cameRest)
-        Bands(parts=lead.went, rest=lead.wentRest)
-      // The figures beside the dial, as the Mac sets them.
-      row gap=16 align-items="center" margin-top=12:
-        column flex=1 min-width=0:
-          for part in lead.legend key=part.key:
-            column gap=3 padding="6px 0" min-width=0:
-              row gap=8 align-items="center":
-                column width=8 height=8 border-radius=4 background-color=part.color flex-shrink=0
-                text part.name font-size=13 color="color.muted" flex=1 min-width=0 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
-              text part.value font-size=17 font-weight=600 font-variant-numeric="tabular-nums"
-        column width=140 height=140 position="relative" flex-shrink=0:
-          svg width=140 height=140 viewBox="0 0 194 194" aria-label=`Savings rate ${lead.rate}`:
-            path d=lead.dialRest fill="tint.track"
-            path d=lead.dialLit fill="color.good"
-          column position="absolute" top=0 left=0 width=140 height=140 align-items="center" justify-content="center":
-            text lead.rate font-size=26 font-weight=600 text-align="center"
-            text "Savings rate" font-size=11.5 color="color.muted" text-align="center"
+    column gap=6:
+      Hero(name="Net cash flow", amount=lead.net)
+      Feature():
+        column gap=2:
+          Bands(parts=lead.came, rest=lead.cameRest)
+          Bands(parts=lead.went, rest=lead.wentRest)
+        // The figures beside the dial, as the Mac sets them.
+        row gap=16 align-items="center" margin-top=10:
+          column flex=1 min-width=0:
+            if lead.positive:
+              row gap=8 align-items="center" padding="6px 0":
+                column width=20:
+                  Stripes()
+                text "Left over" font-size=13 color="color.muted"
+            for part in lead.legend key=part.key:
+              column gap=3 padding="6px 0" min-width=0:
+                row gap=8 align-items="center":
+                  column width=8 height=8 border-radius=4 background-color=part.color flex-shrink=0
+                  text part.name font-size=13 color="color.muted" flex=1 min-width=0 white-space="nowrap" overflow="hidden" text-overflow="ellipsis"
+                text part.value font-size=17 font-weight=600 font-variant-numeric="tabular-nums"
+          column width=130 height=130 position="relative" flex-shrink=0:
+            svg width=130 height=130 viewBox="0 0 194 194" aria-label=`Savings rate ${lead.rate}`:
+              path d=lead.dialRest fill="tint.track"
+              path d=lead.dialLit fill="color.good"
+            column position="absolute" top=0 left=0 width=130 height=130 align-items="center" justify-content="center":
+              text lead.rate font-size=25 font-weight=600 text-align="center"
+              text "Savings rate" font-size=11 color="color.muted" text-align="center"
 
 component Bands(parts: Part[], rest: number):
   view:

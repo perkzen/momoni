@@ -1,6 +1,6 @@
 // Overview, in the order and shapes of the Mac app.
 use Overview, Part, Line from "local/momoni"
-use Card, Feature, Caption, Small, SectionHead, Money, Trend, Segments, Drawing, Entry, Payment, Nothing from "./parts.contract"
+use Card, Feature, Hero, Caption, Small, SectionHead, Money, Trend, Segments, Drawing, Entry, Payment, Nothing from "./parts.contract"
 use Primary, Tap from "./styles.contract"
 
 component OverviewScreen(page: Overview, choose: action(string), accounts: action, spending: action, category: action(string), transactions: action, investments: action):
@@ -61,25 +61,24 @@ component Investments(lines: Line[], open: action):
 
 component NetWorth(page: Overview):
   view:
-    Feature():
-      Caption(words="Net worth")
-      Money(amount=page.net, size=42)
-      if page.netNote != "":
-        Small(words=page.netNote)
-      column margin-top=16:
+    column gap=6:
+      Hero(name="Net worth", amount=page.net):
+        if page.netNote != "":
+          Small(words=page.netNote)
+      Feature():
         Bar(parts=page.assets, height=10, round=3, space=3)
-      if page.binanceNote != "":
-        column margin-top=12:
-          Small(words=page.binanceNote)
-      column display="grid" grid-template-columns="1fr 1fr" gap=8 margin-top=12:
-        for part in page.assets key=part.key:
-          column gap=3 padding="6px 0" min-width=0:
-            row gap=8 align-items="center":
-              column width=8 height=8 border-radius=4 background-color=part.color flex-shrink=0
-              text part.name font-size=13 color="color.muted" flex=1 min-width=0 line-clamp=2
-            row gap=6 align-items="baseline":
-              text part.value font-size=17 font-weight=600 font-variant-numeric="tabular-nums"
-              text part.percent font-size=12.5 color="color.muted"
+        if page.binanceNote != "":
+          column margin-top=12:
+            Small(words=page.binanceNote)
+        column display="grid" grid-template-columns="1fr 1fr" gap=8 margin-top=10:
+          for part in page.assets key=part.key:
+            column gap=3 padding="6px 0" min-width=0:
+              row gap=8 align-items="center":
+                column width=8 height=8 border-radius=4 background-color=part.color flex-shrink=0
+                text part.name font-size=13 color="color.muted" flex=1 min-width=0 line-clamp=2
+              row gap=6 align-items="baseline":
+                text part.value font-size=17 font-weight=600 font-variant-numeric="tabular-nums"
+                text part.percent font-size=12.5 color="color.muted"
 
 component Bar(parts: Part[], height: number, round: number, space: number):
   view:
@@ -103,7 +102,10 @@ component Cash(page: Overview, choose: action(string)):
     choose(value)
   view:
     Feature():
-      Caption(words=page.cashName)
+      row align-items="center" justify-content="space-between" min-height=36 margin-bottom=2:
+        Caption(words=page.cashName)
+        if page.periods.length > 1:
+          Segments(items=page.periods, chosen=page.period, choose=span)
       // As tall while a day is read, so that the chart stays under the finger.
       column min-height=(page.netShown ? 56 : 68):
         if held >= 0 && held < page.chart.readings.length:
@@ -117,11 +119,8 @@ component Cash(page: Overview, choose: action(string)):
             if page.difference != "":
               text page.difference font-size=14 font-weight=500 font-variant-numeric="tabular-nums"
             Caption(words=page.since)
-      if page.periods.length > 1:
-        column margin-top=12:
-          Segments(items=page.periods, chosen=page.period, choose=span)
       if page.chart.shown:
-        column margin-top=20 gap=12:
+        column margin-top=14 gap=12:
           column gap=6:
             row:
               column width=52 height=page.chart.height position="relative" flex-shrink=0:

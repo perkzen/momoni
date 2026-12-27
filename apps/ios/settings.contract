@@ -180,10 +180,10 @@ component SettingsScreen(page: Settings, appearance: string, section: string, go
           SectionRow(path="M7 10V7a5 5 0 1 1 10 0v3 M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2 M12 14v3", name="Security", open=enterSection("Security"))
         text `Momoni ${page.version}` font-size=12 color="color.muted" text-align="center"
       else:
-        row min-height=48 align-items="center" gap=14:
+        row min-height=44 align-items="center" gap=12:
           button press=leave appearance="none" width=36 height=36 border-radius=18 display="flex" align-items="center" justify-content="center" background-color="tint.track" aria-label="Back" testId="back":
             Drawing(path="M15 6l-6 6 6 6", size=18, color="color.ink")
-          text section font-size=31 font-weight=600 role="heading" aria-level=1
+          text section font-size=22 font-weight=600 role="heading" aria-level=1
       if section == "Integrations":
         column:
           Group(name="Banks")

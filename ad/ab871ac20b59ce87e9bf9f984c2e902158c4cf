@@ -1,0 +1,19 @@
+apps/ios/settings.contract
+  s_50bed5df7f011c::t_29b6b337d38e48 64-66,68,117-119,121-122,139-141,381,383,385-388
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "adab871ac20b59ce87e9bf9f984c2e902158c4cf",
+  "prompts": {},
+  "sessions": {
+    "s_50bed5df7f011c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f074b63f-b370-45d1-9baa-663c16bc7de8",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "perkzen <73199603+perkzen@users.noreply.github.com>"
+    }
+  }
+}

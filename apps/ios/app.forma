@@ -21,6 +21,8 @@ theme
   color.inr = light-dark(#12917a, #4fd0b5)
   color.idle = light-dark(#c3c6cf, #565963)
   color.segment = light-dark(#ffffff, #34363c)
+  // Glass is about as bright as the grey for flat cards.
+  tint.segment = light-dark(#ffffff, #f7f8fa2b)
   color.off = light-dark(#1515172b, #f7f8fa33)
   tint.field = light-dark(#1515170e, #f7f8fa0e)
   tint.track = light-dark(#15151711, #f7f8fa11)

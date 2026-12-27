@@ -1,0 +1,7 @@
+module:
+  // A row with the system's switch at its right end. Exact has a switch too, but
+  // sets its color again after each tap, which stops the slide halfway.
+  view system-switch:
+    prop on: boolean
+    prop label: string
+    event flip(on: boolean)

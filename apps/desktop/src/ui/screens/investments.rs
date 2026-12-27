@@ -196,7 +196,7 @@ impl Dashboard {
         cx.notify();
     }
 
-    fn agree_to_prices(&self, window: &mut Window, cx: &mut Context<Self>) {
+    fn agree_to_prices(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.confirm(
             (
                 "Get prices from Lang & Schwarz?",
@@ -208,6 +208,7 @@ impl Dashboard {
             window,
             cx,
         );
+        self.agreeing = true;
     }
 
     /// Point at a row and its arc together.
@@ -642,14 +643,19 @@ impl Dashboard {
                 )
             })
             .child(
-                self.switch(t, "prices", "Automatic prices", data.prices)
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        if this.finance.investments().prices {
-                            this.switch_prices(false, cx);
-                        } else {
-                            this.agree_to_prices(window, cx);
-                        }
-                    })),
+                self.switch(
+                    t,
+                    "prices",
+                    "Automatic prices",
+                    data.prices || self.agreeing,
+                )
+                .on_click(cx.listener(|this, _, window, cx| {
+                    if this.finance.investments().prices {
+                        this.switch_prices(false, cx);
+                    } else {
+                        this.agree_to_prices(window, cx);
+                    }
+                })),
             )
     }
 

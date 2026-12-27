@@ -35,6 +35,8 @@ struct Dashboard {
     hover: [ui::Motion; BANKS.len()],
     binance_hover: ui::Motion,
     price_switch: ui::Motion,
+    /// The question before automatic prices is open.
+    agreeing: bool,
     patterns: ui::Patterns,
     /// The glass setting, which only shows with a pattern.
     glass_row: ui::Motion,

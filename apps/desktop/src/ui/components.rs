@@ -317,14 +317,14 @@ impl crate::Dashboard {
     ) {
         let answer = window.prompt(level, title, Some(detail), &["Cancel", action], cx);
         cx.spawn(async move |this, cx| {
-            if let Ok(1) = answer.await {
-                let _ = this.update(cx, |this, cx| {
-                    if !this.guard.locked() {
-                        run(this, cx);
-                        cx.notify();
-                    }
-                });
-            }
+            let yes = matches!(answer.await, Ok(1));
+            let _ = this.update(cx, |this, cx| {
+                this.agreeing = false;
+                if yes && !this.guard.locked() {
+                    run(this, cx);
+                }
+                cx.notify();
+            });
         })
         .detach();
     }

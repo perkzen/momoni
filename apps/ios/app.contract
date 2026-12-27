@@ -27,6 +27,8 @@ component App:
   state tick = 0
   // Back in front, nothing shows before the lock was asked again.
   state awaited = 0
+  // Face ID was asked for in Settings, and its prompt takes the focus.
+  state proving = false
   // Which page is open, as the sidebar on the Mac picks one.
   state tab = "overview"
   // The page that the bar names, also while Settings is open.
@@ -126,9 +128,13 @@ component App:
     if page.hasFocus:
       let next = tick + 1
       tick = next
-      awaited = next
-    else:
+      if !proving || awaited == 1000000000:
+        awaited = next
+      proving = false
+    elif away:
       awaited = 1000000000
+  action prove:
+    proving = true
   action arrive:
     menu = ""
     if tab != "settings":
@@ -402,7 +408,9 @@ component App:
     follow("transactions", "")
   action openInvestments:
     follow("investments", "")
-  derive covered = now.locked || (now.locking && !page.hasFocus)
+  // The lock's own settings tell nothing, so they stay in view behind that prompt.
+  derive away = !page.hasFocus && !(proving && tab == "settings" && section == "App lock")
+  derive covered = now.locked || (now.locking && away)
   provide:
     scheme
     still = screen.prefersReducedMotion
@@ -426,7 +434,7 @@ component App:
         Page(name="investments", tab=tab, asideTab=asideTab, now=now, reload=reload):
           InvestmentsScreen(page=invest, copy=openCopy)
         Turned(on=(tab == "settings"), left=false, beside=(asideTab == "settings"), back=(aside == "tab" ? turning : "")):
-          SettingsScreen(page=setup, error=now.error, appearance=now.appearance, pattern=now.pattern, glass=now.glass, revision=now.revision, scheme=scheme, width=screen.width, section=section, go=showSection, copy=openCopy, changed=beat)
+          SettingsScreen(page=setup, error=now.error, appearance=now.appearance, pattern=now.pattern, glass=now.glass, revision=now.revision, scheme=scheme, width=screen.width, section=section, go=showSection, copy=openCopy, prove=prove, changed=beat)
       if screen.keyboardHeight < 120 && !now.locked:
         NavBar(tab=tab, last=last, width=screen.width, menu=(menu == "pages"), open=pick(last), hold=holdBar, settings=pickSettings)
       if menu != "" && !now.locked:
@@ -449,7 +457,7 @@ component App:
       // Until the pages have something to show, so that they do not fill in later.
       if now.locked || (now.locking && !setup.open):
         LockScreen(state=now, picture=behind.page, problem=problem, enter=enter, face=askFace, forgot=askOwner)
-      elif now.locking && (!page.hasFocus || now.asked < awaited):
+      elif now.locking && (away || now.asked < awaited):
         column position="absolute" inset=0 z-index=90 background-color="color.page" align-items="center" justify-content="center" -exact-exit-animation="vanish 180ms ease-out both":
           Backdrop(picture=behind.page)
           Mark()

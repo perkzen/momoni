@@ -72,6 +72,8 @@ pub(crate) struct Guard {
     /// Touch ID appears by itself once per lock.
     prompted: bool,
     prompt: Option<(touch_id::Prompt, Task<()>)>,
+    /// What Touch ID is being turned to, until that is proven and saved.
+    touch: Option<bool>,
     entry: Entry,
     focus: Option<FocusHandle>,
     dialog: Option<Dialog>,
@@ -89,6 +91,7 @@ impl Default for Guard {
             biometrics: false,
             prompted: false,
             prompt: None,
+            touch: None,
             entry: Entry::default(),
             focus: None,
             dialog: None,
@@ -130,6 +133,18 @@ impl Guard {
     /// Escape closes a PIN dialog before anything behind it.
     pub(super) fn close_dialog(&mut self) -> bool {
         self.dialog.take().is_some()
+    }
+    /// What the switch of the lock shows: already what its dialog leads to, so
+    /// that it does not go back and forth.
+    fn wants_lock(&self) -> bool {
+        match self.dialog.as_ref().map(|dialog| dialog.step) {
+            Some(Step::Current { remove }) => !remove,
+            Some(Step::New | Step::Repeat) => true,
+            None => self.lock.enabled(),
+        }
+    }
+    fn wants_touch_id(&self) -> bool {
+        self.touch.unwrap_or(self.lock.touch_id())
     }
     fn sync_switch(&mut self, animate: bool) {
         let time = if animate { 0.16 } else { 0. };
@@ -233,6 +248,7 @@ impl Dashboard {
         let guard = &mut self.guard;
         guard.dialog = None;
         guard.prompt = None;
+        guard.touch = None;
         guard.prompted = false;
         guard.error = None;
         guard.entry = Entry::default();
@@ -288,6 +304,7 @@ impl Dashboard {
             });
         });
         self.guard.prompt = Some((prompt, task));
+        self.guard.touch = None;
     }
 
     /// The Mac's owner can always get back in. The lock is then removed.
@@ -306,6 +323,7 @@ impl Dashboard {
     fn remove_lock(&mut self, cx: &mut Context<Self>) {
         let job = self.guard.lock.remove();
         self.run_lock(job, cx, |this, reply, _| {
+            this.guard.dialog = None;
             if let Reply::Failed(error) = reply {
                 this.guard.error = Some(error);
             }
@@ -316,7 +334,9 @@ impl Dashboard {
         self.guard.error = None;
         let save = move |this: &mut Self, cx: &mut Context<Self>| {
             let job = this.guard.lock.set_touch_id(on);
+            this.guard.touch = job.is_some().then_some(on);
             this.run_lock(job, cx, |this, reply, _| {
+                this.guard.touch = None;
                 if let Reply::Failed(error) = reply {
                     this.guard.error = Some(error);
                 }
@@ -328,10 +348,12 @@ impl Dashboard {
         // Prove that the sensor works before relying on it.
         let ask = touch_id::fingerprint("turn on Touch ID");
         self.ask(ask, cx, move |this, yes, cx| {
+            this.guard.touch = None;
             if yes {
                 save(this, cx);
             }
         });
+        self.guard.touch = Some(on);
     }
 
     fn open_pin(&mut self, step: Step, animate: bool) {
@@ -400,10 +422,7 @@ impl Dashboard {
             let step = this.guard.dialog.as_ref().map(|d| d.step);
             match reply {
                 Reply::Correct => match step {
-                    Some(Step::Current { remove: true }) => {
-                        this.guard.dialog = None;
-                        this.remove_lock(cx);
-                    }
+                    Some(Step::Current { remove: true }) => this.remove_lock(cx),
                     Some(Step::Current { remove: false }) => this.open_pin(Step::New, false),
                     _ if locked => this.unlocked(),
                     // The dialog was closed during the check.
@@ -749,8 +768,8 @@ impl Dashboard {
     pub(super) fn security(&self, t: Theme, cx: &mut Context<Self>) -> Div {
         let guard = &self.guard;
         let marks = &self.icons.marks;
-        let on = guard.lock.enabled();
-        let touch = guard.lock.touch_id();
+        let on = guard.wants_lock();
+        let touch = guard.wants_touch_id();
         let open = guard.pin_switch.value();
         let mut ways = Vec::new();
         if guard.biometrics || touch {

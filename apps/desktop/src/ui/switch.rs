@@ -12,8 +12,8 @@ use objc2::{
 };
 use objc2_app_kit::{
     NSAccessibility, NSAnimatablePropertyContainer, NSBitmapImageRep, NSColor, NSColorSpace,
-    NSControlStateValueOff, NSControlStateValueOn, NSDeviceRGBColorSpace, NSImage, NSImageScaling,
-    NSImageView, NSSwitch,
+    NSControlStateValue, NSControlStateValueOff, NSControlStateValueOn, NSDeviceRGBColorSpace,
+    NSImage, NSImageScaling, NSImageView, NSSwitch,
 };
 use objc2_foundation::{NSObjectProtocol, NSPoint, NSSize};
 use std::{ptr::NonNull, rc::Rc};
@@ -85,6 +85,14 @@ fn picture(pixels: &[u8], width: usize) -> Option<Retained<NSImage>> {
     Some(image)
 }
 
+fn state(on: bool) -> NSControlStateValue {
+    if on {
+        NSControlStateValueOn
+    } else {
+        NSControlStateValueOff
+    }
+}
+
 /// The parts that AppKit draws, kept while the switch is on the page.
 struct Native {
     switch: Retained<NSSwitch>,
@@ -99,7 +107,7 @@ struct Native {
 }
 
 impl Native {
-    fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+    fn new(on: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mtm = MainThreadMarker::new().expect("a window is drawn on the main thread");
         let (this, page) = (cx.weak_entity(), window.to_async(cx));
         // AppKit is still handling the click, so answer it right after.
@@ -130,6 +138,7 @@ impl Native {
             switch.setAction(Some(sel!(flip:)));
         }
         paint_green(&switch);
+        switch.setState(state(on));
         let ground = NSImageView::new(mtm);
         ground.setImageScaling(NSImageScaling::ScaleAxesIndependently);
         ground.setAccessibilityElement(false);
@@ -149,11 +158,7 @@ impl Native {
 
     fn show(&self, on: bool, shown: f32, animate: bool) {
         self.switch.setAlphaValue(shown.into());
-        let state = if on {
-            NSControlStateValueOn
-        } else {
-            NSControlStateValueOff
-        };
+        let state = state(on);
         if self.switch.state() == state {
             return;
         }
@@ -205,6 +210,8 @@ impl Switch {
 }
 
 impl crate::Dashboard {
+    /// `on` has to stay what was asked for while a question about it is open, or the
+    /// switch goes back and forth.
     pub(super) fn switch(
         &self,
         t: Theme,
@@ -227,7 +234,8 @@ impl crate::Dashboard {
 impl RenderOnce for Switch {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let Self { t, shown, run, .. } = self;
-        let native = window.use_keyed_state(self.id, cx, Native::new);
+        let native =
+            window.use_keyed_state(self.id, cx, |window, cx| Native::new(self.on, window, cx));
         let (view, size) = native.update(cx, |native, _| {
             native.run = Some(run.clone());
             native.show(self.on, shown, self.animate);

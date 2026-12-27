@@ -73,21 +73,34 @@ component Option(name: string, on: bool, choose: action):
             children
         text name font-size=12.5 font-weight=600 color=(on ? "color.ink" : "color.muted") text-align="center" white-space="nowrap"
 
-component SettingsScreen(page: Settings, error: string, appearance: string, pattern: string, glass: bool, revision: number, scheme: string, width: number, section: string, go: action(string), copy: action, changed: action):
+component SettingsScreen(page: Settings, error: string, appearance: string, pattern: string, glass: bool, revision: number, scheme: string, width: number, section: string, go: action(string), copy: action, prove: action, changed: action):
   inject:
     turning: string = ""
     aside: string = ""
   state said = ""
   // What the sheet does to the PIN: "set", "change" or "off".
   state way = ""
+  // The switch that was flipped last. It shows what was asked for until the data
+  // that came of it is here.
+  state flipped = ""
+  state wanted = false
+  state since = 0
   resource swatches = patterns(revision=revision, scheme=scheme, width=(width - 80) / 4, height=96) as shape Swatch[] else empty()
   mutation act as shape Reply then report
   mutation proof as shape bool then afterProof
+  derive waiting = pending(act) || pending(proof) || since == revision
+  derive glassy = waiting && flipped == "glass" ? wanted : glass
+  derive faced = waiting && flipped == "face" ? wanted : page.face
+  derive locks = way == "set" || (way != "off" && page.pin)
   action report(reply: Reply):
     said = reply.message
+    since = revision
     if reply.message != "":
+      flipped = ""
       showModal("said")
     changed()
+  action guard(on: bool):
+    askPin(on ? "set" : "off")
   action askPin(what: string):
     way = what
     showModal("pin-sheet")
@@ -99,17 +112,26 @@ component SettingsScreen(page: Settings, error: string, appearance: string, patt
   action weave(name: string):
     haptic("selection")
     send act = setPattern(choice=name)
+  action flip(name: string, on: bool):
+    flipped = name
+    wanted = on
+    since = revision
   action glaze(on: bool):
+    flip("glass", on)
     send act = setGlass(on=on)
   // As on the Mac: prove that it works before relying on it.
   action face(on: bool):
+    flip("face", on)
     if on:
+      prove()
       send proof = unlockWithFace(reason="Turn on Face ID")
     else:
       send act = setFace(on=false)
   action afterProof(matched: bool):
     if matched:
       send act = setFace(on=true)
+    else:
+      flipped = ""
   action lock:
     send act = lockNow()
   action empty:
@@ -185,12 +207,12 @@ component SettingsScreen(page: Settings, error: string, appearance: string, patt
           column animation="arrive 220ms ease-out both":
             Group(name="Cards")
             Card():
-              Toggle(path="M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3 M8 12l4-4 M8 16l8-8", on=glass, label="Glass cards", id="glass", height=56, toggle=glaze(!glass)):
+              Toggle(path="M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3 M8 12l4-4 M8 16l8-8", on=glassy, label="Glass cards", id="glass", height=56, toggle=glaze):
                 text "Glass" font-weight=600
                 text "Lets the background through" font-size=13 color="color.muted"
       Part(name="App lock", section=section, back=go("")):
         Card():
-          Toggle(path="M7 10V7a5 5 0 1 1 10 0v3 M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2 M12 14v3", on=page.pin, label="App lock", id="app-lock", height=68, toggle=askPin(page.pin ? "off" : "set")):
+          Toggle(path="M7 10V7a5 5 0 1 1 10 0v3 M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2 M12 14v3", on=locks, label="App lock", id="app-lock", height=68, toggle=guard):
             text "Ask for a PIN" font-weight=600
             text "On opening or after 5 min away" font-size=13 color="color.muted"
         if page.pin:
@@ -203,7 +225,7 @@ component SettingsScreen(page: Settings, error: string, appearance: string, patt
                 button press=askPin("change") class=Quiet testId="change-pin":
                   text "Change"
               Rule(inset=54)
-              Toggle(path="M3 8V6a3 3 0 0 1 3-3h2 M16 3h2a3 3 0 0 1 3 3v2 M21 16v2a3 3 0 0 1-3 3h-2 M8 21H6a3 3 0 0 1-3-3v-2 M8.500 8.500v1.500 M15.500 8.500v1.500 M12.300 8.500v4h-1 M8.500 15.500a5 5 0 0 0 7 0", on=page.face, label="Face ID", id="face-switch", height=56, toggle=face(!page.face)):
+              Toggle(path="M3 8V6a3 3 0 0 1 3-3h2 M16 3h2a3 3 0 0 1 3 3v2 M21 16v2a3 3 0 0 1-3 3h-2 M8 21H6a3 3 0 0 1-3-3v-2 M8.500 8.500v1.500 M15.500 8.500v1.500 M12.300 8.500v4h-1 M8.500 15.500a5 5 0 0 0 7 0", on=faced, label="Face ID", id="face-switch", height=56, toggle=face):
                 text "Face ID" font-weight=600
           button press=lock class=Quiet align-self="center" testId="lock-now":
             text "Lock now"

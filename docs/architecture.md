@@ -65,7 +65,7 @@ Like the INR, Binance is not in `BANKS`. `Finance::shared` loads the saved coins
 
 `form.rs` in `apps/desktop` shows native dialogs. It adds an Edit menu while a dialog is open, because ⌘V needs one.
 
-`ui/switch.rs` puts the system's own `NSSwitch` on a page. GPUI draws native views below the page and leaves a clear rectangle for each, so the switch brings the part of the card around it and fades by itself. The mouse goes to AppKit. Tab, Space and VoiceOver stay with GPUI. Its green comes from `setTrackColor:`, which Apple doesn't document. Without it a switch takes the accent color of the Mac.
+`ui/switch.rs` puts the system's own `NSSwitch` on a page. GPUI draws native views below the page and leaves a clear rectangle for each, so the switch brings the part of the card around it and fades by itself. The mouse goes to AppKit. Tab, Space and VoiceOver stay with GPUI. Its green comes from `setTrackColor:`, which Apple doesn't document. Without it a switch takes the accent color of the Mac. A switch shows what was asked for while a question about it is open, and goes back only when the answer is no. Otherwise it would slide back and forth.
 
 ## Add a bank
 
@@ -127,6 +127,8 @@ Exact runs one call into the module at a time, so bank requests run on threads a
 The patterns behind the pages are drawings in `crates/services`, in `pattern.rs`, which both apps turn into pixels. A screen in Exact can only name a picture, so `crates/mobile` draws the chosen pattern once into a file in the app's cache folder, on a thread of its own, and the screens show it as `app:/cache/patterns/…`. iOS may empty that folder, and then the pattern is drawn again. Next to it lies the same picture blurred, for glass.
 
 `apps/ios/modules/glass` is the glass that cards, menus and the bar are made of. It takes the steps of `glass` in the Mac app's `backdrop.rs`, so change both together. Each piece shows its part of the blurred picture and follows it as the page scrolls. The system's own glass is not used, because its shade depends on the size of a card.
+
+`apps/ios/modules/switch` is a row with the system's own `UISwitch`. Exact's `input switch` is the same control, but Exact sets its color again after every tap, and on iOS 27 that cuts off the slide. As on the Mac, a switch shows what was asked for before it is saved: see `flip` in `settings.contract`.
 
 The menus and the calendar in `menu.contract` are drawn by the app, because the system's menus cannot show bank logos. `app.contract` shows the open one above everything else, at the button that opened it, and never while the app is locked. `scenes.contract` has the Mac's pictures for empty pages. In `crates/mobile`, `empty.rs` draws a month without payments and `calendar.rs` lays out the calendar.
 

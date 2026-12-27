@@ -62,7 +62,11 @@ fn key(dir: &Path, id: &str) -> PathBuf {
     file
 }
 
-/// As `enable_banking` saves the accounts of a bank.
+fn bank(id: &str) -> &'static crate::Integration {
+    BANKS.iter().find(|bank| bank.id == id).unwrap()
+}
+
+/// Accounts of a bank, saved by the code that saves them after an approval.
 fn session(key: &Path, labels: &[&str], until: i64) -> Vec<u8> {
     let accounts: Vec<_> = labels
         .iter()
@@ -75,10 +79,14 @@ fn session(key: &Path, labels: &[&str], until: i64) -> Vec<u8> {
                 "identity": "hash",
                 "transactions": true,
             });
-            (label, account.to_string().into_bytes())
+            let restore = bank("otp").provider.unwrap().restore;
+            crate::Choice {
+                label: (*label).into(),
+                account: restore(account.to_string().as_bytes()).unwrap(),
+            }
         })
         .collect();
-    serde_json::to_vec(&accounts).unwrap()
+    session::written(&accounts).unwrap()
 }
 
 /// A Mac with two banks and Binance.
@@ -153,6 +161,11 @@ fn the_iphone_gets_everything_the_mac_has() {
     };
     let packed = session(&name, &OTP, i64::MAX);
     assert_eq!(read(&items[&Item::Session("otp")]), read(&packed));
+    // The iPhone opens them as it does on every refresh.
+    let labels = OTP.map(String::from);
+    let opened = session::choices(bank("otp"), &items[&Item::Session("otp")], &labels).unwrap();
+    assert!(opened.iter().all(|choice| !choice.account.expired()));
+    assert_eq!(session::written(&opened).unwrap(), packed);
 
     let finance = Finance::open(&at_phone).unwrap();
     assert_eq!(finance.appearance(), Appearance::Dark);

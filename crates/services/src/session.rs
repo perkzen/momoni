@@ -6,11 +6,16 @@ use std::path::PathBuf;
 const INVALID: &str = "Saved accounts do not match. Disconnect and reconnect.";
 
 pub(super) fn save(bank: &str, handles: &[Choice]) -> Result<()> {
+    keychain::save(bank, &written(handles)?)
+}
+
+/// What is saved for these accounts.
+pub(super) fn written(handles: &[Choice]) -> Result<Vec<u8>> {
     let accounts = handles
         .iter()
         .map(|choice| Ok((choice.label.as_str(), choice.account.credentials()?)))
         .collect::<Result<Vec<_>>>()?;
-    keychain::save(bank, &encode(&accounts)?)
+    encode(&accounts)
 }
 
 fn encode<T: AsRef<str>>(accounts: &[(T, Vec<u8>)]) -> Result<Vec<u8>> {
@@ -43,7 +48,7 @@ pub(super) fn check(bank: &Integration, data: &[u8], labels: &[String]) -> Resul
     choices(bank, data, labels).map(drop)
 }
 
-fn choices(bank: &Integration, data: &[u8], labels: &[String]) -> Result<Vec<Choice>> {
+pub(super) fn choices(bank: &Integration, data: &[u8], labels: &[String]) -> Result<Vec<Choice>> {
     let provider = bank.provider.ok_or(super::NO_CONNECTION)?;
     let accounts = decode(data)?;
     if accounts.is_empty() || !accounts.iter().map(|a| &a.0).eq(labels) {
